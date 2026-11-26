@@ -147,7 +147,7 @@
 <h2 id="scope-and-provenance">Scope and provenance</h2>
 <p>The <code>scope</code> tells you which evidence can support the diagnostic. The <code>provenance</code> identifies the producing layer and source.</p>
 <p>A <code>document</code> Problem concerns <code>start.workspec.json</code>. A <code>runtime</code> Problem concerns resolved execution or history.</p>
-<p>A <code>source</code> Problem concerns executable source compilation or analysis. A <code>constraint</code> Problem concerns Constraint execution infrastructure.</p>
+<p>A <code>source</code> Problem concerns executable source compilation or analysis. A <code>constraint</code> Problem is a reported Constraint violation, converted to a Problem by project validation. Its <code>violation</code> field holds the original violation. Failures to compile or run Constraints are <code>runtime</code> Problems with metric IDs such as <code>constraint.compile.failed</code>.</p>
 <h2 id="metric-id-stability">Metric ID stability</h2>
 <p>Use <code>metric_id</code> for automation. Treat titles, details, context fields, and suggestions as explanatory data that can evolve.</p>
 <p>Constraint violations are domain results, not generic Problems. Constraint documentation owns their return shape and reporting conversion.</p>

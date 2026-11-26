@@ -452,6 +452,24 @@ function saveToHistory() {
     updateRedoButton();
 }
 
+// App-level history belongs to one project. Start it afresh whenever a
+// project is opened or the tutorial hands the editors back, so Undo can never
+// write another project's (or the built-in sample's) text into this one.
+function resetHistory() {
+    history = [];
+    historyIndex = -1;
+    if (editor && editor.getValue) {
+        history.push(editor.getValue());
+        historyIndex = 0;
+    }
+    updateUndoButton();
+    updateRedoButton();
+}
+
+window.addEventListener('uaw:project-opened', () => resetHistory());
+window.addEventListener('uaw:project-saving-resumed', () => resetHistory());
+window.addEventListener('uaw:project-closed', () => resetHistory());
+
 function undo() {
     if (historyIndex > 0) {
         historyIndex--;

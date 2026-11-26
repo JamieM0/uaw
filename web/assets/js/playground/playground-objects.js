@@ -2587,16 +2587,25 @@ function saveTaskToSimulation() {
         const timeInputMode = document.querySelector('input[name="time-input-mode"]:checked').value;
         if (timeInputMode === 'duration') {
             duration = Number(document.getElementById('task-duration-input').value);
+            if (!Number.isInteger(duration) || duration <= 0) {
+                alert(`Please provide a positive whole-number duration in ${getConfiguredTaskDurationUnit()}.`);
+                return;
+            }
         } else {
+            // End-time mode measures minutes. Convert them to the project's
+            // time unit (or ISO 8601) instead of writing bare minutes.
             const endTime = document.getElementById('task-end-time-input').value;
             const startMinutes = parseTimeToMinutes(startTime);
             const endMinutes = parseTimeToMinutes(endTime);
-            duration = endMinutes - startMinutes;
-        }
-
-        if (!Number.isInteger(duration) || duration <= 0) {
-            alert(`Please provide a positive whole-number duration in ${getConfiguredTaskDurationUnit()}.`);
-            return;
+            const durationMinutes = endMinutes - startMinutes;
+            if (!Number.isFinite(durationMinutes) || durationMinutes <= 0) {
+                alert('Please choose an end time after the start time.');
+                return;
+            }
+            const existing = isEditMode
+                ? getSimulationTasks(getSimulationRoot(currentJson)).find(task => task.id === editTaskId)
+                : null;
+            duration = formatDurationForDocument(durationMinutes, getSimulationRoot(currentJson), existing?.duration);
         }
 
         // Retain task fields that are not represented by this modal (for

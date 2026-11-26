@@ -1,6 +1,95 @@
 // Playground Utils - General helper functions and utilities
 // Universal Automation Wiki - Simulation Playground
 
+// One authoritative run per project input.
+// Validation, the timeline and playback all read the same run for the same
+// Starting State, Changes, Generator and seed, instead of each running the
+// project again (playback previously re-ran it on every refresh frame).
+const WorkSpecStudioRun = (() => {
+    const entries = [];
+    const MAX_ENTRIES = 3;
+    const documentKey = (documentValue) => (typeof documentValue === 'string' ? documentValue : JSON.stringify(documentValue));
+    const keyFor = (documentValue, changes, generator, options = {}) => JSON.stringify([
+        documentKey(documentValue), changes || '', generator || '', options.seed ?? 1, options.maxEvents ?? null
+    ]);
+    function get(documentValue, changes, generator, options = {}) {
+        const runtime = typeof window !== 'undefined' ? window.WorkSpecRuntime : null;
+        if (!runtime?.runProject) return null;
+        const key = keyFor(documentValue, changes, generator, options);
+        const hit = entries.find((entry) => entry.key === key);
+        if (hit) return hit.run;
+        const run = runtime.runProject(documentValue, changes || '', generator || '', {
+            seed: options.seed ?? 1,
+            ...(Number.isInteger(options.maxEvents) ? { maxEvents: options.maxEvents } : {})
+        });
+        entries.unshift({ key, run });
+        entries.length = Math.min(entries.length, MAX_ENTRIES);
+        return run;
+    }
+    // Snapshot a run at a time. Past the point the run resolved (for example
+    // when the work budget ran out) the last resolved state is returned and
+    // `clamped` is set, instead of throwing.
+    function snapshot(run, time) {
+        const runtime = typeof window !== 'undefined' ? window.WorkSpecRuntime : null;
+        if (!run || !runtime?.snapshotRunAt) return null;
+        const resolvedThrough = Number.isFinite(run.resolvedThrough) ? run.resolvedThrough : null;
+        let requested = Number(time);
+        if (!Number.isFinite(requested)) return null;
+        const clamped = resolvedThrough !== null && requested > resolvedThrough;
+        if (clamped) requested = resolvedThrough;
+        try {
+            return { state: runtime.snapshotRunAt(run, requested), clamped, resolvedThrough, time: requested };
+        } catch (_error) {
+            return null;
+        }
+    }
+    function clear() { entries.length = 0; }
+    return { get, snapshot, clear };
+})();
+if (typeof window !== 'undefined') window.WorkSpecStudioRun = WorkSpecStudioRun;
+
+// Duration writing helpers.
+// Studio edits measure durations in minutes. Write them back in the form the
+// project already uses: an ISO or shorthand string keeps its form, and a bare
+// number is expressed in config.time_unit. When the configured unit cannot
+// hold the value as a whole number, an ISO 8601 duration is written instead.
+function isoDurationFromMinutes(totalMinutes) {
+    const totalSeconds = Math.max(1, Math.round(Number(totalMinutes) * 60));
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const time = `${hours ? `${hours}H` : ''}${minutes ? `${minutes}M` : ''}${seconds ? `${seconds}S` : ''}`;
+    return `P${days ? `${days}D` : ''}${time ? `T${time}` : ''}`;
+}
+
+function formatDurationForDocument(minutes, simulation, previousValue) {
+    const value = Number(minutes);
+    if (!Number.isFinite(value) || value <= 0) return previousValue;
+    if (typeof previousValue === 'string') {
+        const previous = previousValue.trim();
+        if (/^P/i.test(previous)) return isoDurationFromMinutes(value);
+        const shorthand = previous.match(/^[0-9]+(?:\.[0-9]+)?([smhdwWM])$/);
+        if (shorthand) {
+            const factors = { s: 1 / 60, m: 1, h: 60, d: 1440, w: 10080, W: 10080, M: 43200 };
+            const amount = value / factors[shorthand[1]];
+            if (Number.isInteger(amount) && amount > 0) return `${amount}${shorthand[1]}`;
+            return Number.isInteger(value) ? `${value}m` : isoDurationFromMinutes(value);
+        }
+    }
+    const unit = String(simulation?.config?.time_unit ?? 'minutes').trim().toLowerCase();
+    const factor = unit === 'hours' ? 60 : unit === 'seconds' ? 1 / 60 : 1;
+    const amount = value / factor;
+    const rounded = Math.round(amount * 1e9) / 1e9;
+    if (Number.isInteger(rounded) && rounded > 0) return rounded;
+    return isoDurationFromMinutes(value);
+}
+
+if (typeof window !== 'undefined') {
+    window.formatDurationForDocument = formatDurationForDocument;
+    window.isoDurationFromMinutes = isoDurationFromMinutes;
+}
+
 // Time conversion utilities
 function parseTimeToMinutes(timeStr) {
     // Input validation

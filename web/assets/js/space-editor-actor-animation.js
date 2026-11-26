@@ -437,8 +437,10 @@ class ActorAnimationManager {
                 const newTime = window.player.playheadTime;
                 this.isPlaying = window.player.isPlaying;
 
-                // Only update if time has changed (prevents unnecessary updates when paused)
-                if (newTime !== lastUpdateTime) {
+                // Only update if time has changed (prevents unnecessary updates
+                // when paused) and the Physical view is actually on screen.
+                const visible = Boolean(this.spaceEditor?.world?.isConnected) && this.spaceEditor.world.getClientRects().length > 0;
+                if (visible && newTime !== lastUpdateTime) {
                     lastUpdateTime = newTime;
                     this.currentTime = newTime;
                     this.updateActorPositions();
@@ -653,6 +655,16 @@ class ActorAnimationManager {
             if (Number.isFinite(player.playheadTime) && Math.abs(player.playheadTime - time) > 1e-6) return null;
             return player.liveObjectMap.get(actorId) || null;
         }
+        // Resolve the legacy world once per time, not once per object per call.
+        if (!this.resolvedWorldCache || this.resolvedWorldCache.time !== time || this.resolvedWorldCache.model !== this.playbackModel) {
+            this.resolvedWorldCache = {
+                time,
+                model: this.playbackModel,
+                world: window.WorkSpecPlaybackState?.resolveWorldStateAtTime?.(this.playbackModel, time) || null
+            };
+        }
+        const world = this.resolvedWorldCache.world;
+        if (world?.objectsById?.get) return world.objectsById.get(actorId) || null;
         return window.WorkSpecPlaybackState?.getObjectAtTime?.(this.playbackModel, actorId, time) || null;
     }
 
@@ -662,6 +674,16 @@ class ActorAnimationManager {
 
         if (!actor || !actorTransitions || !this.simulationData) {
             return null;
+        }
+
+        // WorkSpec 2.2 runs never move actors along authored task.location.
+        // Show exactly where the authoritative run says the actor is.
+        if (window.player?.worldSnapshot?.runtime) {
+            const resolved = this.resolvedObjectAtTime(actorId, time);
+            if (!resolved) return null;
+            const runtimeLocation = resolved.location || resolved.properties?.location;
+            const runtimePosition = runtimeLocation ? this.getLocationPosition(runtimeLocation) : null;
+            return runtimePosition ? { position: runtimePosition, isTransitioning: false, currentLocationId: runtimeLocation } : null;
         }
 
         // Check if actor is in a transition

@@ -48,7 +48,7 @@
                     <div class="article-body"><p>Separate Constraint execution Problems from the domain violations returned by a successful check.</p>
 <h2 id="symptom-the-constraint-never-runs">Symptom: the Constraint never runs</h2>
 <p>Confirm that the command loads the correct Constraint file. Check that the file registers or exports its check in a supported form.</p>
-<p>For the CLI, <code>workspec constraints</code> requires <code>--constraints</code> and <code>--yes</code>. Project validation also requires <code>--yes</code> when <code>--constraints</code> is present.</p>
+<p>For the CLI, <code>workspec constraints</code> needs a Constraints source, discovered as <code>constraints.workspec.js</code> or passed with <code>--constraints</code>. Without one it exits with status <code>2</code>. The project must also be trusted: answer <code>y</code> when asked, or pass <code>--trust</code>.</p>
 <p>If the requested time exceeds <code>run.resolvedThrough</code>, the runtime returns <code>runtime.execution.unresolved_time</code> without calling the check.</p>
 <p>See <a href="/docs/workspec/constraints/authoring/">authoring Constraints</a> for registration forms.</p>
 <h2 id="symptom-a-rule-never-reports-a-known-failure">Symptom: a rule never reports a known failure</h2>

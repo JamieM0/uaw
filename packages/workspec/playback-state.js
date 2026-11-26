@@ -1,5 +1,10 @@
 // WorkSpec v2 observable playback state resolution.
-// This is the authoritative semantic replay layer shared by Node and browser consumers.
+// When the WorkSpec runtime is available, observable state comes from the
+// runtime's authoritative replay, so playback matches `workspec snapshot`.
+// The inline replay below is a fallback for hosts without the runtime; it
+// follows the same rules: permanent effects apply at their `at` phase
+// (completion by default), temporary effects last while the task is active,
+// `when: false` skips an effect, and tasks never move their actor.
 
 (function() {
     'use strict';
@@ -13,8 +18,21 @@
         return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
     }
 
+    function loadRuntime() {
+        const globalRuntime = typeof globalThis !== 'undefined' ? globalThis.WorkSpecRuntime : null;
+        if (globalRuntime?.runProject) return globalRuntime;
+        if (typeof require === 'function') {
+            try { return require('./workspec-runtime.js'); } catch (_error) { return null; }
+        }
+        return null;
+    }
+
     function parseTimeToMinutes(value) {
         if (typeof value === 'number' && Number.isFinite(value)) return value;
+        if (isPlainObject(value) && Number.isInteger(value.day) && value.day > 0) {
+            const clock = parseTimeToMinutes(value.time);
+            return clock === null ? null : ((value.day - 1) * 1440) + clock;
+        }
         if (typeof value !== 'string') return null;
         const match = value.trim().match(/^(?:\d{4}-\d{2}-\d{2}T)?(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?/);
         if (!match) return null;
@@ -28,9 +46,9 @@
             return value;
         }
         if (typeof value !== 'string') return 0;
-        const shorthand = value.trim().match(/^(\d+(?:\.\d+)?)\s*([smhdwM])$/);
+        const shorthand = value.trim().match(/^(\d+(?:\.\d+)?)\s*([smhdwWM])$/);
         if (shorthand) {
-            return Number(shorthand[1]) * ({ s: 1 / 60, m: 1, h: 60, d: 1440, w: 10080, M: 43200 }[shorthand[2]] || 1);
+            return Number(shorthand[1]) * ({ s: 1 / 60, m: 1, h: 60, d: 1440, w: 10080, W: 10080, M: 43200 }[shorthand[2]] || 1);
         }
         const iso = value.trim().toUpperCase().match(/^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
         if (!iso) return 0;
@@ -107,12 +125,96 @@
             .filter(entry => entry.timing)
             .sort((left, right) => left.timing.start - right.timing.start || left.index - right.index);
         const initialObjects = collectObjects(documentValue, simulation);
+        // The player passes a processed timeline model that carries the
+        // original document; use that for the runtime replay.
+        const sourceDocument = isPlainObject(documentValue?._workspec_document)
+            ? documentValue._workspec_document
+            : (isPlainObject(documentValue?.simulation?.world) || isPlainObject(documentValue?.simulation?.process) ? documentValue : null);
         return {
             [MODEL_MARKER]: true,
             simulation,
             tasks,
-            initialObjects
+            initialObjects,
+            sourceDocument,
+            frameOffset: Number.isFinite(documentValue?._workspec_frame_offset) ? documentValue._workspec_frame_offset : 0,
+            run: undefined
         };
+    }
+
+    function authoritativeRun(model) {
+        if (model.run !== undefined) return model.run;
+        model.run = null;
+        const runtime = loadRuntime();
+        if (!runtime || !model.sourceDocument) return null;
+        try {
+            const run = runtime.runProject(model.sourceDocument, '', '', {});
+            model.run = run && Array.isArray(run.history) && run.history.length ? { run, runtime } : null;
+        } catch (_error) {
+            model.run = null;
+        }
+        return model.run;
+    }
+
+    function creatingTaskId(model, objectId) {
+        for (const { task } of model.tasks) {
+            if ((task.interactions || []).some(interaction => interactionCreatedObjects(interaction).some(object => object.id === objectId))) return task.id;
+        }
+        return null;
+    }
+
+    function deletingTaskId(model, objectId) {
+        for (const { task } of model.tasks) {
+            if ((task.interactions || []).some(interaction => interactionDeletedIds(interaction).includes(objectId))) return task.id;
+        }
+        return null;
+    }
+
+    function resolveFromRuntime(model, time) {
+        const authoritative = authoritativeRun(model);
+        if (!authoritative || !Number.isFinite(time)) return null;
+        const { run, runtime } = authoritative;
+        const runtimeTime = time + model.frameOffset;
+        let snapshot;
+        try {
+            const limit = Number.isFinite(run.resolvedThrough) ? run.resolvedThrough : runtimeTime;
+            snapshot = runtime.snapshotRunAt(run, Math.min(runtimeTime, limit));
+        } catch (_error) {
+            return null;
+        }
+        const live = new Map();
+        const categories = new Map();
+        model.initialObjects.forEach(({ category }, id) => categories.set(id, category));
+        Object.values(snapshot.objects || {}).forEach(object => {
+            const copy = cloneObject(object);
+            live.set(copy.id, copy);
+            if (!categories.has(copy.id)) categories.set(copy.id, copy.type || '');
+        });
+        // Objects the runtime does not track (digital locations, displays) keep their authored form.
+        model.initialObjects.forEach(({ object }, id) => {
+            if (!live.has(id) && !(run.index?.objects?.has?.(id)) && !run.history[0]?.state?.objects?.has?.(id)) live.set(id, cloneObject(object));
+        });
+        const firstSeen = (id, present) => {
+            for (const entry of run.history) {
+                if (entry.time > runtimeTime) break;
+                if (Boolean(entry.state?.objects?.has?.(id)) === present) return entry.time - model.frameOffset;
+            }
+            return time;
+        };
+        const created = [];
+        live.forEach((object, id) => {
+            if (model.initialObjects.has(id)) return;
+            const createdAt = firstSeen(id, true);
+            const taskId = creatingTaskId(model, id);
+            object.createdAt = createdAt;
+            if (taskId) object.createdBy = taskId;
+            created.push({ object, time: createdAt, taskId });
+        });
+        const deleted = [];
+        model.initialObjects.forEach(({ object }, id) => {
+            if (live.has(id) || !run.history[0]?.state?.objects?.has?.(id)) return;
+            deleted.push({ object: cloneObject(object), time: firstSeen(id, false), taskId: deletingTaskId(model, id) });
+        });
+        return { live, categories, created, deleted };
     }
 
     function cloneObject(object) {
@@ -192,22 +294,27 @@
             : [];
     }
 
-    function taskLocationAtTime(model, objectId, time, fallback) {
-        const actorTasks = model.tasks.filter(({ task }) => task.actor_id === objectId && (task.location_id || task.location));
-        if (!actorTasks.length) return fallback;
-        const active = actorTasks.find(({ timing }) => time >= timing.start && time < timing.end);
-        if (active) return active.task.location_id || active.task.location;
-        let completed = null;
-        for (const entry of actorTasks) {
-            if (time >= entry.timing.end) completed = entry;
-            else break;
-        }
-        return completed ? (completed.task.location_id || completed.task.location) : fallback;
+    function packageWorld(resolvedTime, live, categories, created, deleted) {
+        const objects = [...live.values()];
+        const objectsByType = {};
+        categories.forEach(type => {
+            if (type && !objectsByType[type]) objectsByType[type] = [];
+        });
+        objects.forEach(object => {
+            const type = object.type || categories.get(object.id);
+            if (!type) return;
+            if (!objectsByType[type]) objectsByType[type] = [];
+            objectsByType[type].push(object);
+        });
+        return { time: resolvedTime, objects, objectsById: live, objectsByType, created, deleted };
     }
 
     function resolveWorldStateAtTime(documentOrModel, time) {
         const model = createPlaybackModel(documentOrModel);
         const resolvedTime = Number(time);
+        const fromRuntime = resolveFromRuntime(model, resolvedTime);
+        if (fromRuntime) return packageWorld(resolvedTime, fromRuntime.live, fromRuntime.categories, fromRuntime.created, fromRuntime.deleted);
+
         const live = new Map();
         const categories = new Map();
         const creation = new Map();
@@ -225,17 +332,21 @@
 
                 for (const interaction of task.interactions || []) {
                     if (!isPlainObject(interaction)) continue;
+                    // Without the runtime only a literal guard can be decided.
+                    if (interaction.when === false) continue;
                     const temporary = interaction.temporary === true || interaction.revert_after === true;
-                    const lifecycleApplies = active || (completed && !temporary);
+                    const phaseReached = temporary ? active : (interaction.at === 'start' ? (active || completed) : completed);
+                    const lifecycleApplies = phaseReached;
+                    const phaseTime = temporary || interaction.at === 'start' ? timing.start : timing.end;
 
                     if (lifecycleApplies) {
                         interactionCreatedObjects(interaction).forEach(source => {
                             const object = cloneObject(source);
-                            object.createdAt = timing.start;
+                            object.createdAt = phaseTime;
                             object.createdBy = task.id;
                             if (!live.has(object.id)) live.set(object.id, object);
                             categories.set(object.id, object.type || categories.get(object.id) || '');
-                            creation.set(object.id, { object, time: timing.start, taskId: task.id });
+                            creation.set(object.id, { object, time: phaseTime, taskId: task.id });
                             deletion.delete(object.id);
                         });
                         interactionDeletedIds(interaction).forEach(id => {
@@ -243,7 +354,7 @@
                             if (!object) return;
                             live.delete(id);
                             creation.delete(id);
-                            deletion.set(id, { object, time: timing.start, taskId: task.id });
+                            deletion.set(id, { object, time: phaseTime, taskId: task.id });
                         });
                     }
 
@@ -269,11 +380,9 @@
                     Object.entries(interaction.property_changes).forEach(([property, change]) => {
                         if (!isPlainObject(change)) return;
                         const assignment = assignmentValue(change);
-                        if (assignment.found) {
-                            if (active || !temporary) writePath(target, propertyPath(property), assignment.value);
-                        } else if ((temporary && active) || (!temporary && completed)) {
-                            applyOperator(target, property, change);
-                        }
+                        if (!phaseReached) return;
+                        if (assignment.found) writePath(target, propertyPath(property), assignment.value);
+                        else applyOperator(target, property, change);
                     });
                 }
 
@@ -297,35 +406,9 @@
             }
         }
 
-        live.forEach((object, id) => {
-            const location = taskLocationAtTime(
-                model,
-                id,
-                resolvedTime,
-                object.location || object.location_id || object.properties?.location || object.properties?.location_id
-            );
-            if (location) object.location = location;
-        });
-
-        const objects = [...live.values()];
-        const objectsByType = {};
-        categories.forEach(type => {
-            if (type && !objectsByType[type]) objectsByType[type] = [];
-        });
-        objects.forEach(object => {
-            const type = object.type || categories.get(object.id);
-            if (!type) return;
-            if (!objectsByType[type]) objectsByType[type] = [];
-            objectsByType[type].push(object);
-        });
-        return {
-            time: resolvedTime,
-            objects,
-            objectsById: live,
-            objectsByType,
-            created: [...creation.values()],
-            deleted: [...deletion.values()]
-        };
+        // Tasks never move their actor: task.location says where work
+        // happens, not where the performer goes.
+        return packageWorld(resolvedTime, live, categories, [...creation.values()], [...deletion.values()]);
     }
 
     function getObjectAtTime(documentOrModel, objectId, time) {

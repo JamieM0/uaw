@@ -122,7 +122,11 @@ class TutorialManager {
         return this.applyTutorialDefaults(this.normalizeLegacyStepDocument(rootDoc));
     }
 
-    start() {
+    async start() {
+        if (this.isActive) return;
+        // Lesson content is loaded into the project's own editors. Save the
+        // project, then pause autosave so no lesson text reaches its folder.
+        await window.UAWProjectStore?.beginTemporaryWorkspace?.('tutorial');
         const activeEditor = this.getPrimaryEditor();
         this.originalSources = {
             startingState: activeEditor?.getValue?.() || '',
@@ -146,7 +150,8 @@ class TutorialManager {
         this.loadStep(0);
     }
 
-    end() {
+    async end() {
+        if (!this.isActive) return;
         this.isActive = false;
         this.currentStepIndex = -1; // Reset the step index
         this.elements.panel.style.display = 'none';
@@ -154,15 +159,21 @@ class TutorialManager {
         
         // The tutorial is a temporary learning workspace. Restore the project
         // exactly as it was so starting or exiting a lesson never overwrites it.
-        const activeEditor = this.getPrimaryEditor();
-        if (this.originalSources && activeEditor?.setValue) {
-            activeEditor.setValue(this.originalSources.startingState);
+        const originalSources = this.originalSources;
+        const restoreSources = () => {
+            const activeEditor = this.getPrimaryEditor();
+            if (!originalSources || !activeEditor?.setValue) return;
+            activeEditor.setValue(originalSources.startingState);
             const sourceMap = { changes: 'changes', generator: 'generator', constraints: 'custom-constraints' };
             Object.entries(sourceMap).forEach(([field, modelId]) => {
-                window.UAWWorkSpecEditor?.models?.get?.(modelId)?.setValue?.(this.originalSources[field]);
+                window.UAWWorkSpecEditor?.models?.get?.(modelId)?.setValue?.(originalSources[field]);
             });
-        }
+        };
         this.originalSources = null;
+        // If another project was opened during the lesson, the store reloads
+        // that project from its folder instead of restoring these sources.
+        if (window.UAWProjectStore?.endTemporaryWorkspace) await window.UAWProjectStore.endTemporaryWorkspace(restoreSources);
+        else restoreSources();
 
         // Menu buttons remain enabled throughout tutorial
 

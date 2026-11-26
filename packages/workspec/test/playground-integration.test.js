@@ -1,5 +1,10 @@
 'use strict';
 
+// CLI runs in these tests trust their own fixture projects. Remembered trust
+// goes to a throwaway file so the developer's real trust list is untouched.
+process.env.WORKSPEC_TRUST_FILE = process.env.WORKSPEC_TRUST_FILE || require('path').join(require('os').tmpdir(), `workspec-test-trust-${process.pid}.json`);
+process.env.WORKSPEC_TRUST = '1';
+
 const test = require('node:test');
 const assert = require('assert/strict');
 const fs = require('fs');
@@ -101,7 +106,7 @@ test('playground wiring uses package-backed WorkSpec assets and preserves valida
     );
     assert.match(
         playgroundHtml,
-        /<script src="\/packages\/workspec\/workspec-migrate-v1-to-v2\.js" defer><\/script>/,
+        /<script src="\/packages\/workspec\/workspec-migrate-v1-to-v2\.js(?:\?v=[^"]+)?" defer><\/script>/,
         'Playground is not loading the package-backed migrator script'
     );
 

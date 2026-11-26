@@ -96,4 +96,4 @@ export function renderProjectToSvg(documentValue: unknown, time: WorkSpecTime, o
 export function assetIdFromFilename(filename: string): string;
 export function resolveStateVisualAssetId(documentValue: unknown, object: Readonly<Record<string, any>>, state?: unknown): string | null;
 export function runCustomValidation(documentValue: unknown, options: Readonly<Record<string, unknown>>): Promise<WorkSpecProblem[]>;
-export function runCustomValidationInProcess(documentValue: unknown, options: Readonly<Record<string, unknown>>): WorkSpecProblem[];
+export function runCustomValidationInProcess(documentValue: unknown, options: Readonly<Record<string, unknown>>): Promise<WorkSpecProblem[]>;

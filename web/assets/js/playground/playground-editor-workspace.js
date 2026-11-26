@@ -382,7 +382,8 @@
 
         saveConstraintSource() {
             const project = window.UAWProjectStore?.getCurrent?.();
-            if (!project) return;
+            // The tutorial borrows these editors; its lesson text is not project content.
+            if (!project || window.UAWProjectStore?.temporaryWorkspace) return;
             project.constraintsDraft = this.models.get('custom-constraints').getValue();
             // The Constraint Library persists under its own settings slot. It
             // previously shared settings.customMetrics.catalog with the Metrics

@@ -16,27 +16,29 @@ related:
 
 Treat a trust confirmation as acknowledgement of reviewed code, not as a security control.
 
-## Symptom: `workspec constraints` requires confirmation
+## Symptom: a command asks "Trust this project?" or exits with "is not trusted yet"
 
-The command requires `--yes` or `-y` with `--constraints`. It does not prompt interactively.
+The project has Changes, Generator, Constraints, or a custom validator, and its folder is not trusted yet. In a terminal, `workspec` asks once and remembers your answer for the folder. Without a terminal, it exits with status `2`.
 
-Review the Constraint file and all other executable project sources. Then rerun the command with the acknowledgement.
+Review the executable project sources. Then do one of these:
 
-## Symptom: `workspec validate --constraints` refuses to run
+- Run the command once in a terminal and answer `y`.
+- Add `--trust` (or `-y`, `--yes`) to the command.
+- Set `WORKSPEC_TRUST=1` for the run.
 
-Project validation requires `--yes` when Constraint source is present. Add it only after you review the source.
+Trust acknowledges reviewed code. It does not isolate project callbacks.
 
-The flag acknowledges trust. It does not isolate the Constraint callback.
+## Symptom: custom validation fails in automation
 
-## Symptom: custom validation prompts or fails in automation
-
-`validate --custom` prompts for `Y` on a terminal unless `--yes` is present. Non-interactive use requires `--yes`.
+A custom validator is project JavaScript, so it needs project trust. Add `--trust` to non-interactive runs.
 
 Custom validation runs in an isolated subprocess with a hard timeout. This isolation applies to the custom-validator path, not all project sources.
 
 See [executing project JavaScript from the CLI](/docs/cli/security/) for the command matrix.
 
 ## Symptom: Changes or Generator source ran without a prompt
+
+The project folder is trusted, or the command had `--trust`, `-y`, `--yes`, or `WORKSPEC_TRUST=1`. Remove the folder from the trust file to be asked again.
 
 Changes and Generator flags do not trigger a confirmation prompt. Passing the source path starts trusted in-process execution.
 

@@ -20,9 +20,9 @@ The documentation build generates this page from `_data/cli-surface.json`. Maint
 
 | Command | Input | Options | JSON fields |
 |---|---|---|---|
-| [`validate`](/docs/cli/validate/) | Starting State file or `-` | `--changes`, `--generator`, `--constraints`, `--time`, `--seed`, `--max-events`, `--custom`, `--custom-catalog`, `--json`, `--fail-on-warning`, `--yes` | `validation`, `run`, `problems` |
-| [`snapshot`](/docs/cli/snapshot/) | Starting State file or `-` | `--changes`, `--generator`, `--time`, `--seed`, `--max-events`, `--json` | `time`, `time_minutes`, `seed`, `run`, `state`, `problems` |
-| [`constraints`](/docs/cli/constraints/) | Starting State file or `-` | `--constraints`, `--changes`, `--generator`, `--time`, `--seed`, `--max-events`, `--json`, `--yes` | `time`, `seed`, `run`, `violations`, `problems` |
+| [`validate`](/docs/cli/validate/) | Starting State file or `-` | `--changes`, `--generator`, `--constraints`, `--time`, `--seed`, `--max-events`, `--custom`, `--custom-catalog`, `--json`, `--fail-on-warning`, `--trust` | `validation`, `run`, `problems` |
+| [`snapshot`](/docs/cli/snapshot/) | Starting State file or `-` | `--changes`, `--generator`, `--time`, `--seed`, `--max-events`, `--json`, `--trust` | `time`, `time_minutes`, `seed`, `run`, `state`, `problems` |
+| [`constraints`](/docs/cli/constraints/) | Starting State file or `-` | `--constraints`, `--changes`, `--generator`, `--time`, `--seed`, `--max-events`, `--json`, `--trust` | `time`, `seed`, `run`, `violations`, `problems` |
 | [`render`](/docs/cli/render/) | Starting State file or `-` | Project, asset, runtime, output, and JSON options | `time`, `time_minutes`, `seed`, `output`, `svg`, `run`, `problems` |
 | [`format`](/docs/cli/format/) | JSON file | `--write`, `--out` | None |
 | [`migrate`](/docs/cli/migrate/) | Historical JSON file | `--out`, `--schema` | None |

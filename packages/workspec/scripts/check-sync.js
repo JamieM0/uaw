@@ -6,65 +6,21 @@ const path = require('path');
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
 
-const pairs = [
-    ...['workspec-changes.d.ts', 'workspec-constraints.d.ts', 'workspec-generator.d.ts'].map((filename) => ({
-        a: path.join(repoRoot, 'packages', 'workspec', filename),
-        b: path.join(repoRoot, 'web', 'packages', 'workspec', filename),
-        label: filename
-    })),
-    {
-        a: path.join(repoRoot, 'packages', 'workspec', 'workspec-runtime.js'),
-        b: path.join(repoRoot, 'web', 'packages', 'workspec', 'workspec-runtime.js'),
-        label: 'workspec-runtime.js'
-    },
-    {
-        a: path.join(repoRoot, 'packages', 'workspec', 'workspec-validator.js'),
-        b: path.join(repoRoot, 'web', 'packages', 'workspec', 'workspec-validator.js'),
-        label: 'workspec-validator.js'
-    },
-    {
-        a: path.join(repoRoot, 'packages', 'workspec', 'workspec-project-validator.js'),
-        b: path.join(repoRoot, 'web', 'packages', 'workspec', 'workspec-project-validator.js'),
-        label: 'workspec-project-validator.js'
-    },
-    {
-        a: path.join(repoRoot, 'packages', 'workspec', 'workspec-migrate-v1-to-v2.js'),
-        b: path.join(repoRoot, 'web', 'packages', 'workspec', 'workspec-migrate-v1-to-v2.js'),
-        label: 'workspec-migrate-v1-to-v2.js'
-    },
-    {
-        a: path.join(repoRoot, 'packages', 'workspec', 'playback-state.js'),
-        b: path.join(repoRoot, 'web', 'packages', 'workspec', 'playback-state.js'),
-        label: 'playback-state.js'
-    },
-    {
-        a: path.join(repoRoot, 'packages', 'workspec', 'v2.1.schema.json'),
-        b: path.join(repoRoot, 'web', 'packages', 'workspec', 'v2.1.schema.json'),
-        label: 'packages/workspec/v2.1.schema.json'
-    },
-    {
-        a: path.join(repoRoot, 'packages', 'workspec', 'v2.1.schema.json'),
-        b: path.join(repoRoot, 'web', 'workspec', 'v2.1.schema.json'),
-        label: 'workspec/v2.1.schema.json'
-    },
-    {
-        a: path.join(repoRoot, 'packages', 'workspec', 'v2.0.schema.json'),
-        b: path.join(repoRoot, 'web', 'packages', 'workspec', 'v2.0.schema.json'),
-        label: 'packages/workspec/v2.0.schema.json'
-    },
-    {
-        a: path.join(repoRoot, 'packages', 'workspec', 'v2.0.schema.json'),
-        b: path.join(repoRoot, 'web', 'workspec', 'v2.0.schema.json'),
-        label: 'workspec/v2.0.schema.json'
-    }
-];
+// Check exactly the files the sync script copies, so the two lists can never drift.
+const { mappings } = require('./sync-web-assets.js');
+const pairs = mappings.map(({ source, destination }) => ({
+    a: source,
+    b: destination,
+    label: path.relative(repoRoot, destination)
+}));
 
 function main() {
     const mismatches = [];
 
     for (const pair of pairs) {
         const aText = fs.readFileSync(pair.a, 'utf8');
-        const bText = fs.readFileSync(pair.b, 'utf8');
+        let bText = null;
+        try { bText = fs.readFileSync(pair.b, 'utf8'); } catch (_error) { /* A missing copy is a mismatch. */ }
         if (aText !== bText) {
             mismatches.push(pair.label);
         }

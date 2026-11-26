@@ -56,6 +56,6 @@ Tasks can also contain descriptive fields such as `description`, `priority`, and
 
 ## Executable behavior
 
-Do not put `interactions`, `consumes`, `produces`, or `equipment_interactions` on a WorkSpec 2.2 task.
+Do not put `interactions`, `consumes`, `produces`, or `equipment_interactions` on a WorkSpec 2.2 task. (A [work-definition](work-definitions.md#effects-on-work-definition-instances) template is the exception.)
 
 Author predetermined effects in Changes. The [executable source conventions](../sources/authoring.md) describe shared file rules.

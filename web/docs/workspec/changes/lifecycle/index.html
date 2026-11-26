@@ -60,6 +60,11 @@
 <p>If a completion Change fails, the task becomes <code>failed</code>. The runtime does not report an unqualified successful completion.</p>
 <h2 id="temporary-effects">Temporary effects</h2>
 <p>Pass <code>{ temporary: true }</code> to <code>set</code>, <code>change</code>, or <code>move</code> in a start handler. The runtime captures the previous value and restores it when the task ends or becomes interrupted.</p>
+<p>Restoring a temporary effect keeps permanent changes that other tasks made while it was held:</p>
+<ul>
+<li>A temporary <code>change</code> is undone by subtracting its amount, so permanent <code>change</code> calls made meanwhile still count.</li>
+<li>A temporary <code>set</code> or <code>move</code> restores the value the property would have had without it. If another task permanently sets or changes the property meanwhile, that permanent value is kept, and the run reports an <code>interaction.temporary.rebased</code> info Problem.</li>
+</ul>
 <p>Temporary <code>create</code> and <code>remove</code> operations are not supported. Temporary completion operations are also invalid.</p>
 <p>Overlapping temporary writes to the same property fail with <code>interaction.temporary.overlap</code>.</p>
 <h2 id="same-time-order">Same-time order</h2>

@@ -20,7 +20,7 @@ Separate Constraint execution Problems from the domain violations returned by a 
 
 Confirm that the command loads the correct Constraint file. Check that the file registers or exports its check in a supported form.
 
-For the CLI, `workspec constraints` requires `--constraints` and `--yes`. Project validation also requires `--yes` when `--constraints` is present.
+For the CLI, `workspec constraints` needs a Constraints source, discovered as `constraints.workspec.js` or passed with `--constraints`. Without one it exits with status `2`. The project must also be trusted: answer `y` when asked, or pass `--trust`.
 
 If the requested time exceeds `run.resolvedThrough`, the runtime returns `runtime.execution.unresolved_time` without calling the check.
 

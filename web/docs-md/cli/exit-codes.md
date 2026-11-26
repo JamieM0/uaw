@@ -37,7 +37,7 @@ Constraint warnings and info violations do not cause status `1`. Error violation
 
 Status `2` covers unknown options, missing arguments, invalid times, invalid seeds, unreadable files, and invalid JSON.
 
-A denied or missing JavaScript confirmation also produces status `2`. Render setup and output-write failures use the same status.
+A declined trust prompt, or an untrusted project in a non-interactive run, also produces status `2`. So does `constraints` with no Constraints source. A project that crashes the runtime produces status `1` with a `runtime.execution.failed` Problem. Render setup and output-write failures use the same status.
 
 > **Note:** An unexpected top-level CLI failure uses status `1`. Automation should still capture standard error for its message.
 

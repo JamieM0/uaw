@@ -26,7 +26,7 @@ Do not infer the language version from the package version. Read `simulation.sch
 
 ## Canonical declaration
 
-Every complete 2.2 example declares `simulation.schema_version`. The `$schema` field is optional, but a supplied URI must match that version.
+Every complete 2.2 example declares `simulation.schema_version`. The `$schema` field is optional. A supplied URI should match that version: a mismatch, or a `$schema` that is not text, produces a warning.
 
 ```json
 {

@@ -153,7 +153,7 @@ function run() {
     );
     assert.match(
         playgroundHtml,
-        /<script src="\/packages\/workspec\/playback-state\.js" defer><\/script>/,
+        /<script src="\/packages\/workspec\/playback-state\.js(?:\?v=[^"]+)?" defer><\/script>/,
         'Playground is not loading the shared playback-state resolver'
     );
     assert.match(
@@ -168,12 +168,12 @@ function run() {
     );
     assert.match(
         playgroundHtml,
-        /<script src="\/packages\/workspec\/workspec-migrate-v1-to-v2\.js" defer><\/script>/,
+        /<script src="\/packages\/workspec\/workspec-migrate-v1-to-v2\.js(?:\?v=[^"]+)?" defer><\/script>/,
         'Playground is not loading the package-backed migrator script'
     );
     assert.match(
         playgroundHtml,
-        /<script src="\/packages\/workspec\/state-visuals\.js" defer><\/script>/,
+        /<script src="\/packages\/workspec\/state-visuals\.js(?:\?v=[^"]+)?" defer><\/script>/,
         'Playground is not loading the shared state visual resolver'
     );
     assert.match(

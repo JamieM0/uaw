@@ -109,7 +109,7 @@
 </tbody>
 </table></div>
 <h2 id="declarative-boundary">Declarative boundary</h2>
-<p>Starting State cannot contain executable task effects in WorkSpec 2.2. The validator rejects <code>interactions</code>, <code>equipment_interactions</code>, <code>consumes</code>, and <code>produces</code> on tasks.</p>
+<p>Starting State cannot contain executable task effects in WorkSpec 2.2. The validator rejects <code>interactions</code>, <code>equipment_interactions</code>, <code>consumes</code>, and <code>produces</code> on tasks. The one exception is a <a href="/docs/workspec/starting-state/work-definitions/#effects-on-work-definition-instances">work-definition</a> task template, whose effects apply to each instance it creates.</p>
 <p>Put predetermined task effects in <code>changes.workspec.js</code>. Put optional causal logic in <code>generator.workspec.js</code>.</p>
 <h2 id="validation-boundary">Validation boundary</h2>
 <p>Document validation checks facts that one Starting State document can establish. Runtime validation owns execution-dependent conclusions.</p>

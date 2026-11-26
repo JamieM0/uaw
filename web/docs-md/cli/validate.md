@@ -46,7 +46,7 @@ Project validation composes document, source, runtime, and optional Constraint r
 | `--custom-catalog PATH` | Load an explicit custom metrics catalog. |
 | `--json` | Print the JSON envelope. |
 | `--fail-on-warning` | Exit with status `1` when any warning exists. |
-| `--yes`, `-y` | Acknowledge a loaded Constraints source or custom validator. |
+| `--trust`, `--yes`, `-y` | Trust the project for this run without asking. See [project trust](/docs/cli/security/#project-trust). |
 
 ## JSON result
 

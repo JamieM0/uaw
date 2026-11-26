@@ -69,6 +69,8 @@
 <span class="w">  </span><span class="nt">"relative_to"</span><span class="p">:</span><span class="w"> </span><span class="s2">"@inspect.actual_end"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"min_offset"</span><span class="p">:</span><span class="w"> </span><span class="s2">"5m"</span>
 <span class="p">}</span></code></pre></div>
+<p>An anchor becomes usable when the referenced task reaches it: <code>@task.start</code> once that task has started, and <code>@task.end</code> once it has completed. When the offset would place the dependent task before the referenced task ends (a negative offset from <code>@task.end</code>, or an <code>event: "completion"</code> offset shorter than the dependent task), the runtime uses the planned end of the active task, so the dependent task can start on time.</p>
+<p>If an anchor resolves to a start that has already passed when it becomes known (for example <code>@task.start</code> with a negative offset), the task cannot start. The run reports <code>timing.resolution.start_in_past</code> for it. Use a larger offset, <code>depends_on</code>, or an explicit start.</p>
 <p>A <code>not_overlap</code> constraint names another authored task under <code>with.task</code>.</p>
 <h2 id="runtime-resolution">Runtime resolution</h2>
 <p>Guards, selected performers, reservations, interruptions, and actual completion can change runtime outcomes. Planned timing alone does not prove executed overlap.</p>

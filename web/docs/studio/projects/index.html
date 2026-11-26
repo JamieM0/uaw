@@ -181,7 +181,11 @@
 <li>Select <strong>Open project folder</strong>.</li>
 <li>Choose the folder that contains <code>start.workspec.json</code>.</li>
 <li>Grant read and write access when the browser asks.</li>
+<li>If Studio asks <strong>Trust this project?</strong>, select <strong>Trust and open</strong> only if you made the project or trust its author.</li>
 </ol>
+<p>Studio runs a project's Changes, Generator and Constraints as JavaScript, and shows its names and labels inside its pages. It therefore asks once, before it loads anything from a project it has not opened before in this browser. Projects you create from a blank project, a built-in template, or a duplicate of a trusted project are trusted automatically. An imported project is not: Studio asks before it opens.</p>
+<p>If you choose <strong>Don't open</strong>, Studio keeps the current project open and loads nothing from the folder. Removing a project from <strong>Projects</strong> also forgets its trust.</p>
+<p>If you open a copy of a project folder that Studio already knows (it has the same id in <code>.uaw/project.json</code>), Studio gives the copy its own id, so it never edits the original.</p>
 <p>Studio requires <code>start.workspec.json</code>. Missing executable source files receive blank source templates when Studio opens the project.</p>
 <p>The browser can require renewed folder access after a restart. Select the project card to restore access.</p>
 <h2 id="duplicate-a-project">Duplicate a project</h2>
@@ -190,7 +194,7 @@
 <li>Select <strong>Duplicate</strong> on the project card.</li>
 <li>Choose a parent folder.</li>
 </ol>
-<p>Studio creates a project named with the suffix <code>copy</code>. It copies the four current sources and the Generator seed.</p>
+<p>Studio saves the open project first, then creates a project named with the suffix <code>copy</code>. It copies the four current sources, including Constraints, and the Generator seed.</p>
 <p>Duplicate does not copy project assets, checkpoints, or other <code>.uaw</code> settings. Use <a href="/docs/studio/export-share/">Export WorkSpec</a> for a portable copy with assets.</p>
 <h2 id="save-a-checkpoint">Save a checkpoint</h2>
 <p>Press <strong>Cmd/Ctrl+S</strong> or run <strong>Save local checkpoint</strong> from the command palette. Studio first saves current sources, then stores the checkpoint under <code>.uaw/checkpoints/</code>.</p>

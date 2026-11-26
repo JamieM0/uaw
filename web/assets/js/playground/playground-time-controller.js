@@ -129,6 +129,58 @@
         return timeOfDayMinutes(value) ?? clock.startMinutes;
     }
 
+    // Studio measures time in minutes from local midnight of the first day.
+    // The runtime measures ISO date-time projects in minutes since the Unix
+    // epoch. `frameFor` gives the offset between the two, plus helpers that
+    // format and write times in the project's own time zone, so labels stay
+    // right across daylight-saving changes.
+    const ISO_START_RE = /^\d{4}-\d{2}-\d{2}T/;
+    function isIsoStart(value) { return typeof value === 'string' && ISO_START_RE.test(value.trim()); }
+
+    function frameFor(simulation, rawTasks = [], now) {
+        const tasks = Array.isArray(rawTasks) ? rawTasks : [];
+        const clock = createClockContext(simulation, tasks, now);
+        const iso = isIsoStart(simulation?.config?.start_time) || tasks.some(task => isIsoStart(task?.start));
+        const sample = [simulation?.config?.start_time, ...tasks.map(task => task?.start)].find(isIsoStart) || '';
+        const offsetMatch = sample.match(/([+-]\d{2}:\d{2}|Z)$/);
+        const timeZone = simulation?.config?.timezone || undefined;
+        const offsetMinutes = iso ? clock.anchorMillis / MINUTE : 0;
+        let partsFormatter = null;
+        if (iso) {
+            try {
+                partsFormatter = new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+            } catch (_error) { partsFormatter = null; }
+        }
+        const partsAt = (millis) => Object.fromEntries(partsFormatter.formatToParts(new Date(millis)).map(part => [part.type, part.value]));
+        const anchorParts = partsFormatter ? partsAt(clock.anchorMillis + (12 * 60 * MINUTE)) : null;
+        const anchorDayUtc = anchorParts ? Date.UTC(Number(anchorParts.year), Number(anchorParts.month) - 1, Number(anchorParts.day)) : 0;
+        return {
+            iso,
+            clock,
+            offsetMinutes,
+            timeZone,
+            toRuntime(minutes) { return minutes + offsetMinutes; },
+            fromRuntime(minutes) { return minutes - offsetMinutes; },
+            // Day number and wall-clock time for a Studio minute value.
+            dayTime(minutes) {
+                if (!iso || !partsFormatter) return null;
+                const parts = partsAt(clock.anchorMillis + (minutes * MINUTE));
+                const dayUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day));
+                return { day: Math.round((dayUtc - anchorDayUtc) / (DAY_MINUTES * MINUTE)) + 1, time: `${parts.hour}:${parts.minute}` };
+            },
+            // A task start for a Studio minute value, written as an ISO
+            // date-time in the same offset form the project already uses.
+            isoStart(minutes) {
+                const millis = Math.round((clock.anchorMillis + (minutes * MINUTE)) / MINUTE) * MINUTE;
+                const suffix = offsetMatch ? offsetMatch[1] : 'Z';
+                if (suffix === 'Z') return new Date(millis).toISOString().replace('.000Z', 'Z');
+                const sign = suffix[0] === '-' ? -1 : 1;
+                const offset = sign * ((Number(suffix.slice(1, 3)) * 60) + Number(suffix.slice(4, 6)));
+                return `${new Date(millis + (offset * MINUTE)).toISOString().slice(0, 19)}${suffix}`;
+            }
+        };
+    }
+
     function taskObjectIds(task) {
         const ids = new Set([task?.actor_id].filter(Boolean));
         (task?.interactions || []).forEach(interaction => {
@@ -167,7 +219,8 @@
     // Without this, dependency-scheduled tasks collapse onto the configured
     // start time and the application clock range shrinks to a fraction of the
     // real run.
-    function applyRuntimeTimings(documentValue, simulation, tasks) {
+    function applyRuntimeTimings(documentValue, simulation, tasks, frame) {
+        const shift = frame?.offsetMinutes || 0;
         if (simulation?.schema_version !== '2.2' || !root.WorkSpecRuntime?.resolveTimings) return tasks;
         try {
             const timings = root.WorkSpecRuntime.resolveTimings(documentValue).timings;
@@ -177,8 +230,8 @@
                 if (!timing?.resolved) return task;
                 return {
                     ...task,
-                    start_minutes: timing.start,
-                    end_minutes: timing.end,
+                    start_minutes: timing.start - shift,
+                    end_minutes: timing.end - shift,
                     duration_minutes: timing.duration
                 };
             });
@@ -187,13 +240,80 @@
         }
     }
 
+    // WorkSpec 2.2: take task timings and statuses from the same authoritative
+    // run the timeline and player use, Changes and Generator included. Task
+    // status over time comes from the run's history, so skipped, blocked and
+    // runtime-created tasks show what actually happened.
+    const RUNTIME_STATUS_LABELS = Object.freeze({
+        pending: 'upcoming', active: 'active', completed: 'completed', skipped: 'skipped',
+        blocked: 'blocked', failed: 'failed', interrupted: 'interrupted', cancelled: 'cancelled'
+    });
+
+    function projectSources() {
+        const project = root.UAWProjectStore?.getCurrent?.();
+        return {
+            changes: root.workSpecChangesEditor?.getValue?.() ?? project?.changesDraft ?? '',
+            generator: root.workSpecGeneratorEditor?.getValue?.() ?? project?.generatorDraft ?? '',
+            seed: project?.seed ?? 1
+        };
+    }
+
+    function applyAuthoritativeRun(documentValue, simulation, tasks, clock, frame) {
+        const shift = frame?.offsetMinutes || 0;
+        if (simulation?.schema_version !== '2.2' || !root.WorkSpecStudioRun?.get) return null;
+        let run;
+        try {
+            const sources = projectSources();
+            run = root.WorkSpecStudioRun.get(documentValue, sources.changes, sources.generator, { seed: sources.seed });
+        } catch (_error) {
+            return null;
+        }
+        if (!run?.timings?.get || !Array.isArray(run.history)) return null;
+        const statusTimeline = new Map();
+        run.history.forEach(entry => {
+            const statuses = entry.state?.statuses;
+            if (!statuses?.forEach) return;
+            statuses.forEach((status, taskId) => {
+                const timeline = statusTimeline.get(taskId) || [];
+                if (!timeline.length || timeline[timeline.length - 1][1] !== status) timeline.push([entry.time - shift, status]);
+                statusTimeline.set(taskId, timeline);
+            });
+        });
+        const authoredIds = new Set();
+        const merged = tasks.map(task => {
+            const id = task.source_id || task.id;
+            authoredIds.add(id);
+            const timing = run.timings.get(id);
+            return {
+                ...task,
+                ...(timing?.resolved ? { start_minutes: timing.start - shift, end_minutes: timing.end - shift, duration_minutes: timing.duration } : {}),
+                runtime_statuses: statusTimeline.get(id) || null
+            };
+        });
+        // Runtime task instances (work definitions) exist only in the run.
+        run.timings.forEach((timing, id) => {
+            if (authoredIds.has(id) || !timing?.resolved) return;
+            const task = run.index?.tasks?.get?.(id) || { id };
+            merged.push({
+                ...normalizeTask({ ...task, id, start: undefined }, clock, simulation.config?.time_unit || 'minutes'),
+                start_minutes: timing.start - shift,
+                end_minutes: timing.end - shift,
+                duration_minutes: timing.duration,
+                runtime_instance: true,
+                runtime_statuses: statusTimeline.get(id) || null
+            });
+        });
+        return merged;
+    }
+
     function normalizeDocument(documentValue, options = {}) {
         const simulation = documentValue?.simulation || documentValue || {};
         const canonicalTasks = simulation.process?.tasks || simulation.tasks || [];
         const clock = createClockContext(simulation, canonicalTasks, options.now);
         const unit = simulation.config?.time_unit || 'minutes';
         let tasks = canonicalTasks.map(task => normalizeTask(task, clock, unit));
-        tasks = applyRuntimeTimings(documentValue, simulation, tasks);
+        const frame = frameFor(simulation, canonicalTasks, options.now);
+        tasks = applyAuthoritativeRun(documentValue, simulation, tasks, clock, frame) || applyRuntimeTimings(documentValue, simulation, tasks, frame);
 
         // Legacy repeating calendars are expanded into the same absolute clock.
         if (!tasks.length && simulation.day_types && simulation.calendar && root.MultiDaySimulator) {
@@ -244,6 +364,14 @@
     }
 
     function taskState(task, time) {
+        if (Array.isArray(task.runtime_statuses) && task.runtime_statuses.length) {
+            let status = 'pending';
+            for (const [changedAt, value] of task.runtime_statuses) {
+                if (changedAt > time) break;
+                status = value;
+            }
+            return RUNTIME_STATUS_LABELS[status] || status;
+        }
         if (time < task.start_minutes) return 'upcoming';
         if (time >= task.end_minutes) return 'completed';
         return 'active';
@@ -422,9 +550,16 @@
                 const min = this.player.simData?.start_time_minutes;
                 const max = this.player.simData?.end_time_minutes;
                 if (next >= min && next <= max) {
+                    // Always release the flag: if an update throws, the
+                    // scrubber must stay attached to the player.
                     this.syncingPlayer = true;
-                    this.player.update(next, { source: 'global-clock' });
-                    this.syncingPlayer = false;
+                    try {
+                        this.player.update(next, { source: 'global-clock' });
+                    } catch (error) {
+                        console.error('Playback update failed:', error);
+                    } finally {
+                        this.syncingPlayer = false;
+                    }
                     return;
                 }
             }
@@ -675,7 +810,7 @@
 
     const api = {
         DAY_MINUTES, SCALES, SCALE_RATES, PLAYBACK_MINUTES_PER_SECOND, durationMinutes, taskStartMinutes,
-        createClockContext, normalizeDocument, taskState, buildSnapshot, dateForMinutes,
+        createClockContext, normalizeDocument, taskState, buildSnapshot, dateForMinutes, frameFor,
         WorkSpecTimeController
     };
 

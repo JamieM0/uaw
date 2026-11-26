@@ -387,6 +387,7 @@
                 { id: 'project.export', label: 'Export WorkSpec', run: () => click('save-simulation-btn') },
                 { id: 'project.checkpoint', label: 'Save local checkpoint', shortcut: '⌘ S', run: () => this.saveCheckpoint() },
                 { id: 'edit.undo', label: 'Undo last change', shortcut: '⌘ Z', run: () => click('undo-btn') },
+                { id: 'edit.redo', label: 'Redo last undone change', shortcut: '⇧⌘ Z', run: () => window.redo?.() },
                 { id: 'edit.task', label: 'New task', run: () => click('add-task-btn') },
                 { id: 'edit.object', label: 'New object', run: () => { this.setModelView('objects'); requestAnimationFrame(() => this.shell.querySelector('[data-object-menu-toggle]')?.click()); } },
                 { id: 'model.process', label: 'Define the process', run: () => this.setModelView('process') },
@@ -499,6 +500,18 @@
             window.addEventListener('uaw:project-save-error', (event) => {
                 this.setSaveState('Save failed', 'error');
                 this.toast(`Could not save to the project folder: ${event.detail.error?.message || 'Unknown error'}`);
+            });
+            window.addEventListener('uaw:project-saving-paused', () => this.setSaveState('Tutorial · project not changed', 'warning'));
+            window.addEventListener('uaw:project-saving-resumed', () => this.setSaveState('Saved to folder', 'saved'));
+            window.addEventListener('uaw:project-trust-declined', (event) => {
+                this.toast(`“${event.detail?.project?.name || 'Project'}” was not opened because it is not trusted.`);
+                this.renderProjects();
+            });
+            window.addEventListener('uaw:project-closed', () => {
+                const name = this.shell?.querySelector('#uaw-project-name');
+                if (name) name.textContent = 'No project open';
+                this.setSaveState('Not saved · open or create a project', 'warning');
+                this.renderProjects();
             });
             window.addEventListener('uaw:editor-ready', (event) => {
                 event.detail.editor.onDidChangeModelContent(() => this.updateDocumentSummary());
@@ -1761,6 +1774,8 @@
                     generator: options.generator || '',
                     constraints: options.constraints || '',
                     seed: Number.isInteger(options.seed) ? options.seed : 1,
+                    // Imported files are not the user's own work until they say so.
+                    untrusted: options.untrusted === true,
                     resolve
                 };
                 dialog.querySelector('#uaw-project-setup-name').value = this.pendingProjectSetup.name;
@@ -1792,7 +1807,7 @@
             submit.textContent = 'Choose location…';
             try {
                 const project = pending.kind === 'template'
-                    ? await this.projectStore?.createFromTemplate(name, pending.workSpec, null, pending.changes, pending.generator, pending.constraints)
+                    ? await this.projectStore?.createFromTemplate(name, pending.workSpec, null, pending.changes, pending.generator, pending.constraints, { trusted: !pending.untrusted })
                     : await this.projectStore?.createBlank(name);
                 if (!project) return;
                 if (pending.kind === 'template' && Number.isInteger(pending.seed)) {

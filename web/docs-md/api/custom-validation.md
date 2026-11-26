@@ -40,8 +40,6 @@ The Promise resolves to `WorkSpecProblem[]`. Setup, worker, timeout, and invalid
 
 This asynchronous function runs the same validation contract in the caller's process. Await its `WorkSpecProblem[]` result.
 
-> **Note:** Package `1.2.4` declares a direct array return for this function. The implementation returns a Promise.
-
 > **Warning:** Run only trusted validator source with `runCustomValidationInProcess()`. A non-returning callback can block the host process.
 
 Use the subprocess API when the caller needs the package's custom-validation isolation boundary.

@@ -88,6 +88,13 @@ Studio writes the template's Starting State, Changes, Generator, and Constraints
 2. Select **Open project folder**.
 3. Choose the folder that contains `start.workspec.json`.
 4. Grant read and write access when the browser asks.
+5. If Studio asks **Trust this project?**, select **Trust and open** only if you made the project or trust its author.
+
+Studio runs a project's Changes, Generator and Constraints as JavaScript, and shows its names and labels inside its pages. It therefore asks once, before it loads anything from a project it has not opened before in this browser. Projects you create from a blank project, a built-in template, or a duplicate of a trusted project are trusted automatically. An imported project is not: Studio asks before it opens.
+
+If you choose **Don't open**, Studio keeps the current project open and loads nothing from the folder. Removing a project from **Projects** also forgets its trust.
+
+If you open a copy of a project folder that Studio already knows (it has the same id in `.uaw/project.json`), Studio gives the copy its own id, so it never edits the original.
 
 Studio requires `start.workspec.json`. Missing executable source files receive blank source templates when Studio opens the project.
 
@@ -99,7 +106,7 @@ The browser can require renewed folder access after a restart. Select the projec
 2. Select **Duplicate** on the project card.
 3. Choose a parent folder.
 
-Studio creates a project named with the suffix `copy`. It copies the four current sources and the Generator seed.
+Studio saves the open project first, then creates a project named with the suffix `copy`. It copies the four current sources, including Constraints, and the Generator seed.
 
 Duplicate does not copy project assets, checkpoints, or other `.uaw` settings. Use [Export WorkSpec](/docs/studio/export-share/) for a portable copy with assets.
 

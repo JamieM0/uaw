@@ -26,7 +26,7 @@ Changes, Constraints, Generators, and custom validators can execute JavaScript. 
 
 Project commands can execute conventional sources beside the Starting State. Use the applicable `--no-*` option to exclude a source.
 
-A loaded Constraints source and custom validation require an explicit acknowledgement such as `--yes` in non-interactive use.
+The CLI asks you to trust a project once before it runs any of these sources, and remembers the answer for the folder. Non-interactive runs pass `--trust` or set `WORKSPEC_TRUST=1`. Studio asks the same question in a dialog before it loads a project for the first time. See [executing project JavaScript from the CLI](/docs/cli/security/).
 
 ## Work budget
 

@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 'use strict';
 
+// CLI runs in these tests trust their own fixture projects. Remembered trust
+// goes to a throwaway file so the developer's real trust list is untouched.
+process.env.WORKSPEC_TRUST_FILE = process.env.WORKSPEC_TRUST_FILE || require('path').join(require('os').tmpdir(), `workspec-test-trust-${process.pid}.json`);
+process.env.WORKSPEC_TRUST = '1';
+
 const assert = require('assert/strict');
 const fs = require('fs');
 const os = require('os');
@@ -443,10 +448,10 @@ function run() {
             customPath,
             docPath,
             '--json'
-        ], { encoding: 'utf8' });
+        ], { encoding: 'utf8', env: { ...process.env, WORKSPEC_TRUST: '' } });
 
         assert.equal(result.status, 2);
-        assert.equal(result.stderr.includes('Re-run with -y/--yes to skip confirmation'), true);
+        assert.equal(result.stderr.includes('add --trust to this command'), true);
     }
 
     // 9) Security: enforce validate* allowlist for catalog function names

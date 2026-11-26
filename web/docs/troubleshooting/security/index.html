@@ -46,17 +46,21 @@
                     <header class="article-header"><h1>Executable source fails or the CLI requires confirmation</h1><p class="lead">Diagnose CLI trust acknowledgements, synchronous-source failures, and isolation assumptions.</p></header>
                     
                     <div class="article-body"><p>Treat a trust confirmation as acknowledgement of reviewed code, not as a security control.</p>
-<h2 id="symptom-workspec-constraints-requires-confirmation">Symptom: <code>workspec constraints</code> requires confirmation</h2>
-<p>The command requires <code>--yes</code> or <code>-y</code> with <code>--constraints</code>. It does not prompt interactively.</p>
-<p>Review the Constraint file and all other executable project sources. Then rerun the command with the acknowledgement.</p>
-<h2 id="symptom-workspec-validate-constraints-refuses-to-run">Symptom: <code>workspec validate --constraints</code> refuses to run</h2>
-<p>Project validation requires <code>--yes</code> when Constraint source is present. Add it only after you review the source.</p>
-<p>The flag acknowledges trust. It does not isolate the Constraint callback.</p>
-<h2 id="symptom-custom-validation-prompts-or-fails-in-automation">Symptom: custom validation prompts or fails in automation</h2>
-<p><code>validate --custom</code> prompts for <code>Y</code> on a terminal unless <code>--yes</code> is present. Non-interactive use requires <code>--yes</code>.</p>
+<h2 id="symptom-a-command-asks-trust-this-project-or-exits-with-is-not-trusted-yet">Symptom: a command asks "Trust this project?" or exits with "is not trusted yet"</h2>
+<p>The project has Changes, Generator, Constraints, or a custom validator, and its folder is not trusted yet. In a terminal, <code>workspec</code> asks once and remembers your answer for the folder. Without a terminal, it exits with status <code>2</code>.</p>
+<p>Review the executable project sources. Then do one of these:</p>
+<ul>
+<li>Run the command once in a terminal and answer <code>y</code>.</li>
+<li>Add <code>--trust</code> (or <code>-y</code>, <code>--yes</code>) to the command.</li>
+<li>Set <code>WORKSPEC_TRUST=1</code> for the run.</li>
+</ul>
+<p>Trust acknowledges reviewed code. It does not isolate project callbacks.</p>
+<h2 id="symptom-custom-validation-fails-in-automation">Symptom: custom validation fails in automation</h2>
+<p>A custom validator is project JavaScript, so it needs project trust. Add <code>--trust</code> to non-interactive runs.</p>
 <p>Custom validation runs in an isolated subprocess with a hard timeout. This isolation applies to the custom-validator path, not all project sources.</p>
 <p>See <a href="/docs/cli/security/">executing project JavaScript from the CLI</a> for the command matrix.</p>
 <h2 id="symptom-changes-or-generator-source-ran-without-a-prompt">Symptom: Changes or Generator source ran without a prompt</h2>
+<p>The project folder is trusted, or the command had <code>--trust</code>, <code>-y</code>, <code>--yes</code>, or <code>WORKSPEC_TRUST=1</code>. Remove the folder from the trust file to be asked again.</p>
 <p>Changes and Generator flags do not trigger a confirmation prompt. Passing the source path starts trusted in-process execution.</p>
 <p>Do not use the absence of a prompt as evidence that the source is data-only or isolated.</p>
 <h2 id="symptom-a-callback-returns-an-async-value-or-never-finishes">Symptom: a callback returns an async value or never finishes</h2>
@@ -70,7 +74,7 @@
                     <section class="related-links" aria-labelledby="related-title"><h2 id="related-title">Related pages</h2><ul><li><a href="/docs/cli/security/">Executing project JavaScript from the CLI</a></li><li><a href="/docs/workspec/sources/security/">Trusted code and execution security</a></li></ul></section>
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#symptom-workspec-constraints-requires-confirmation">Symptom: workspec constraints requires confirmation</a></li><li class="toc-level-2"><a href="#symptom-workspec-validate-constraints-refuses-to-run">Symptom: workspec validate --constraints refuses to run</a></li><li class="toc-level-2"><a href="#symptom-custom-validation-prompts-or-fails-in-automation">Symptom: custom validation prompts or fails in automation</a></li><li class="toc-level-2"><a href="#symptom-changes-or-generator-source-ran-without-a-prompt">Symptom: Changes or Generator source ran without a prompt</a></li><li class="toc-level-2"><a href="#symptom-a-callback-returns-an-async-value-or-never-finishes">Symptom: a callback returns an async value or never finishes</a></li><li class="toc-level-2"><a href="#symptom-a-hosted-execution-can-receive-untrusted-source">Symptom: a hosted execution can receive untrusted source</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#symptom-a-command-asks-trust-this-project-or-exits-with-is-not-trusted-yet">Symptom: a command asks &quot;Trust this project?&quot; or exits with &quot;is not trusted yet&quot;</a></li><li class="toc-level-2"><a href="#symptom-custom-validation-fails-in-automation">Symptom: custom validation fails in automation</a></li><li class="toc-level-2"><a href="#symptom-changes-or-generator-source-ran-without-a-prompt">Symptom: Changes or Generator source ran without a prompt</a></li><li class="toc-level-2"><a href="#symptom-a-callback-returns-an-async-value-or-never-finishes">Symptom: a callback returns an async value or never finishes</a></li><li class="toc-level-2"><a href="#symptom-a-hosted-execution-can-receive-untrusted-source">Symptom: a hosted execution can receive untrusted source</a></li></ol></aside>
             </div>
         </main>
     </div>

@@ -88,6 +88,17 @@ function sanitizeHTML(unsafe) {
 
 // Constants
 const EDGE_DETECTION_THRESHOLD = 8; // pixels for resize edge detection
+const UNASSIGNED_LANE_ID = '__workspec_unassigned__';
+
+// Narrow blocks keep a central area for clicking and dragging: the edge zone
+// never covers more than a quarter of the block's width on each side.
+function taskEdgeZone(rect, relativeX) {
+    const threshold = Math.min(EDGE_DETECTION_THRESHOLD, rect.width / 4);
+    return {
+        left: relativeX <= threshold,
+        right: relativeX >= rect.width - threshold
+    };
+}
 const THROTTLE_DELAY = 16; // ~60fps for mousemove throttling
 const MIN_TASK_DURATION = 1; // minimum task duration in minutes
 
@@ -119,6 +130,9 @@ let isResizing = false;
 let resizeType = null; // 'left' or 'right'
 let resizeHandle = null;
 let dragGestureMoved = false;
+let resizeGestureMoved = false;
+let resizeStartX = 0;
+const RESIZE_MOVE_THRESHOLD = 4; // pixels a resize must move before it edits the task
 let suppressTaskClickId = null;
 let suppressTaskClickTimer = null;
 let originalDuration = 0;
@@ -157,6 +171,12 @@ function throttle(func, delay) {
  */
 function minutesToDayTime(minutes) {
     const safeMinutes = (typeof minutes === 'number' && Number.isFinite(minutes)) ? minutes : 0;
+    // Date-time projects label times on the real calendar in their time zone.
+    const framed = window.currentWorkSpecTimeFrame?.dayTime?.(safeMinutes);
+    if (framed) {
+        const [hours, mins] = framed.time.split(':').map(Number);
+        return { day: framed.day, time: framed.time, minutes_in_day: (hours * 60) + mins };
+    }
     const day = Math.floor(safeMinutes / 1440) + 1;
     const minutesInDay = ((safeMinutes % 1440) + 1440) % 1440;
     const hours = Math.floor(minutesInDay / 60);
@@ -186,6 +206,8 @@ function formatTimeFromMinutes(minutes) {
  * @returns {string|{day:number,time:string}}
  */
 function formatWorkSpecStartFromMinutes(minutes) {
+    // Keep a date-time project's starts as ISO date-times.
+    if (window.currentWorkSpecTimeFrame?.iso) return window.currentWorkSpecTimeFrame.isoStart(minutes);
     const { day, time } = minutesToDayTime(minutes);
     return day > 1 ? { day, time } : time;
 }
@@ -259,6 +281,9 @@ function processSimulationData(simulationData) {
         : (Array.isArray(sim.tasks) ? sim.tasks : []);
     const startTime = config.start_time || "06:00";
     const clockContext = window.WorkSpecTime?.createClockContext?.(sim, rawTasks);
+    const timeFrame = window.WorkSpecTime?.frameFor?.(sim, rawTasks) || null;
+    window.currentWorkSpecTimeFrame = timeFrame;
+    const runtimeShift = timeFrame?.offsetMinutes || 0;
     const startTimeMinutes = clockContext
         ? window.WorkSpecTime.taskStartMinutes(startTime, clockContext)
         : parseTimeToMinutes(startTime) ?? 360;
@@ -301,7 +326,9 @@ function processSimulationData(simulationData) {
         ?? '';
     const projectSeed = window.UAWProjectStore?.getCurrent?.()?.seed ?? 1;
     const authoritativeRun = sim.schema_version === '2.2' && window.WorkSpecRuntime?.runProject
-        ? window.WorkSpecRuntime.runProject(simulationData, projectChanges, projectGenerator, { seed: projectSeed })
+        ? (window.WorkSpecStudioRun
+            ? window.WorkSpecStudioRun.get(simulationData, projectChanges, projectGenerator, { seed: projectSeed })
+            : window.WorkSpecRuntime.runProject(simulationData, projectChanges, projectGenerator, { seed: projectSeed }))
         : null;
     const timelineTasks = authoritativeRun
         ? [...authoritativeRun.index.tasks.values()]
@@ -312,10 +339,12 @@ function processSimulationData(simulationData) {
 
         const resolvedTiming = authoritativeRun?.timings?.get(task.id);
         if (authoritativeRun && !resolvedTiming?.resolved) return null;
-        let taskStartMinutes = resolvedTiming?.start ?? startTimeMinutes;
+        // Runtime minutes are epoch minutes for date-time projects; shift
+        // them into Studio's minutes-from-first-midnight frame.
+        let taskStartMinutes = resolvedTiming?.resolved ? resolvedTiming.start - runtimeShift : startTimeMinutes;
         try {
             if (resolvedTiming?.resolved) {
-                taskStartMinutes = resolvedTiming.start;
+                taskStartMinutes = resolvedTiming.start - runtimeShift;
             } else if (clockContext && window.WorkSpecTime?.taskStartMinutes) {
                 taskStartMinutes = window.WorkSpecTime.taskStartMinutes(task.start, clockContext);
             } else if (window.WorkSpecValidator && typeof window.WorkSpecValidator.parseTaskStart === 'function') {
@@ -389,7 +418,6 @@ function processSimulationData(simulationData) {
         // Check for new emoji field first
         if (task.emoji) {
             emoji = task.emoji;
-            displayName = taskId;
         } else if (taskId.includes("🔸")) {
             // Fallback to old format for backwards compatibility
             const parts = taskId.split("🔸");
@@ -397,8 +425,21 @@ function processSimulationData(simulationData) {
             emoji = parts[1].trim();
         }
         
+        // A select_member performer is chosen by the run. Put the task in the
+        // lane of the performer the run selected; if none was selected, use
+        // a shared "Not assigned" lane so the task is still visible.
+        let laneActorId = task.actor_id;
+        if (typeof laneActorId !== 'string') {
+            const runtimeRecord = authoritativeRun?.state?.taskRuntime?.get?.(taskId);
+            laneActorId = runtimeRecord?.selected_actor_id
+                || runtimeRecord?.assignment_history?.[runtimeRecord.assignment_history.length - 1]?.actor_id
+                || UNASSIGNED_LANE_ID;
+        }
+
         return {
             ...task,
+            authored_actor_id: task.actor_id,
+            actor_id: laneActorId,
             display_name: displayName,
             emoji: emoji,
             start_display: formatTimeFromMinutes(task.start_minutes),
@@ -417,6 +458,9 @@ function processSimulationData(simulationData) {
     // - Always include actor objects (even with 0 tasks) so each actor has a row.
     // - Include non-actor objects only when they have tasks.
     const timelineActors = [];
+    if (processedTasks.some(task => task.actor_id === UNASSIGNED_LANE_ID)) {
+        allObjects.push({ id: UNASSIGNED_LANE_ID, type: 'actor', name: 'Not assigned', emoji: '❔', properties: {} });
+    }
     allObjects.forEach(obj => {
         if (!obj) return;
         const workload = actorWorkloads[obj.id] || 0;
@@ -434,6 +478,8 @@ function processSimulationData(simulationData) {
         _workspec_generator: projectGenerator,
         _workspec_seed: projectSeed,
         _workspec_change_history: authoritativeRun?.history || [],
+        _workspec_run: authoritativeRun,
+        _workspec_frame_offset: runtimeShift,
         start_time: visualStartTimeStr, // Use the dynamic visual start time
         end_time: visualEndTimeStr, // Use the new visual end time
         start_time_minutes: visualStartTimeMinutes, // Use the dynamic start time
@@ -619,7 +665,13 @@ function renderSimulation(skipJsonValidation = false) {
         }
 
         // Check if this is a multi-period simulation (but not if we're rendering a single day from within multi-period view)
-        const isMultiPeriod = dataToProcess.simulation?.day_types && dataToProcess.simulation?.calendar;
+        // The day-by-day view reads tasks from day_types (previous syntax).
+        // A canonical 2.2 document keeps its tasks in process.tasks with
+        // { day, time } starts, so it renders on the single timeline instead.
+        const simulationRoot = dataToProcess.simulation || {};
+        const legacyDayTypeTasks = Object.values(simulationRoot.day_types || {}).some(dayType => Array.isArray(dayType?.tasks) && dayType.tasks.length > 0);
+        const isMultiPeriod = simulationRoot.day_types && simulationRoot.calendar
+            && (simulationRoot.schema_version !== '2.2' || legacyDayTypeTasks);
 
         if (isMultiPeriod && !window.renderingSingleDayFromMultiPeriod) {
             if (player && typeof player.destroy === 'function') player.destroy();
@@ -918,10 +970,9 @@ function renderSimulation(skipJsonValidation = false) {
 
                     const rect = taskElement.getBoundingClientRect();
                     const relativeX = e.clientX - rect.left;
-                    const isLeftEdge = relativeX <= EDGE_DETECTION_THRESHOLD;
-                    const isRightEdge = relativeX >= rect.width - EDGE_DETECTION_THRESHOLD;
+                    const edge = taskEdgeZone(rect, relativeX);
 
-                    if (isLeftEdge || isRightEdge) {
+                    if (edge.left || edge.right) {
                         taskElement.style.cursor = "ew-resize";
                     } else {
                         taskElement.style.cursor = "pointer";
@@ -1173,12 +1224,15 @@ function handleMouseDown(e) {
 
         const rect = taskElement.getBoundingClientRect();
         const relativeX = e.clientX - rect.left;
-        const isLeftEdge = relativeX <= EDGE_DETECTION_THRESHOLD;
-        const isRightEdge = relativeX >= rect.width - EDGE_DETECTION_THRESHOLD;
+        const edge = taskEdgeZone(rect, relativeX);
+        const isLeftEdge = edge.left;
+        const isRightEdge = edge.right;
 
         if (isLeftEdge || isRightEdge) {
-            // Start resizing
+            // Start resizing. Nothing is written unless the pointer moves.
             isResizing = true;
+            resizeGestureMoved = false;
+            resizeStartX = e.clientX;
             resizeType = isLeftEdge ? 'left' : 'right';
             resizeHandle = taskElement;
             originalDuration = parseInt(taskElement.dataset.duration);
@@ -1269,6 +1323,11 @@ function handleMouseMove(e) {
             const movedX = Math.abs(e.clientX - dragStartX);
             const movedY = Math.abs(e.clientY - dragStartY);
             dragGestureMoved = movedX >= 4 || movedY >= 4;
+        }
+
+        if (isResizing && !resizeGestureMoved) {
+            resizeGestureMoved = Math.abs(e.clientX - resizeStartX) >= RESIZE_MOVE_THRESHOLD;
+            if (!resizeGestureMoved) return;
         }
 
         if (isResizing && resizeHandle && durationPreview) {
@@ -1396,7 +1455,12 @@ function handleMouseUp(e) {
         if (isResizing && resizeHandle) {
             suppressNextTaskClick(resizeHandle.dataset.taskId);
             const trackElement = resizeHandle.closest('.task-track');
-            if (trackElement && currentSimulationData) {
+            // A click on a task edge without movement is not a resize.
+            if (!resizeGestureMoved) {
+                resizeHandle.style.left = '';
+                resizeHandle.style.width = '';
+            }
+            if (resizeGestureMoved && trackElement && currentSimulationData) {
                 const newPosition = calculateNewTimeFromPosition(e.clientX, trackElement);
                 if (newPosition === null) return; // Invalid simulation data
                 const taskId = resizeHandle.dataset.taskId;
@@ -1549,8 +1613,11 @@ function updateTaskInJSON(taskId, newActorId, newTimeMinutes) {
         const task = tasks.find(t => t.id === taskId);
 
         if (task) {
-            // Update actor
-            task.actor_id = newActorId;
+            // Update actor. A performer expression (select_member) is chosen by
+            // the run, so a drag changes only the time and keeps the expression.
+            if (typeof task.actor_id === 'string' || task.actor_id === undefined) {
+                if (newActorId && newActorId !== UNASSIGNED_LANE_ID) task.actor_id = newActorId;
+            }
 
             // Update time
             task.start = formatWorkSpecStartFromMinutes(newTimeMinutes);
@@ -1573,7 +1640,9 @@ function updateTaskDurationInJSON(taskId, newDuration, newStartValue) {
         const task = tasks.find(t => t.id === taskId);
 
         if (task) {
-            task.duration = newDuration;
+            task.duration = typeof formatDurationForDocument === 'function'
+                ? formatDurationForDocument(newDuration, sim, task.duration)
+                : newDuration;
             if (newStartValue !== null && newStartValue !== undefined) {
                 task.start = newStartValue;
             }

@@ -16,12 +16,14 @@ order: 60
 ## Syntax
 
 ```console
-workspec constraints START --yes [OPTIONS]
+workspec constraints START [OPTIONS]
 ```
 
 The command discovers `constraints.workspec.js`, `changes.workspec.js`, and `generator.workspec.js` beside the Starting State.
 
-A loaded Constraints source requires `--yes`. The command does not offer an interactive confirmation.
+The command needs a Constraints source. If none is found or given, it exits with status `2` and names the file it expected, so a missing or misnamed file is never reported as a pass.
+
+The project must be trusted before its JavaScript runs. See [project trust](/docs/cli/security/#project-trust).
 
 ## Options
 
@@ -29,7 +31,7 @@ A loaded Constraints source requires `--yes`. The command does not offer an inte
 |---|---:|---:|---|
 | `--constraints PATH` | No | Discovered sibling | Override Constraint JavaScript. |
 | `--no-constraints` | No | Off | Exclude Constraints. |
-| `--yes`, `-y` | For Constraints | None | Acknowledge trusted Constraint JavaScript. |
+| `--trust`, `--yes`, `-y` | No | None | Trust the project for this run without asking. |
 | `--changes PATH` | No | Discovered sibling | Override Changes. |
 | `--no-changes` | No | Off | Exclude Changes. |
 | `--generator PATH` | No | Discovered sibling | Override the Generator. |

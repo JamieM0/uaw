@@ -2,6 +2,8 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
+const util = require('util');
 const path = require('path');
 const readline = require('readline');
 
@@ -37,8 +39,8 @@ function printHelp(exitCode = 0) {
         '  -custom <path>  Run custom validator code (Metrics Editor compatible).',
         '  --custom <path> Same as -custom.',
         '  --custom-catalog <path> Optional metrics-catalog JSON for custom metrics.',
-        '  -y, --yes      Acknowledge trusted custom validation/constraint JavaScript.',
-        '  --json          Print machine-readable JSON (validate/snapshot/constraints).',
+        '  --trust, -y, --yes Trust this project for this run without asking.',
+        '  --json          Print machine-readable JSON (validate/snapshot/render/constraints).',
         '  --changes <path> Override the discovered WorkSpec Changes source.',
         '  --no-changes    Do not load changes.workspec.js.',
         '  --generator <path> Override the discovered WorkSpec Generator source.',
@@ -56,6 +58,13 @@ function printHelp(exitCode = 0) {
         '  --schema        Add top-level $schema on migrate (default: off).',
         '  -h, --help      Show help.',
         '  -v, --version   Show the installed WorkSpec version.',
+        '',
+        'Project trust:',
+        '  Changes, Generator, Constraints and custom validators are JavaScript that runs on',
+        '  this computer. The first time a command would run a project\'s JavaScript, workspec',
+        '  asks "Trust this project?" and remembers the answer for that folder.',
+        '  Non-interactive runs (scripts, CI) must pass --trust or set WORKSPEC_TRUST=1.',
+        '  WORKSPEC_TRUST_FILE=<path> changes where remembered trust is stored.',
         ''
     ];
     process.stdout.write(lines.join('\n') + '\n');
@@ -104,7 +113,7 @@ function parseArgs(argv) {
             result.flags.failOnWarning = true;
             continue;
         }
-        if (arg === '--yes' || arg === '-y') {
+        if (arg === '--yes' || arg === '-y' || arg === '--trust') {
             result.flags.yes = true;
             continue;
         }
@@ -225,6 +234,32 @@ function toPrettyJson(value) {
     return JSON.stringify(value, null, 2) + '\n';
 }
 
+// Describe a project that crashed the runtime: include the document
+// validator's errors, which usually explain the malformed value.
+function projectFailureProblems(error, documentValue) {
+    const documentProblems = (() => {
+        try { return (validator.validate(documentValue).problems || []).filter((entry) => entry.severity === 'error'); }
+        catch (_error) { return []; }
+    })();
+    return [
+        ...documentProblems.map((entry) => ({ ...entry, scope: entry.scope || 'document', provenance: { layer: 'document', source: 'start.workspec.json', ...(entry.provenance || {}) } })),
+        {
+            type: 'https://universalautomation.wiki/workspec/errors/runtime.execution.failed',
+            title: 'runtime execution failed',
+            severity: 'error',
+            detail: `The project could not run: ${error && error.message ? error.message : String(error)}`,
+            instance: '/simulation',
+            metric_id: 'runtime.execution.failed',
+            scope: 'runtime',
+            provenance: { layer: 'runtime', source: 'resolved-history' },
+            context: {},
+            suggestions: documentProblems.length
+                ? ['Fix the document errors listed above, then run the command again.']
+                : ['Run `workspec validate` on the Starting State to find the malformed value.']
+        }
+    ];
+}
+
 function hasErrors(problems) {
     return problems.some((p) => p && p.severity === 'error');
 }
@@ -264,9 +299,10 @@ function runMetadata(run, fallback = {}) {
 
 function promptConfirm(message) {
     return new Promise((resolve) => {
+        // Prompt on stderr so --json output on stdout stays machine-readable.
         const rl = readline.createInterface({
             input: process.stdin,
-            output: process.stdout
+            output: process.stderr
         });
         rl.question(message, (answer) => {
             rl.close();
@@ -275,33 +311,91 @@ function promptConfirm(message) {
     });
 }
 
-async function confirmCustomValidation(flags) {
-    if (!flags.custom || flags.yes) {
+// Project trust.
+// A project's Changes, Generator, Constraints and custom validators run as
+// JavaScript on this computer. The first run asks once per project folder and
+// remembers the answer. --trust (or -y/--yes) and WORKSPEC_TRUST=1 trust a
+// project for one run without asking, for scripts and CI.
+function trustStorePath() {
+    if (process.env.WORKSPEC_TRUST_FILE) return path.resolve(process.env.WORKSPEC_TRUST_FILE);
+    const base = process.platform === 'win32'
+        ? (process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'))
+        : (process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'));
+    return path.join(base, 'workspec', 'trusted-projects.json');
+}
+
+function readTrustedProjects() {
+    try {
+        const parsed = JSON.parse(fs.readFileSync(trustStorePath(), 'utf8'));
+        return Array.isArray(parsed?.projects) ? parsed.projects.filter((entry) => typeof entry === 'string') : [];
+    } catch (_error) {
+        return [];
+    }
+}
+
+function rememberTrustedProject(projectKey) {
+    const file = trustStorePath();
+    const projects = [...new Set([...readTrustedProjects(), projectKey])].sort();
+    try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, toPrettyJson({ version: 1, projects }), 'utf8');
         return true;
+    } catch (error) {
+        process.stderr.write(`Could not remember project trust in ${file}: ${error.message}\n`);
+        return false;
     }
+}
 
-    const warning = [
-        'Custom validation runs JavaScript from the provided script.',
-        'Only continue if you trust the author of this custom validation file.',
-        'Continue custom validation? [Y/N] '
-    ].join('\n');
+function projectTrustKey(startPath) {
+    const directory = projectDirectory(startPath);
+    try { return fs.realpathSync(directory); } catch (_error) { return path.resolve(directory); }
+}
 
-    if (!process.stdin.isTTY || !process.stdout.isTTY) {
-        process.stderr.write(
-            'Custom validation confirmation is required in interactive mode. ' +
-            'Re-run with -y/--yes to skip confirmation.\n'
-        );
+function envTrustsProject() {
+    return ['1', 'true', 'yes'].includes(String(process.env.WORKSPEC_TRUST || '').trim().toLowerCase());
+}
+
+function executableSourceLabels(paths) {
+    return Object.entries(paths)
+        .filter(([, sourcePath]) => Boolean(sourcePath))
+        .map(([label, sourcePath]) => `  ${label}: ${sourcePath}`);
+}
+
+async function ensureProjectTrusted(startPath, flags, executablePaths) {
+    const labels = executableSourceLabels(executablePaths);
+    if (labels.length === 0) return true;
+    if (flags.yes || envTrustsProject()) return true;
+    const projectKey = projectTrustKey(startPath);
+    if (readTrustedProjects().includes(projectKey)) return true;
+
+    if (!process.stdin.isTTY || !process.stderr.isTTY) {
+        process.stderr.write([
+            `This project runs JavaScript, and ${projectKey} is not trusted yet.`,
+            ...labels,
+            'To trust it, do one of these:',
+            '  - run the command once in a terminal and answer "y" (workspec remembers the folder),',
+            '  - add --trust to this command, or',
+            '  - set WORKSPEC_TRUST=1 for this run.',
+            'Only trust projects you wrote or that come from someone you trust.',
+            ''
+        ].join('\n'));
         process.exitCode = 2;
         return false;
     }
 
-    const response = await promptConfirm(warning);
-    if (response.toUpperCase() !== 'Y') {
-        process.stderr.write('Custom validation cancelled.\n');
+    const response = await promptConfirm([
+        'This project runs JavaScript on this computer:',
+        ...labels,
+        `Project folder: ${projectKey}`,
+        'Only trust projects you wrote or that come from someone you trust.',
+        'Trust this project? workspec will remember this folder. [y/N] '
+    ].join('\n'));
+    if (!['Y', 'YES'].includes(response.toUpperCase())) {
+        process.stderr.write('Project not trusted. Nothing was run.\n');
         process.exitCode = 2;
         return false;
     }
-
+    rememberTrustedProject(projectKey);
     return true;
 }
 
@@ -355,13 +449,12 @@ async function handleValidate(filePath, flags) {
     const changesPath = resolveProjectInput(filePath, flags, 'changes');
     const generatorPath = resolveProjectInput(filePath, flags, 'generator');
     const constraintsPath = resolveProjectInput(filePath, flags, 'constraints');
-    if (constraintsPath && !flags.yes) {
-        process.stderr.write('Runtime constraints execute JavaScript. Re-run with -y/--yes after reviewing the constraint source, or use --no-constraints.\n');
-        process.exitCode = 2;
-        return;
-    }
-
-    if (!(await confirmCustomValidation(flags))) {
+    if (!(await ensureProjectTrusted(filePath, flags, {
+        Changes: changesPath,
+        Generator: generatorPath,
+        Constraints: constraintsPath,
+        'Custom validator': flags.custom ? resolvePath(flags.custom) : ''
+    }))) {
         return;
     }
 
@@ -417,8 +510,13 @@ async function handleValidate(filePath, flags) {
             })
             : validator.validate(parsed);
     } catch (error) {
-        process.stderr.write(`Failed to validate project: ${error.message}\n`);
-        process.exitCode = 2;
+        const problems = projectFailureProblems(error, parsed);
+        if (flags.json) {
+            process.stdout.write(toPrettyJson({ validation: { mode: projectMode ? 'project' : 'document', source: filePath, custom: Boolean(flags.custom) }, run: projectMode ? runMetadata(null, { seed, requestedHorizon: time?.minutes, maxEvents: maxEvents.value }) : null, problems }));
+        } else {
+            for (const entry of problems) process.stdout.write(`${filePath}:${entry.instance} - error: ${entry.detail} (${entry.metric_id})\n`);
+        }
+        process.exitCode = 1;
         return;
     }
     const builtinProblems = Array.isArray(result?.problems)
@@ -613,9 +711,12 @@ async function handleSnapshot(filePath, flags) {
     let documentValue;
     let changesSource;
     let generatorSource;
+    const snapshotChangesPath = resolveProjectInput(filePath, flags, 'changes');
+    const snapshotGeneratorPath = resolveProjectInput(filePath, flags, 'generator');
+    if (!(await ensureProjectTrusted(filePath, flags, { Changes: snapshotChangesPath, Generator: snapshotGeneratorPath }))) return;
     try {
-        const changesPath = resolveProjectInput(filePath, flags, 'changes');
-        const generatorPath = resolveProjectInput(filePath, flags, 'generator');
+        const changesPath = snapshotChangesPath;
+        const generatorPath = snapshotGeneratorPath;
         documentValue = JSON.parse(await readInput(filePath));
         changesSource = readOptionalSource(changesPath, 'Changes source');
         generatorSource = readOptionalSource(generatorPath, 'Generator source');
@@ -625,11 +726,23 @@ async function handleSnapshot(filePath, flags) {
         return;
     }
 
-    const run = runtime.runProject(documentValue, changesSource, generatorSource, {
-        seed,
-        until: time.minutes,
-        ...(maxEvents.value === undefined ? {} : { maxEvents: maxEvents.value })
-    });
+    let run;
+    try {
+        run = runtime.runProject(documentValue, changesSource, generatorSource, {
+            seed,
+            until: time.minutes,
+            ...(maxEvents.value === undefined ? {} : { maxEvents: maxEvents.value })
+        });
+    } catch (error) {
+        const problems = projectFailureProblems(error, documentValue);
+        if (flags.json) {
+            process.stdout.write(toPrettyJson({ time: flags.time, time_minutes: time.minutes, seed, run: runMetadata(null, { seed, requestedHorizon: time.minutes, maxEvents: maxEvents.value }), state: null, problems }));
+        } else {
+            for (const entry of problems) process.stderr.write(`${filePath}:${entry.instance} - error: ${entry.detail} (${entry.metric_id})\n`);
+        }
+        process.exitCode = 1;
+        return;
+    }
     let state = null;
     let problems = [...run.problems];
     try {
@@ -713,9 +826,12 @@ async function handleRender(filePath, flags) {
     }
 
     let result;
+    const renderChangesPath = resolveProjectInput(filePath, flags, 'changes');
+    const renderGeneratorPath = resolveProjectInput(filePath, flags, 'generator');
+    if (!(await ensureProjectTrusted(filePath, flags, { Changes: renderChangesPath, Generator: renderGeneratorPath }))) return;
     try {
-        const changesPath = resolveProjectInput(filePath, flags, 'changes');
-        const generatorPath = resolveProjectInput(filePath, flags, 'generator');
+        const changesPath = renderChangesPath;
+        const generatorPath = renderGeneratorPath;
         const assetsPath = resolveProjectInput(filePath, flags, 'assets');
         const documentValue = JSON.parse(await readInput(filePath));
         result = stateVisuals.renderProjectToSvg(documentValue, time.value, {
@@ -829,9 +945,15 @@ async function handleConstraints(filePath, flags) {
     const changesPath = resolveProjectInput(filePath, flags, 'changes');
     const generatorPath = resolveProjectInput(filePath, flags, 'generator');
     const constraintsPath = resolveProjectInput(filePath, flags, 'constraints');
-    if (constraintsPath && !flags.yes) {
-        process.stderr.write('Runtime constraints execute JavaScript. Re-run with -y/--yes after reviewing the constraint source, or use --no-constraints.\n');
+    if (!constraintsPath) {
+        // A missing or misnamed Constraints file must not look like a pass.
+        process.stderr.write(flags.noConstraints
+            ? 'Nothing to check: --no-constraints was given to the constraints command.\n'
+            : `No Constraints source found. Expected ${path.join(projectDirectory(filePath), 'constraints.workspec.js')}, or pass --constraints <path>.\n`);
         process.exitCode = 2;
+        return;
+    }
+    if (!(await ensureProjectTrusted(filePath, flags, { Changes: changesPath, Generator: generatorPath, Constraints: constraintsPath }))) {
         return;
     }
     if (Object.prototype.hasOwnProperty.call(flags, 'time') && !flags.time) {
@@ -873,14 +995,23 @@ async function handleConstraints(filePath, flags) {
         return;
     }
 
-    const result = projectValidator.validateProject(documentValue, {
-        changesSource,
-        generatorSource,
-        constraintsSource: constraintSource,
-        seed,
-        ...(maxEvents.value === undefined ? {} : { maxEvents: maxEvents.value }),
-        ...(time ? { until: time.minutes } : {})
-    });
+    let result;
+    try {
+        result = projectValidator.validateProject(documentValue, {
+            changesSource,
+            generatorSource,
+            constraintsSource: constraintSource,
+            seed,
+            ...(maxEvents.value === undefined ? {} : { maxEvents: maxEvents.value }),
+            ...(time ? { until: time.minutes } : {})
+        });
+    } catch (error) {
+        const problems = projectFailureProblems(error, documentValue);
+        if (flags.json) process.stdout.write(toPrettyJson({ time: null, seed, run: runMetadata(null, { seed, requestedHorizon: time?.minutes, maxEvents: maxEvents.value }), violations: [], problems }));
+        else for (const entry of problems) process.stderr.write(`${filePath}:${entry.instance} - error: ${entry.detail} (${entry.metric_id})\n`);
+        process.exitCode = 1;
+        return;
+    }
     const constraintProblems = result.problems.filter((problem) => !problem.violation);
     const output = {
         time: result.time,
@@ -991,6 +1122,13 @@ async function main() {
         return;
     }
 
+    // In --json mode stdout carries only the JSON envelope. Project code that
+    // logs (Changes, Generator, Constraints) writes to stderr instead.
+    if (flags.json) {
+        const toStderr = (...args) => process.stderr.write(`${util.format(...args)}\n`);
+        for (const method of ['log', 'info', 'debug', 'dir', 'table']) console[method] = toStderr;
+    }
+
     if (Array.isArray(flags.unknown) && flags.unknown.length > 0) {
         process.stderr.write(`Unknown flags: ${flags.unknown.join(', ')}\n`);
         process.exitCode = 2;
@@ -1029,4 +1167,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { parseArgs, printHelp, handleValidate, handleSnapshot, handleRender, handleConstraints, handleMigrate, handleFormat, main, hasErrors, hasWarnings };
+module.exports = { trustStorePath, ensureProjectTrusted, parseArgs, printHelp, handleValidate, handleSnapshot, handleRender, handleConstraints, handleMigrate, handleFormat, main, hasErrors, hasWarnings };

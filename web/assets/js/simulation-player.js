@@ -156,6 +156,8 @@ class SimulationPlayer {
 
     formatTime(minutes) {
         const safeMinutes = (typeof minutes === 'number' && Number.isFinite(minutes)) ? minutes : 0;
+        const framed = window.currentWorkSpecTimeFrame?.dayTime?.(safeMinutes);
+        if (framed) return framed.day > 1 ? `Day ${framed.day} ${framed.time}` : framed.time;
         const day = Math.floor(safeMinutes / 1440) + 1;
         const minutesInDay = ((safeMinutes % 1440) + 1440) % 1440;
         const h = Math.floor(minutesInDay / 60);
@@ -198,6 +200,9 @@ class SimulationPlayer {
             this.animationFrameId = requestAnimationFrame((t) => this.gameLoop(t));
         } else {
             cancelAnimationFrame(this.animationFrameId);
+            // Bring the panels and title clock level with the playhead on pause.
+            try { this.update(this.playheadTime, { force: true }); }
+            catch (error) { console.error('Playback update failed:', error); }
         }
 
     }
@@ -224,7 +229,12 @@ class SimulationPlayer {
             this.togglePlay(); // Stop playback at the end
         }
 
-        this.update(newTime, { force: newTime >= this.simData.end_time_minutes });
+        try {
+            this.update(newTime, { force: newTime >= this.simData.end_time_minutes });
+        } catch (error) {
+            // A failed frame must not stop playback from scheduling the next one.
+            console.error('Playback frame failed:', error);
+        }
 
         if (this.isPlaying) {
             this.animationFrameId = requestAnimationFrame((t) => this.gameLoop(t));
@@ -341,14 +351,24 @@ class SimulationPlayer {
     }
 
     updateLiveObjectState() {
-        if (this.simData._workspec_document?.simulation?.schema_version === '2.2' && window.WorkSpecRuntime?.snapshotProjectAt) {
-            const snapshot = window.WorkSpecRuntime.snapshotProjectAt(
+        if (this.simData._workspec_document?.simulation?.schema_version === '2.2' && window.WorkSpecRuntime?.snapshotRunAt) {
+            // Reuse the run the timeline already computed. Re-running the
+            // project on every refresh frame made playback slow, and threw
+            // once the playhead passed the end of the resolved run.
+            const run = this.simData._workspec_run || window.WorkSpecStudioRun?.get?.(
                 this.simData._workspec_document,
                 this.simData._workspec_changes || '',
                 this.simData._workspec_generator || '',
-                this.playheadTime,
                 { seed: this.simData._workspec_seed ?? 1 }
             );
+            const resolved = window.WorkSpecStudioRun?.snapshot?.(run, this.playheadTime + (this.simData._workspec_frame_offset || 0));
+            if (!resolved) return;
+            if (resolved.clamped && !this.reportedUnresolvedRun) {
+                this.reportedUnresolvedRun = true;
+                console.warn(`WorkSpec run resolved only through minute ${resolved.resolvedThrough}; later times show the last resolved state.`);
+                window.dispatchEvent(new CustomEvent('uaw:run-unresolved', { detail: { resolvedThrough: resolved.resolvedThrough } }));
+            }
+            const snapshot = resolved.state;
             const initial = this.simData._workspec_document.simulation.world?.objects || [];
             const initialIds = new Set(initial.map(object => object.id));
             const objects = Object.values(snapshot.objects || {});

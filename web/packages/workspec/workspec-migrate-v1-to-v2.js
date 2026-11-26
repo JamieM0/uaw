@@ -1,4 +1,5 @@
 // WorkSpec v1.0 → v2.1 Migration Utilities
+// Converts previous UAW Syntax only. WorkSpec 2.x input is refused unchanged.
 // Universal Automation Wiki
 
 (function() {
@@ -49,15 +50,21 @@
 
     function normalizeTimeUnit(rawValue, fallback) {
         const defaultUnit = fallback || DEFAULTS.time_unit;
-        if (typeof rawValue !== 'string' || !rawValue.trim()) return defaultUnit;
+        if (rawValue === undefined || rawValue === null || (typeof rawValue === 'string' && !rawValue.trim())) return defaultUnit;
+        if (typeof rawValue !== 'string') return rawValue;
 
         const normalized = rawValue.trim().toLowerCase();
         if (['second', 'seconds', 'sec', 'secs', 's'].includes(normalized)) return 'seconds';
         if (['minute', 'minutes', 'min', 'mins', 'm'].includes(normalized)) return 'minutes';
         if (['hour', 'hours', 'hr', 'hrs', 'h'].includes(normalized)) return 'hours';
 
-        return defaultUnit;
+        // Keep an unrecognised unit as written. Guessing 'minutes' would
+        // silently rescale every duration; the validator reports it instead.
+        return rawValue;
     }
+
+    const STATEFUL_DEFAULT_STATES = Object.freeze({ actor: 'available', equipment: 'idle' });
+    const LEGACY_ENTITY_FIELDS = new Set(['id', 'type', 'name', 'role', 'emoji', 'location', 'properties']);
 
     function ensureString(value) {
         return (typeof value === 'string') ? value : '';
@@ -165,7 +172,7 @@
     function coerceMeta(simulation, options) {
         const meta = isPlainObject(simulation.meta) ? simulation.meta : {};
 
-        const articleTitle = safeTrim(meta.article_title);
+        const articleTitle = safeTrim(meta.article_title) || safeTrim(simulation.article_title);
         if (!safeTrim(meta.title) && articleTitle) {
             meta.title = articleTitle;
         }
@@ -193,6 +200,11 @@
         }
 
         simulation.meta = meta;
+
+        // The legacy root fields now live in meta.
+        for (const legacyField of ['name', 'description', 'domain', 'article_title']) {
+            if (simulation[legacyField] !== undefined) delete simulation[legacyField];
+        }
     }
 
     function coerceConfig(simulation, options) {
@@ -270,11 +282,12 @@
         if (simulation.recipes !== undefined) delete simulation.recipes;
     }
 
-    function normalizeObjects(simulation) {
+    function normalizeObjects(simulation, locationIdMap = new Map()) {
         const objects = Array.isArray(simulation.world?.objects) ? simulation.world.objects : [];
 
         const usedIds = new Set();
         const idMap = new Map();
+        const seenOldIds = new Set();
 
         for (const obj of objects) {
             if (!isPlainObject(obj)) continue;
@@ -299,10 +312,23 @@
 
             if (!isPlainObject(obj.properties)) obj.properties = {};
 
+            // Stateful objects need properties.state in WorkSpec 2.
+            const defaultState = STATEFUL_DEFAULT_STATES[obj.type];
+            if (defaultState && (typeof obj.properties.state !== 'string' || !obj.properties.state.trim())) {
+                obj.properties.state = safeTrim(obj.state) || safeTrim(obj.initial_state) || defaultState;
+            }
+
+            if (safeTrim(obj.location) && locationIdMap.has(obj.location)) {
+                obj.location = locationIdMap.get(obj.location);
+            }
+
             const normalizedId = ensureUniqueId(normalizeObjectId(oldId, obj.type), usedIds);
-            if (oldId && normalizedId !== oldId) {
+            // References follow the first object with a duplicated id, not
+            // the last, so a later duplicate never captures them.
+            if (oldId && !seenOldIds.has(oldId) && normalizedId !== oldId) {
                 idMap.set(oldId, normalizedId);
             }
+            if (oldId) seenOldIds.add(oldId);
             obj.id = normalizedId;
         }
 
@@ -315,14 +341,16 @@
 
         const usedIds = new Set();
         const idMap = new Map();
+        const seenOldIds = new Set();
 
         for (const loc of locations) {
             if (!isPlainObject(loc)) continue;
             const oldId = ensureString(loc.id);
             const normalizedId = ensureUniqueId(normalizePlainId(oldId, 'location'), usedIds);
-            if (oldId && normalizedId !== oldId) {
+            if (oldId && !seenOldIds.has(oldId) && normalizedId !== oldId) {
                 idMap.set(oldId, normalizedId);
             }
+            if (oldId) seenOldIds.add(oldId);
             loc.id = normalizedId;
             if (!safeTrim(loc.name)) loc.name = oldId || normalizedId;
         }
@@ -335,6 +363,7 @@
 
         const usedIds = new Set();
         const idMap = new Map();
+        const seenOldIds = new Set();
 
         for (const task of tasks) {
             if (!isPlainObject(task)) continue;
@@ -347,9 +376,10 @@
 
             const cleaned = removeEmoji(oldId);
             const normalizedId = ensureUniqueId(normalizePlainId(cleaned, 'task'), usedIds);
-            if (oldId && normalizedId !== oldId) {
+            if (oldId && !seenOldIds.has(oldId) && normalizedId !== oldId) {
                 idMap.set(oldId, normalizedId);
             }
+            if (oldId) seenOldIds.add(oldId);
             task.id = normalizedId;
         }
 
@@ -371,6 +401,13 @@
 
         if (safeTrim(interaction.target_id) && objectIdMap.has(interaction.target_id)) {
             interaction.target_id = objectIdMap.get(interaction.target_id);
+        }
+
+        // Legacy shorthand { target_id, state: 'x' } sets the target's state.
+        if (interaction.action === undefined && interaction.property_changes === undefined
+            && typeof interaction.state === 'string' && safeTrim(interaction.target_id)) {
+            interaction.property_changes = { state: { set: interaction.state } };
+            delete interaction.state;
         }
 
         if (interaction.action === 'create' && isPlainObject(interaction.object)) {
@@ -413,6 +450,12 @@
         return interaction;
     }
 
+    // A transition needs both ends; a lone target state is a plain set.
+    function stateTransition(from, to) {
+        if (from !== undefined && to !== undefined) return { from, to };
+        return { set: to !== undefined ? to : from };
+    }
+
     function migrateTask(task, maps) {
         const { objectIdMap, locationIdMap, taskIdMap } = maps;
         if (!isPlainObject(task)) return;
@@ -437,8 +480,10 @@
             task.location_id = locationIdMap.get(task.location_id);
         }
 
-        // depends_on mapping (supports array, or {all/any})
-        if (Array.isArray(task.depends_on)) {
+        // depends_on mapping (supports string, array, or {all/any})
+        if (typeof task.depends_on === 'string') {
+            task.depends_on = [taskIdMap.get(task.depends_on) || task.depends_on];
+        } else if (Array.isArray(task.depends_on)) {
             task.depends_on = task.depends_on.map((dep) => taskIdMap.get(dep) || dep);
         } else if (isPlainObject(task.depends_on)) {
             if (Array.isArray(task.depends_on.all)) {
@@ -485,7 +530,7 @@
                 interactions.push({
                     target_id: target,
                     property_changes: {
-                        state: { from: stateChange.from, to: stateChange.to }
+                        state: stateTransition(stateChange.from, stateChange.to)
                     },
                     description: 'Migrated from task.equipment_state_changes'
                 });
@@ -505,7 +550,7 @@
                 interactions.push({
                     target_id: target,
                     property_changes: {
-                        state: { from, to }
+                        state: stateTransition(from, to)
                     },
                     temporary: entry.temporary !== undefined ? Boolean(entry.temporary) : (entry.revert_after !== undefined ? Boolean(entry.revert_after) : undefined),
                     description: 'Migrated from task.equipment_interactions'
@@ -590,6 +635,25 @@
             objects.push(obj);
         };
 
+        // A legacy entity's own properties object and its loose fields both
+        // become WorkSpec 2 properties. Identity fields stay on the object.
+        const legacyProperties = (entity, extra = {}) => {
+            const properties = isPlainObject(entity.properties) ? { ...entity.properties } : {};
+            delete properties.emoji;
+            delete properties.location;
+            for (const [key, value] of Object.entries(entity)) {
+                if (!LEGACY_ENTITY_FIELDS.has(key) && properties[key] === undefined) properties[key] = value;
+            }
+            for (const [key, value] of Object.entries(extra)) {
+                if (value !== undefined) properties[key] = value;
+            }
+            return properties;
+        };
+        const identity = (entity) => ({
+            ...(safeTrim(entity.emoji) || safeTrim(entity.properties?.emoji) ? { emoji: safeTrim(entity.emoji) || safeTrim(entity.properties?.emoji) } : {}),
+            ...(safeTrim(entity.location) ? { location: safeTrim(entity.location) } : {})
+        });
+
         if (Array.isArray(simulation.actors)) {
             for (const actor of simulation.actors) {
                 if (!isPlainObject(actor)) continue;
@@ -597,8 +661,9 @@
                 pushIfValid({
                     id,
                     type: 'actor',
-                    name: safeTrim(actor.role) || id,
-                    properties: { ...actor }
+                    name: safeTrim(actor.name) || safeTrim(actor.role) || id,
+                    ...identity(actor),
+                    properties: legacyProperties(actor, { role: safeTrim(actor.role) || undefined })
                 });
             }
             delete simulation.actors;
@@ -612,7 +677,8 @@
                     id,
                     type: 'equipment',
                     name: safeTrim(equipment.name) || id,
-                    properties: { ...equipment, state: equipment.initial_state || equipment.state }
+                    ...identity(equipment),
+                    properties: legacyProperties(equipment, { state: equipment.initial_state || equipment.state || equipment.properties?.state })
                 });
             }
             delete simulation.equipment;
@@ -626,10 +692,8 @@
                     id,
                     type: 'resource',
                     name: safeTrim(resource.name) || id,
-                    properties: {
-                        ...resource,
-                        quantity: resource.starting_stock ?? resource.quantity
-                    }
+                    ...identity(resource),
+                    properties: legacyProperties(resource, { quantity: resource.starting_stock ?? resource.quantity ?? resource.properties?.quantity })
                 });
             }
             delete simulation.resources;
@@ -643,7 +707,8 @@
                     id,
                     type: 'product',
                     name: safeTrim(product.name) || id,
-                    properties: { ...product }
+                    ...identity(product),
+                    properties: legacyProperties(product)
                 });
             }
             delete simulation.products;
@@ -662,9 +727,17 @@
             fallbackMetaDomain: options.fallbackMetaDomain
         };
 
-        const root = (isPlainObject(inputDocument) && isPlainObject(inputDocument.simulation))
+        if (!isPlainObject(inputDocument)) {
+            throw new TypeError('Migration input must be a JSON object containing a previous UAW Syntax simulation.');
+        }
+        const existingVersion = safeTrim((isPlainObject(inputDocument.simulation) ? inputDocument.simulation : inputDocument).schema_version);
+        if (/^2(\.|$)/.test(existingVersion)) {
+            throw new Error(`This document is already WorkSpec ${existingVersion}. Migration only converts previous UAW Syntax (WorkSpec 1.x) documents, so nothing was changed.`);
+        }
+
+        const root = isPlainObject(inputDocument.simulation)
             ? cloneJson(inputDocument)
-            : { simulation: isPlainObject(inputDocument) ? cloneJson(inputDocument) : {} };
+            : { simulation: cloneJson(inputDocument) };
 
         const simulation = root.simulation;
 
@@ -680,8 +753,8 @@
         moveFlatStructureToWorldProcess(simulation);
 
         // ID + shape normalization
-        const objectIdMap = normalizeObjects(simulation);
         const locationIdMap = normalizeLocations(simulation);
+        const objectIdMap = normalizeObjects(simulation, locationIdMap);
         migrateTasks(simulation, objectIdMap, locationIdMap);
 
         // Multi-period: migrate day_type tasks interactions best-effort

@@ -61,7 +61,7 @@ The `scope` tells you which evidence can support the diagnostic. The `provenance
 
 A `document` Problem concerns `start.workspec.json`. A `runtime` Problem concerns resolved execution or history.
 
-A `source` Problem concerns executable source compilation or analysis. A `constraint` Problem concerns Constraint execution infrastructure.
+A `source` Problem concerns executable source compilation or analysis. A `constraint` Problem is a reported Constraint violation, converted to a Problem by project validation. Its `violation` field holds the original violation. Failures to compile or run Constraints are `runtime` Problems with metric IDs such as `constraint.compile.failed`.
 
 ## Metric ID stability
 

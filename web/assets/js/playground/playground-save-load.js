@@ -163,11 +163,12 @@ async function createImportedProject(projectName, data, fileName, directoryHandl
             changes: typeof changes === 'string' ? changes : '',
             generator: typeof generator === 'string' ? generator : '',
             constraints: typeof constraints === 'string' ? constraints : '',
-            seed
+            seed,
+            untrusted: true
         });
     }
     if (window.UAWProjectStore?.createFromTemplate) {
-        const project = await window.UAWProjectStore.createFromTemplate(projectName, workSpec, directoryHandle, typeof changes === 'string' ? changes : null, typeof generator === 'string' ? generator : null, typeof constraints === 'string' ? constraints : null);
+        const project = await window.UAWProjectStore.createFromTemplate(projectName, workSpec, directoryHandle, typeof changes === 'string' ? changes : null, typeof generator === 'string' ? generator : null, typeof constraints === 'string' ? constraints : null, { trusted: false });
         if (project && Number.isInteger(seed)) { project.seed = seed; await window.UAWProjectStore.put(project); }
         return project;
     }

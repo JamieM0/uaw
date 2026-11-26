@@ -41,6 +41,11 @@ If a completion Change fails, the task becomes `failed`. The runtime does not re
 
 Pass `{ temporary: true }` to `set`, `change`, or `move` in a start handler. The runtime captures the previous value and restores it when the task ends or becomes interrupted.
 
+Restoring a temporary effect keeps permanent changes that other tasks made while it was held:
+
+- A temporary `change` is undone by subtracting its amount, so permanent `change` calls made meanwhile still count.
+- A temporary `set` or `move` restores the value the property would have had without it. If another task permanently sets or changes the property meanwhile, that permanent value is kept, and the run reports an `interaction.temporary.rebased` info Problem.
+
 Temporary `create` and `remove` operations are not supported. Temporary completion operations are also invalid.
 
 Overlapping temporary writes to the same property fail with `interaction.temporary.overlap`.

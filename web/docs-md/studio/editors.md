@@ -70,7 +70,7 @@ Context filtering applies only to **Starting State**. Other tabs remain complete
 
 ## Save and validate edits
 
-Studio schedules a folder save about 700 milliseconds after an edit. It runs project validation after you enable automatic validation.
+Studio schedules a folder save about 700 milliseconds after an edit. If you close or hide the tab before then, Studio saves straight away and the browser asks you to confirm leaving. While the tutorial is open, Studio does not save: the tutorial borrows the editors, and your project's own sources come back when you exit it. It runs project validation after you enable automatic validation.
 
 Select **Validate WorkSpec** or press **Cmd/Ctrl+Enter** for an immediate validation run. Review the result in [Validation and Problems](/docs/studio/problems/).
 

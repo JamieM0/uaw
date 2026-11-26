@@ -197,6 +197,11 @@ body.uaw-v2[data-uaw-workspace="run"][data-run-view="rules"] .standard-mode-layo
 .uaw-confirm-card > div { display: flex; justify-content: flex-end; gap: 7px; margin-top: 18px; }
 .uaw-confirm-card button { min-height: 31px; padding: 0 11px; border: 1px solid var(--uaw-slate-300); background: white; }
 .uaw-confirm-card .uaw-danger-button { color: white; background: var(--uaw-danger); border-color: #8f1b13; }
+.uaw-trust-dialog { z-index: 1400; }
+/* The trust dialog sits outside the shell, so set its button colours explicitly. */
+body .uaw-trust-dialog .uaw-confirm-card button { color: var(--uaw-slate-900); background: white; }
+body .uaw-trust-dialog .uaw-confirm-card button.uaw-primary-button { color: white; background: var(--uaw-blue); border-color: var(--uaw-blue-strong); }
+.uaw-confirm-card .uaw-trust-detail { font-size: 13px; }
 
 /* Compact onboarding, sized like a helper panel rather than a billboard. */
 .uaw-onboarding { min-height: 0 !important; padding: 12px 46px 12px 14px !important; gap: 24px !important; }

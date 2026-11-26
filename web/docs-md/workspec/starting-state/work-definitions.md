@@ -58,6 +58,28 @@ The template supports task duration, performer, guards, progress, timing, reserv
 
 Do not declare `id` or `start` in the template. The runtime supplies deterministic identity and appearance-based timing.
 
+### Effects on work-definition instances
+
+A work-definition template can carry task effects: `interactions`, `consumes`, `produces`, and `equipment_interactions`. The validator accepts them there, and the runtime applies them to every instance the definition creates. This is intended behaviour.
+
+This is the one exception to the [declarative boundary](overview.md#declarative-boundary). Changes cannot target work-definition instances: `WorkSpec.task("<definition id>")` reports `changes.task.unknown`, because Changes registers handlers only for tasks in `process.tasks`. A template effect is therefore the only way to give dynamically created work an effect. Refer to the bound member with a compact reference such as `@item.id`.
+
+```json
+{
+  "id": "inspect_item",
+  "instantiate": { "for_each": "items_to_inspect", "as": "item" },
+  "task": {
+    "actor_id": "inspector_1",
+    "duration": "10m",
+    "interactions": [
+      { "target_id": "@item.id", "property_changes": { "inspected": { "set": true } } }
+    ]
+  }
+}
+```
+
+Tasks in `process.tasks` still cannot carry effects. Author their effects in `changes.workspec.js`.
+
 ## Runtime boundary
 
 The runtime creates a task instance for each eligible member. It records the definition ID, correlation ID, collection, binding, and instantiation time.

@@ -58,7 +58,16 @@
         };
     }
 
+    // config.time_unit defaults to minutes and is read case- and
+    // space-insensitively, matching the document validator.
+    function normalizeUnit(unit) {
+        if (unit === undefined || unit === null) return 'minutes';
+        return typeof unit === 'string' ? unit.trim().toLowerCase() : unit;
+    }
+
     function parseDurationToMinutes(value, unit) {
+        unit = normalizeUnit(unit);
+        if (typeof value === 'string') value = value.trim();
         if (typeof value === 'number') {
             if (!Number.isInteger(value) || value <= 0) return { ok: false, minutes: null };
             const factor = unit === 'seconds' ? 1 / 60 : unit === 'hours' ? 60 : unit === 'minutes' ? 1 : null;
@@ -80,6 +89,7 @@
 
     function parseTime(value) {
         if (typeof value !== 'string') return null;
+        value = value.trim();
         const match = value.match(/^([01][0-9]|2[0-3]):([0-5][0-9])(?::([0-5][0-9]))?$/);
         if (match) return Number(match[1]) * 60 + Number(match[2]) + Number(match[3] || 0) / 60;
         const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/);
@@ -110,6 +120,8 @@
     }
 
     function parseOffset(value, unit) {
+        unit = normalizeUnit(unit);
+        if (typeof value === 'string') value = value.trim();
         if (value === 0 || value === '0m' || value === 'PT0M') return { ok: true, minutes: 0 };
         if (typeof value === 'number') {
             if (!Number.isInteger(value)) return { ok: false, minutes: null };
@@ -782,13 +794,20 @@
                 upper_bounds: [],
                 error: null
             };
-            if (!duration.ok) timing.error = { metric_id: 'task.integrity.invalid_duration', detail: `Task '${id}' has an invalid duration.` };
-            else if (authored && !parsedStart.ok) timing.error = { metric_id: 'task.integrity.invalid_start_time', detail: `Task '${id}' has an invalid explicit start.` };
+            if (!duration.ok) timing.error = { metric_id: 'task.integrity.invalid_duration', detail: `Task '${id}' has an invalid duration, so it cannot run.` };
+            else if (authored && !parsedStart.ok) timing.error = { metric_id: 'task.integrity.invalid_start_time', detail: `Task '${id}' has an invalid explicit start, so it cannot run.` };
+            // Report the reason a task cannot be scheduled instead of leaving it silently pending.
+            if (timing.error) problems.push(problem(timing.error.metric_id, timing.error.detail, `${index.tasksBase}/${taskIndex}/${duration.ok ? 'start' : 'duration'}`, { task_id: id, value: duration.ok ? task.start : task.duration }, undefined, [duration.ok ? 'Use a start such as "09:30", { "day": 2, "time": "09:30" }, or an ISO 8601 date-time.' : 'Use a positive whole number (in config.time_unit), an ISO 8601 duration such as "PT30M", or shorthand such as "30m".']));
             if (timing.resolved) timing.end = timing.completion = timing.start + timing.duration;
             timings.set(id, timing);
         });
 
-        const boundFor = (reference, includeInactive = false) => {
+        // A timing anchor becomes usable once the referenced task has done the
+        // thing it refers to: a start is known once the task has started, and
+        // an end once it has completed. An anchor that must fire before the
+        // referenced task ends (a negative offset from its end) may use the
+        // planned end of an active task, or the dependent task could never start.
+        const boundFor = (reference, includeInactive = false, allowPlannedEnd = false) => {
             const taskRef = taskTimingReference(reference, index);
             if (!taskRef) return null;
             if (taskRef.field === 'actual_end') {
@@ -797,7 +816,15 @@
             }
             const target = timings.get(taskRef.task);
             if (!target || !target.resolved) return null;
-            if (statuses && !includeInactive && statuses.get(taskRef.task) !== 'completed') return null;
+            if (statuses && !includeInactive) {
+                const status = statuses.get(taskRef.task);
+                const started = ['active', 'completed', 'interrupted'].includes(status);
+                if (taskRef.field === 'start') {
+                    if (!started) return null;
+                } else if (status !== 'completed' && !(allowPlannedEnd && status === 'active')) {
+                    return null;
+                }
+            }
             return target[taskRef.field];
         };
         const dependencyBounds = (task) => {
@@ -832,9 +859,11 @@
                     if (!plain(constraint) || constraint.relation !== 'offset') return;
                     const reference = taskTimingReference(constraint.relative_to, index);
                     if (!reference) return;
-                    const base = boundFor(constraint.relative_to);
                     if (own(constraint, 'min_offset')) {
                         const offset = parseOffset(constraint.min_offset, unit);
+                        const leadsEnd = offset.ok && reference.field !== 'start'
+                            && offset.minutes - (constraint.event === 'completion' ? timing.duration : 0) < 0;
+                        const base = boundFor(constraint.relative_to, false, leadsEnd);
                         if (base === null || !offset.ok) unresolvedLower = true;
                         else lower.push({
                             value: base + offset.minutes - (constraint.event === 'completion' ? timing.duration : 0),
@@ -1521,10 +1550,57 @@
         if (propertyName === 'location' || propertyName === 'emoji') entity[propertyName] = clone(value);
         else { if (!plain(entity.properties)) entity.properties = {}; entity.properties[propertyName] = clone(value); }
     }
+    // A temporary delta is undone by subtracting it, so permanent deltas made
+    // while it was held survive. A temporary absolute write restores the
+    // captured value, which permanent writes during the hold keep up to date.
     function restoreProperty(entity, capture) {
+        if (capture.mode === 'delta') {
+            const current = readProperty(entity, capture.property);
+            if (typeof current === 'number' && Number.isFinite(current)) writeProperty(entity, capture.property, current - capture.amount);
+            return;
+        }
         if (capture.existed) { writeProperty(entity, capture.property, capture.value); return; }
         if (capture.property === 'location' || capture.property === 'emoji') delete entity[capture.property];
         else if (plain(entity.properties)) delete entity.properties[capture.property];
+    }
+
+    // Keep other tasks' temporary captures consistent with a permanent write
+    // made while they hold the same property, so restoring them later does not
+    // erase it.
+    function rebaseTemporaryCaptures(state, write, runtimeProblems) {
+        state.temporary.forEach((captures, taskId) => {
+            if (taskId === write.task) return;
+            for (let index = captures.length - 1; index >= 0; index -= 1) {
+                const capture = captures[index];
+                if (capture.id !== write.id || capture.property !== write.property) continue;
+                if (capture.mode === 'delta') {
+                    // A permanent delta combines with the held delta and needs
+                    // no change. Any other permanent write sets a new value
+                    // that must outlast the hold.
+                    if (write.operation === 'delta') continue;
+                    captures.splice(index, 1);
+                } else if (write.operation === 'delta' && typeof capture.value === 'number' && typeof write.value === 'number') {
+                    capture.value += write.value;
+                } else if (write.operation === 'multiply' && typeof capture.value === 'number' && typeof write.value === 'number') {
+                    capture.value *= write.value;
+                } else if (write.operation === 'set' || write.operation === 'to') {
+                    capture.value = clone(write.value);
+                    capture.existed = true;
+                } else if (write.operation === 'append') {
+                    capture.value = Array.isArray(capture.value) ? capture.value.concat([clone(write.value)]) : typeof capture.value === 'string' && typeof write.value === 'string' ? capture.value + write.value : capture.value;
+                } else if (write.operation === 'remove' && Array.isArray(capture.value)) {
+                    capture.value = capture.value.filter((entry) => JSON.stringify(entry) !== JSON.stringify(write.value));
+                }
+                runtimeProblems.push(problem(
+                    'interaction.temporary.rebased',
+                    `Task '${write.task}' permanently changed '${write.id}.${write.property}' while task '${taskId}' held a temporary change to it. The permanent change is kept when '${taskId}' ends.`,
+                    write.instance,
+                    { object_id: write.id, property: write.property, permanent_task: write.task, temporary_task: taskId },
+                    'info',
+                    ['No action is needed if this is intended. Otherwise schedule the permanent change outside the temporary task, or make it temporary too.']
+                ));
+            }
+        });
     }
 
     function commitWrites(state, writes, runtimeProblems) {
@@ -1579,13 +1655,14 @@
                 if (typeof before !== 'number' || !Number.isFinite(before) || group.some((write) => typeof write.value !== 'number' || !Number.isFinite(write.value))) { markFailed(group); runtimeProblems.push(problem('interaction.operator.type', `Delta on '${first.property}' requires finite numeric values.`, first.instance)); return; }
                 const temporaryDeltas = group.filter((write) => write.temporary);
                 if (temporaryDeltas.length > 1) { markFailed(group); temporaryDeltas.forEach((write) => runtimeProblems.push(problem('interaction.temporary.overlap', `Temporary writes overlap on '${first.property}'.`, write.instance))); return; }
-                if (temporaryDeltas.length === 1) {
-                    const write = temporaryDeltas[0]; const captures = state.temporary.get(write.task) || [];
-                    captures.push({ id: write.id, property: write.property, value: clone(before), existed: before !== undefined });
-                    state.temporary.set(write.task, captures);
-                }
                 const after = before + group.reduce((sum, write) => sum + write.value, 0);
                 if (!Number.isFinite(after)) { markFailed(group); runtimeProblems.push(problem('interaction.operator.non_finite', `Delta on '${first.property}' produced a non-finite number.`, first.instance)); return; }
+                if (temporaryDeltas.length === 1) {
+                    const write = temporaryDeltas[0]; const captures = state.temporary.get(write.task) || [];
+                    captures.push({ id: write.id, property: write.property, mode: 'delta', amount: write.value });
+                    state.temporary.set(write.task, captures);
+                }
+                group.filter((write) => !write.temporary).forEach((write) => rebaseTemporaryCaptures(state, write, runtimeProblems));
                 writeProperty(entity, first.property, after);
                 state.usage.add(first.id);
                 return;
@@ -1616,6 +1693,7 @@
                     return;
                 }
             }
+            if (!first.temporary) rebaseTemporaryCaptures(state, { ...first, value: first.operation === 'set' || first.operation === 'to' ? after : first.value }, runtimeProblems);
             writeProperty(entity, first.property, after);
             state.usage.add(first.id);
             state.kinds.set(`object:${first.id}:${first.property}`, first.valueKind);
@@ -1748,6 +1826,9 @@
             ? until
             : (initialStart.ok ? initialStart.startMinutes : -Infinity);
         history.push({ time: initialHistoryTime, state: cloneState(state) });
+        // Events at start_time replace the first history point, so keep the
+        // pristine Starting State for snapshots before the first event.
+        const initialState = cloneState(state);
 
         const generatorStart = initialStart.ok ? initialStart.startMinutes : 0;
         let nextGeneratorTime = generatorRuntime ? generatorStart : Infinity;
@@ -2108,7 +2189,7 @@
             ? currentTime
             : (Number.isFinite(until) ? until : (finiteHistoryTimes.length ? Math.max(...finiteHistoryTimes) : -Infinity));
         delete index.__consumeWork;
-        return { index, timings, state, problems: runtimeProblems, history, eventLimitReached, resolvedThrough, processedWorkUnits: eventCount, maxEvents };
+        return { index, timings, state, problems: runtimeProblems, history, initialState: { time: initialHistoryTime, state: initialState }, eventLimitReached, resolvedThrough, processedWorkUnits: eventCount, maxEvents };
     }
 
     function timingSignature(timings) {
@@ -2141,8 +2222,26 @@
             horizonDeferredTasks.has(entry.context?.task_id)
             && ['timing.resolution.dependency_unresolved', 'timing.resolution.any_unsatisfied', 'timing.resolution.reference_unresolved'].includes(entry.metric_id)
         ));
+        // A task whose derived start became known only after that start had
+        // passed can never run. Say so instead of leaving it silently pending.
+        const missedStartProblems = [];
+        if (!selectedRun.eventLimitReached) {
+            const taskOrder = [...index.tasks.keys()];
+            authoritativeTimings.forEach((timing, taskId) => {
+                if (selectedRun.state.statuses.get(taskId) !== 'pending' || horizonDeferredTasks.has(taskId)) return;
+                if (!timing?.resolved || timing.explicit || !Number.isFinite(timing.start) || timing.start >= selectedRun.resolvedThrough) return;
+                missedStartProblems.push(problem(
+                    'timing.resolution.start_in_past',
+                    `Task '${taskId}' resolves to start at minute ${timing.start}, but its timing anchor was known only after that time, so the task never started.`,
+                    `${index.tasksBase}/${taskOrder.indexOf(taskId)}/timing`,
+                    { task_id: taskId, resolved_start: timing.start },
+                    'error',
+                    ['Anchor the task to a time that is known before it must start (for example a larger offset), use depends_on, or give it an explicit start.']
+                ));
+            });
+        }
         const sourceProblems = [...index.problems, ...validateStatic(index)];
-        const runtimeProblems = [...sourceProblems, ...generatorProblems, ...finalProblems, ...selectedRun.problems];
+        const runtimeProblems = [...sourceProblems, ...generatorProblems, ...finalProblems, ...missedStartProblems, ...selectedRun.problems];
         const seenProblems = new Set();
         const uniqueProblems = runtimeProblems.filter((entry) => {
             const key = `${entry.metric_id}|${entry.instance}|${entry.detail}`;
@@ -2157,6 +2256,7 @@
             problems: uniqueProblems,
             sourceProblems,
             history: selectedRun.history,
+            initialState: selectedRun.initialState,
             seed: options?.seed ?? 1,
             horizon: Number.isFinite(until) ? until : null,
             requestedHorizon: Number.isFinite(until) ? until : null,
@@ -2542,7 +2642,19 @@
     }
 
     function runProject(documentValue, changesSource, generatorSource, options) {
-        const run = replay(applyChanges(documentValue, changesSource), { ...(options || {}), generatorSource: generatorSource || '' });
+        // A Changes source that does not compile (or whose registration code
+        // throws) is reported as a Problem, as a Generator compile error is,
+        // and the project runs without its Changes.
+        let changedDocument;
+        let changesCompileProblem = null;
+        try {
+            changedDocument = applyChanges(documentValue, changesSource);
+        } catch (error) {
+            changedDocument = clone(documentValue);
+            changesCompileProblem = problem('changes.compile.failed', `Changes could not be loaded: ${error && error.message ? error.message : String(error)}`, '/changes', {}, 'error', ['Fix the error in changes.workspec.js. The run shown ignores all Changes until it loads.']);
+        }
+        const run = replay(changedDocument, { ...(options || {}), generatorSource: generatorSource || '' });
+        if (changesCompileProblem) run.problems.unshift(changesCompileProblem);
         const taskIds = (simOf(documentValue)?.process?.tasks || []).map(task => task?.id).filter(Boolean);
         const changesAnalysis = analyzeChanges(changesSource, { taskIds });
         changesAnalysis.diagnostics.filter(diagnostic => diagnostic.severity === 'error').forEach((diagnostic) => {
@@ -2586,7 +2698,9 @@
             ? run.resolvedThrough
             : (finiteTimes.length ? Math.max(...finiteTimes) : -Infinity);
         if (minutes > resolvedThrough) throw new RangeError(`Authoritative run is resolved only through ${resolvedThrough}; cannot inspect ${minutes}.`);
-        const state = historyStateAt(run.history, minutes);
+        // Before the first recorded event the state is the pristine Starting State.
+        const beforeFirstEvent = run.initialState && run.history.length && minutes < run.history[0].time;
+        const state = beforeFirstEvent ? cloneState(run.initialState.state) : historyStateAt(run.history, minutes);
         if (!state) throw new RangeError(`Authoritative run has no state at ${minutes}.`);
         const history = run.history.filter((entry) => entry.time <= minutes).map((entry) => ({ time: entry.time, state: cloneState(entry.state) }));
         return serialiseState({ ...run, state, history });

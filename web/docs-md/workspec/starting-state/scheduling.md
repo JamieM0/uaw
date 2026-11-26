@@ -55,6 +55,10 @@ An offset constraint anchors `start` or `completion` to `@task.start`, `@task.en
 }
 ```
 
+An anchor becomes usable when the referenced task reaches it: `@task.start` once that task has started, and `@task.end` once it has completed. When the offset would place the dependent task before the referenced task ends (a negative offset from `@task.end`, or an `event: "completion"` offset shorter than the dependent task), the runtime uses the planned end of the active task, so the dependent task can start on time.
+
+If an anchor resolves to a start that has already passed when it becomes known (for example `@task.start` with a negative offset), the task cannot start. The run reports `timing.resolution.start_in_past` for it. Use a larger offset, `depends_on`, or an explicit start.
+
 A `not_overlap` constraint names another authored task under `with.task`.
 
 ## Runtime resolution

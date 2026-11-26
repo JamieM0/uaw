@@ -82,7 +82,7 @@
 </tbody>
 </table></div>
 <p>Project commands can execute conventional sources beside the Starting State. Use the applicable <code>--no-*</code> option to exclude a source.</p>
-<p>A loaded Constraints source and custom validation require an explicit acknowledgement such as <code>--yes</code> in non-interactive use.</p>
+<p>The CLI asks you to trust a project once before it runs any of these sources, and remembers the answer for the folder. Non-interactive runs pass <code>--trust</code> or set <code>WORKSPEC_TRUST=1</code>. Studio asks the same question in a dialog before it loads a project for the first time. See <a href="/docs/cli/security/">executing project JavaScript from the CLI</a>.</p>
 <h2 id="work-budget">Work budget</h2>
 <p>The runtime work budget counts task events, callbacks, writes, reservations, active guards, and dynamic collection work.</p>
 <p>The budget is not a wall-clock timeout. A synchronous callback that never returns prevents the in-process runtime from regaining control.</p>

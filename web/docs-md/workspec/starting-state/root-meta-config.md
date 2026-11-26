@@ -17,7 +17,7 @@ The document root contains an optional `$schema` URI and one required `simulatio
 
 | Field | Type | Required | Constraint |
 |---|---|---:|---|
-| `$schema` | string | No | When present, its version suffix must match `schema_version`. |
+| `$schema` | string | No | When present, its version suffix should match `schema_version`. A mismatch produces a warning. |
 | `simulation` | object | Yes | Contains the WorkSpec model. |
 
 Do not put simulation fields at the document root. A flat root is a non-canonical compatibility input and fails current validation.

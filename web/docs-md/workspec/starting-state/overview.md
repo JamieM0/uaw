@@ -52,7 +52,7 @@ Include `simulation`, `schema_version`, `meta`, `world`, and `process`. Use arra
 
 ## Declarative boundary
 
-Starting State cannot contain executable task effects in WorkSpec 2.2. The validator rejects `interactions`, `equipment_interactions`, `consumes`, and `produces` on tasks.
+Starting State cannot contain executable task effects in WorkSpec 2.2. The validator rejects `interactions`, `equipment_interactions`, `consumes`, and `produces` on tasks. The one exception is a [work-definition](work-definitions.md#effects-on-work-definition-instances) task template, whose effects apply to each instance it creates.
 
 Put predetermined task effects in `changes.workspec.js`. Put optional causal logic in `generator.workspec.js`.
 

@@ -21,6 +21,7 @@
     const LEGACY_DOCUMENT_KEY = 'uaw-json-editor-content';
     const LEGACY_PROJECTS_KEY = 'uaw-v2-projects';
     const LEGACY_SHARE_PREFIX = 'uaw-save-code-v1:';
+    const TRUSTED_PROJECTS_KEY = 'uaw:trusted-projects';
 
     const blankWorkSpec = () => JSON.stringify({
         $schema: 'https://universalautomation.wiki/workspec/v2.2.schema.json',
@@ -62,7 +63,12 @@
             this.currentProject = null;
             this.saveTimer = null;
             this.isOpeningProject = false;
+            // While a temporary workspace (the tutorial) owns the editors,
+            // nothing typed into them may reach the project folder.
+            this.temporaryWorkspace = null;
+            this.sessionTrust = new Set();
             this.writeChain = Promise.resolve();
+            this.writtenFiles = new WeakMap();
             this.legacyProjects = [];
             this.persistenceWarning = null;
             this.ready = this.openDatabase();
@@ -289,12 +295,21 @@
             if (!project.directoryHandle) throw new Error('This project has no local folder.');
             if (!await this.ensurePermission(project.directoryHandle, true)) throw new Error(`Access to “${project.directoryHandle.name}” was not granted.`);
             const uawDirectory = await this.getUawDirectory(project.directoryHandle, true);
-            await this.writeText(project.directoryHandle, STARTING_STATE_FILE, project.workSpecDraft || '');
-            await this.writeText(project.directoryHandle, CHANGES_FILE, project.changesDraft ?? blankChanges());
-            await this.writeText(project.directoryHandle, GENERATOR_FILE, project.generatorDraft ?? blankGenerator());
-            await this.writeText(project.directoryHandle, CONSTRAINTS_FILE, project.constraintsDraft ?? blankConstraints());
-            if (project.lastValidWorkSpec) await this.writeText(uawDirectory, LAST_VALID_FILE, project.lastValidWorkSpec);
+            // Only rewrite files whose contents changed since this handle was
+            // last written, so a settings change does not rewrite every source.
+            const written = this.writtenFiles.get(project.directoryHandle) || {};
+            const writeIfChanged = async (directory, key, name, contents) => {
+                if (written[key] === contents) return;
+                await this.writeText(directory, name, contents);
+                written[key] = contents;
+            };
+            await writeIfChanged(project.directoryHandle, 'start', STARTING_STATE_FILE, project.workSpecDraft || '');
+            await writeIfChanged(project.directoryHandle, 'changes', CHANGES_FILE, project.changesDraft ?? blankChanges());
+            await writeIfChanged(project.directoryHandle, 'generator', GENERATOR_FILE, project.generatorDraft ?? blankGenerator());
+            await writeIfChanged(project.directoryHandle, 'constraints', CONSTRAINTS_FILE, project.constraintsDraft ?? blankConstraints());
+            if (project.lastValidWorkSpec) await writeIfChanged(uawDirectory, 'last-valid', LAST_VALID_FILE, project.lastValidWorkSpec);
             await this.writeText(uawDirectory, PROJECT_META_FILE, JSON.stringify(this.projectMetadata(project), null, 2));
+            this.writtenFiles.set(project.directoryHandle, written);
             await this.registryPut(project);
             return project;
         }
@@ -327,10 +342,12 @@
             return this.registryGet(id);
         }
 
-        async put(project) {
+        async put(project, options = {}) {
             const now = new Date().toISOString();
-            const record = {
-                ...project,
+            // Normalise the caller's object in place instead of returning a
+            // copy. Code that replaced the live project with a copy dropped
+            // any edit made while the write was in flight.
+            const record = Object.assign(project, {
                 id: project.id || createId(),
                 name: project.name || project.directoryHandle?.name || 'Untitled project',
                 description: project.description || '',
@@ -346,13 +363,68 @@
                 checkpoints: Array.isArray(project.checkpoints) ? project.checkpoints.slice(-20) : [],
                 agentThreadId: project.agentThreadId || null,
                 settings: project.settings || {}
-            };
+            });
             await this.writeProject(record);
-            emit('uaw:projects-changed', { project: record });
+            if (!options.quiet) emit('uaw:projects-changed', { project: record });
             return record;
         }
 
-        async create(name = 'Untitled project', initialWorkSpec = '', parentDirectoryHandle = null, initialChanges = null, initialGenerator = null, initialConstraints = null) {
+        // Project trust. A project's Changes, Generator and Constraints run as
+        // JavaScript in Studio, and its text is shown inside Studio pages, so a
+        // project must be trusted in this browser before it is loaded.
+        trustedProjectIds() {
+            try {
+                const ids = JSON.parse(localStorage.getItem(TRUSTED_PROJECTS_KEY) || '[]');
+                return new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []);
+            } catch (_error) { return new Set(); }
+        }
+
+        // Trust given in this session is also kept in memory, so a browser
+        // that blocks localStorage still opens trusted projects until reload.
+        isTrusted(id) { return Boolean(id) && (this.sessionTrust.has(id) || this.trustedProjectIds().has(id)); }
+
+        setTrusted(id, trusted = true) {
+            if (!id) return;
+            if (trusted) this.sessionTrust.add(id); else this.sessionTrust.delete(id);
+            const ids = this.trustedProjectIds();
+            if (trusted) ids.add(id); else ids.delete(id);
+            try { localStorage.setItem(TRUSTED_PROJECTS_KEY, JSON.stringify([...ids])); }
+            catch (_error) { /* Remembered for this session only. */ }
+        }
+
+        requestTrust(project) {
+            if (typeof document === 'undefined' || !document.body) return Promise.resolve(false);
+            return new Promise((resolve) => {
+                const dialog = document.createElement('div');
+                dialog.className = 'uaw-confirm-dialog uaw-trust-dialog';
+                dialog.innerHTML = `
+                    <div class="uaw-command-palette__backdrop"></div>
+                    <section class="uaw-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="uaw-trust-title" aria-describedby="uaw-trust-copy">
+                        <p class="uaw-eyebrow">PROJECT TRUST</p>
+                        <h2 id="uaw-trust-title">Trust this project?</h2>
+                        <p id="uaw-trust-copy"></p>
+                        <p class="uaw-trust-detail">Studio runs this project's Changes, Generator and Constraints as JavaScript, and shows its names and labels inside Studio. Only trust projects you made, or that come from someone you trust. Studio asks once for each project in this browser.</p>
+                        <div><button type="button" data-trust-decline>Don't open</button><button type="button" class="uaw-primary-button" data-trust-accept>Trust and open</button></div>
+                    </section>`;
+                const folder = project?.directoryHandle?.name;
+                dialog.querySelector('#uaw-trust-copy').textContent = `“${project?.name || 'Untitled project'}”${folder ? ` (folder “${folder}”)` : ''} has not been opened in Studio in this browser before.`;
+                const finish = (trusted) => {
+                    document.removeEventListener('keydown', onKey, true);
+                    dialog.remove();
+                    resolve(trusted);
+                };
+                const onKey = (event) => {
+                    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(false); }
+                };
+                dialog.querySelector('[data-trust-decline]').addEventListener('click', () => finish(false));
+                dialog.querySelector('[data-trust-accept]').addEventListener('click', () => finish(true));
+                document.addEventListener('keydown', onKey, true);
+                document.body.appendChild(dialog);
+                requestAnimationFrame(() => dialog.querySelector('[data-trust-decline]')?.focus());
+            });
+        }
+
+        async create(name = 'Untitled project', initialWorkSpec = '', parentDirectoryHandle = null, initialChanges = null, initialGenerator = null, initialConstraints = null, options = {}) {
             let parentHandle = parentDirectoryHandle;
             try { parentHandle = parentHandle || await this.chooseProjectDirectory('uaw-new-project'); }
             catch (error) { if (isAbortError(error)) return null; throw error; }
@@ -371,17 +443,22 @@
                 checkpoints: [], agentThreadId: null, settings: {}, directoryHandle: handle
             };
             await this.writeProject(project);
+            // Projects made here from a blank or built-in template are the
+            // user's own. Imported files stay untrusted until the user agrees.
+            if (options.trusted !== false) this.setTrusted(project.id, true);
             emit('uaw:projects-changed', { project });
-            await this.open(project.id, { requestPermission: true });
-            return project;
+            // Return the live project that open() installed, so callers that
+            // adjust it (for example a template's Generator seed) change the
+            // object later saves write, not an orphaned copy.
+            return await this.open(project.id, { requestPermission: true }) || project;
         }
 
-        async createFromTemplate(name, workSpec, directoryHandle = null, changes = null, generator = null, constraints = null) {
+        async createFromTemplate(name, workSpec, directoryHandle = null, changes = null, generator = null, constraints = null, options = {}) {
             let handle = directoryHandle;
             try { handle = handle || await this.chooseProjectDirectory('uaw-template-project'); }
             catch (error) { if (isAbortError(error)) return null; throw error; }
             await this.saveCurrent();
-            const project = await this.create(name || handle.name, workSpec, handle, changes, generator, constraints);
+            const project = await this.create(name || handle.name, workSpec, handle, changes, generator, constraints, options);
             if (project) emit('uaw:project-created-from-template', { project });
             return project;
         }
@@ -399,27 +476,51 @@
             try { directoryHandle = await this.chooseProjectDirectory('uaw-open-project'); }
             catch (error) { if (isAbortError(error)) return null; throw error; }
             const project = await this.readProjectFromDirectory(directoryHandle);
+            const existing = await this.registryGet(project.id);
+            const sameFolder = existing?.directoryHandle && typeof existing.directoryHandle.isSameEntry === 'function'
+                ? await existing.directoryHandle.isSameEntry(directoryHandle).catch(() => false)
+                : existing?.directoryHandle === directoryHandle;
+            if (existing && !sameFolder) {
+                // A copied folder carries the original's id in .uaw/project.json.
+                // Give the copy its own identity so it never edits or replaces
+                // the original project's record.
+                project.id = createId();
+                await this.writeProject(project);
+            }
+            const alreadyRegistered = Boolean(existing && sameFolder);
             await this.registryPut(project);
             emit('uaw:projects-changed', { project });
-            return this.open(project.id, { requestPermission: true });
+            const opened = await this.open(project.id, { requestPermission: true });
+            // A folder the user declined to trust is not added to Projects.
+            if (!opened && !alreadyRegistered && !this.isTrusted(project.id)) {
+                await this.registryDelete(project.id);
+                emit('uaw:projects-changed', { deletedProjectId: project.id });
+            }
+            return opened;
         }
 
         async duplicate(id) {
             let handle;
             try { handle = await this.chooseProjectDirectory('uaw-duplicate-project'); }
             catch (error) { if (isAbortError(error)) return null; throw error; }
+            await this.saveCurrent();
             const source = await this.get(id, { requestPermission: true });
             if (!source || source.accessRequired) return null;
-            const duplicate = await this.create(`${source.name} copy`, source.workSpecDraft || source.lastValidWorkSpec, handle);
+            // Pass every source file to create() so open() loads all four
+            // into their editors, Constraints included.
+            const duplicate = await this.create(
+                `${source.name} copy`,
+                source.workSpecDraft || source.lastValidWorkSpec,
+                handle,
+                source.changesDraft ?? blankChanges(),
+                source.generatorDraft ?? blankGenerator(),
+                source.constraintsDraft ?? blankConstraints(),
+                { trusted: this.isTrusted(source.id) }
+            );
             if (!duplicate) return null;
-            duplicate.changesDraft = source.changesDraft ?? blankChanges();
-            duplicate.generatorDraft = source.generatorDraft ?? blankGenerator();
-            duplicate.constraintsDraft = source.constraintsDraft ?? blankConstraints();
             duplicate.seed = source.seed ?? 1;
-            this.currentProject = await this.put(duplicate);
-            if (this.changesEditor) this.changesEditor.setValue(this.currentProject.changesDraft);
-            if (this.generatorEditor) this.generatorEditor.setValue(this.currentProject.generatorDraft);
-            return this.currentProject;
+            await this.put(duplicate);
+            return duplicate;
         }
 
         async archive(id, archived = true) {
@@ -434,7 +535,12 @@
         async delete(id) {
             if (!id) return false;
             await this.registryDelete(id);
-            if (this.currentProject?.id === id) this.currentProject = null;
+            this.setTrusted(id, false);
+            if (this.currentProject?.id === id) {
+                clearTimeout(this.saveTimer);
+                this.currentProject = null;
+                emit('uaw:project-closed', { projectId: id, reason: 'removed' });
+            }
             emit('uaw:projects-changed', { deletedProjectId: id });
             return true;
         }
@@ -551,7 +657,7 @@
                 workSpec: this.editor.getValue(),
                 changes: this.changesEditor?.getValue?.() ?? this.currentProject.changesDraft ?? blankChanges(),
                 generator: this.generatorEditor?.getValue?.() ?? this.currentProject.generatorDraft ?? blankGenerator(),
-                constraints: this.currentProject.constraintsDraft ?? blankConstraints()
+                constraints: window.UAWWorkSpecEditor?.constraintSource?.() ?? this.currentProject.constraintsDraft ?? blankConstraints()
             };
             const directory = await (await this.getUawDirectory(this.currentProject.directoryHandle, true)).getDirectoryHandle(CHECKPOINT_DIRECTORY, { create: true });
             await this.writeText(directory, `${checkpoint.id}.start.workspec.json`, checkpoint.workSpec);
@@ -559,7 +665,7 @@
             await this.writeText(directory, `${checkpoint.id}.generator.workspec.js`, checkpoint.generator);
             await this.writeText(directory, `${checkpoint.id}.constraints.workspec.js`, checkpoint.constraints);
             this.currentProject.checkpoints = [...(this.currentProject.checkpoints || []), checkpoint].slice(-20);
-            this.currentProject = await this.put(this.currentProject);
+            await this.put(this.currentProject);
             emit('uaw:checkpoint-created', { checkpoint });
             return checkpoint;
         }
@@ -586,14 +692,32 @@
         }
 
         async open(id, options = {}) {
-            await this.saveCurrent();
+            clearTimeout(this.saveTimer);
+            try {
+                await this.saveCurrent();
+            } catch (error) {
+                // A project whose folder became unwritable must not stop the
+                // user switching to, opening, or creating another project.
+                emit('uaw:project-save-error', { project: this.currentProject, error });
+            }
             const project = await this.get(id, { requestPermission: Boolean(options.requestPermission) });
             if (!project || project.accessRequired) { emit('uaw:project-access-required', { project }); return null; }
+            if (project !== this.currentProject && !this.isTrusted(project.id)) {
+                // Ask before any of the project's text reaches an editor, the
+                // runtime, or the page.
+                if (!await this.requestTrust(project)) {
+                    emit('uaw:project-trust-declined', { project });
+                    return null;
+                }
+                this.setTrusted(project.id, true);
+            }
             this.currentProject = project;
             if (this.editor) {
                 this.isOpeningProject = true;
-                const content = project.workSpecDraft || project.lastValidWorkSpec;
-                if (content && this.editor.getValue() !== content) this.editor.setValue(content);
+                // Always replace the editor text, even when the folder's file is
+                // empty, so the previous project's text is never saved here.
+                const content = project.workSpecDraft || project.lastValidWorkSpec || '';
+                if (this.editor.getValue() !== content) this.editor.setValue(content);
                 const changes = project.changesDraft ?? blankChanges();
                 const generator = project.generatorDraft ?? blankGenerator();
                 if (this.changesEditor && this.changesEditor.getValue() !== changes) this.changesEditor.setValue(changes);
@@ -605,7 +729,7 @@
         }
 
         scheduleSave() {
-            if (this.isOpeningProject || !this.currentProject || !this.editor) return;
+            if (this.temporaryWorkspace || this.isOpeningProject || !this.currentProject || !this.editor) return;
             emit('uaw:project-saving', { project: this.currentProject });
             clearTimeout(this.saveTimer);
             this.saveTimer = setTimeout(() => {
@@ -613,17 +737,29 @@
             }, AUTOSAVE_DELAY);
         }
 
+        hasPendingSave() {
+            return Boolean(this.saveTimer) && !this.temporaryWorkspace;
+        }
+
         async saveCurrent() {
-            if (!this.currentProject || !this.editor) return null;
+            clearTimeout(this.saveTimer);
+            this.saveTimer = null;
+            if (this.temporaryWorkspace || !this.currentProject || !this.editor) return null;
+            const project = this.currentProject;
             const save = async () => {
+                if (this.temporaryWorkspace || this.currentProject !== project) return project;
                 const content = this.editor.getValue();
-                this.currentProject.workSpecDraft = content;
-                this.currentProject.changesDraft = this.changesEditor?.getValue?.() ?? this.currentProject.changesDraft ?? blankChanges();
-                this.currentProject.generatorDraft = this.generatorEditor?.getValue?.() ?? this.currentProject.generatorDraft ?? blankGenerator();
-                if (this.isValidWorkSpec(content)) this.currentProject.lastValidWorkSpec = content;
-                this.currentProject = await this.put(this.currentProject);
-                emit('uaw:project-saved', { project: this.currentProject });
-                return this.currentProject;
+                project.workSpecDraft = content;
+                project.changesDraft = this.changesEditor?.getValue?.() ?? project.changesDraft ?? blankChanges();
+                project.generatorDraft = this.generatorEditor?.getValue?.() ?? project.generatorDraft ?? blankGenerator();
+                const constraints = window.UAWWorkSpecEditor?.constraintSource?.();
+                if (typeof constraints === 'string' && window.UAWWorkSpecEditor?.models?.has?.('custom-constraints')) project.constraintsDraft = constraints;
+                if (this.isValidWorkSpec(content)) project.lastValidWorkSpec = content;
+                // Saving the open project does not change the project list, so
+                // do not make every listener re-read every registered folder.
+                await this.put(project, { quiet: true });
+                emit('uaw:project-saved', { project });
+                return project;
             };
             this.writeChain = this.writeChain.then(save, save);
             return this.writeChain;
@@ -738,7 +874,12 @@
             if (!project) return null;
             const generatedId = project.id;
             project.id = legacy.id || generatedId;
-            if (project.id !== generatedId) await this.registryDelete(generatedId);
+            if (project.id !== generatedId) {
+                await this.registryDelete(generatedId);
+                // The legacy record was this browser's own data, so it keeps the trust create() gave it.
+                this.setTrusted(generatedId, false);
+                this.setTrusted(project.id, true);
+            }
             Object.assign(project, {
                 description: legacy.description || '', createdAt: legacy.createdAt || project.createdAt,
                 checkpoints: Array.isArray(legacy.checkpoints) ? legacy.checkpoints : [],
@@ -804,10 +945,65 @@
         }
 
         getCurrent() { return this.currentProject; }
+
+        // The tutorial borrows the editors. Save the project first, then
+        // suspend autosave until the tutorial hands the editors back.
+        async beginTemporaryWorkspace(owner = 'tutorial') {
+            if (this.temporaryWorkspace) return this.temporaryWorkspace;
+            try { await this.saveCurrent(); }
+            catch (error) { emit('uaw:project-save-error', { project: this.currentProject, error }); }
+            this.temporaryWorkspace = { owner, projectId: this.currentProject?.id || null };
+            emit('uaw:project-saving-paused', { owner });
+            return this.temporaryWorkspace;
+        }
+
+        // Ends the temporary workspace. If the same project is still open, the
+        // caller restores its own copy of the sources. If another project was
+        // opened meanwhile, reload that project's files from its folder so the
+        // tutorial's text and the first project's text are both discarded.
+        async endTemporaryWorkspace(restoreSources) {
+            const workspace = this.temporaryWorkspace;
+            if (!workspace) return;
+            const currentId = this.currentProject?.id || null;
+            if (currentId && currentId === workspace.projectId && typeof restoreSources === 'function') {
+                this.isOpeningProject = true;
+                try { restoreSources(); } finally { this.isOpeningProject = false; }
+                this.temporaryWorkspace = null;
+            } else if (currentId) {
+                this.temporaryWorkspace = null;
+                const reloaded = await this.get(currentId);
+                if (reloaded && !reloaded.accessRequired) {
+                    this.currentProject = reloaded;
+                    this.isOpeningProject = true;
+                    try {
+                        this.editor?.setValue?.(reloaded.workSpecDraft || reloaded.lastValidWorkSpec || '');
+                        this.changesEditor?.setValue?.(reloaded.changesDraft ?? blankChanges());
+                        this.generatorEditor?.setValue?.(reloaded.generatorDraft ?? blankGenerator());
+                        emit('uaw:project-opened', { project: reloaded });
+                    } finally { this.isOpeningProject = false; }
+                }
+            } else {
+                this.temporaryWorkspace = null;
+            }
+            emit('uaw:project-saving-resumed', {});
+        }
     }
 
     const store = new ProjectStore();
     window.UAWProjectStore = store;
+    // Flush the debounced autosave when the page is hidden or closed, and warn
+    // before closing while a save is still waiting to run.
+    const flushPendingSave = () => {
+        if (store.hasPendingSave()) store.saveCurrent().catch((error) => emit('uaw:project-save-error', { project: store.currentProject, error }));
+    };
+    window.addEventListener('pagehide', flushPendingSave);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPendingSave(); });
+    window.addEventListener('beforeunload', (event) => {
+        if (!store.hasPendingSave()) return;
+        flushPendingSave();
+        event.preventDefault();
+        event.returnValue = '';
+    });
     window.addEventListener('uaw:editor-ready', (event) => store.attachEditor(event.detail?.editor || window.monacoEditor || window.editor));
     window.addEventListener('uaw:changes-editor-ready', (event) => store.attachChangesEditor(event.detail?.editor || window.workSpecChangesEditor));
     window.addEventListener('uaw:generator-editor-ready', (event) => store.attachGeneratorEditor(event.detail?.editor || window.workSpecGeneratorEditor));

@@ -72,10 +72,17 @@
         }, 'constraint', 'constraints.workspec.js');
     }
 
+    function stableJson(value) {
+        try { return JSON.stringify(value) ?? ''; } catch (_error) { return ''; }
+    }
+
+    // Two Problems are duplicates only if everything a reader sees matches:
+    // severity and context included. Otherwise an error could be dropped in
+    // favour of a same-message warning, and `ok` would become true.
     function dedupeProblems(problems) {
         const seen = new Set();
         return problems.filter((problem) => {
-            const key = `${problem.metric_id}|${problem.instance}|${problem.detail}|${problem.scope}`;
+            const key = `${problem.metric_id}|${problem.instance}|${problem.detail}|${problem.scope}|${problem.severity}|${stableJson(problem.context)}|${stableJson(problem.violation)}`;
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
@@ -123,15 +130,41 @@
         const changesSource = typeof options.changesSource === 'string' ? options.changesSource : '';
         const generatorSource = typeof options.generatorSource === 'string' ? options.generatorSource : '';
         const constraintsSource = typeof options.constraintsSource === 'string' ? options.constraintsSource : '';
-        const seed = options.seed ?? 1;
-        const until = Number.isFinite(options.until) ? options.until : undefined;
-        const document = documentValidator.validate(startingState);
-        const declarativeProblems = runtime.validateSource
-            ? runtime.validateSource(startingState).map((problem) => scopedProblem(problem, 'document', 'start.workspec.json', true))
-            : [];
-        const taskIds = (simOf(startingState)?.process?.tasks || []).map((task) => task?.id).filter(Boolean);
+        const optionProblems = [];
+        const optionProblem = (name, value, expected) => optionProblems.push(orchestrationProblem(
+            'project.option.invalid',
+            `Validation option '${name}' is ${stableJson(value) || String(value)}, but it must be ${expected}.`,
+            'document',
+            'options',
+            { option: name, value }
+        ));
+        let seed = options.seed ?? 1;
+        if (!Number.isSafeInteger(seed)) { optionProblem('seed', options.seed, 'a whole number'); seed = 1; }
+        let until;
+        if (options.until !== undefined && options.until !== null) {
+            if (typeof options.until === 'number' && Number.isFinite(options.until) && options.until >= 0) until = options.until;
+            else optionProblem('until', options.until, 'a finite number of minutes, zero or more');
+        }
+        // Whole numbers go to the runtime, which reports out-of-range budgets itself.
+        if (options.maxEvents !== undefined && !Number.isInteger(options.maxEvents)) {
+            optionProblem('maxEvents', options.maxEvents, 'a positive whole number');
+        }
+        // The project layer reports the runtime's shape checks itself, as errors.
+        const document = documentValidator.validate(startingState, { projectShapeChecks: false });
+        let declarativeProblems = [];
+        try {
+            declarativeProblems = runtime.validateSource
+                ? runtime.validateSource(startingState).map((problem) => scopedProblem(problem, 'document', 'start.workspec.json', true))
+                : [];
+        } catch (_error) {
+            // The document validator has already described the malformed
+            // shape; the runtime's own shape checks cannot run on it.
+        }
+        const rawTasks = simOf(startingState)?.process?.tasks;
+        const taskIds = (Array.isArray(rawTasks) ? rawTasks : []).map((task) => (plain(task) ? task.id : null)).filter(Boolean);
         const changesAnalysis = runtime.analyzeChanges(changesSource, { taskIds });
         let problems = [
+            ...optionProblems,
             ...(document.problems || []).map((problem) => scopedProblem(problem, 'document', 'start.workspec.json')),
             ...declarativeProblems,
             ...changesAnalysis.diagnostics.map(sourceProblem)
@@ -139,14 +172,23 @@
 
         let run = null;
         let constraintResult = null;
-        const documentHasErrors = problems.some((problem) => problem.scope === 'document' && problem.severity === 'error');
+        const documentErrors = problems.filter((problem) => problem.scope === 'document' && problem.severity === 'error');
+        const documentHasErrors = documentErrors.length > 0;
         if (!documentHasErrors) {
             try {
-                run = runtime.runProject(startingState, changesSource, generatorSource, {
-                    seed,
-                    ...(until === undefined ? {} : { until }),
-                    ...(Number.isInteger(options.maxEvents) ? { maxEvents: options.maxEvents } : {})
-                });
+                // A host that already ran this exact project (for example
+                // Studio's timeline) can pass that run in to avoid a second
+                // execution. It is used only for natural-end validation.
+                const precomputed = until === undefined && !Number.isInteger(options.maxEvents) && typeof options.precomputedRun === 'function'
+                    ? options.precomputedRun()
+                    : null;
+                run = precomputed && Array.isArray(precomputed.history) && precomputed.index
+                    ? precomputed
+                    : runtime.runProject(startingState, changesSource, generatorSource, {
+                        seed,
+                        ...(until === undefined ? {} : { until }),
+                        ...(Number.isInteger(options.maxEvents) ? { maxEvents: options.maxEvents } : {})
+                    });
                 const declarativeIdentities = new Set(declarativeProblems.map(problemIdentity));
                 const sourceIdentities = new Set((run.sourceProblems || []).map(problemIdentity));
                 run.problems.forEach((problem) => {
@@ -160,7 +202,10 @@
                 });
                 problems.push(...boundedUnusedResourceProblems(startingState, run, until));
             } catch (error) {
-                problems.push(orchestrationProblem('changes.compile.failed', error?.message || String(error), 'source', 'changes.workspec.js'));
+                // Only blame Changes when there is Changes source to blame.
+                problems.push(changesSource.trim()
+                    ? orchestrationProblem('changes.compile.failed', error?.message || String(error), 'source', 'changes.workspec.js')
+                    : orchestrationProblem('runtime.execution.failed', `The project could not run: ${error?.message || String(error)}`, 'runtime', 'resolved-history'));
             }
 
             if (run && constraintsSource.trim() && runtime.runConstraintsOnResult) {
@@ -187,19 +232,22 @@
             ok: problems.every((problem) => problem.severity !== 'error'),
             validationMode: 'project',
             problems,
-            document,
+            // Document-scope errors include the runtime's shape checks, so
+            // document.ok agrees with what this result reports for the document.
+            document: { ...document, ok: document.ok !== false && documentErrors.length === 0 },
             changesAnalysis,
             run,
             state: run ? runtime.serialiseState(run) : null,
             history: run?.history || [],
             usage: run?.state?.usage instanceof Set ? [...run.state.usage].sort() : [],
             violations: constraintResult?.violations || [],
-            time: constraintResult?.time ?? until ?? null,
+            time: constraintResult?.time ?? (run ? until ?? null : null),
+            executed: Boolean(run),
             horizon: until === undefined ? null : {
                 until,
                 requested: until,
                 resolvedThrough: run?.resolvedThrough ?? null,
-                complete: run?.complete !== false,
+                complete: Boolean(run) && run.complete !== false,
                 unit: 'minutes',
                 explicit: true
             },

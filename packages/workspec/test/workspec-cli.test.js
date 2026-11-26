@@ -1,5 +1,10 @@
 'use strict';
 
+// CLI runs in these tests trust their own fixture projects. Remembered trust
+// goes to a throwaway file so the developer's real trust list is untouched.
+process.env.WORKSPEC_TRUST_FILE = process.env.WORKSPEC_TRUST_FILE || require('path').join(require('os').tmpdir(), `workspec-test-trust-${process.pid}.json`);
+process.env.WORKSPEC_TRUST = '1';
+
 const test = require('node:test');
 const assert = require('assert/strict');
 const fs = require('fs');
@@ -190,16 +195,63 @@ test('CLI requires explicit confirmation when custom validators run non-interact
     writeJson(docPath, baseDoc());
     fs.writeFileSync(customPath, 'function validateOk(metric) { return []; }\n', 'utf8');
 
+    const untrustedEnv = { ...process.env, WORKSPEC_TRUST: '' };
     const result = runCli([
         'validate',
         '--custom',
         customPath,
         docPath,
         '--json'
-    ]);
+    ], { env: untrustedEnv });
 
     assert.equal(result.status, 2);
-    assert.equal(result.stderr.includes('Re-run with -y/--yes to skip confirmation'), true);
+    assert.equal(result.stderr.includes('add --trust to this command'), true);
+});
+
+test('CLI asks for project trust before running Changes, and accepts --trust or WORKSPEC_TRUST', () => {
+    const fixtureDir = createFixtureDir();
+    const docPath = path.join(fixtureDir, 'start.workspec.json');
+    const trustFile = path.join(fixtureDir, 'trust.json');
+    const doc = baseDoc();
+    doc.simulation.schema_version = '2.2';
+    writeJson(docPath, doc);
+    fs.writeFileSync(path.join(fixtureDir, 'changes.workspec.js'), '// no handlers\n', 'utf8');
+    const env = { ...process.env, WORKSPEC_TRUST: '', WORKSPEC_TRUST_FILE: trustFile };
+
+    const refused = runCli(['snapshot', docPath, '--time', '08:00', '--json'], { env });
+    assert.equal(refused.status, 2);
+    assert.match(refused.stderr, /is not trusted yet/);
+    assert.equal(refused.stdout, '');
+
+    const flagged = runCli(['snapshot', docPath, '--time', '08:00', '--json', '--trust'], { env });
+    assert.equal(flagged.status, 0, flagged.stderr);
+    assert.doesNotThrow(() => JSON.parse(flagged.stdout));
+
+    const variable = runCli(['snapshot', docPath, '--time', '08:00', '--json'], { env: { ...env, WORKSPEC_TRUST: '1' } });
+    assert.equal(variable.status, 0, variable.stderr);
+
+    // A remembered folder runs without asking again.
+    fs.writeFileSync(trustFile, JSON.stringify({ version: 1, projects: [fs.realpathSync(fixtureDir)] }), 'utf8');
+    const remembered = runCli(['snapshot', docPath, '--time', '08:00', '--json'], { env });
+    assert.equal(remembered.status, 0, remembered.stderr);
+
+    // A document with no executable sources needs no trust.
+    const plainDir = createFixtureDir();
+    const plainPath = path.join(plainDir, 'start.workspec.json');
+    writeJson(plainPath, doc);
+    const plain = runCli(['snapshot', plainPath, '--time', '08:00', '--json'], { env });
+    assert.equal(plain.status, 0, plain.stderr);
+});
+
+test('CLI constraints command fails when no Constraints source exists', () => {
+    const fixtureDir = createFixtureDir();
+    const docPath = path.join(fixtureDir, 'start.workspec.json');
+    const doc = baseDoc();
+    doc.simulation.schema_version = '2.2';
+    writeJson(docPath, doc);
+    const result = runCli(['constraints', docPath, '--json']);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /No Constraints source found/);
 });
 
 test('CLI rejects custom catalogs that name non-validate functions', () => {
@@ -280,4 +332,37 @@ test('CLI blocks relative path traversal for custom validator inputs', () => {
     });
     assert.equal(catalogResult.status, 2);
     assert.equal(catalogResult.stderr.includes('path traversal segments'), true);
+});
+
+test('CLI keeps --json stdout parseable when project code logs, and reports malformed projects without crashing', () => {
+    const fixtureDir = createFixtureDir();
+    const docPath = path.join(fixtureDir, 'start.workspec.json');
+    const doc = baseDoc();
+    doc.simulation.schema_version = '2.2';
+    doc.simulation.world = { layout: { locations: [{ id: 'room', name: 'Room' }] }, objects: [{ id: 'worker', type: 'actor', name: 'Worker', location: 'room', properties: { state: 'available' } }] };
+    doc.simulation.process = { tasks: [{ id: 'work', actor_id: 'worker', start: '08:00', duration: 5 }] };
+    writeJson(docPath, doc);
+    fs.writeFileSync(path.join(fixtureDir, 'changes.workspec.js'), "console.log('noisy');\nWorkSpec.task('work').onComplete(() => {});\n", 'utf8');
+
+    const logged = runCli(['snapshot', docPath, '--time', '08:05', '--json']);
+    assert.equal(logged.status, 0, logged.stderr);
+    assert.doesNotThrow(() => JSON.parse(logged.stdout));
+    assert.match(logged.stderr, /noisy/);
+
+    const malformed = baseDoc();
+    malformed.simulation.schema_version = '2.2';
+    malformed.simulation.process = { tasks: 'x' };
+    writeJson(docPath, malformed);
+    for (const args of [['snapshot', docPath, '--time', '08:00', '--json'], ['validate', docPath, '--time', '08:00', '--json']]) {
+        const result = runCli(args);
+        assert.equal(result.status, 1, `${args[0]}: ${result.stderr}`);
+        const output = JSON.parse(result.stdout);
+        assert.ok(output.problems.some((problem) => problem.metric_id === 'schema.integrity.invalid_process_tasks'), args[0]);
+    }
+
+    fs.writeFileSync(path.join(fixtureDir, 'changes.workspec.js'), 'WorkSpec.task(', 'utf8');
+    writeJson(docPath, doc);
+    const broken = runCli(['snapshot', docPath, '--time', '08:05', '--json']);
+    assert.equal(broken.status, 1);
+    assert.ok(JSON.parse(broken.stdout).problems.some((problem) => problem.metric_id === 'changes.compile.failed'));
 });

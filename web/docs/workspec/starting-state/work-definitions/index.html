@@ -134,6 +134,21 @@
 <h2 id="task-template">Task template</h2>
 <p>The template supports task duration, performer, guards, progress, timing, reservations, dependencies, and descriptive task fields.</p>
 <p>Do not declare <code>id</code> or <code>start</code> in the template. The runtime supplies deterministic identity and appearance-based timing.</p>
+<h3 id="effects-on-work-definition-instances">Effects on work-definition instances</h3>
+<p>A work-definition template can carry task effects: <code>interactions</code>, <code>consumes</code>, <code>produces</code>, and <code>equipment_interactions</code>. The validator accepts them there, and the runtime applies them to every instance the definition creates. This is intended behaviour.</p>
+<p>This is the one exception to the <a href="/docs/workspec/starting-state/overview/#declarative-boundary">declarative boundary</a>. Changes cannot target work-definition instances: <code>WorkSpec.task("&lt;definition id&gt;")</code> reports <code>changes.task.unknown</code>, because Changes registers handlers only for tasks in <code>process.tasks</code>. A template effect is therefore the only way to give dynamically created work an effect. Refer to the bound member with a compact reference such as <code>@item.id</code>.</p>
+<div class="code-block"><div class="code-head"><span>JSON</span><button aria-label="Copy code" class="copy-button" type="button">Copy</button></div><pre><code class="highlight language-json"><span class="p">{</span>
+<span class="w">  </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"inspect_item"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"instantiate"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"for_each"</span><span class="p">:</span><span class="w"> </span><span class="s2">"items_to_inspect"</span><span class="p">,</span><span class="w"> </span><span class="nt">"as"</span><span class="p">:</span><span class="w"> </span><span class="s2">"item"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"task"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"actor_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"inspector_1"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"duration"</span><span class="p">:</span><span class="w"> </span><span class="s2">"10m"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"interactions"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span><span class="w"> </span><span class="nt">"target_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"@item.id"</span><span class="p">,</span><span class="w"> </span><span class="nt">"property_changes"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"inspected"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"set"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="p">]</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span></code></pre></div>
+<p>Tasks in <code>process.tasks</code> still cannot carry effects. Author their effects in <code>changes.workspec.js</code>.</p>
 <h2 id="runtime-boundary">Runtime boundary</h2>
 <p>The runtime creates a task instance for each eligible member. It records the definition ID, correlation ID, collection, binding, and instantiation time.</p>
 <p>This page owns authored declarations. Runtime documentation owns task-instance status, assignment history, cancellation, and generated IDs.</p>
@@ -142,7 +157,7 @@
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#declaration">Declaration</a></li><li class="toc-level-2"><a href="#definition-fields">Definition fields</a></li><li class="toc-level-2"><a href="#instantiation-fields">Instantiation fields</a></li><li class="toc-level-2"><a href="#task-template">Task template</a></li><li class="toc-level-2"><a href="#runtime-boundary">Runtime boundary</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#declaration">Declaration</a></li><li class="toc-level-2"><a href="#definition-fields">Definition fields</a></li><li class="toc-level-2"><a href="#instantiation-fields">Instantiation fields</a></li><li class="toc-level-2"><a href="#task-template">Task template</a></li><li class="toc-level-3"><a href="#effects-on-work-definition-instances">Effects on work-definition instances</a></li><li class="toc-level-2"><a href="#runtime-boundary">Runtime boundary</a></li></ol></aside>
             </div>
         </main>
     </div>

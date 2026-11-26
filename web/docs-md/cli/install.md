@@ -7,7 +7,7 @@ level: "beginner"
 workspec_version: "2.2"
 status: "canonical"
 order: 20
-package_min_version: "1.2.4"
+package_min_version: "1.3.0"
 ---
 
 # CLI installation and environment
@@ -44,10 +44,10 @@ workspec --version
 Expected output for the documented package release:
 
 ```text
-1.2.4
+1.3.0
 ```
 
 To check command discovery and available options, run `workspec --help`.
 
-> **Note:** The npm package version and the WorkSpec language version are separate. Package `1.2.4` documents WorkSpec language `2.2`.
+> **Note:** The npm package version and the WorkSpec language version are separate. Package `1.3.0` documents WorkSpec language `2.2`.
 

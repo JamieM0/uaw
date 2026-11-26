@@ -47,9 +47,10 @@
                     
                     <div class="article-body"><p><code>workspec constraints</code> evaluates domain rules against one authoritative resolved run.</p>
 <h2 id="syntax">Syntax</h2>
-<div class="code-block"><div class="code-head"><span>Terminal</span><button aria-label="Copy code" class="copy-button" type="button">Copy</button></div><pre><code class="highlight language-console"><span class="go">workspec constraints START --yes [OPTIONS]</span></code></pre></div>
+<div class="code-block"><div class="code-head"><span>Terminal</span><button aria-label="Copy code" class="copy-button" type="button">Copy</button></div><pre><code class="highlight language-console"><span class="go">workspec constraints START [OPTIONS]</span></code></pre></div>
 <p>The command discovers <code>constraints.workspec.js</code>, <code>changes.workspec.js</code>, and <code>generator.workspec.js</code> beside the Starting State.</p>
-<p>A loaded Constraints source requires <code>--yes</code>. The command does not offer an interactive confirmation.</p>
+<p>The command needs a Constraints source. If none is found or given, it exits with status <code>2</code> and names the file it expected, so a missing or misnamed file is never reported as a pass.</p>
+<p>The project must be trusted before its JavaScript runs. See <a href="/docs/cli/security/#project-trust">project trust</a>.</p>
 <h2 id="options">Options</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -74,10 +75,10 @@
 <td>Exclude Constraints.</td>
 </tr>
 <tr>
-<td><code>--yes</code>, <code>-y</code></td>
-<td class="align-right">For Constraints</td>
+<td><code>--trust</code>, <code>--yes</code>, <code>-y</code></td>
+<td class="align-right">No</td>
 <td class="align-right">None</td>
-<td>Acknowledge trusted Constraint JavaScript.</td>
+<td>Trust the project for this run without asking.</td>
 </tr>
 <tr>
 <td><code>--changes PATH</code></td>

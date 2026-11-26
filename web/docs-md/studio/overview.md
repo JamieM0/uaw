@@ -60,7 +60,7 @@ Studio presents WorkSpec but does not define its language rules. Use the [WorkSp
 
 Studio's visual views are authoring and inspection tools. The [rendering overview](/docs/workspec/rendering/overview/) owns rendering semantics and standalone renderer contracts.
 
-Studio can execute project JavaScript during validation and simulation. Review the [trusted-code security contract](/docs/workspec/sources/security/) before opening untrusted projects.
+Studio can execute project JavaScript during validation and simulation. It asks you to trust each project once, in a dialog, before it loads the project for the first time. Review the [trusted-code security contract](/docs/workspec/sources/security/) before trusting a project you did not write.
 
 ## Related pages
 

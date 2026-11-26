@@ -42,8 +42,21 @@
     const TIME_HHMMSS_RE = /^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$/;
     const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
     const ISO_DATE_TIME_RE = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
-    const ISO_DURATION_RE = /^P(?=[^0-9]*[0-9]*[1-9])(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$/i;
+    // At least one component must be non-zero; leading zero components (PT0H30M) are fine.
+    const ISO_DURATION_RE = /^P(?=.*[1-9])(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$/i;
     const SHORTHAND_DURATION_RE = /^([0-9]+(?:\.[0-9]+)?)([smhdwWM])$/;
+
+    // Render any JSON value for a message without throwing on odd shapes
+    // such as { "toString": 0 }.
+    function describeValue(value) {
+        try {
+            const text = typeof value === 'string' ? `'${value}'` : JSON.stringify(value);
+            const shown = text === undefined ? String(typeof value) : text;
+            return shown.length > 120 ? `${shown.slice(0, 117)}...` : shown;
+        } catch (_error) {
+            return `a ${Array.isArray(value) ? 'list' : typeof value}`;
+        }
+    }
 
     function isPlainObject(value) {
         return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -192,20 +205,28 @@
         return totalMinutes;
     }
 
+    // Suggest the earliest whole minute at or after `minutes`. Rounding up
+    // guarantees the suggestion actually satisfies the dependency, so applying
+    // it repeatedly converges. A start past midnight keeps its day.
     function formatSuggestedStart(original, minutes) {
-        const whole = Math.max(0, Math.round(minutes));
+        if (!Number.isFinite(minutes)) return null;
+        const whole = Math.max(0, Math.ceil(minutes - 1e-9));
         const day = Math.floor(whole / 1440) + 1;
         const clock = whole % 1440;
         const hhmm = `${String(Math.floor(clock / 60)).padStart(2, '0')}:${String(clock % 60).padStart(2, '0')}`;
-        if (isPlainObject(original) && Number.isInteger(original.day)) return { day, time: hhmm };
-        if (typeof original === 'string' && original.includes('T')) {
-            const parsed = parseStrictIsoDateTime(original);
-            if (parsed) {
-                const replacement = new Date(minutes * 60000).toISOString();
-                return replacement.replace('.000Z', 'Z');
-            }
-        }
+        if ((isPlainObject(original) && Number.isInteger(original.day)) || day > 1) return { day, time: hhmm };
         return hhmm;
+    }
+
+    // Keep the author's timezone offset when suggesting a date-time start.
+    function formatIsoLike(original, millis) {
+        const wholeMillis = Math.ceil(millis / 60000) * 60000;
+        const offsetMatch = typeof original === 'string' ? original.match(/([+-])(\d{2}):(\d{2})$/) : null;
+        if (!offsetMatch) return new Date(wholeMillis).toISOString().replace('.000Z', 'Z');
+        const sign = offsetMatch[1] === '-' ? -1 : 1;
+        const offsetMinutes = sign * (Number(offsetMatch[2]) * 60 + Number(offsetMatch[3]));
+        const local = new Date(wholeMillis + offsetMinutes * 60000).toISOString().replace(/\.000Z$/, '');
+        return `${local}${offsetMatch[0]}`;
     }
 
     function parseShorthandDurationToMinutes(value) {
@@ -537,19 +558,33 @@
             });
 
             if (validCycleLength) {
-                const missingDays = [];
-                for (let day = 1; day <= cycleLength; day += 1) {
-                    if (!patternDays.has(day)) missingDays.push(day);
+                // Describe missing days as ranges, without one entry per day,
+                // so a very long cycle cannot produce a huge Problem.
+                const present = [...patternDays].filter((day) => Number.isInteger(day) && day >= 1 && day <= cycleLength).sort((a, b) => a - b);
+                const ranges = [];
+                let next = 1;
+                for (const day of present) {
+                    if (day > next) ranges.push([next, day - 1]);
+                    next = day + 1;
                 }
-                if (missingDays.length > 0) {
+                if (next <= cycleLength) ranges.push([next, cycleLength]);
+                const missingCount = ranges.reduce((total, [from, to]) => total + (to - from + 1), 0);
+                if (missingCount > 0) {
+                    const shown = ranges.slice(0, 20).map(([from, to]) => (from === to ? String(from) : `${from}-${to}`));
+                    const label = `${shown.join(', ')}${ranges.length > shown.length ? `, and ${ranges.length - shown.length} more range(s)` : ''}`;
+                    const missingDays = [];
+                    for (const [from, to] of ranges) {
+                        for (let day = from; day <= to && missingDays.length < 100; day += 1) missingDays.push(day);
+                        if (missingDays.length >= 100) break;
+                    }
                     problems.push(buildProblem(
                         'calendar.integrity.incomplete_pattern',
                         'error',
                         'Incomplete Calendar Pattern',
-                        `Calendar pattern is missing cycle day(s): ${missingDays.join(', ')}.`,
+                        `Calendar pattern is missing cycle day(s): ${label}.`,
                         toJsonPointer(base.concat(['calendar', 'pattern'])),
-                        { missing_days: missingDays, cycle_length: cycleLength },
-                        ['Add one pattern entry for every day from 1 through cycle_length.']
+                        { missing_days: missingDays, missing_ranges: ranges.slice(0, 100), missing_count: missingCount, cycle_length: cycleLength },
+                        ['Add one pattern entry for every day from 1 through cycle_length, or lower cycle_length to the number of days the pattern covers.']
                     ));
                 }
             }
@@ -618,7 +653,7 @@
         if (base === 'actor' || base === 'equipment' || base === 'service') return true;
         const definition = isPlainObject(typeDefinitions?.[raw]) ? typeDefinitions[raw] : null;
         if (!definition) return false;
-        if (Array.isArray(definition.traits) && definition.traits.some((trait) => typeTraits?.[trait]?.can_be_actor_id === true)) return true;
+        if (Array.isArray(definition.traits) && definition.traits.some((trait) => typeof trait === 'string' && Object.prototype.hasOwnProperty.call(typeTraits || {}, trait) && typeTraits[trait]?.can_be_actor_id === true)) return true;
         return isPerformerType(definition.extends, typeDefinitions, typeTraits, seen);
     }
 
@@ -775,7 +810,189 @@
         }
     }
 
+    // Advisory warnings for document shapes that are trimmed, ignored or
+    // unenforced. They never block a run, and each says what to change.
+    function hasEdgeWhitespace(value) {
+        return typeof value === 'string' && value.length > 0 && value !== value.trim();
+    }
+
+    function whitespaceWarning(pointer, label, value) {
+        return buildProblem(
+            'schema.integrity.identifier_whitespace',
+            'warning',
+            'Identifier Has Extra Spaces',
+            `${label} ${JSON.stringify(value)} has spaces or line breaks at the start or end. Validation ignores them, but the runtime does not, so references to it can fail when the project runs.`,
+            pointer,
+            { value, trimmed: value.trim() },
+            [`Change it to ${JSON.stringify(value.trim())}.`]
+        );
+    }
+
+    function identifierWhitespaceWarnings(simulation) {
+        const problems = [];
+        if (hasEdgeWhitespace(simulation.schema_version)) problems.push(whitespaceWarning('/simulation/schema_version', 'schema_version', simulation.schema_version));
+        const tasks = Array.isArray(simulation.process?.tasks) ? simulation.process.tasks : (Array.isArray(simulation.tasks) ? simulation.tasks : []);
+        const tasksBase = Array.isArray(simulation.process?.tasks) ? ['simulation', 'process', 'tasks'] : ['simulation', 'tasks'];
+        tasks.forEach((task, index) => {
+            if (!isPlainObject(task)) return;
+            if (hasEdgeWhitespace(task.id)) problems.push(whitespaceWarning(toJsonPointer(tasksBase.concat([index, 'id'])), 'Task id', task.id));
+            if (hasEdgeWhitespace(task.actor_id)) problems.push(whitespaceWarning(toJsonPointer(tasksBase.concat([index, 'actor_id'])), 'Task actor_id', task.actor_id));
+            if (hasEdgeWhitespace(task.location)) problems.push(whitespaceWarning(toJsonPointer(tasksBase.concat([index, 'location'])), 'Task location', task.location));
+            const groups = Array.isArray(task.depends_on) ? [[null, task.depends_on]] : (isPlainObject(task.depends_on) ? ['all', 'any'].filter((group) => Array.isArray(task.depends_on[group])).map((group) => [group, task.depends_on[group]]) : []);
+            for (const [group, list] of groups) {
+                list.forEach((dep, depIndex) => {
+                    if (hasEdgeWhitespace(dep)) problems.push(whitespaceWarning(toJsonPointer(tasksBase.concat([index, 'depends_on'], group ? [group] : [], [depIndex])), 'Dependency id', dep));
+                });
+            }
+        });
+        const objects = Array.isArray(simulation.world?.objects) ? simulation.world.objects : [];
+        objects.forEach((object, index) => {
+            if (!isPlainObject(object)) return;
+            if (hasEdgeWhitespace(object.type)) problems.push(whitespaceWarning(toJsonPointer(['simulation', 'world', 'objects', index, 'type']), 'Object type', object.type));
+            if (hasEdgeWhitespace(object.location)) problems.push(whitespaceWarning(toJsonPointer(['simulation', 'world', 'objects', index, 'location']), 'Object location', object.location));
+        });
+        const locations = Array.isArray(simulation.world?.layout?.locations) ? simulation.world.layout.locations : [];
+        locations.forEach((location, index) => {
+            if (isPlainObject(location) && hasEdgeWhitespace(location.id)) problems.push(whitespaceWarning(toJsonPointer(['simulation', 'world', 'layout', 'locations', index, 'id']), 'Location id', location.id));
+        });
+        return problems;
+    }
+
+    function typeDefinitionWarnings(simulation) {
+        const problems = [];
+        const definitions = simulation.type_definitions;
+        if (definitions === undefined) return problems;
+        const base = ['simulation', 'type_definitions'];
+        const warn = (pointer, title, detail, context, suggestions) => problems.push(buildProblem(
+            'object.integrity.invalid_type_definition', 'warning', title, detail, toJsonPointer(pointer), context, suggestions
+        ));
+        if (!isPlainObject(definitions)) {
+            warn(base, 'Invalid Type Definitions', `simulation.type_definitions must be an object keyed by type name, but it is ${describeValue(definitions)}, so it is ignored.`, { value_type: Array.isArray(definitions) ? 'array' : typeof definitions }, ['Use an object such as { "baker": { "extends": "actor" } }, or remove type_definitions.']);
+            return problems;
+        }
+        for (const [name, definition] of Object.entries(definitions)) {
+            const pointer = base.concat([name]);
+            if (BUILTIN_TYPES.includes(name)) {
+                warn(pointer, 'Type Definition Shadows Built-In Type', `Type definition '${name}' has the same name as a built-in type, so it is ignored and '${name}' keeps its built-in behaviour.`, { type: name }, [`Rename the definition (for example '${name}_custom') and use that name on your objects, or remove it.`]);
+                continue;
+            }
+            if (!isPlainObject(definition)) {
+                warn(pointer, 'Invalid Type Definition', `Type definition '${name}' must be an object, but it is ${describeValue(definition)}.`, { type: name }, [`Write it as { "extends": "actor" } (or another built-in type such as ${BUILTIN_TYPES.slice(0, 4).join(', ')}).`]);
+                continue;
+            }
+            if (definition.extends === undefined) continue;
+            const parent = typeof definition.extends === 'string' ? definition.extends.trim() : '';
+            if (!parent) {
+                warn(pointer.concat(['extends']), 'Invalid Type Extension', `Type definition '${name}' has an extends value that is not a type name: ${describeValue(definition.extends)}.`, { type: name, extends: definition.extends }, [`Set "extends" to a built-in type (${BUILTIN_TYPES.join(', ')}) or another type defined in type_definitions.`]);
+                continue;
+            }
+            if (RESERVED_TYPE_NAMES.includes(parent)) {
+                warn(pointer.concat(['extends']), 'Reserved Type Extension', `Type definition '${name}' extends '${parent}', which is a reserved name, not a type.`, { type: name, extends: parent }, [`Set "extends" to a built-in type (${BUILTIN_TYPES.join(', ')}) or another type defined in type_definitions.`]);
+                continue;
+            }
+            if (!BUILTIN_TYPES.includes(parent) && !Object.prototype.hasOwnProperty.call(definitions, parent)) {
+                warn(pointer.concat(['extends']), 'Unknown Type Extension', `Type definition '${name}' extends '${parent}', which is neither a built-in type nor defined in type_definitions.`, { type: name, extends: parent }, [`Define '${parent}' in type_definitions, or set "extends" to a built-in type (${BUILTIN_TYPES.join(', ')}).`]);
+                continue;
+            }
+            // Follow the chain to detect a loop back to this definition.
+            const chain = [name];
+            let current = parent;
+            while (current && !BUILTIN_TYPES.includes(current) && isPlainObject(definitions[current]) && !chain.includes(current)) {
+                chain.push(current);
+                current = typeof definitions[current].extends === 'string' ? definitions[current].extends.trim() : '';
+            }
+            if (current === name) {
+                warn(pointer.concat(['extends']), 'Circular Type Extension', `Type definition '${name}' extends itself through ${chain.concat([name]).join(' -> ')}, so it has no built-in base type.`, { type: name, chain: chain.concat([name]) }, [`Change one "extends" in that chain to a built-in type such as ${BUILTIN_TYPES.slice(0, 3).join(', ')}.`]);
+            }
+        }
+        return problems;
+    }
+
+    function loadRuntime() {
+        const globalRuntime = typeof globalThis !== 'undefined' ? globalThis.WorkSpecRuntime : null;
+        if (globalRuntime?.validateSource) return globalRuntime;
+        if (typeof require === 'function') {
+            try { return require('./workspec-runtime.js'); } catch (_error) { return null; }
+        }
+        return null;
+    }
+
+    // WorkSpec 2.2 checks that only the runtime knows (collections, timing
+    // declarations, work definitions, ...). Document validation reports them
+    // as warnings so they are visible everywhere; project validation keeps
+    // reporting them as errors, because the project cannot run until they
+    // are fixed.
+    function projectShapeWarnings(documentValue, existingProblems) {
+        const runtime = loadRuntime();
+        if (!runtime?.validateSource) return [];
+        let runtimeProblems;
+        try { runtimeProblems = runtime.validateSource(documentValue); }
+        catch (_error) { return []; }
+        const seen = new Set(existingProblems.map((problem) => `${problem.metric_id}|${problem.instance}`));
+        return (Array.isArray(runtimeProblems) ? runtimeProblems : [])
+            .filter((problem) => problem && problem.severity === 'error' && !seen.has(`${problem.metric_id}|${problem.instance}`))
+            .map((problem) => ({
+                ...problem,
+                severity: 'warning',
+                scope: 'document',
+                context: { ...(problem.context || {}), project_severity: 'error' },
+                suggestions: [
+                    ...(Array.isArray(problem.suggestions) ? problem.suggestions : []),
+                    `Correct the value at ${problem.instance || '/simulation'} as described. Project validation reports this as an error and the project will not run until it is fixed.`
+                ]
+            }));
+    }
+
     function validate(documentValue, options = {}) {
+        let result;
+        try {
+            result = validateDocument(documentValue, options);
+        } catch (error) {
+            return {
+                ok: false,
+                problems: [buildProblem(
+                    'schema.integrity.unexpected_value',
+                    'error',
+                    'Validation Could Not Finish',
+                    `Validation stopped on a value with an unexpected shape (${error && error.message ? error.message : String(error)}).`,
+                    '/simulation',
+                    {},
+                    ['Check the values you changed most recently: each must be the JSON type the WorkSpec reference describes (text, number, list or object).']
+                )]
+            };
+        }
+        const simulation = getSimFromDocument(isPlainObject(documentValue) ? documentValue : null);
+        if (!isPlainObject(simulation)) return result;
+        const advisory = [];
+        // The JSON Schema allows only $schema and simulation at the top level.
+        if (isPlainObject(documentValue) && isPlainObject(documentValue.simulation)) {
+            for (const key of Object.keys(documentValue)) {
+                if (key === '$schema' || key === 'simulation') continue;
+                advisory.push(buildProblem(
+                    'schema.integrity.unknown_root_field',
+                    'warning',
+                    'Unknown Top-Level Field',
+                    `Top-level field '${key}' is not part of WorkSpec and is ignored. A WorkSpec document has only "$schema" and "simulation" at the top level, and JSON Schema tools reject other fields.`,
+                    toJsonPointer([key]),
+                    { field: key },
+                    [`Move '${key}' inside "simulation" (for example under simulation.meta), or remove it.`]
+                ));
+            }
+        }
+        try {
+            // Skip an advisory warning where validation already reports a Problem at the same place.
+            const reported = new Set(result.problems.map((problem) => problem.instance));
+            advisory.push(...[...identifierWhitespaceWarnings(simulation), ...typeDefinitionWarnings(simulation)].filter((problem) => !reported.has(problem.instance)));
+            if (options.projectShapeChecks !== false && safeTrim(simulation.schema_version) === '2.2') {
+                advisory.push(...projectShapeWarnings(documentValue, result.problems.concat(advisory)));
+            }
+        } catch (_error) { /* Advisory checks never block validation. */ }
+        if (!advisory.length) return result;
+        const problems = result.problems.concat(advisory);
+        return { ...result, ok: problems.every((problem) => problem.severity !== 'error'), problems };
+    }
+
+    function validateDocument(documentValue, options = {}) {
         const problems = [];
 
         const root = isPlainObject(documentValue) ? documentValue : null;
@@ -804,6 +1021,19 @@
                 '/simulation',
                 { schema_version: schemaVersion },
                 ['Move the WorkSpec fields under { "simulation": { ... } } before validating the document.']
+            ));
+            return { ok: false, problems };
+        }
+
+        if (!schemaVersion && simulation.schema_version !== undefined && simulation.schema_version !== null) {
+            problems.push(buildProblem(
+                'schema.integrity.invalid_version',
+                'error',
+                'Invalid Schema Version',
+                `simulation.schema_version must be text such as "2.2", but it is ${describeValue(simulation.schema_version)}.`,
+                '/simulation/schema_version',
+                { value: simulation.schema_version },
+                [`Put the version in quotes: "schema_version": "${typeof simulation.schema_version === 'number' ? String(simulation.schema_version) : '2.2'}".`]
             ));
             return { ok: false, problems };
         }
@@ -848,6 +1078,18 @@
                 ['Use the current schema version "2.2".']
             ));
             return { ok: false, problems };
+        }
+
+        if (root.$schema !== undefined && typeof root.$schema !== 'string') {
+            problems.push(buildProblem(
+                'schema.integrity.schema_uri_version_mismatch',
+                'warning',
+                'Invalid Schema URI',
+                `$schema must be a text URI, but it is ${describeValue(root.$schema)}, so it is ignored.`,
+                '/$schema',
+                { schema_version: schemaVersion, schema: root.$schema },
+                [`Set $schema to "https://universalautomation.wiki/workspec/v${schemaVersion}.schema.json", or remove it.`]
+            ));
         }
 
         const declaredSchemaUri = safeTrim(root.$schema);
@@ -991,11 +1233,13 @@
                 problems.push(buildProblem(
                     'schema.integrity.missing_config_field',
                     'error',
-                    'Missing Config Field',
-                    `simulation.config.${key} is required.`,
+                    raw === undefined || raw === null ? 'Missing Config Field' : 'Invalid Config Field',
+                    raw === undefined || raw === null
+                        ? `simulation.config.${key} is required.`
+                        : `simulation.config.${key} must be a non-empty time string, but it is ${describeValue(raw)}.`,
                     toJsonPointer(['simulation', 'config', key]),
-                    { field: key },
-                    [`Add ${key} in HH:MM (or ISO 8601) format.`]
+                    { field: key, value: raw },
+                    [`Set ${key} to a time in quotes, such as "09:00" (HH:MM) or an ISO 8601 date-time${configRequired ? '' : ', or remove it'}.`]
                 ));
             } else if (raw !== undefined && !parseStrictTimeStringToMinutes(raw).ok && !isIsoDateTimeString(raw)) {
                 problems.push(buildProblem(
@@ -1016,11 +1260,13 @@
                 problems.push(buildProblem(
                     'schema.integrity.missing_config_field',
                     'error',
-                    'Missing Config Field',
-                    `simulation.config.${key} is required.`,
+                    raw === undefined || raw === null ? 'Missing Config Field' : 'Invalid Config Field',
+                    raw === undefined || raw === null
+                        ? `simulation.config.${key} is required.`
+                        : `simulation.config.${key} must be a non-empty text value, but it is ${describeValue(raw)}.`,
                     toJsonPointer(['simulation', 'config', key]),
-                    { field: key },
-                    [`Add ${key} (currency: ISO 4217, locale: BCP 47).`]
+                    { field: key, value: raw },
+                    [`Set ${key} in quotes (currency: ISO 4217 such as "USD", locale: BCP 47 such as "en-GB")${configRequired ? '' : ', or remove it'}.`]
                 ));
             } else if (raw !== undefined) {
                 const valid = key === 'currency'
@@ -1453,7 +1699,11 @@
                         { object_id: rawId, state_library: stateLibraryId },
                         ['Select a defined appearance or remove appearance.']
                     ));
-                } else if (appearanceId && !isPlainObject(stateLibraries[stateLibraryId]?.appearances?.[appearanceId])) {
+                } else if (appearanceId && !(
+                    isPlainObject(stateLibraries[stateLibraryId]?.appearances)
+                    && Object.prototype.hasOwnProperty.call(stateLibraries[stateLibraryId].appearances, appearanceId)
+                    && isPlainObject(stateLibraries[stateLibraryId].appearances[appearanceId])
+                )) {
                     problems.push(buildProblem(
                         'state_visuals.reference.unknown_appearance',
                         'error',
@@ -1615,6 +1865,18 @@
                 ));
             }
 
+            if (schemaVersion !== '2.2' && hasActorExpression && typeof task.actor_id !== 'string') {
+                problems.push(buildProblem(
+                    'task.reference.invalid_actor',
+                    'warning',
+                    'Invalid Actor Reference',
+                    `Task '${rawId}' actor_id must be a performer id in quotes, but it is ${describeValue(task.actor_id)}.`,
+                    toJsonPointer(taskPtr.concat(['actor_id'])),
+                    { task_id: rawId, actor_id: task.actor_id },
+                    ['Set actor_id to the id of an actor, equipment or service object, for example "actor_id": "baker".']
+                ));
+            }
+
             const hasDependencies = (Array.isArray(task.depends_on) && task.depends_on.length > 0)
                 || (isPlainObject(task.depends_on) && ['all', 'any'].some((key) => Array.isArray(task.depends_on[key]) && task.depends_on[key].length > 0));
             const startParse = task.start === undefined && hasDependencies
@@ -1639,12 +1901,23 @@
             }
 
             const durationParse = parseDurationToMinutes(task.duration, normalizedTimeUnit);
+            if (durationParse.ok && typeof task.duration === 'string' && /^P.*T$/i.test(task.duration.trim())) {
+                problems.push(buildProblem(
+                    'task.integrity.invalid_duration',
+                    'warning',
+                    'Incomplete ISO 8601 Duration',
+                    `Task '${rawId}' duration '${task.duration}' ends with "T" but has no hours, minutes or seconds after it. It is read as ${durationParse.minutes} minutes.`,
+                    toJsonPointer(taskPtr.concat(['duration'])),
+                    { task_id: rawId, duration: task.duration },
+                    [`Remove the trailing "T" (use "${task.duration.trim().slice(0, -1)}"), or add a time part such as "${task.duration.trim()}2H".`]
+                ));
+            }
             if (!durationParse.ok) {
                 problems.push(buildProblem(
                     'task.integrity.invalid_duration',
                     'error',
                     'Invalid Task Duration',
-                    `Task '${rawId}' has invalid duration '${task.duration}'. Duration must be a positive integer (uses config.time_unit), ISO 8601 (PT30M), or shorthand (30m, 1h, 1d, 10s, 1w, 1M).`,
+                    `Task '${rawId}' has invalid duration ${describeValue(task.duration)}. Duration must be a positive integer (uses config.time_unit), ISO 8601 (PT30M), or shorthand (30m, 1h, 1d, 10s, 1w, 1M).`,
                     toJsonPointer(taskPtr.concat(['duration'])),
                     { task_id: rawId, duration: task.duration },
                     ['Use a positive integer for duration (e.g., 30).', 'Or use "PT30M" / "30m" / "1h".']
@@ -1677,11 +1950,25 @@
             // depends_on validation (array or {all, any})
             const depends = task.depends_on;
             const depIds = [];
+            const depPointers = [];
             if (Array.isArray(depends)) {
-                depIds.push(...depends);
+                depends.forEach((dep, depIndex) => { depIds.push(dep); depPointers.push(taskPtr.concat(['depends_on', depIndex])); });
             } else if (isPlainObject(depends)) {
-                if (Array.isArray(depends.all)) depIds.push(...depends.all);
-                if (Array.isArray(depends.any)) depIds.push(...depends.any);
+                for (const group of ['all', 'any']) {
+                    if (Array.isArray(depends[group])) {
+                        depends[group].forEach((dep, depIndex) => { depIds.push(dep); depPointers.push(taskPtr.concat(['depends_on', group, depIndex])); });
+                    } else if (depends[group] !== undefined) {
+                        problems.push(buildProblem(
+                            'task.reference.invalid_dependency',
+                            'warning',
+                            'Dependency Group Ignored',
+                            `Task '${rawId}' depends_on.${group} is not an array, so it is ignored.`,
+                            toJsonPointer(taskPtr.concat(['depends_on', group])),
+                            { task_id: rawId, group, value: depends[group] },
+                            [`Write depends_on.${group} as an array, for example { "${group}": [${JSON.stringify(typeof depends[group] === 'string' ? depends[group] : 'task_id')}] }.`]
+                        ));
+                    }
+                }
             } else if (depends !== undefined && depends !== null) {
                 problems.push(buildProblem(
                     'task.reference.invalid_dependency',
@@ -1694,14 +1981,16 @@
                 ));
             }
 
-            for (const dep of depIds) {
+            for (let depIndex = 0; depIndex < depIds.length; depIndex += 1) {
+                const dep = depIds[depIndex];
+                const depPointer = depPointers[depIndex] || taskPtr.concat(['depends_on']);
                 if (typeof dep !== 'string' || !safeTrim(dep)) {
                     problems.push(buildProblem(
                         'task.reference.invalid_dependency',
                         'error',
                         'Invalid Dependency Reference',
                         `Task '${rawId}' has a depends_on entry that is not a string id.`,
-                        toJsonPointer(taskPtr.concat(['depends_on'])),
+                        toJsonPointer(depPointer),
                         { task_id: rawId, dependency: dep },
                         ['Replace this dependency entry with a valid task id string.']
                     ));
@@ -1714,7 +2003,7 @@
                         'error',
                         'Self-Referencing Dependency',
                         `Task '${rawId}' cannot depend on itself.`,
-                        toJsonPointer(taskPtr.concat(['depends_on'])),
+                        toJsonPointer(depPointer),
                         { task_id: rawId, dependency: dep },
                         ['Remove the self-reference from depends_on.']
                     ));
@@ -1932,10 +2221,10 @@
             const depends = task.depends_on;
 
             const collect = [];
-            if (Array.isArray(depends)) collect.push(...depends);
+            if (Array.isArray(depends)) for (const dep of depends) collect.push(dep);
             if (isPlainObject(depends)) {
-                if (Array.isArray(depends.all)) collect.push(...depends.all);
-                if (Array.isArray(depends.any)) collect.push(...depends.any);
+                if (Array.isArray(depends.all)) for (const dep of depends.all) collect.push(dep);
+                if (Array.isArray(depends.any)) for (const dep of depends.any) collect.push(dep);
             }
 
             for (const dep of collect) {
@@ -1973,43 +2262,88 @@
                 if (Array.isArray(depends.all)) depends.all.forEach((d) => { if (safeTrim(d)) deps.add(safeTrim(d)); });
                 if (Array.isArray(depends.any)) depends.any.forEach((d) => { if (safeTrim(d)) deps.add(safeTrim(d)); });
             }
-            graph.set(id, deps);
+            // Merge duplicate task ids so a duplicate cannot hide a cycle.
+            const existingDeps = graph.get(id);
+            if (existingDeps) deps.forEach((dep) => existingDeps.add(dep));
+            else graph.set(id, deps);
         }
 
-        const visitState = new Map(); // id -> 0 unvisited, 1 visiting, 2 done
-        const stack = [];
-
-        function dfs(node) {
-            visitState.set(node, 1);
-            stack.push(node);
-
-            const deps = graph.get(node) || new Set();
-            for (const dep of deps) {
-                if (!graph.has(dep)) continue; // already reported missing
-                const state = visitState.get(dep) || 0;
-                if (state === 1) {
-                    const cycleStartIndex = stack.indexOf(dep);
-                    const cycle = stack.slice(cycleStartIndex).concat([dep]);
-                    problems.push(buildProblem(
-                        'temporal.scheduling.circular_dependency',
-                        'error',
-                        'Circular Dependencies',
-                        `Circular dependency detected: ${cycle.join(' -> ')}`,
-                        tasksBaseInstance,
-                        { cycle },
-                        ['Break the cycle by removing or rewriting one of the depends_on references.']
-                    ));
-                } else if (state === 0) {
-                    dfs(dep);
+        // Iterative Tarjan: one Problem per group of mutually dependent tasks,
+        // with one example cycle. Recursion overflowed on long chains, and one
+        // Problem per back edge flooded dense graphs.
+        {
+            let nextIndex = 0;
+            const indexOf = new Map();
+            const lowLink = new Map();
+            const onStack = new Set();
+            const sccStack = [];
+            const components = [];
+            for (const root of graph.keys()) {
+                if (indexOf.has(root)) continue;
+                const work = [{ node: root, deps: [...graph.get(root)].filter((dep) => graph.has(dep)), cursor: 0 }];
+                indexOf.set(root, nextIndex); lowLink.set(root, nextIndex); nextIndex += 1;
+                sccStack.push(root); onStack.add(root);
+                while (work.length) {
+                    const frame = work[work.length - 1];
+                    if (frame.cursor < frame.deps.length) {
+                        const dep = frame.deps[frame.cursor];
+                        frame.cursor += 1;
+                        if (!indexOf.has(dep)) {
+                            indexOf.set(dep, nextIndex); lowLink.set(dep, nextIndex); nextIndex += 1;
+                            sccStack.push(dep); onStack.add(dep);
+                            work.push({ node: dep, deps: [...graph.get(dep)].filter((next) => graph.has(next)), cursor: 0 });
+                        } else if (onStack.has(dep)) {
+                            lowLink.set(frame.node, Math.min(lowLink.get(frame.node), indexOf.get(dep)));
+                        }
+                        continue;
+                    }
+                    work.pop();
+                    if (work.length) {
+                        const parent = work[work.length - 1].node;
+                        lowLink.set(parent, Math.min(lowLink.get(parent), lowLink.get(frame.node)));
+                    }
+                    if (lowLink.get(frame.node) === indexOf.get(frame.node)) {
+                        const component = [];
+                        let member;
+                        do {
+                            member = sccStack.pop();
+                            onStack.delete(member);
+                            component.push(member);
+                        } while (member !== frame.node);
+                        if (component.length > 1 || graph.get(frame.node).has(frame.node)) components.push(component.reverse());
+                    }
                 }
             }
-
-            stack.pop();
-            visitState.set(node, 2);
-        }
-
-        for (const id of taskIds) {
-            if ((visitState.get(id) || 0) === 0) dfs(id);
+            for (const component of components) {
+                const members = new Set(component);
+                const start = component[0];
+                // Breadth-first search inside the group for a shortest example cycle.
+                const previous = new Map([[start, null]]);
+                const queue = [start];
+                let closing = null;
+                while (queue.length && !closing) {
+                    const node = queue.shift();
+                    for (const dep of graph.get(node)) {
+                        if (!members.has(dep)) continue;
+                        if (dep === start) { closing = node; break; }
+                        if (!previous.has(dep)) { previous.set(dep, node); queue.push(dep); }
+                    }
+                }
+                const path = [];
+                for (let node = closing; node !== null && node !== undefined; node = previous.get(node)) path.unshift(node);
+                const cycle = path.length ? path.concat([start]) : [start, start];
+                problems.push(buildProblem(
+                    'temporal.scheduling.circular_dependency',
+                    'error',
+                    'Circular Dependencies',
+                    component.length > 2
+                        ? `Circular dependency detected: ${cycle.join(' -> ')} (${component.length} tasks depend on each other in a loop).`
+                        : `Circular dependency detected: ${cycle.join(' -> ')}`,
+                    tasksBaseInstance,
+                    { cycle, tasks: component.slice(0, 200), task_count: component.length },
+                    ['Break the cycle by removing or rewriting one of the depends_on references.']
+                ));
+            }
         }
 
         // Object lifecycle semantics (best-effort, legacy inline-interaction documents only):
@@ -2212,36 +2546,78 @@
             const allDeps = [];
             const anyDeps = [];
             if (Array.isArray(depends)) {
-                allDeps.push(...depends.map((d) => safeTrim(d)).filter(Boolean));
+                for (const d of depends) if (safeTrim(d)) allDeps.push(safeTrim(d));
             } else if (isPlainObject(depends)) {
-                if (Array.isArray(depends.all)) allDeps.push(...depends.all.map((d) => safeTrim(d)).filter(Boolean));
-                if (Array.isArray(depends.any)) anyDeps.push(...depends.any.map((d) => safeTrim(d)).filter(Boolean));
+                if (Array.isArray(depends.all)) for (const d of depends.all) if (safeTrim(d)) allDeps.push(safeTrim(d));
+                if (Array.isArray(depends.any)) for (const d of depends.any) if (safeTrim(d)) anyDeps.push(safeTrim(d));
             }
 
             if (allDeps.length === 0 && anyDeps.length === 0) continue;
 
             let requiredEnd = 0;
             if (allDeps.length > 0) {
+                // Every 'all' predecessor must finish, so any known end is a valid lower bound.
                 const ends = allDeps.map((depId) => taskTiming.get(depId)?.endMinutes).filter((v) => typeof v === 'number');
-                if (ends.length > 0) requiredEnd = Math.max(requiredEnd, Math.max(...ends));
+                if (ends.length > 0) requiredEnd = ends.reduce((max, value) => Math.max(max, value), requiredEnd);
             }
             if (anyDeps.length > 0) {
-                const ends = anyDeps.map((depId) => taskTiming.get(depId)?.endMinutes).filter((v) => typeof v === 'number');
-                if (ends.length > 0) requiredEnd = Math.max(requiredEnd, Math.min(...ends));
+                // An 'any' group is satisfied by its earliest predecessor. If one
+                // member's end is unknown (a derived start), it may finish first,
+                // so the document alone cannot prove a violation.
+                const ends = anyDeps.map((depId) => taskTiming.get(depId)?.endMinutes);
+                if (ends.every((v) => typeof v === 'number')) requiredEnd = Math.max(requiredEnd, ends.reduce((min, value) => Math.min(min, value), Infinity));
             }
 
-            if (timing.startMinutes < requiredEnd) {
+            if (Number.isFinite(requiredEnd) && timing.startMinutes < requiredEnd) {
                 const suggestedStart = formatSuggestedStart(task.start, requiredEnd);
+                const startPointer = toJsonPointer(tasksBasePtr.concat([i, 'start']));
+                const context = { task_id: id, start_minutes: timing.startMinutes, required_end_minutes: requiredEnd };
+                if (suggestedStart !== null) {
+                    context.suggested_start = suggestedStart;
+                    context.correction = { pointer: startPointer, value: suggestedStart };
+                }
                 problems.push(buildProblem(
                     'temporal.scheduling.dependency_violation',
                     'error',
                     'Dependency Violation',
                     `Task '${id}' starts before its dependency condition is satisfied.`,
-                    toJsonPointer(tasksBasePtr.concat([i, 'start'])),
-                    { task_id: id, start_minutes: timing.startMinutes, required_end_minutes: requiredEnd, suggested_start: suggestedStart, correction: { pointer: toJsonPointer(tasksBasePtr.concat([i, 'start'])), value: suggestedStart } },
-                    [`Replace only the explicit start with ${JSON.stringify(suggestedStart)}. The source will change only if you apply this suggestion.`]
+                    startPointer,
+                    context,
+                    suggestedStart !== null
+                        ? [`Replace only the explicit start with ${JSON.stringify(suggestedStart)}. The source will change only if you apply this suggestion.`, 'Or remove the explicit start so the task starts when its dependencies finish.']
+                        : ['Move the explicit start to after its dependencies finish, or remove it so the task starts when they finish.']
                 ));
             }
+        }
+
+        // Date-time starts get the same dependency check. It is a warning, so
+        // documents that ran before this check keep running.
+        for (let i = 0; i < tasks.length; i += 1) {
+            const task = tasks[i];
+            if (!isPlainObject(task)) continue;
+            const id = safeTrim(task.id);
+            const timing = id ? taskMillis.get(id) : null;
+            if (!timing || !Object.prototype.hasOwnProperty.call(task, 'start')) continue;
+            const depends = task.depends_on;
+            const allDeps = Array.isArray(depends) ? depends : (isPlainObject(depends) && Array.isArray(depends.all) ? depends.all : []);
+            const anyDeps = isPlainObject(depends) && Array.isArray(depends.any) ? depends.any : [];
+            let requiredEndMillis = -Infinity;
+            const allEnds = allDeps.map((depId) => taskMillis.get(safeTrim(depId))?.endMillis).filter((v) => typeof v === 'number');
+            if (allEnds.length) requiredEndMillis = allEnds.reduce((max, value) => Math.max(max, value), requiredEndMillis);
+            const anyEnds = anyDeps.map((depId) => taskMillis.get(safeTrim(depId))?.endMillis);
+            if (anyEnds.length && anyEnds.every((v) => typeof v === 'number')) requiredEndMillis = Math.max(requiredEndMillis, anyEnds.reduce((min, value) => Math.min(min, value), Infinity));
+            if (!Number.isFinite(requiredEndMillis) || timing.startMillis >= requiredEndMillis) continue;
+            const startPointer = toJsonPointer(tasksBasePtr.concat([i, 'start']));
+            const suggestedStart = formatIsoLike(task.start, requiredEndMillis);
+            problems.push(buildProblem(
+                'temporal.scheduling.dependency_violation',
+                'warning',
+                'Dependency Violation',
+                `Task '${id}' starts before its dependency condition is satisfied, so it will wait for its dependencies.`,
+                startPointer,
+                { task_id: id, required_end: suggestedStart, suggested_start: suggestedStart, correction: { pointer: startPointer, value: suggestedStart } },
+                [`Replace the explicit start with ${JSON.stringify(suggestedStart)}, or remove it so the task starts when its dependencies finish.`]
+            ));
         }
 
         // The remaining checks replay inline interactions and are truthful only

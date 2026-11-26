@@ -16,6 +16,7 @@ function fixture() {
                 }
             },
             world: {
+                layout: { locations: [{ id: 'prep', name: 'Prep' }, { id: 'oven', name: 'Oven' }] },
                 objects: [
                     {
                         id: 'worker', type: 'actor', name: 'Worker', location: 'prep',
@@ -44,7 +45,7 @@ function fixture() {
                         id: 'create-output', actor_id: 'worker', start: '10:00', duration: 10, location: 'oven',
                         interactions: [{
                             action: 'create',
-                            object: { id: 'loaf', type: 'product', name: 'Loaf', location: 'oven', properties: { state: 'hot' } }
+                            object: { id: 'loaf', type: 'product', name: 'Loaf', location: 'oven', properties: { state: 'hot', quantity: 1 } }
                         }]
                     },
                     {
@@ -67,11 +68,15 @@ function run() {
 
     // Temporary state applies only while the task is active.
     assert.equal(playbackState.getObjectStateAtTime(model, 'worker', 9 * 60 + 10), 'working');
-    assert.equal(playbackState.getObjectStateAtTime(model, 'worker', 9 * 60 + 30), 'done');
+    assert.equal(playbackState.getObjectStateAtTime(model, 'worker', 9 * 60 + 30), 'idle');
 
-    // Permanent assignment remains after its task.
+    // Permanent effects apply when their task completes (the runtime default)
+    // and remain afterwards.
+    assert.equal(playbackState.getObjectStateAtTime(model, 'worker', 9 * 60 + 35), 'idle');
+    assert.equal(playbackState.getObjectStateAtTime(model, 'worker', 9 * 60 + 40), 'done');
     assert.equal(playbackState.getObjectStateAtTime(model, 'worker', 11 * 60), 'done');
-    assert.equal(playbackState.getObjectLocationAtTime(model, 'tool', 9 * 60 + 35), 'oven');
+    assert.equal(playbackState.getObjectLocationAtTime(model, 'tool', 9 * 60 + 35), 'prep');
+    assert.equal(playbackState.getObjectLocationAtTime(model, 'tool', 9 * 60 + 40), 'oven');
     assert.equal(playbackState.getObjectAtTime(model, 'tool', 9 * 60 + 39)?.properties.uses, 1);
     assert.equal(playbackState.getObjectAtTime(model, 'tool', 9 * 60 + 40)?.properties.uses, 2);
 
@@ -79,21 +84,30 @@ function run() {
     assert.equal(playbackState.getObjectStateAtTime(model, 'worker', 9 * 60 + 5), 'working');
     assert.equal(playbackState.getObjectStateAtTime(model, 'worker', 8 * 60 + 55), 'idle');
 
-    // Creation starts with the task and persists afterwards.
-    assert.equal(playbackState.getObjectAtTime(model, 'loaf', 9 * 60 + 59), null);
-    assert.equal(playbackState.getObjectAtTime(model, 'loaf', 10 * 60)?.properties.state, 'hot');
+    // Creation happens when the creating task completes and persists afterwards.
+    assert.equal(playbackState.getObjectAtTime(model, 'loaf', 10 * 60 + 5), null);
+    assert.equal(playbackState.getObjectAtTime(model, 'loaf', 10 * 60 + 10)?.properties.state, 'hot');
     assert.equal(playbackState.getObjectAtTime(model, 'loaf', 10 * 60 + 11)?.properties.state, 'hot');
+    assert.equal(playbackState.resolveWorldStateAtTime(model, 10 * 60 + 11).created[0]?.taskId, 'create-output');
 
-    // Deletion starts with the task and persists afterwards.
-    assert.equal(playbackState.getObjectAtTime(model, 'tool', 10 * 60 + 29)?.id, 'tool');
-    assert.equal(playbackState.getObjectAtTime(model, 'tool', 10 * 60 + 30), null);
+    // Deletion happens when the deleting task completes and persists afterwards.
+    assert.equal(playbackState.getObjectAtTime(model, 'tool', 10 * 60 + 35)?.id, 'tool');
+    assert.equal(playbackState.getObjectAtTime(model, 'tool', 10 * 60 + 40), null);
     assert.equal(playbackState.getObjectAtTime(model, 'tool', 10 * 60 + 41), null);
     assert.deepEqual(playbackState.resolveWorldStateAtTime(model, 10 * 60 + 41).objectsByType.equipment, []);
 
-    // Task-driven actor location is observable without renderer-owned task replay.
+    // Tasks do not move their actor; task.location is where the work happens.
     assert.equal(playbackState.getObjectLocationAtTime(model, 'worker', 9 * 60 + 10), 'prep');
-    assert.equal(playbackState.getObjectLocationAtTime(model, 'worker', 9 * 60 + 35), 'oven');
-    assert.equal(playbackState.getObjectLocationAtTime(model, 'worker', 10 * 60 + 20), 'oven');
+    assert.equal(playbackState.getObjectLocationAtTime(model, 'worker', 9 * 60 + 35), 'prep');
+
+    // Multi-day starts and week shorthand durations are understood.
+    const multiDay = playbackState.createPlaybackModel({ simulation: { schema_version: '2.1', process: { tasks: [{ id: 'later', actor_id: 'worker', start: { day: 2, time: '09:00' }, duration: '2W' }] }, world: { objects: [] } } });
+    assert.deepEqual(multiDay.tasks.map((entry) => entry.timing), [{ start: 1440 + 540, end: 1440 + 540 + 20160 }]);
+
+    // An effect guarded by when:false never applies.
+    const guarded = fixture();
+    guarded.simulation.process.tasks[1].interactions[0].when = false;
+    assert.equal(playbackState.getObjectStateAtTime(guarded, 'worker', 11 * 60), 'idle');
 
     // State Library visual resolution consumes the same semantic state.
     const activeWorker = playbackState.getObjectAtTime(model, 'worker', 9 * 60 + 10);

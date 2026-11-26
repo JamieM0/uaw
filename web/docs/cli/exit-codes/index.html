@@ -77,7 +77,7 @@
 <p><code>migrate</code> uses status <code>1</code> when the migration transformation throws an error.</p>
 <h2 id="status-2">Status <code>2</code></h2>
 <p>Status <code>2</code> covers unknown options, missing arguments, invalid times, invalid seeds, unreadable files, and invalid JSON.</p>
-<p>A denied or missing JavaScript confirmation also produces status <code>2</code>. Render setup and output-write failures use the same status.</p>
+<p>A declined trust prompt, or an untrusted project in a non-interactive run, also produces status <code>2</code>. So does <code>constraints</code> with no Constraints source. A project that crashes the runtime produces status <code>1</code> with a <code>runtime.execution.failed</code> Problem. Render setup and output-write failures use the same status.</p>
 <aside class="callout note" role="note"><strong>Note</strong>
 <p>An unexpected top-level CLI failure uses status <code>1</code>. Automation should still capture standard error for its message.</p>
 </aside>

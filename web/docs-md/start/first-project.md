@@ -196,7 +196,7 @@ These three values appear within the larger snapshot envelope. Find them under `
    Runtime constraints at 550 (resolved through 550): 0 violations (0 errors), 0 validation problems
    ```
 
-> **Warning:** Executable WorkSpec sources are JavaScript. Run `--yes` only after you review and trust the Constraint source.
+> **Warning:** Executable WorkSpec sources are JavaScript. `--yes` trusts the project for this run. Without it, `workspec` asks "Trust this project?" once in a terminal and remembers your answer. Trust a project only after you review its sources.
 
 ## Render the world
 

@@ -181,10 +181,10 @@ class MultiDaySimulator {
 
         // Calculate days to end of current month
         if (this.startDate) {
-            const endOfMonth = new Date(this.startDate.getFullYear(), this.startDate.getMonth() + 1, 0);
-            const diffTime = endOfMonth.getTime() - this.startDate.getTime();
-            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-            return diffDays;
+            // Count calendar days, not 24-hour periods: a day with a daylight
+            // saving change is 23 or 25 hours long.
+            const lastDayOfMonth = new Date(this.startDate.getFullYear(), this.startDate.getMonth() + 1, 0).getDate();
+            return lastDayOfMonth - this.startDate.getDate() + 1;
         }
 
         return 30; // Default fallback

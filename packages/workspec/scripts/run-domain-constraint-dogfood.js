@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 'use strict';
 
+// CLI runs in these tests trust their own fixture projects. Remembered trust
+// goes to a throwaway file so the developer's real trust list is untouched.
+process.env.WORKSPEC_TRUST_FILE = process.env.WORKSPEC_TRUST_FILE || require('path').join(require('os').tmpdir(), `workspec-test-trust-${process.pid}.json`);
+process.env.WORKSPEC_TRUST = '1';
+
 // Executable dogfood study, intentionally not part of the permanent test suite.
 // Constraint sources are authored in the library; mutations are defined separately here.
 const fs = require('fs');

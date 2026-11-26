@@ -960,6 +960,10 @@ function validateJSON() {
                     constraintsSource: window.UAWWorkSpecEditor?.constraintSource?.() || '',
                     seed: project?.seed ?? 1
                 };
+                // Share the timeline's authoritative run instead of running the project again.
+                if (parsed.simulation?.schema_version === '2.2' && window.WorkSpecStudioRun) {
+                    projectOptions.precomputedRun = () => window.WorkSpecStudioRun.get(parsed, projectOptions.changesSource, projectOptions.generatorSource, { seed: projectOptions.seed });
+                }
                 const result = parsed.simulation?.schema_version === '2.2' && window.WorkSpecProjectValidator?.validateProject
                     ? window.WorkSpecProjectValidator.validateProject(parsed, projectOptions)
                     : window.WorkSpecValidator.validate(parsed);

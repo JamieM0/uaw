@@ -85,9 +85,6 @@
 <p>The Promise resolves to <code>WorkSpecProblem[]</code>. Setup, worker, timeout, and invalid-output failures reject the Promise.</p>
 <h2 id="runcustomvalidationinprocessdocumentvalue-options"><code>runCustomValidationInProcess(documentValue, options)</code></h2>
 <p>This asynchronous function runs the same validation contract in the caller's process. Await its <code>WorkSpecProblem[]</code> result.</p>
-<aside class="callout note" role="note"><strong>Note</strong>
-<p>Package <code>1.2.4</code> declares a direct array return for this function. The implementation returns a Promise.</p>
-</aside>
 <aside class="callout warning" role="note"><strong>Warning</strong>
 <p>Run only trusted validator source with <code>runCustomValidationInProcess()</code>. A non-returning callback can block the host process.</p>
 </aside>

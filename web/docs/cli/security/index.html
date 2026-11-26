@@ -47,39 +47,49 @@
                     
                     <div class="article-body"><p>Review every executable project source before you pass it to the WorkSpec CLI.</p>
 <p>The <a href="/docs/workspec/sources/security/">trusted code and execution security contract</a> owns the system-wide isolation and timeout model.</p>
-<h2 id="command-confirmations">Command confirmations</h2>
+<h2 id="project-trust">Project trust</h2>
+<p>A command that would run a project's JavaScript first checks that you trust the project. This applies to Changes, Generator, Constraints, and custom validators, whether they are discovered beside the Starting State or passed with a flag.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
-<th>Command and source</th>
-<th>Confirmation behavior</th>
+<th>Situation</th>
+<th>What happens</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>validate --custom</code></td>
-<td>Prompts for <code>Y</code> on a TTY unless <code>--yes</code> is present. Non-interactive use requires <code>--yes</code>.</td>
+<td>The project has no executable source</td>
+<td>The command runs. No trust is needed.</td>
 </tr>
 <tr>
-<td><code>validate --constraints</code></td>
-<td>Requires <code>--yes</code>. It does not prompt.</td>
+<td>The project folder is already trusted</td>
+<td>The command runs.</td>
 </tr>
 <tr>
-<td><code>constraints --constraints</code></td>
-<td>Requires <code>--yes</code>. It does not prompt.</td>
+<td><code>--trust</code>, <code>-y</code>, or <code>--yes</code> is present</td>
+<td>The command runs. Trust applies to this run only.</td>
 </tr>
 <tr>
-<td>Changes or Generator flags</td>
-<td>No confirmation prompt. Passing the flag starts execution.</td>
+<td><code>WORKSPEC_TRUST=1</code> is set</td>
+<td>The command runs. Trust applies to this run only.</td>
+</tr>
+<tr>
+<td>The command runs in a terminal</td>
+<td>It lists the sources and asks <code>Trust this project? [y/N]</code>. Answer <code>y</code> to run, and <code>workspec</code> remembers the folder.</td>
+</tr>
+<tr>
+<td>The command runs without a terminal (a script or CI)</td>
+<td>It exits with status <code>2</code> and explains the three ways to trust the project. Nothing runs.</td>
 </tr>
 </tbody>
 </table></div>
-<p><code>--yes</code> acknowledges trust. It does not make source safe or add isolation.</p>
+<p>Remembered trust is stored per project folder in <code>~/.config/workspec/trusted-projects.json</code> (<code>%APPDATA%\workspec\trusted-projects.json</code> on Windows, or <code>$XDG_CONFIG_HOME/workspec/</code> when set). Set <code>WORKSPEC_TRUST_FILE</code> to use another file. Delete a folder's entry to be asked again.</p>
+<p>Trust is an acknowledgement. It does not make source safe or add isolation.</p>
 <h2 id="use-trusted-source-files">Use trusted source files</h2>
 <ol>
 <li>Review the source and its dependencies.</li>
 <li>Confirm that the path names the reviewed file.</li>
-<li>Add <code>--yes</code> only after the review.</li>
+<li>Trust the project only after the review: answer <code>y</code> once, or pass <code>--trust</code> in automation.</li>
 <li>Use process or worker isolation for untrusted hosted input.</li>
 </ol>
 <p>The custom-validation path uses a subprocess and a hard timeout. Project runtime callbacks use the runtime trust model described by the system security contract.</p>
@@ -87,7 +97,7 @@
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#command-confirmations">Command confirmations</a></li><li class="toc-level-2"><a href="#use-trusted-source-files">Use trusted source files</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#project-trust">Project trust</a></li><li class="toc-level-2"><a href="#use-trusted-source-files">Use trusted source files</a></li></ol></aside>
             </div>
         </main>
     </div>

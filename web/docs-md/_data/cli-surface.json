@@ -1,8 +1,8 @@
 {
   "command": "workspec",
-  "package_version": "1.2.5",
+  "package_version": "1.3.0",
   "node": ">=18",
-  "availability": {"package":"1.2.5","status":"available"},
+  "availability": {"package":"1.3.0","status":"available"},
   "commands": [
     {"name":"validate","owner":"/docs/cli/validate/","input":"Starting State JSON file or - for stdin","options":["--changes <path>","--no-changes","--generator <path>","--no-generator","--constraints <path>","--no-constraints","--time <time>","--seed <integer>","--max-events <integer>","-custom, --custom <path>","--custom-catalog <path>","--json","--fail-on-warning","-y, --yes"],"json_envelope":["validation","run","problems"],"confirmation":["A loaded Constraints source requires --yes","--custom prompts on a TTY unless --yes is present"]},
     {"name":"snapshot","owner":"/docs/cli/snapshot/","input":"Starting State JSON file or - for stdin","options":["--changes <path>","--no-changes","--generator <path>","--no-generator","--time <time> (required)","--seed <integer>","--max-events <integer>","--json"],"json_envelope":["time","time_minutes","seed","run","state","problems"],"confirmation":[]},
