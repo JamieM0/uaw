@@ -1,0 +1,74 @@
+{
+  "about": "Each mutation is the healthy project in the parent folder with the edits listed here. scripts/run-steam-sterilisation-mutations.js applies them and runs the three CLI commands from REVIEW.md. caught_by lists the Constraints expected to report a violation: first_pass with first-pass-constraints.workspec.js (the set the review ran against), current with ../constraints.workspec.js.",
+  "time": "10:30",
+  "seed": 17,
+  "headline": { "object": "released_sterile_trays", "property": "quantity", "value": 2 },
+  "mutations": [
+    {
+      "id": "M01-tray-count",
+      "summary": "The load record understates the tray count.",
+      "edits": [{ "object": "load_record", "property": "tray_count", "from": 2, "to": 1 }],
+      "caught_by": { "first_pass": [], "current": ["sterilisation.capacity_and_compatibility"] }
+    },
+    {
+      "id": "M02-cycle-id",
+      "summary": "Selected and validated cycle match each other but name a cycle for a different load class.",
+      "edits": [
+        { "object": "steam_steriliser", "property": "validated_cycle", "from": "pre_vacuum_132c_wrapped_implants", "to": "gravity_displacement_121c_textiles" },
+        { "object": "load_record", "property": "selected_cycle", "from": "pre_vacuum_132c_wrapped_implants", "to": "gravity_displacement_121c_textiles" }
+      ],
+      "caught_by": { "first_pass": [], "current": [] }
+    },
+    {
+      "id": "M03-short-cooling",
+      "summary": "Cooling takes five minutes instead of thirty.",
+      "edits": [{ "task": "unload_and_cool", "field": "duration", "from": "30m", "to": "5m" }],
+      "caught_by": { "first_pass": [], "current": [] }
+    },
+    {
+      "id": "M04-release-status",
+      "summary": "The release record status is never set to released.",
+      "edits": [{ "remove_changes_line": "set('load_record', 'release_status', 'released');" }],
+      "caught_by": { "first_pass": [], "current": ["release.implant_load_gates"] }
+    },
+    {
+      "id": "M05-short-bi",
+      "summary": "Biological indicator incubation takes one minute instead of sixty.",
+      "edits": [{ "task": "incubate_biological_indicator", "field": "duration", "from": "60m", "to": "1m" }],
+      "caught_by": { "first_pass": [], "current": [] }
+    },
+    {
+      "id": "M06-bi-actor",
+      "summary": "The supervisor, not the incubator, performs biological indicator incubation.",
+      "edits": [{ "task": "incubate_biological_indicator", "field": "actor_id", "from": "bi_incubator", "to": "spd_supervisor" }],
+      "caught_by": { "first_pass": [], "current": [] }
+    },
+    {
+      "id": "M07-cycle-type",
+      "summary": "The steriliser's cycle type contradicts the validated cycle.",
+      "edits": [{ "object": "steam_steriliser", "property": "cycle_type", "from": "pre_vacuum", "to": "gravity_displacement" }],
+      "caught_by": { "first_pass": [], "current": ["sterilisation.minimum_exposure"] }
+    },
+    {
+      "id": "M08-no-cycle-record",
+      "summary": "The cycle record is never written.",
+      "edits": [{ "remove_changes_line": "set('load_record', 'cycle_recorded', true);" }],
+      "caught_by": {
+        "first_pass": ["sterilisation.minimum_exposure", "release.implant_load_gates"],
+        "current": ["sterilisation.minimum_exposure", "release.implant_load_gates"]
+      }
+    },
+    {
+      "id": "M09-no-move-clean",
+      "summary": "Cleaned trays are never moved to clean assembly.",
+      "edits": [{ "remove_changes_line": "move('cleaned_trays', 'clean_assembly');" }],
+      "caught_by": { "first_pass": [], "current": ["workflow.processing_zones"] }
+    },
+    {
+      "id": "M10-short-rinse",
+      "summary": "Rinse and dry takes one minute instead of fifteen.",
+      "edits": [{ "task": "rinse_and_dry", "field": "duration", "from": "15m", "to": "1m" }],
+      "caught_by": { "first_pass": [], "current": [] }
+    }
+  ]
+}
