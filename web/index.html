@@ -1,2369 +1,632 @@
 <!doctype html>
-<html lang="en" data-theme="light">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Universal Automation Wiki — Simulate Before You Build</title>
-    <meta
-      name="description"
-      content="Test workflows, catch failures, and validate processes with timeline-based simulation. Model complex systems and see what breaks before investing time and money."
-    />
-
-    <!-- Google tag (gtag.js) -->
-    <script
-      async
-      src="https://www.googletagmanager.com/gtag/js?id=G-65XT8ZJM5X"
-    ></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag() {
-        dataLayer.push(arguments);
-      }
-      gtag("js", new Date());
-      gtag("config", "G-65XT8ZJM5X");
-    </script>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Geologica:wght@100..900&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=JetBrains+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
-
-    <style>
-      /* ═══════════════════════════════════════════
-           RESET & VARIABLES
-           ═══════════════════════════════════════════ */
-      *,
-      *::before,
-      *::after {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-
-      :root {
-        /* Core palette */
-        --ink: #0c1219;
-        --ink-soft: #2e3a46;
-        --ink-muted: #56626e;
-        --ink-faint: #8290a0;
-        --surface: #ffffff;
-        --surface-raised: #f5f7fa;
-        --surface-sunken: #eaecf0;
-        --surface-accent: #dde2e9;
-        --border: #c8d0d9;
-        --border-subtle: #dde2e9;
-
-        /* Brand */
-        --brand: #0f5f99;
-        --brand-vivid: #1880bd;
-        --brand-deep: #063d66;
-        --brand-wash: rgba(15, 95, 153, 0.07);
-        --brand-wash-strong: rgba(15, 95, 153, 0.14);
-
-        /* Accent for highlights */
-        --accent: #f59e0b;
-        --accent-wash: rgba(245, 158, 11, 0.1);
-
-        /* Status */
-        --success: #059669;
-        --error: #dc2626;
-        --warning: #d97706;
-
-        /* Typography */
-        --font-display: "Geologica", system-ui, sans-serif;
-        --font-body: "DM Sans", system-ui, sans-serif;
-        --font-mono: "JetBrains Mono", "Consolas", monospace;
-
-        /* Spacing scale */
-        --s1: 4px;
-        --s2: 8px;
-        --s3: 12px;
-        --s4: 16px;
-        --s5: 24px;
-        --s6: 32px;
-        --s7: 48px;
-        --s8: 64px;
-        --s9: 96px;
-        --s10: 128px;
-
-        /* Radius */
-        --r1: 4px;
-        --r2: 8px;
-        --r3: 12px;
-        --r4: 16px;
-        --r5: 24px;
-
-        /* Shadows */
-        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-        --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
-        --shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.1);
-        --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.12);
-        --shadow-glow: 0 0 40px rgba(18, 108, 168, 0.15);
-
-        /* Transitions */
-        --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-        --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-      }
-
-      [data-theme="dark"] {
-        --ink: #dce6f0;
-        --ink-soft: #a4b4c4;
-        --ink-muted: #6b7d90;
-        --ink-faint: #475569;
-        --surface: #0c1118;
-        --surface-raised: #131b26;
-        --surface-sunken: #07090e;
-        --surface-accent: #192332;
-        --border: #243448;
-        --border-subtle: #1a2b3c;
-
-        --brand: #5ab4ec;
-        --brand-vivid: #7cc8f5;
-        --brand-deep: #3a91cc;
-        --brand-wash: rgba(90, 180, 236, 0.14);
-        --brand-wash-strong: rgba(90, 180, 236, 0.26);
-
-        --accent: #fbbf24;
-        --accent-wash: rgba(251, 191, 36, 0.13);
-
-        --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
-        --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
-        --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.55);
-        --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.65);
-        --shadow-glow: 0 0 50px rgba(90, 180, 236, 0.28);
-      }
-
-      /* ═══════════════════════════════════════════
-           BASE
-           ═══════════════════════════════════════════ */
-      html {
-        scroll-behavior: smooth;
-        -webkit-font-smoothing: antialiased;
-      }
-
-      body {
-        font-family: var(--font-body);
-        color: var(--ink);
-        background: var(--surface);
-        line-height: 1.6;
-        overflow-x: hidden;
-        background-image: radial-gradient(
-          circle at 1px 1px,
-          var(--border-subtle) 0.5px,
-          transparent 0
-        );
-        background-size: 32px 32px;
-      }
-
-      a {
-        color: var(--brand);
-        text-decoration: none;
-        transition: color 0.2s;
-      }
-      a:hover {
-        color: var(--brand-vivid);
-      }
-
-      img {
-        max-width: 100%;
-        height: auto;
-      }
-
-      .container {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 0 var(--s5);
-      }
-
-      /* ═══════════════════════════════════════════
-           HEADER
-           ═══════════════════════════════════════════ */
-      .site-header {
-        position: sticky;
-        top: 0;
-        z-index: 100;
-        background: color-mix(in srgb, var(--surface) 92%, transparent);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        border-bottom: 1px solid var(--border-subtle);
-      }
-
-      .header-inner {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        height: 64px;
-      }
-
-      .logo-link {
-        display: flex;
-        align-items: center;
-        gap: var(--s3);
-      }
-
-      .logo-link img {
-        height: 52px;
-        width: auto;
-      }
-
-      .nav-links {
-        display: flex;
-        align-items: center;
-        gap: var(--s6);
-        list-style: none;
-      }
-
-      .nav-links a {
-        font-size: 0.875rem;
-        font-weight: 500;
-        color: var(--ink-soft);
-        letter-spacing: 0.01em;
-        transition: color 0.2s;
-      }
-
-      .nav-links a:hover {
-        color: var(--brand);
-      }
-
-      .nav-actions {
-        display: flex;
-        align-items: center;
-        gap: var(--s3);
-      }
-
-      .theme-toggle {
-        background: none;
-        border: 1px solid var(--border);
-        border-radius: var(--r2);
-        width: 36px;
-        height: 36px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        color: var(--ink-muted);
-        font-size: 1.1rem;
-        transition: all 0.2s;
-      }
-
-      .theme-toggle:hover {
-        border-color: var(--brand);
-        color: var(--brand);
-        background: var(--brand-wash);
-      }
-
-      .btn {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--s2);
-        padding: 8px 20px;
-        border-radius: var(--r2);
-        font-family: var(--font-body);
-        font-size: 0.875rem;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.25s var(--ease-out);
-        border: none;
-        text-decoration: none;
-      }
-
-      .btn-primary {
-        background: var(--brand);
-        color: #fff;
-        box-shadow: 0 2px 8px rgba(18, 108, 168, 0.3);
-      }
-
-      .btn-primary:hover {
-        background: var(--brand-deep);
-        color: #fff;
-        box-shadow: 0 4px 16px rgba(18, 108, 168, 0.4);
-        transform: translateY(-1px);
-      }
-
-      .btn-ghost {
-        background: transparent;
-        color: var(--brand);
-        border: 1.5px solid var(--brand);
-      }
-
-      .btn-ghost:hover {
-        background: var(--brand-wash);
-        color: var(--brand);
-        transform: translateY(-1px);
-      }
-
-      .btn-lg {
-        padding: 12px 28px;
-        font-size: 0.95rem;
-        border-radius: var(--r3);
-      }
-
-      /* Mobile menu */
-      .mobile-toggle {
-        display: none;
-        background: none;
-        border: none;
-        cursor: pointer;
-        padding: var(--s2);
-      }
-
-      .mobile-toggle span {
-        display: block;
-        width: 22px;
-        height: 2px;
-        background: var(--ink);
-        margin: 5px 0;
-        transition: 0.3s;
-        border-radius: 2px;
-      }
-
-      /* ═══════════════════════════════════════════
-           HERO
-           ═══════════════════════════════════════════ */
-      .hero {
-        position: relative;
-        padding: var(--s10) 0 var(--s9);
-        overflow: hidden;
-        background: radial-gradient(
-            ellipse 55% 65% at 100% 0%,
-            var(--brand-wash-strong) 0%,
-            transparent 55%
-          ),
-          linear-gradient(
-            170deg,
-            var(--surface) 35%,
-            var(--surface-raised) 100%
-          );
-      }
-
-      /* Technical graph-paper grid — fades in from the right, thematic for a simulation tool */
-      .hero::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background-image: linear-gradient(
-            var(--border-subtle) 1px,
-            transparent 1px
-          ),
-          linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px);
-        background-size: 44px 44px;
-        mask-image: radial-gradient(
-          ellipse 65% 90% at 100% 50%,
-          black 0%,
-          transparent 68%
-        );
-        -webkit-mask-image: radial-gradient(
-          ellipse 65% 90% at 100% 50%,
-          black 0%,
-          transparent 68%
-        );
-        pointer-events: none;
-      }
-
-      /* Soft corner luminance accent — purely brand blue, no blobs */
-      .hero::after {
-        content: "";
-        position: absolute;
-        top: -60px;
-        right: -60px;
-        width: 420px;
-        height: 420px;
-        background: radial-gradient(
-          circle at 60% 35%,
-          var(--brand-wash) 0%,
-          transparent 70%
-        );
-        pointer-events: none;
-      }
-
-      .hero-content {
-        position: relative;
-        z-index: 1;
-        max-width: 780px;
-      }
-
-      .hero-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--s2);
-        padding: 6px 14px;
-        background: var(--brand-wash);
-        border: 1px solid var(--brand-wash-strong);
-        border-radius: 100px;
-        font-size: 0.8rem;
-        font-weight: 600;
-        color: var(--brand);
-        letter-spacing: 0.03em;
-        margin-bottom: var(--s6);
-        animation: fadeSlideUp 0.6s var(--ease-out) both;
-      }
-
-      .hero-badge .dot {
-        width: 6px;
-        height: 6px;
-        background: var(--brand);
-        border-radius: 50%;
-        animation: pulse-dot 2s infinite;
-      }
-
-      @keyframes pulse-dot {
-        0%,
-        100% {
-          opacity: 1;
-        }
-        50% {
-          opacity: 0.4;
-        }
-      }
-
-      .hero h1 {
-        font-family: var(--font-display);
-        font-size: clamp(2.5rem, 6vw, 4rem);
-        font-weight: 700;
-        line-height: 1.08;
-        letter-spacing: -0.035em;
-        color: var(--ink);
-        margin-bottom: var(--s5);
-        animation: fadeSlideUp 0.6s 0.1s var(--ease-out) both;
-      }
-
-      .hero h1 .highlight {
-        color: var(--brand);
-        position: relative;
-      }
-
-      .hero-sub {
-        font-size: 1.15rem;
-        line-height: 1.7;
-        color: var(--ink-soft);
-        max-width: 600px;
-        margin-bottom: var(--s4);
-        animation: fadeSlideUp 0.6s 0.2s var(--ease-out) both;
-      }
-
-      .hero-detail {
-        font-size: 0.95rem;
-        color: var(--ink-muted);
-        max-width: 560px;
-        margin-bottom: var(--s7);
-        animation: fadeSlideUp 0.6s 0.25s var(--ease-out) both;
-      }
-
-      .hero-actions {
-        display: flex;
-        gap: var(--s4);
-        flex-wrap: wrap;
-        animation: fadeSlideUp 0.6s 0.3s var(--ease-out) both;
-      }
-
-      @keyframes fadeSlideUp {
-        from {
-          opacity: 0;
-          transform: translateY(20px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
-      }
-
-      /* ═══════════════════════════════════════════
-           SIMULATION PREVIEW
-           ═══════════════════════════════════════════ */
-      .sim-preview-section {
-        padding: var(--s8) 0 var(--s9);
-      }
-
-      .sim-preview-wrapper {
-        background: var(--surface-raised);
-        border: 1px solid var(--border);
-        border-radius: var(--r4);
-        overflow: hidden;
-        box-shadow: var(--shadow-lg);
-        position: relative;
-      }
-
-      .sim-preview-bar {
-        display: flex;
-        align-items: center;
-        gap: var(--s3);
-        padding: var(--s3) var(--s5);
-        background: var(--surface-accent);
-        border-bottom: 1px solid var(--border);
-      }
-
-      .sim-preview-bar .dot-group {
-        display: flex;
-        gap: 6px;
-      }
-
-      .sim-preview-bar .dot-group span {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: var(--border);
-      }
-
-      .sim-preview-bar .dot-group span:first-child {
-        background: #ff5f57;
-      }
-      .sim-preview-bar .dot-group span:nth-child(2) {
-        background: #febc2e;
-      }
-      .sim-preview-bar .dot-group span:last-child {
-        background: #28c840;
-      }
-
-      .sim-preview-bar .bar-title {
-        font-family: var(--font-mono);
-        font-size: 0.75rem;
-        color: var(--ink-muted);
-        margin-left: var(--s3);
-      }
-
-      .sim-preview-body {
-        padding: var(--s5);
-      }
-
-      .sim-header-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: var(--s5);
-      }
-
-      .sim-header-row h4 {
-        font-family: var(--font-body);
-        font-size: 0.95rem;
-        font-weight: 600;
-        color: var(--ink);
-      }
-
-      .sim-header-row .sim-meta {
-        font-size: 0.75rem;
-        color: var(--ink-muted);
-        font-family: var(--font-mono);
-      }
-
-      /* Timeline lanes */
-      .sim-lane {
-        display: flex;
-        align-items: center;
-        margin-bottom: var(--s3);
-        gap: var(--s4);
-      }
-
-      .sim-lane-label {
-        width: 120px;
-        flex-shrink: 0;
-        padding: var(--s2) var(--s3);
-        background: var(--surface-accent);
-        border-radius: var(--r2);
-        font-size: 0.75rem;
-        font-weight: 600;
-        color: var(--ink-soft);
-      }
-
-      .sim-lane-label small {
-        display: block;
-        font-weight: 400;
-        color: var(--ink-muted);
-        font-size: 0.65rem;
-        margin-top: 2px;
-      }
-
-      .sim-lane-track {
-        flex: 1;
-        height: 32px;
-        background: var(--surface-sunken);
-        border: 1px solid var(--border-subtle);
-        border-radius: var(--r1);
-        position: relative;
-        overflow: hidden;
-      }
-
-      .sim-task {
-        position: absolute;
-        height: 24px;
-        top: 3px;
-        border-radius: var(--r1);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 0.65rem;
-        font-weight: 500;
-        color: var(--ink-soft);
-        border: 1.5px solid var(--brand);
-        background: var(--surface);
-        cursor: default;
-        transition:
-          transform 0.2s var(--ease-out),
-          box-shadow 0.2s;
-      }
-
-      .sim-task:hover {
-        transform: scale(1.05);
-        box-shadow: var(--shadow-md);
-        z-index: 2;
-      }
-
-      .sim-task .task-emoji {
-        font-size: 0.8rem;
-      }
-
-      .sim-stats-row {
-        display: flex;
-        gap: var(--s5);
-        padding: var(--s4) var(--s5);
-        background: var(--surface-accent);
-        border-top: 1px solid var(--border-subtle);
-        margin-top: var(--s5);
-        border-radius: 0 0 var(--r4) var(--r4);
-        flex-wrap: wrap;
-      }
-
-      .sim-stat {
-        font-size: 0.75rem;
-        color: var(--ink-muted);
-      }
-
-      .sim-stat strong {
-        color: var(--ink-soft);
-      }
-
-      /* Playhead animation */
-      .sim-playhead {
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        width: 2px;
-        background: var(--error);
-        box-shadow: 0 0 6px rgba(220, 38, 38, 0.4);
-        z-index: 5;
-        animation: sweep 8s linear infinite;
-      }
-
-      @keyframes sweep {
-        0% {
-          left: 0%;
-        }
-        100% {
-          left: 100%;
-        }
-      }
-
-      .sim-preview-cta {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: var(--s3);
-        padding: var(--s5);
-        background: var(--brand-wash);
-        border-top: 1px solid var(--border-subtle);
-        font-size: 0.85rem;
-        color: var(--brand);
-        font-weight: 600;
-        transition: background 0.2s;
-      }
-
-      .sim-preview-cta:hover {
-        background: var(--brand-wash-strong);
-        color: var(--brand);
-      }
-
-      .sim-preview-cta svg {
-        width: 16px;
-        height: 16px;
-        transition: transform 0.2s var(--ease-out);
-      }
-
-      .sim-preview-cta:hover svg {
-        transform: translateX(3px);
-      }
-
-      /* ═══════════════════════════════════════════
-           HOW IT WORKS
-           ═══════════════════════════════════════════ */
-      .how-it-works {
-        padding: var(--s9) 0;
-        position: relative;
-      }
-
-      .how-it-works::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(
-          120deg,
-          var(--brand-wash) 0%,
-          transparent 40%,
-          var(--brand-wash) 100%
-        );
-        pointer-events: none;
-      }
-
-      .section-label {
-        font-family: var(--font-mono);
-        font-size: 0.75rem;
-        font-weight: 500;
-        color: var(--brand);
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        margin-bottom: var(--s3);
-      }
-
-      .section-title {
-        font-family: var(--font-display);
-        font-size: clamp(1.75rem, 3.5vw, 2.5rem);
-        font-weight: 700;
-        letter-spacing: -0.03em;
-        line-height: 1.15;
-        color: var(--ink);
-        margin-bottom: var(--s7);
-      }
-
-      .features-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: var(--s5);
-      }
-
-      .feature-card {
-        padding: var(--s6);
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: var(--r4);
-        transition: all 0.3s var(--ease-out);
-        position: relative;
-        overflow: hidden;
-      }
-
-      .feature-card::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 3px;
-        background: var(--brand);
-        opacity: 0;
-        transition: opacity 0.3s;
-      }
-
-      .feature-card:hover {
-        border-color: var(--brand-wash-strong);
-        box-shadow: var(--shadow-md);
-        transform: translateY(-2px);
-      }
-
-      .feature-card:hover::before {
-        opacity: 1;
-      }
-
-      .feature-card h3 {
-        font-family: var(--font-display);
-        font-size: 1.15rem;
-        font-weight: 600;
-        margin-bottom: var(--s3);
-        color: var(--ink);
-        letter-spacing: -0.01em;
-      }
-
-      .feature-card .feature-summary {
-        font-size: 0.9rem;
-        color: var(--ink-soft);
-        line-height: 1.6;
-        margin-bottom: var(--s4);
-      }
-
-      .feature-card .feature-detail {
-        font-size: 0.8rem;
-        color: var(--ink-muted);
-        line-height: 1.65;
-        padding-top: var(--s4);
-        border-top: 1px solid var(--border-subtle);
-      }
-
-      /* ═══════════════════════════════════════════
-           ENGINE SECTION
-           ═══════════════════════════════════════════ */
-      .engine-section {
-        padding: var(--s9) 0;
-        background: radial-gradient(
-            ellipse 60% 80% at 0% 50%,
-            var(--brand-wash) 0%,
-            transparent 50%
-          ),
-          var(--surface-raised);
-        border-top: 1px solid var(--border-subtle);
-        border-bottom: 1px solid var(--border-subtle);
-      }
-
-      .engine-grid {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: var(--s5);
-        margin-top: var(--s7);
-      }
-
-      .engine-card {
-        padding: var(--s5);
-        position: relative;
-      }
-
-      .engine-card::before {
-        content: "";
-        position: absolute;
-        left: 0;
-        top: 0;
-        bottom: 0;
-        width: 2px;
-        background: linear-gradient(to bottom, var(--brand), transparent);
-        border-radius: 2px;
-      }
-
-      .engine-card h3 {
-        font-family: var(--font-display);
-        font-size: 1rem;
-        font-weight: 600;
-        color: var(--ink);
-        margin-bottom: 0;
-        letter-spacing: -0.01em;
-      }
-
-      .engine-card p span {
-        font-size: 0.82rem;
-        color: var(--ink-muted);
-        line-height: 1.65;
-        display: block;
-      }
-
-      /* ═══════════════════════════════════════════
-           CATEGORIES
-           ═══════════════════════════════════════════ */
-      .categories-section {
-        padding: var(--s9) 0;
-        position: relative;
-      }
-
-      .categories-section::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background: radial-gradient(
-          ellipse 50% 70% at 100% 30%,
-          var(--brand-wash) 0%,
-          transparent 60%
-        );
-        pointer-events: none;
-      }
-
-      .categories-header {
-        margin-bottom: var(--s7);
-      }
-
-      .categories-header p {
-        font-size: 1rem;
-        color: var(--ink-muted);
-        max-width: 500px;
-      }
-
-      .categories-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: var(--s4);
-      }
-
-      .category-card {
-        display: flex;
-        align-items: flex-start;
-        gap: var(--s4);
-        padding: var(--s5);
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: var(--r3);
-        transition: all 0.25s var(--ease-out);
-        text-decoration: none;
-        color: inherit;
-      }
-
-      .category-card:hover {
-        border-color: var(--brand);
-        box-shadow: var(--shadow-md);
-        transform: translateY(-2px);
-        color: inherit;
-      }
-
-      .category-icon {
-        width: 44px;
-        height: 44px;
-        border-radius: var(--r2);
-        background: var(--brand-wash);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.3rem;
-        flex-shrink: 0;
-      }
-
-      .category-card h3 {
-        font-size: 0.95rem;
-        font-weight: 600;
-        color: var(--ink);
-        margin-bottom: 4px;
-      }
-
-      .category-card p {
-        font-size: 0.78rem;
-        color: var(--ink-muted);
-        line-height: 1.55;
-      }
-
-      /* ═══════════════════════════════════════════
-           TRUST BADGES
-           ═══════════════════════════════════════════ */
-      .trust-strip {
-        padding: var(--s7) 0;
-        background: radial-gradient(
-            ellipse 40% 100% at 50% 0%,
-            var(--brand-wash) 0%,
-            transparent 70%
-          ),
-          var(--surface-raised);
-        border-top: 1px solid var(--border-subtle);
-        border-bottom: 1px solid var(--border-subtle);
-      }
-
-      .trust-grid {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: var(--s5);
-      }
-
-      .trust-item {
-        text-align: center;
-        padding: var(--s4);
-      }
-
-      .trust-label {
-        font-family: var(--font-mono);
-        font-size: 0.7rem;
-        font-weight: 600;
-        color: var(--brand);
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        margin-bottom: var(--s1);
-      }
-
-      .trust-title {
-        font-family: var(--font-display);
-        font-size: 1rem;
-        font-weight: 600;
-        color: var(--ink);
-        margin-bottom: 4px;
-      }
-
-      .trust-desc {
-        font-size: 0.75rem;
-        color: var(--ink-muted);
-      }
-
-      /* ═══════════════════════════════════════════
-           BEYOND SECTION
-           ═══════════════════════════════════════════ */
-      .beyond-section {
-        padding: var(--s9) 0;
-        position: relative;
-        background: linear-gradient(
-          180deg,
-          var(--surface) 0%,
-          var(--surface-raised) 50%,
-          var(--surface) 100%
-        );
-      }
-
-      .beyond-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: var(--s6);
-        margin-top: var(--s7);
-      }
-
-      .beyond-card {
-        position: relative;
-        padding: var(--s6);
-        padding-top: var(--s7);
-      }
-
-      .beyond-number {
-        font-family: var(--font-display);
-        font-size: 3rem;
-        font-weight: 800;
-        color: var(--brand-wash-strong);
-        line-height: 1;
-        position: absolute;
-        top: 0;
-        left: var(--s6);
-      }
-
-      [data-theme="dark"] .beyond-number {
-        color: var(--brand-wash);
-      }
-
-      .beyond-card h3 {
-        font-family: var(--font-display);
-        font-size: 1.1rem;
-        font-weight: 600;
-        color: var(--ink);
-        margin-bottom: 0;
-      }
-
-      .beyond-card p span {
-        font-size: 0.85rem;
-        color: var(--ink-muted);
-        line-height: 1.7;
-        display: block;
-      }
-
-      /* ═══════════════════════════════════════════
-           LICENSING
-           ═══════════════════════════════════════════ */
-      .licensing-section {
-        padding: var(--s9) 0;
-        background: radial-gradient(
-            ellipse 50% 70% at 80% 50%,
-            var(--brand-wash) 0%,
-            transparent 60%
-          ),
-          var(--surface-raised);
-        border-top: 1px solid var(--border-subtle);
-      }
-
-      .licensing-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: var(--s6);
-        margin-top: var(--s7);
-      }
-
-      .license-card {
-        padding: var(--s6);
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: var(--r4);
-      }
-
-      .license-tag {
-        display: inline-block;
-        padding: 4px 12px;
-        border-radius: 100px;
-        font-family: var(--font-mono);
-        font-size: 0.7rem;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        margin-bottom: var(--s4);
-      }
-
-      .license-tag.oss {
-        background: rgba(5, 150, 105, 0.1);
-        color: var(--success);
-      }
-
-      .license-tag.ent {
-        background: var(--brand-wash);
-        color: var(--brand);
-      }
-
-      .license-card h3 {
-        font-family: var(--font-display);
-        font-size: 1.2rem;
-        font-weight: 600;
-        margin-bottom: var(--s3);
-      }
-
-      .license-card p {
-        font-size: 0.85rem;
-        color: var(--ink-muted);
-        line-height: 1.7;
-      }
-
-      /* ═══════════════════════════════════════════
-           WHY THIS MATTERS
-           ═══════════════════════════════════════════ */
-      .why-section {
-        padding: var(--s9) 0;
-      }
-
-      .why-inner {
-        max-width: 720px;
-      }
-
-      .why-inner .section-title {
-        margin-bottom: var(--s5);
-      }
-
-      .why-text {
-        font-size: 1.05rem;
-        color: var(--ink-soft);
-        line-height: 1.8;
-      }
-
-      .why-text + .why-text {
-        margin-top: var(--s4);
-      }
-
-      /* ═══════════════════════════════════════════
-           CTA SECTION
-           ═══════════════════════════════════════════ */
-      .cta-section {
-        padding: var(--s9) 0 var(--s10);
-        text-align: center;
-        position: relative;
-        overflow: hidden;
-      }
-
-      .cta-section::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background: radial-gradient(
-            ellipse 50% 80% at 25% 50%,
-            var(--brand-wash-strong) 0%,
-            transparent 60%
-          ),
-          radial-gradient(
-            ellipse 50% 80% at 75% 50%,
-            var(--brand-wash) 0%,
-            transparent 60%
-          ),
-          linear-gradient(180deg, var(--surface-raised) 0%, var(--surface) 100%);
-        pointer-events: none;
-      }
-
-      .cta-content {
-        position: relative;
-        z-index: 1;
-      }
-
-      .cta-content h2 {
-        font-family: var(--font-display);
-        font-size: clamp(1.75rem, 3.5vw, 2.5rem);
-        font-weight: 700;
-        letter-spacing: -0.03em;
-        margin-bottom: var(--s4);
-      }
-
-      .cta-content p {
-        font-size: 1rem;
-        color: var(--ink-muted);
-        max-width: 480px;
-        margin: 0 auto var(--s6);
-      }
-
-      /* ═══════════════════════════════════════════
-           FOOTER
-           ═══════════════════════════════════════════ */
-      .site-footer {
-        padding: var(--s7) 0 var(--s6);
-        background: var(--surface-sunken);
-        border-top: 1px solid var(--border);
-      }
-
-      .footer-inner {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        margin-bottom: var(--s7);
-      }
-
-      .footer-brand img {
-        height: 100px;
-        width: auto;
-        opacity: 0.7;
-      }
-
-      .footer-columns {
-        display: flex;
-        gap: var(--s8);
-      }
-
-      .footer-col h4 {
-        font-size: 0.8rem;
-        font-weight: 600;
-        color: var(--ink);
-        margin-bottom: var(--s4);
-        letter-spacing: 0.02em;
-      }
-
-      .footer-col ul {
-        list-style: none;
-      }
-
-      .footer-col li {
-        margin-bottom: var(--s2);
-      }
-
-      .footer-col a {
-        font-size: 0.8rem;
-        color: var(--ink-muted);
-      }
-
-      .footer-col a:hover {
-        color: var(--brand);
-      }
-
-      .footer-bottom {
-        padding-top: var(--s5);
-        border-top: 1px solid var(--border);
-        text-align: center;
-        font-size: 0.75rem;
-        color: var(--ink-faint);
-      }
-
-      /* ═══════════════════════════════════════════
-           EXPANDABLE CONTENT
-           ═══════════════════════════════════════════ */
-      .expandable-content {
-        display: grid;
-        grid-template-rows: 0fr;
-        transition: grid-template-rows 0.35s var(--ease-out);
-      }
-
-      .expandable-content.expanded {
-        grid-template-rows: 1fr;
-      }
-
-      .expandable-inner {
-        overflow: hidden;
-      }
-
-      .expand-toggle {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        background: none;
-        border: none;
-        cursor: pointer;
-        font-family: var(--font-body);
-        font-size: 0.8rem;
-        font-weight: 600;
-        color: var(--brand);
-        padding: var(--s2) 0;
-        transition:
-          color 0.2s,
-          gap 0.2s var(--ease-out);
-      }
-
-      .expand-toggle:hover {
-        color: var(--brand-vivid);
-        gap: 8px;
-      }
-
-      .expand-toggle .toggle-arrow {
-        display: inline-block;
-        transition: transform 0.35s var(--ease-out);
-        font-size: 0.7rem;
-      }
-
-      .expand-toggle.active .toggle-arrow {
-        transform: rotate(90deg);
-      }
-
-      /* Engine cards - always expanded */
-      .engine-card p {
-        margin-top: var(--s3);
-      }
-
-      .engine-card p span {
-        display: block;
-      }
-
-      .engine-card h3 {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-
-      /* Beyond cards - always expanded */
-      .beyond-card p {
-        margin-top: var(--s3);
-      }
-
-      .beyond-card p span {
-        display: block;
-      }
-
-      .beyond-card h3 {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-
-      /* ═══════════════════════════════════════════
-           SCROLL ANIMATIONS
-           ═══════════════════════════════════════════ */
-      .reveal {
-        opacity: 0;
-        transform: translateY(24px);
-        transition:
-          opacity 0.7s var(--ease-out),
-          transform 0.7s var(--ease-out);
-      }
-
-      .reveal.visible {
-        opacity: 1;
-        transform: translateY(0);
-      }
-
-      .reveal-stagger > * {
-        opacity: 0;
-        transform: translateY(16px);
-        transition:
-          opacity 0.5s var(--ease-out),
-          transform 0.5s var(--ease-out);
-      }
-
-      .reveal-stagger.visible > *:nth-child(1) {
-        transition-delay: 0s;
-      }
-      .reveal-stagger.visible > *:nth-child(2) {
-        transition-delay: 0.06s;
-      }
-      .reveal-stagger.visible > *:nth-child(3) {
-        transition-delay: 0.12s;
-      }
-      .reveal-stagger.visible > *:nth-child(4) {
-        transition-delay: 0.18s;
-      }
-      .reveal-stagger.visible > *:nth-child(5) {
-        transition-delay: 0.24s;
-      }
-      .reveal-stagger.visible > *:nth-child(6) {
-        transition-delay: 0.3s;
-      }
-
-      .reveal-stagger.visible > * {
-        opacity: 1;
-        transform: translateY(0);
-      }
-
-      /* ═══════════════════════════════════════════
-           RESPONSIVE
-           ═══════════════════════════════════════════ */
-      @media (max-width: 1024px) {
-        .features-grid {
-          grid-template-columns: repeat(2, 1fr);
-        }
-        .engine-grid {
-          grid-template-columns: repeat(2, 1fr);
-        }
-        .categories-grid {
-          grid-template-columns: repeat(2, 1fr);
-        }
-      }
-
-      @media (max-width: 768px) {
-        .nav-links {
-          display: none;
-        }
-        .mobile-toggle {
-          display: block;
-        }
-
-        .nav-links.open {
-          display: flex;
-          flex-direction: column;
-          position: absolute;
-          top: 64px;
-          left: 0;
-          right: 0;
-          background: var(--surface);
-          border-bottom: 1px solid var(--border);
-          padding: var(--s5);
-          gap: var(--s4);
-          box-shadow: var(--shadow-lg);
-        }
-
-        .hero {
-          padding: var(--s8) 0 var(--s7);
-        }
-
-        .features-grid,
-        .engine-grid,
-        .beyond-grid,
-        .licensing-grid {
-          grid-template-columns: 1fr;
-        }
-
-        .categories-grid {
-          grid-template-columns: 1fr;
-        }
-
-        .trust-grid {
-          grid-template-columns: repeat(2, 1fr);
-        }
-
-        .footer-inner {
-          flex-direction: column;
-          gap: var(--s6);
-        }
-        .footer-columns {
-          flex-wrap: wrap;
-          gap: var(--s6);
-        }
-
-        .sim-lane-label {
-          width: 80px;
-          font-size: 0.65rem;
-        }
-
-        .header-inner .btn {
-          display: none;
-        }
-      }
-
-      @media (max-width: 480px) {
-        .trust-grid {
-          grid-template-columns: 1fr;
-        }
-        .hero-actions {
-          flex-direction: column;
-        }
-        .hero-actions .btn {
-          width: 100%;
-          justify-content: center;
-        }
-      }
-
-      @media (max-width: 768px) {
-        .sim-preview-body {
-          padding: var(--s4) var(--s3);
-        }
-
-        .sim-header-row {
-          margin-bottom: var(--s3);
-        }
-
-        .sim-lane {
-          margin-bottom: var(--s2);
-          gap: var(--s2);
-        }
-
-        .sim-lane-label {
-          width: 90px;
-          padding: var(--s1) var(--s2);
-          font-size: 0.7rem;
-          white-space: nowrap;
-        }
-
-        .sim-lane-label small {
-          display: none;
-        }
-
-        .sim-lane-track {
-          height: 32px;
-        }
-
-        .sim-task {
-          height: 28px;
-          top: 2px;
-          font-size: 0.6rem;
-        }
-
-        .sim-stats-row {
-          padding: var(--s3) var(--s4);
-          margin-top: var(--s4);
-          gap: var(--s3);
-        }
-
-        .sim-stats-row .sim-stat:nth-child(4),
-        .sim-stats-row .sim-stat:nth-child(5),
-        .sim-stats-row .sim-stat:nth-child(6) {
-          display: none;
-        }
-
-        .sim-preview-cta {
-          padding: var(--s4);
-        }
-
-        .sim-lane-track .sim-task:nth-child(n + 3) {
-          display: none;
-        }
-
-        .sim-lane:nth-child(1) .sim-lane-track .sim-task:nth-child(1) {
-          left: 5% !important;
-          width: 25% !important;
-        }
-
-        .sim-lane:nth-child(1) .sim-lane-track .sim-task:nth-child(2) {
-          left: 60% !important;
-          width: 25% !important;
-        }
-
-        .sim-lane:nth-child(2) .sim-lane-track .sim-task:nth-child(1) {
-          left: 10% !important;
-          width: 25% !important;
-        }
-
-        .sim-lane:nth-child(2) .sim-lane-track .sim-task:nth-child(2) {
-          left: 65% !important;
-          width: 25% !important;
-        }
-
-        .sim-lane:nth-child(3) .sim-lane-track .sim-task:nth-child(1) {
-          left: 15% !important;
-          width: 25% !important;
-        }
-
-        .sim-lane:nth-child(3) .sim-lane-track .sim-task:nth-child(2) {
-          left: 70% !important;
-          width: 25% !important;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <!-- ══════════ HEADER ══════════ -->
-    <header class="site-header">
-      <div class="container header-inner">
-        <a href="/" class="logo-link">
-          <img
-            src="assets/images/logo-primary-inline.svg"
-            alt="Universal Automation Wiki"
-            class="logo-desktop"
-          />
-          <img
-            src="assets/images/logo-abbrev-inline.svg"
-            alt="UAW"
-            class="logo-mobile"
-            style="display: none"
-          />
-        </a>
-
-        <ul class="nav-links" id="navLinks">
-          <li><a href="/about.html">About</a></li>
-          <li><a href="/docs/">Documentation</a></li>
-          <li>
-            <a
-              href="https://github.com/JamieM0/uaw"
-              target="_blank"
-              rel="noopener"
-              >GitHub</a
-            >
-          </li>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WorkSpec: describe work, run it, test what happened</title>
+  <meta name="description" content="WorkSpec is an open-source language and runtime for describing work in an inspectable world. This page runs a real project: move through its history, weaken a heater and see the rule that catches it.">
+  <link rel="canonical" href="https://universalautomation.wiki/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="WorkSpec">
+  <meta property="og:title" content="The work is done. Did it work?">
+  <meta property="og:description" content="WorkSpec is an open-source language and runtime for describing work, running it once and testing what happened. Try a real project in the page.">
+  <meta property="og:url" content="https://universalautomation.wiki/">
+  <meta property="og:image" content="https://universalautomation.wiki/assets/images/workspec-social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A drawn steam steriliser under the words: The work is done. Did it work?">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="The work is done. Did it work?">
+  <meta name="twitter:description" content="WorkSpec is an open-source language and runtime for describing work, running it once and testing what happened.">
+  <meta name="twitter:image" content="https://universalautomation.wiki/assets/images/workspec-social.png">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f5fa">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1122">
+  <link rel="icon" href="/assets/images/workspec-mark.svg">
+  <link rel="preload" href="/assets/ClashGrotesk/WEB/fonts/ClashGrotesk-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/css/home.css">
+  <script>
+    try {
+      const theme = localStorage.getItem('workspec-docs-theme');
+      if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+    } catch {}
+  </script>
+  <script type="module" src="/assets/js/home/home.js"></script>
+
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-65XT8ZJM5X"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-65XT8ZJM5X');
+</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <svg width="0" height="0" class="defs" aria-hidden="true">
+    <defs>
+      <path id="i-play" d="M6 3 21 12 6 21Z" fill="currentColor"/>
+      <path id="i-pause" d="M7 4v16m10-16v16" stroke-width="5"/>
+    </defs>
+  </svg>
+
+  <header class="top wrap">
+    <a class="brand" href="/"><img src="/assets/images/workspec-mark.svg" width="52" height="24" alt="">WorkSpec</a>
+    <nav aria-label="Main">
+      <a href="/docs/">Docs</a>
+      <a class="wide" href="https://github.com/JamieM0/uaw">GitHub</a>
+      <button id="theme" type="button" hidden aria-label="Switch between light and dark theme">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>
+      </button>
+      <a class="button" href="/playground.html"><span>Open&nbsp;</span>Studio</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="world" aria-labelledby="title">
+      <div class="wrap">
+        <h1 id="title">The work is done. <span class="ask">Did it work?</span></h1>
+        <div class="intro">
+          <p>WorkSpec is an open-source language and runtime for describing work in an inspectable world. Declare the people, equipment and planned tasks. Run the project once, then test what happened against your own rules.</p>
+          <div class="actions">
+            <button class="button hot trial" type="button" hidden>Weaken the heater</button>
+            <a class="button line" href="/docs/start/what-is-workspec/">Read the docs</a>
+          </div>
+          <p class="aside" id="live-note">This drawing shows a saved run of a real WorkSpec project, at 09:17.</p>
+        </div>
+        <figure class="plate" aria-label="A steam steriliser with a prep bench on its left and a holding rack on its right. Two operators, Maya and Jon, move one instrument tray through the cycle.">
+          <svg viewBox="0 0 860 476" aria-hidden="true">
+            <defs>
+              <linearGradient id="metal">
+                <stop stop-color="#8192af"/><stop offset=".13" stop-color="#e5edf7"/>
+                <stop offset=".29" stop-color="white"/><stop offset=".65" stop-color="#b4c3d9"/>
+                <stop offset="1" stop-color="#637797"/>
+              </linearGradient>
+              <linearGradient id="case" x2=".95" y2=".6">
+                <stop stop-color="#fff"/><stop offset=".6" stop-color="#e3eafa"/><stop offset="1" stop-color="#a5b5d1"/>
+              </linearGradient>
+              <linearGradient id="blue" x2=".7" y2=".75">
+                <stop stop-color="#5b83fc"/><stop offset=".5" stop-color="#335af0"/><stop offset="1" stop-color="#2125a9"/>
+              </linearGradient>
+              <linearGradient id="window" x2=".5" y2="1">
+                <stop stop-color="#101935"/><stop offset="1" stop-color="#315087"/>
+              </linearGradient>
+              <pattern id="grid" width="64" height="30" patternUnits="userSpaceOnUse">
+                <path d="M0 0 64 30M0 30 64 0" stroke="#788ba7" stroke-width=".85" fill="none"/>
+              </pattern>
+              <pattern id="sheet" width="64" height="30" patternUnits="userSpaceOnUse">
+                <path d="M0 0 64 30M0 30 64 0" class="sheet-line"/>
+              </pattern>
+              <radialGradient id="fade"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+              <mask id="spot" maskUnits="userSpaceOnUse" x="-700" y="-420" width="2260" height="1260"><rect x="-700" y="-420" width="2260" height="1260" fill="url(#fade)"/></mask>
+              <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse">
+                <path d="M0 5 5 0" stroke="#637494" stroke-width="1"/>
+              </pattern>
+              <g id="foot">
+                <path d="M-6 0v14l6 3 6-3V0" fill="#516582"/>
+                <ellipse cy="17" rx="8" ry="4" fill="#303d5f"/>
+              </g>
+              <g id="shelf">
+                <path d="M0 0l78-36 119 55-78 37Z" fill="url(#case)"/>
+                <path d="M0 0v9l119 56v-9Z" fill="#b3c3d9"/>
+                <path d="M119 56v9l78-37v-9Z" fill="#798bad"/>
+              </g>
+              <g id="table">
+                <path d="M4 105 82 68l133 61-82 37Z" fill="#657697" opacity=".3" stroke="none"/>
+                <use href="#foot" x="6" y="90"/><use href="#foot" x="189" y="111"/><use href="#foot" x="119" y="140"/>
+                <path d="M74-32v96l9 5v-98Z" fill="url(#metal)"/>
+                <use href="#shelf" y="73"/>
+                <path d="M1 0v89l10 4V0Zm113 56v87l10 4V56Zm70-31v89l10-4V24Z" fill="url(#metal)"/>
+                <use href="#shelf"/>
+                <path d="M0 0v-12l78-37 119 56v12L78-36Z" fill="url(#case)"/>
+              </g>
+              <g id="person">
+                <ellipse cx="4" cy="0" rx="45" ry="16" fill="#526687" stroke="none" opacity=".28"/>
+                <path d="M-23-18q-4 14 0 16l18 7q17 1 11-9l-13-13Zm31-6 2 14 22 7q14-2 6-10L23-24Z" fill="#fcfdff"/>
+                <path d="M-23-6-4 1h10m4-15 21 6h8" fill="none"/>
+                <path d="M-25-91 -24-18q6 6 18 5l6-50 6 39q8 5 19 2l3-74Z" fill="currentColor"/>
+                <path d="M-18-69v43m35-41 2 34" stroke="#f5fcff" fill="none" opacity=".5"/>
+                <path d="M-14-141q-15 4-15 21l-2 39q30 14 60-3l-1-43q-2-11-16-16Z" fill="currentColor"/>
+                <path d="M7-116l15-3v15l-12 3Z" fill="none"/>
+                <path d="M-11-145v10l14 9 9-15v-15Z" fill="#d0916a"/>
+                <path d="M-13-169q0-17 17-15 19 1 18 20l5 10-4 3q0 12-11 12l-14-4-10-10Z" fill="#f5ba8a"/>
+                <path d="M-17-151q-11-9-7-22t17-15q22-7 31 10l2 8-24 3-5 14Z" fill="currentColor"/>
+                <path d="M-20-168q13-6 40-7" fill="none" stroke="white"/>
+                <path d="M0-156l23-5 2 14q-4 9-14 8Z" fill="#edffff"/><path d="M2-155l-11-6m13 8-12 2" fill="none"/>
+                <circle cx="15" cy="-164" r="1.4" fill="#1f2a49"/>
+                <path d="M-29-116q-1-19 15-14l8 29 19 5-3 15-33-8Z" fill="currentColor"/>
+                <path d="M12-97l16 2 5 7-8 5-15 2Z" fill="#d7faff"/>
+                <path d="M-27-117l6 22 22 6" fill="none" stroke="#fff" opacity=".6"/>
+              </g>
+              <g id="vent" stroke-width="3">
+                <path d="M0 0h51M0 7h51M0 14h51M0 21h51M0 28h51M0 35h51"/>
+              </g>
+              <g id="tray-shape">
+                <path d="M-57-6v19l69 32 46-22V2Z" fill="#283c94"/>
+                <path d="M-57-6 12 26v19l-69-32Z" fill="#5a77ff"/>
+                <path d="M-57-6 -11-28 58 2 12 26Z" fill="#99baff"/>
+                <path d="M-36 4 10-19 23-13-24 10v18l-12-5Z" fill="white"/>
+                <path d="M-10 16 36-7 45-3 0 20v19l-10-5Z" fill="#1ad7c2"/>
+              </g>
+              <g id="tray-open">
+                <path d="M-57-6v13l69 32 46-22V2Z" fill="#7f92b8"/>
+                <path d="M-57-6 12 26v13L-57 7Z" fill="#a9b9d6"/>
+                <path d="M-57-6-11-28 58 2 12 26Z" fill="#f4f8ff"/>
+                <path d="M-47-6-11-23 48 2 12 20Z" fill="#cbd8ec"/>
+                <path d="M-33-7 14 14M-20-13 27 8M-7-18 39 2" stroke-width="5.5"/>
+                <path d="M-33-7 14 14M-20-13 27 8M-7-18 39 2" stroke="#fff" stroke-width="2.6"/>
+                <circle cx="-36" cy="-7" r="3.4" fill="none"/><circle cx="-23" cy="-14" r="3.4" fill="none"/>
+              </g>
+            </defs>
+
+            <g><path d="M-700-420h2260v1260H-700Z" fill="url(#sheet)" mask="url(#spot)" stroke="none"/></g>
+            <g id="plant" class="plant">
+            <!-- Floor plate and workstations -->
+            <path d="M22 309 398 132 849 342 549 476H395Z" fill="url(#hatch)" stroke="none" opacity=".45"/>
+            <path d="M16 284 367 119 841 341 564 471H415L16 286Z" fill="#94a5c3"/>
+            <path d="M16 274 367 109 841 331 564 461H415Z" fill="url(#case)"/>
+            <path d="M16 274 367 109 841 331 564 461H415Z" fill="url(#grid)" opacity=".6"/>
+            <path d="M16 274v11m825 46v10M415 461v10m149-10v10"/>
+            <use href="#person" transform="translate(177 269) scale(.94)" color="#845de5"/>
+            <use href="#table" transform="translate(48 198) scale(.93)"/>
+            <path d="M65 198l57-27 93 43-58 27Z" fill="#c7bafb" stroke="#7053cc"/>
+            <path d="M117 162v-12q0-9 19-6t17 9v11q-14 11-36-2" fill="url(#metal)"/>
+            <ellipse cx="135" cy="151" rx="18" ry="8" fill="white"/>
+            <ellipse cx="135" cy="151" rx="9" ry="4" fill="#8493ae"/>
+            <use href="#table" transform="translate(644 263) scale(.88)"/>
+            <use href="#shelf" transform="translate(644 294) scale(.88)"/>
+            <path d="M646 253v-24l67-31 102 47v26" fill="none" stroke-width="6"/>
+            <path d="M646 253v-24l67-31 102 47v26" fill="none" stroke="#f7fcff" stroke-width="3"/>
+
+            <!-- Steam chamber and insulated pipework -->
+            <path d="m267 300 211 104 170-80-215-100Z" fill="#4b5b88" opacity=".4" stroke="none"/>
+            <use href="#foot" x="286" y="269"/><use href="#foot" x="474" y="357"/><use href="#foot" x="589" y="295"/>
+            <path data-halo="unit" d="M269 84 389 27 608 130V323L488 380 269 277Z"/>
+            <path d="M269 84v193l219 103V187Z" fill="url(#case)"/>
+            <path d="M488 187v193l120-57V130Z" fill="#91a7ce"/>
+            <path d="M269 84 389 27 608 130 488 187Z" fill="url(#case)"/>
+            <path d="m283 84 106-49 203 95-104 49Z" fill="none" stroke="#7d8da8"/>
+            <path d="m283 83 204 96 103-49" fill="none" stroke="#fff"/>
+            <g transform="matrix(1 -.47 0 1 488 187)">
+              <path d="M4 6h110v174H4Z" fill="#95a9c6"/>
+              <use href="#vent" x="30" y="30"/><use href="#vent" x="30" y="118"/>
+              <path d="M12 13v1m93 0v1M12 170v1m93 0v1" stroke-width="4"/>
+            </g>
+            <g transform="matrix(1 .47 0 1 269 84)">
+              <path d="M5 6h207v176H5Z" fill="url(#blue)"/>
+              <path d="M154 6h58v176h-58Z" fill="url(#case)"/>
+              <rect x="161" y="22" width="44" height="47" rx="4" fill="#203051"/>
+              <path d="M167 52h8l4-10 6 13 6-22 5 16h4" fill="none" stroke="#69ffe7" stroke-width="2"/>
+              <circle cx="173" cy="84" r="6" class="lamp"/><circle cx="193" cy="84" r="6" fill="url(#metal)"/>
+              <path d="M165 121h34m-34 6h34m-34 6h34m-34 6h34m-34 6h34"/>
+              <circle cx="80" cy="91" r="70" fill="#132858"/>
+              <circle cx="76" cy="91" r="69" fill="url(#metal)" id="ring"/>
+              <circle cx="76" cy="91" r="59" fill="#364877"/>
+              <circle cx="76" cy="91" r="53" fill="url(#window)"/>
+              <circle id="heat" cx="76" cy="91" r="51" stroke="none" style="opacity:.76"/>
+              <path d="M41 69q34-39 71 0M45 77q24-28 58-14" stroke="#e9faff" opacity=".6" fill="none"/>
+              <path d="M25 104h102m-90 14h77" stroke="#93b4ca" stroke-width="4"/>
+              <path d="M76 28v1m0 124v1M13 91v1m126-1v1M31 46v1m90-1v1M31 136v1m90-1v1" stroke-width="5"/>
+              <rect x="133" y="69" width="13" height="46" rx="5" fill="url(#metal)"/>
+              <path d="M15 16h1m127 0h1M15 170h1m127 0h1" stroke="#becbff" stroke-width="4"/>
+            </g>
+            <path d="M410 79V45q0-23 21-13l60 28q14 7 14 22v39" stroke-width="19" fill="none"/>
+            <path d="M410 79V45q0-23 21-13l60 28q14 7 14 22v39" stroke="#a9bcd7" stroke-width="15" fill="none"/>
+            <path d="M406 76V44q1-21 24-15l61 28q17 6 17 27v31" stroke="#fff" stroke-width="5" fill="none"/>
+            <g id="steam"><path d="M432 2q-9-12 0-24t0-26"/><path d="M443-2q-9-13 1-26t0-28"/><path d="M455 2q-8-12 1-23t0-25"/></g>
+            <path d="M441 53V20" stroke-width="9"/>
+            <ellipse cx="441" cy="20" rx="24" ry="11" fill="#6e3ce1"/>
+            <ellipse cx="441" cy="16" rx="24" ry="11" fill="#966bff"/>
+            <ellipse cx="441" cy="16" rx="10" ry="5" fill="url(#metal)"/>
+            <g transform="translate(532 113)">
+              <path d="M-7 14v15l14 6V14Z" fill="url(#metal)"/>
+              <circle r="25" fill="#35486b"/><circle cx="-4" cy="2" r="23" fill="url(#metal)"/>
+              <circle cx="-4" cy="2" r="19" fill="#fff"/>
+              <path d="M-20 1h4m-1-10 3 3m10-8v4M8-9 5-6m7 7H8"/>
+              <path d="M9.4-5.8A15.5 15.5 0 0 1 11.5 2" stroke="#00a894" stroke-width="4.5" fill="none" stroke-linecap="butt"/>
+              <path id="needle" d="M-4 2V-13" stroke="#db452a" stroke-width="3" style="transform:rotate(49deg)"/>
+              <circle cx="-4" cy="2" r="3"/>
+            </g>
+            <g id="jon" style="transform:translate(567px,397px)"><use href="#person" transform="scale(-1 1)" color="#13b4b4"/></g>
+            <g id="tray" style="transform:translate(345px,210px) scale(.62)">
+              <path data-halo="tray" d="M-57-6-11-28 58 2V23L12 45-57 13Z"/>
+              <use class="shut" href="#tray-shape"/><use class="bare" href="#tray-open"/>
+            </g>
+            </g>
+            <g class="leader">
+              <path class="broad" d="M551 104 604 58H650"/><path class="narrow" d="M548 100V-8"/><circle cx="551" cy="104" r="4"/>
+              <g data-lead="bench"><path d="M116 214V424H56"/><circle cx="116" cy="214" r="4"/></g>
+              <g data-lead="chamber"><path d="M330 224V424H56"/><circle cx="330" cy="224" r="4"/></g>
+              <g data-lead="rack"><path class="broad" d="M748 246V198"/><path class="narrow" d="M748 246V420"/><circle cx="748" cy="246" r="4"/></g>
+            </g>
+          </svg>
+          <div class="call reading" aria-hidden="true"><b data-temp>121 °C</b><span>Chamber, <span data-unit-state>cooling</span></span></div>
+          <div class="call held" aria-hidden="true"><span class="cells" data-cells><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on extra"></i></span><span><b data-held>5</b> min at <span data-target>132</span> °C or above</span></div>
+          <div class="call tray" id="tray-call" data-at="chamber" aria-hidden="true"><b>Instrument tray</b><span data-tray>Processed, chamber</span></div>
+          <div class="call who" id="who" data-at="chamber" aria-hidden="true">Jon: Unload</div>
+        </figure>
+      </div>
+    </section>
+
+    <section class="dock" aria-label="Playhead for the whole page">
+      <div class="wrap axis">
+        <div class="now">
+          <button id="play" type="button" hidden aria-label="Play the history"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg></button>
+          <span class="clock" data-clock aria-hidden="true">09:17</span>
+          <span class="doing" data-doing>Jon: Unload</span>
+        </div>
+        <div class="field rail" data-field>
+          <svg class="spark" data-trace viewBox="0 0 240 100" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="M0 85.3L10 85.3L20 85.3L30 85.3L40 85.3L50 85.3L60 72.0L70 60.7L80 48.7L90 36.0L100 26.0L110 14.7L120 11.3L130 10.7L140 11.3L150 11.3L160 9.3L170 19.3L180 29.3L190 39.3L200 49.3L210 59.3L220 69.3L230 79.3L240 85.3V100H0Z"></path><path class="target" d="M0 12.0H240"></path><path class="curve" d="M0 85.3L10 85.3L20 85.3L30 85.3L40 85.3L50 85.3L60 72.0L70 60.7L80 48.7L90 36.0L100 26.0L110 14.7L120 11.3L130 10.7L140 11.3L150 11.3L160 9.3L170 19.3L180 29.3L190 39.3L200 49.3L210 59.3L220 69.3L230 79.3L240 85.3"></path></svg>
+          <div class="ribbon" id="ribbon" aria-hidden="true"><i class="bar t0" style="left: 0%; width: 12.5%;"><span>Wrap</span></i><i class="bar t1" style="left: 12.5%; width: 8.33333%;"><span>Load</span></i><i class="bar t2" style="left: 20.8333%; width: 50%;"><span>Steam</span></i><i class="bar t3" style="left: 70.8333%; width: 12.5%;"><span>Unload</span></i><i class="tail" style="left: 83.3333%; width: 16.6667%;"><span>Passed</span></i></div>
+          <div class="ticks" aria-hidden="true"><span style="left: 0%;">09:00</span><span style="left: 20.8333%;">09:05</span><span style="left: 41.6667%;">09:10</span><span style="left: 62.5%;">09:15</span><span style="left: 83.3333%;">09:20</span></div>
+          <i class="cursor"></i>
+          <input id="scrub" type="range" min="0" max="24" value="17" disabled aria-label="Time, from 09:00 to 09:24">
+          <span class="grip" aria-hidden="true"></span>
+          <span class="hint" id="hint" hidden>Drag to inspect</span>
+        </div>
+        <a class="verdict-link" href="#verdict"><span data-verdict>Constraint passed</span><small data-verdict-note>No violation</small></a>
+      </div>
+    </section>
+    <p class="wrap" id="demo-error" role="alert"></p>
+    <p class="sr" role="status" id="announcement"></p>
+
+    <section class="history" aria-labelledby="history-title">
+      <div class="wrap">
+        <div class="heading">
+          <h2 id="history-title">One run, one history.</h2>
+          <p>Maya wraps an instrument tray. Jon loads the steriliser, runs the cycle and moves the tray to a holding rack. The runtime resolved that plan once and recorded <span data-entries>25</span> history entries. The drawing, the playhead and every track below read them.</p>
+        </div>
+      </div>
+      <div class="wrap score" id="score"><div class="track axis scale"><div class="field ticks"><span style="left: 0%;">09:00</span><span style="left: 20.8333%;">09:05</span><span style="left: 41.6667%;">09:10</span><span style="left: 62.5%;">09:15</span><span style="left: 83.3333%;">09:20</span></div></div><div class="track axis"><div class="name">Wrap<small>Maya</small></div><div class="lane field" data-field=""><i class="bar t0" style="left: 0%; width: 12.5%;"><span>Wrap</span></i><i class="after" style="left: 12.5%; width: 87.5%;"><span></span></i><i class="cursor"></i></div><output class="value" data-key="task:wrap">Completed</output></div><div class="track axis"><div class="name">Load<small>Jon</small></div><div class="lane field" data-field=""><i class="bar t1" style="left: 12.5%; width: 8.33333%;"><span>Load</span></i><i class="after" style="left: 20.8333%; width: 79.1667%;"><span></span></i><i class="cursor"></i></div><output class="value" data-key="task:load">Completed</output></div><div class="track axis"><div class="name">Steam<small>Jon</small></div><div class="lane field" data-field=""><i class="bar t2" style="left: 20.8333%; width: 50%;"><span>Steam</span></i><i class="after" style="left: 70.8333%; width: 29.1667%;"><span></span></i><i class="cursor"></i></div><output class="value" data-key="task:steam">Completed</output></div><div class="track axis active"><div class="name">Unload<small>Jon</small></div><div class="lane field" data-field=""><i class="bar t3" style="left: 70.8333%; width: 12.5%;"><span>Unload</span></i><i class="after" style="left: 83.3333%; width: 16.6667%;"><span></span></i><i class="cursor"></i></div><output class="value" data-key="task:unload">Active</output></div><div class="track axis"><div class="name">Instrument tray<small>tray.location</small></div><div class="lane field" data-field=""><i class="band s0" style="left: 0%; width: 20.8333%;"><span>Prep bench</span></i><i class="band s1" style="left: 20.8333%; width: 62.5%;"><span>Chamber</span></i><i class="band s2" style="left: 83.3333%; width: 16.6667%;"><span>Holding rack</span></i><i class="cursor"></i></div><output class="value" data-key="tray.location">Chamber</output></div><div class="track axis"><div class="name">Tray state<small>tray.state</small></div><div class="lane field" data-field=""><i class="band s0" style="left: 0%; width: 12.5%;"><span>Clean</span></i><i class="band s1" style="left: 12.5%; width: 58.3333%;"><span>Wrapped</span></i><i class="band s2" style="left: 70.8333%; width: 12.5%;"><span>Processed</span></i><i class="band s3" style="left: 83.3333%; width: 16.6667%;"><span>On hold</span></i><i class="cursor"></i></div><output class="value" data-key="tray.state">Processed</output></div><div class="track axis"><div class="name">Steriliser<small>unit.state</small></div><div class="lane field" data-field=""><i class="band s0" style="left: 0%; width: 20.8333%;"><span>Idle</span></i><i class="band s1" style="left: 20.8333%; width: 50%;"><span>Running</span></i><i class="band s2" style="left: 70.8333%; width: 29.1667%;"><span>Cooling</span></i><i class="cursor"></i></div><output class="value" data-key="unit.state">Cooling</output></div><div class="track axis"><div class="name">Chamber temperature<small>unit.temp</small></div><div class="graph field" data-field=""><svg viewBox="0 0 240 100" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="M0 85.3L10 85.3L20 85.3L30 85.3L40 85.3L50 85.3L60 72.0L70 60.7L80 48.7L90 36.0L100 26.0L110 14.7L120 11.3L130 10.7L140 11.3L150 11.3L160 9.3L170 19.3L180 29.3L190 39.3L200 49.3L210 59.3L220 69.3L230 79.3L240 85.3V100H0Z"></path><path class="target" d="M0 12.0H240"></path><path class="curve" d="M0 85.3L10 85.3L20 85.3L30 85.3L40 85.3L50 85.3L60 72.0L70 60.7L80 48.7L90 36.0L100 26.0L110 14.7L120 11.3L130 10.7L140 11.3L150 11.3L160 9.3L170 19.3L180 29.3L190 39.3L200 49.3L210 59.3L220 69.3L230 79.3L240 85.3"></path></svg><span class="goal" style="top: 12%;">Target 132 °C</span><i class="dot"></i><i class="cursor"></i></div><output class="value" data-key="unit.temp">121 °C</output></div><div class="track axis"><div class="name">Minutes at temperature<small>unit.exposure</small></div><div class="steps field" data-field=""><i style="height: 0%;"></i><i style="height: 0%;"></i><i style="height: 0%;"></i><i style="height: 0%;"></i><i style="height: 0%;"></i><i style="height: 0%;"></i><i style="height: 0%;"></i><i style="height: 0%;"></i><i style="height: 0%;"></i><i style="height: 0%;"></i><i style="height: 0%;"></i><i style="height: 0%;"></i><i style="height: 15.5%;"></i><i style="height: 31%;"></i><i style="height: 46.5%;"></i><i class="met" style="height: 62%;"></i><i class="met" style="height: 77.5%;"></i><i class="met" style="height: 77.5%;"></i><i class="met" style="height: 77.5%;"></i><i class="met" style="height: 77.5%;"></i><i class="met" style="height: 77.5%;"></i><i class="met" style="height: 77.5%;"></i><i class="met" style="height: 77.5%;"></i><i class="met" style="height: 77.5%;"></i><span class="goal" style="top: 38%;">4 required</span><i class="cursor"></i></div><output class="value" data-key="unit.exposure">5 min</output></div><div class="track axis"><div class="name">Constraint<small>cycle.exposure</small></div><div class="lane rule field" data-field=""><i class="clear" style="left: 0%; width: 100%;"><span>No violation</span></i><i class="cursor"></i></div><output class="value" data-key="constraint">Passed</output></div></div>
+      <div class="wrap instant">
+        <div class="instant-head">
+          <h3>What changed at <span data-time>09:17</span></h3>
+          <p><span id="change-count">6 of 18 values changed</span> <span id="before">since 09:16</span></p>
+        </div>
+        <dl id="delta"><div><dt>wrap task</dt><dd>completed</dd></div><div><dt>load task</dt><dd>completed</dd></div><div class="changed"><dt>steam task</dt><dd><del>active</del> <ins>completed</ins></dd></div><div class="changed"><dt>unload task</dt><dd><del>pending</del> <ins>active</ins></dd></div><div><dt>maya.location</dt><dd>bench</dd></div><div><dt>maya.state</dt><dd>ready</dd></div><div><dt>jon.location</dt><dd>chamber</dd></div><div><dt>jon.state</dt><dd>ready</dd></div><div><dt>tray.location</dt><dd>chamber</dd></div><div class="changed"><dt>tray.state</dt><dd><del>wrapped</del> <ins>processed</ins></dd></div><div><dt>tray.quantity</dt><dd>1</dd></div><div><dt>unit.location</dt><dd>chamber</dd></div><div class="changed"><dt>unit.state</dt><dd><del>running</del> <ins>cooling</ins></dd></div><div class="changed"><dt>unit.temp</dt><dd><del>136</del> <ins>121</ins></dd></div><div><dt>unit.target</dt><dd>132</dd></div><div><dt>unit.exposure</dt><dd>5</dd></div><div><dt>unit.required</dt><dd>4</dd></div><div class="changed"><dt>unit reserved for</dt><dd><del>steam</del> <ins>none</ins></dd></div></dl>
+      </div>
+    </section>
+
+    <section class="verdict" id="verdict" aria-labelledby="verdict-title">
+      <div class="wrap">
+        <figure class="closeup" data-at="chamber" aria-hidden="true">
+          <svg viewBox="192 -26 492 446">
+            <g class="view">
+              <use href="#plant"/>
+              <path class="under broad" d="M538 92V20H640"/><path class="under narrow" d="M538 92V-36"/><path class="under to-tray" d="M330 226V352"/>
+              <g class="over"><path class="broad" d="M538 92V20H640"/><path class="narrow" d="M538 92V-36"/><circle cx="538" cy="92" r="3.5"/><g class="to-tray"><path d="M330 226V352"/><circle cx="330" cy="226" r="3.5"/></g></g>
+              <path class="under far" d="M640 20H700"/><path class="over far" d="M640 20H700"/>
+            </g>
+          </svg>
+          <div class="gauge">
+            <div class="call peak"><b data-peak>136 °C</b><span>highest reading, <span data-peak-time>09:16</span></span></div>
+            <div class="call goal"><b data-goal>132 °C</b><span>target</span></div>
+          </div>
+          <div class="call subject"><b data-tray-short>Processed</b><span>instrument tray, <span data-tray-place>chamber</span></span></div>
+        </figure>
+        <div class="case">
+          <h2 id="verdict-title">The work is done. <span data-answer>The rule held.</span></h2>
+          <dl class="ledger">
+            <div><dt>Document Problems</dt><dd data-document>0</dd></div>
+            <div><dt>Tasks completed</dt><dd data-tasks>4 of 4</dd></div>
+            <div class="decides"><dt>Minutes held at <span data-target>132</span> °C</dt><dd data-minutes>5</dd></div>
+          </dl>
+          <p class="message" data-message>The Constraint found no violation in this run.</p>
+          <div class="actions">
+            <button class="button trial" type="button" hidden>Weaken the heater</button>
+            <a class="button line" href="#file-constraints">Read the rule</a>
+          </div>
+        </div>
+      </div>
+      <div class="wrap thesis">
+        <p class="big">A structurally valid file is not necessarily a valid world.</p>
+        <div>
+          <p>Document validation checks the language contract, and this project meets it at every heater setting. A Constraint checks a rule of your own against the resolved history. Here it catches a load that never held its temperature.</p>
+          <p class="note">This teaching model leaves out drying, indicator tests and release decisions. Passing its rule does not establish sterility. <a href="https://github.com/JamieM0/uaw/tree/main/packages/workspec/dogfood/steam-sterilisation">Read the full steam sterilisation study</a></p>
+        </div>
+        <div class="heater" id="heater" hidden>
+          <label for="heater-setting">Heater, in degrees per minute</label>
+          <output id="heat-value" for="heater-setting">18</output>
+          <input id="heater-setting" type="range" min="8" max="20" value="18" step="1">
+          <div class="scale-marks" aria-hidden="true"><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span></div>
+          <p>This rewrites one line of the Generator and runs the project again. Find the weakest heater that still passes.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="sources" id="sources" aria-labelledby="sources-title">
+      <div class="wrap">
+        <div class="heading">
+          <h2 id="sources-title">What went into the run?</h2>
+          <p>The Starting State, Changes and optional Generator produce one history. The Constraint checks it. <span class="live-only">Edit a file and rerun the project to update every view.</span></p>
+        </div>
+      </div>
+      <div class="wrap axis bench">
+        <div class="tabs" role="tablist" aria-label="Project files" aria-orientation="vertical" hidden>
+          <button type="button" role="tab" id="tab-start" aria-controls="file-start">Starting State<small>What exists, and what is planned</small></button>
+          <button type="button" role="tab" id="tab-changes" aria-controls="file-changes">Changes<small>Known effects of each task</small></button>
+          <button type="button" role="tab" id="tab-generator" aria-controls="file-generator">Generator<small>Behaviour that reacts to the run</small></button>
+          <button type="button" role="tab" id="tab-constraints" aria-controls="file-constraints">Constraint<small>The rule the result must meet</small></button>
+        </div>
+        <div class="files">
+          <section id="file-start">
+            <h3>Starting State</h3>
+            <p>Declares the objects, places and planned tasks. Nothing here can execute.</p>
+            <div class="file-bar"><span>start.workspec.json</span><a href="/assets/js/home/cycle/start.workspec.json" download="start.workspec.json">Download</a></div>
+            <div class="code"><pre tabindex="0" aria-label="start.workspec.json">{
+  "simulation": {
+    "schema_version": "2.2",
+    "meta": {
+      "title": "Steam cycle",
+      "description": "Illustrative tray movement and chamber exposure.",
+      "domain": "Process modelling"
+    },
+    "config": {
+      "time_unit": "minutes",
+      "start_time": "09:00",
+      "end_time": "09:24"
+    },
+    "world": {
+      "layout": {
+        "locations": [
+          { "id": "bench", "name": "Prep bench",
+            "shape": { "type": "rect", "x": 0, "y": 0, "width": 220, "height": 200 } },
+          { "id": "chamber", "name": "Chamber",
+            "shape": { "type": "rect", "x": 240, "y": 0, "width": 220, "height": 200 } },
+          { "id": "rack", "name": "Holding rack",
+            "shape": { "type": "rect", "x": 480, "y": 0, "width": 220, "height": 200 } }
+        ]
+      },
+      "objects": [
+        { "id": "maya", "type": "actor", "name": "Maya",
+          "location": "bench", "properties": { "state": "ready" } },
+        { "id": "jon", "type": "actor", "name": "Jon",
+          "location": "chamber", "properties": { "state": "ready" } },
+        { "id": "tray", "type": "product", "name": "Instrument tray",
+          "location": "bench", "properties": { "state": "clean", "quantity": 1 } },
+        { "id": "unit", "type": "equipment", "name": "Steriliser",
+          "location": "chamber",
+          "properties": { "state": "idle", "temp": 22, "target": 132,
+            "exposure": 0, "required": 4 } }
+      ]
+    },
+    "process": {
+      "tasks": [
+        { "id": "wrap", "actor_id": "maya", "location": "bench",
+          "start": "09:00", "duration": "3m" },
+        { "id": "load", "actor_id": "jon", "location": "chamber",
+          "depends_on": ["wrap"], "duration": "2m" },
+        { "id": "steam", "actor_id": "jon", "location": "chamber",
+          "depends_on": ["load"], "duration": "12m",
+          "reservations": [{ "resource": "unit", "mode": "exclusive" }] },
+        { "id": "unload", "actor_id": "jon", "location": "rack",
+          "depends_on": ["steam"], "duration": "3m" }
+      ]
+    }
+  }
+}</pre></div>
+          </section>
+          <section id="file-changes">
+            <h3>Changes</h3>
+            <p>Attaches known effects to task events. Loading the tray moves it into the chamber.</p>
+            <div class="file-bar"><span>changes.workspec.js</span><a href="/assets/js/home/cycle/changes.workspec.js" download="changes.workspec.js">Download</a></div>
+            <div class="code"><pre tabindex="0" aria-label="changes.workspec.js">WorkSpec.task("wrap", task =&gt; {
+  task.onComplete(() =&gt; {
+    set("tray", "state", "wrapped");
+  });
+});
+
+WorkSpec.task("load", task =&gt; {
+  task.onComplete(() =&gt; {
+    move("tray", "chamber");
+  });
+});
+
+WorkSpec.task("steam", task =&gt; {
+  task.onStart(() =&gt; {
+    set("unit", "state", "running");
+  });
+  task.onComplete(() =&gt; {
+    set("unit", "state", "cooling");
+    set("tray", "state", "processed");
+  });
+});
+
+WorkSpec.task("unload", task =&gt; {
+  task.onComplete(() =&gt; {
+    move("tray", "rack");
+    move("jon", "rack");
+    set("tray", "state", "on_hold");
+  });
+});</pre></div>
+          </section>
+          <section id="file-generator">
+            <h3>Generator</h3>
+            <p>Produces behaviour during the run. The first line sets how fast the chamber heats.</p>
+            <div class="file-bar"><span>generator.workspec.js</span><a href="/assets/js/home/cycle/generator.workspec.js" download="generator.workspec.js">Download</a></div>
+            <div class="code"><pre tabindex="0" aria-label="generator.workspec.js">const heat = 18;
+
+WorkSpec.onUpdate(ctx =&gt; {
+  const { get, set, change, random } = ctx;
+  const state = get("unit", "state");
+  const temp = get("unit", "temp");
+  const target = get("unit", "target");
+
+  if (state === "running") {
+    const rise = heat + Math.round(random() * 6) - 3;
+    const limit = target + Math.round(random() * 4);
+    const next = Math.min(limit, temp + rise);
+    set("unit", "temp", next);
+    if (next &gt;= target) change("unit", "exposure", 1);
+  }
+
+  if (state === "cooling") {
+    set("unit", "temp", Math.max(22, temp - 15));
+  }
+});</pre></div>
+          </section>
+          <section id="file-constraints">
+            <h3>Constraint</h3>
+            <p>Checks the resolved history when the chamber starts to cool.</p>
+            <div class="file-bar"><span>constraints.workspec.js</span><a href="/assets/js/home/cycle/constraints.workspec.js" download="constraints.workspec.js">Download</a></div>
+            <div class="code"><pre tabindex="0" aria-label="constraints.workspec.js">WorkSpec.constraint("cycle.exposure", ctx =&gt; {
+  const end = ctx.times().find(time =&gt;
+    ctx.getAt(time, "unit", "state") === "cooling"
+  );
+  if (end === undefined) return null;
+
+  const held = ctx.getAt(end, "unit", "exposure");
+  const required = ctx.getAt(end, "unit", "required");
+  const target = ctx.getAt(end, "unit", "target");
+  if (held &gt;= required) return null;
+
+  return {
+    time: end, objects: ["unit", "tray"],
+    property: "exposure", severity: "error",
+    observed: held, expected: { min: required },
+    message: `The load held ${target} °C for ${held} of ${required} required minutes.`
+  };
+});</pre></div>
+          </section>
+        </div>
+        <div class="controls" id="controls" hidden>
+          <button id="run" type="button" class="button">Run project</button>
+          <button id="reset" type="button" class="button line">Reset all files</button>
+          <p id="run-result" role="status"></p>
+          <p class="small">Only run JavaScript you trust. Your edits run in an isolated worker in this tab and are gone when you reload.</p>
+        </div>
+        <p id="problem" role="alert"></p>
+      </div>
+    </section>
+
+    <section class="sweep" aria-labelledby="sweep-title">
+      <div class="wrap">
+        <div class="heading">
+          <h2 id="sweep-title">Same inputs, same history.</h2>
+          <p>The Generator varies the heating with a seeded <code>random()</code>. Every cell here is a complete run of the project, showing the minutes its load held temperature. <span id="sweep-finding">At heater settings 13 to 15 the outcome depends on the seed.</span> <span class="live-only">Choose a cell and the whole page reads that run.</span></p>
+        </div>
+      </div>
+      <div class="wrap axis map">
+        <div class="map-label"><b>Heater</b><span>degrees per minute</span></div>
+        <div class="matrix-box">
+          <div id="matrix" role="img" aria-label="Minutes held at temperature for 13 heater settings and 24 seeds. The heater and seed controls select the same runs."><div data-row="20"><b>20</b><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i></div><div data-row="19"><b>19</b><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h5">5</i><i class="h5">5</i><i class="h6">6</i><i class="h5">5</i><i class="h6">6</i><i class="h6">6</i><i class="h5">5</i><i class="h6">6</i><i class="h6">6</i><i class="h5">5</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h5">5</i><i class="h6">6</i></div><div data-row="18"><b>18</b><i class="h5">5</i><i class="h5">5</i><i class="h6">6</i><i class="h6">6</i><i class="h6">6</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h6">6</i><i class="h6">6</i><i class="h5">5</i><i class="h6">6</i><i class="h5">5</i><i class="h5">5</i><i class="h6">6</i><i class="h5">5</i><i class="h6">6</i><i class="h5">5</i><i class="h5">5</i><i class="h6">6</i></div><div data-row="17"><b>17</b><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h4">4</i><i class="h4">4</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h6">6</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i></div><div data-row="16"><b>16</b><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="h4">4</i><i class="h4">4</i><i class="h4">4</i><i class="h4">4</i><i class="h5">5</i><i class="h5">5</i><i class="h4">4</i><i class="h5">5</i><i class="h5">5</i><i class="h4">4</i><i class="h5">5</i><i class="h4">4</i><i class="h5">5</i><i class="h5">5</i><i class="h4">4</i><i class="h5">5</i><i class="h5">5</i><i class="h4">4</i><i class="h5">5</i></div><div data-row="15"><b>15</b><i class="h4">4</i><i class="h4">4</i><i class="h5">5</i><i class="h5">5</i><i class="h5">5</i><i class="miss">3</i><i class="miss">3</i><i class="h4">4</i><i class="h4">4</i><i class="h4">4</i><i class="h4">4</i><i class="h4">4</i><i class="h5">5</i><i class="h5">5</i><i class="h4">4</i><i class="h5">5</i><i class="h4">4</i><i class="h4">4</i><i class="h4">4</i><i class="h4">4</i><i class="h4">4</i><i class="h4">4</i><i class="h4">4</i><i class="h4">4</i></div><div data-row="14"><b>14</b><i class="h4">4</i><i class="h4">4</i><i class="h4">4</i><i class="h4">4</i><i class="h4">4</i><i class="miss">3</i><i class="miss">3</i><i class="miss">3</i><i class="miss">3</i><i class="h4">4</i><i class="h4">4</i><i class="miss">3</i><i class="h4">4</i><i class="h4">4</i><i class="miss">3</i><i class="h4">4</i><i class="miss">3</i><i class="h4">4</i><i class="h4">4</i><i class="miss">3</i><i class="h4">4</i><i class="h4">4</i><i class="miss">3</i><i class="h4">4</i></div><div data-row="13"><b>13</b><i class="miss">3</i><i class="miss">3</i><i class="h4">4</i><i class="h4">4</i><i class="h4">4</i><i class="miss">2</i><i class="miss">2</i><i class="miss">3</i><i class="miss">2</i><i class="miss">3</i><i class="miss">3</i><i class="miss">3</i><i class="miss">3</i><i class="h4">4</i><i class="miss">3</i><i class="h4">4</i><i class="miss">3</i><i class="miss">3</i><i class="miss">3</i><i class="miss">3</i><i class="miss">3</i><i class="miss">3</i><i class="miss">2</i><i class="miss">3</i></div><div data-row="12"><b>12</b><i class="miss">3</i><i class="miss">2</i><i class="miss">3</i><i class="miss">3</i><i class="miss">3</i><i class="miss">2</i><i class="miss">1</i><i class="miss">2</i><i class="miss">2</i><i class="miss">2</i><i class="miss">3</i><i class="miss">2</i><i class="miss">3</i><i class="miss">3</i><i class="miss">2</i><i class="miss">3</i><i class="miss">2</i><i class="miss">2</i><i class="miss">2</i><i class="miss">2</i><i class="miss">3</i><i class="miss">2</i><i class="miss">2</i><i class="miss">2</i></div><div data-row="11"><b>11</b><i class="miss">2</i><i class="miss">1</i><i class="miss">2</i><i class="miss">2</i><i class="miss">2</i><i class="miss">1</i><i class="miss">0</i><i class="miss">2</i><i class="miss">1</i><i class="miss">2</i><i class="miss">2</i><i class="miss">1</i><i class="miss">2</i><i class="miss">2</i><i class="miss">1</i><i class="miss">2</i><i class="miss">1</i><i class="miss">2</i><i class="miss">2</i><i class="miss">1</i><i class="miss">2</i><i class="miss">1</i><i class="miss">1</i><i class="miss">1</i></div><div data-row="10"><b>10</b><i class="miss">1</i><i class="miss">0</i><i class="miss">1</i><i class="miss">1</i><i class="miss">1</i><i class="miss">0</i><i class="miss">0</i><i class="miss">1</i><i class="miss">0</i><i class="miss">0</i><i class="miss">1</i><i class="miss">0</i><i class="miss">1</i><i class="miss">1</i><i class="miss">1</i><i class="miss">1</i><i class="miss">0</i><i class="miss">1</i><i class="miss">0</i><i class="miss">0</i><i class="miss">1</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i></div><div data-row="9"><b>9</b><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i></div><div data-row="8"><b>8</b><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i><i class="miss">0</i></div></div>
+          <div class="matrix-axis" aria-hidden="true"><span>Seed 1</span><span>Seed 24</span></div>
+        </div>
+        <div class="seed">
+          <p id="cell">Heater <b data-heat>18</b>, seed <b data-seed>17</b></p>
+          <div id="seed-controls" hidden>
+            <label for="map-heat">Heater</label>
+            <select id="map-heat"></select>
+            <label for="seed">Seed</label>
+            <div class="stepper">
+              <button type="button" id="seed-down" aria-label="Previous seed">−</button>
+              <input id="seed" type="number" inputmode="numeric" value="17" step="1">
+              <button type="button" id="seed-up" aria-label="Next seed">+</button>
+            </div>
+            <button type="button" id="again" class="button line">Run it again</button>
+          </div>
+          <p id="again-result" role="status">Run a seed again and the runtime returns the same history.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="readers" aria-labelledby="readers-title">
+      <div class="wrap">
+        <div class="heading">
+          <h2 id="readers-title">One history, many readers.</h2>
+          <p>Playback, rendering and Constraints read a run. They do not simulate it again. The panels below show the run you are looking at, and the commands give the same results in your own terminal.</p>
+        </div>
+        <div class="panels">
+          <figure class="reader drawn">
+            <figcaption><b>Renderer</b> The package draws any snapshot as SVG.</figcaption>
+            <pre class="cmd" tabindex="0" aria-label="Render command">npx workspec render start.workspec.json \
+  --time <span data-time>09:17</span> --seed <span data-seed>17</span> --out world.svg --trust</pre>
+            <img id="render" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-28%20-28%20756%20256%22%20width%3D%22756%22%20height%3D%22256%22%20role%3D%22img%22%20aria-labelledby%3D%22workspec-svg-title%22%3E%3Ctitle%20id%3D%22workspec-svg-title%22%3ESteam%20cycle%20at%2009%3A17%3C%2Ftitle%3E%3Cstyle%3E.location-label%7Bfont%3A600%2013px%20ui-sans-serif%2Csystem-ui%2Csans-serif%3Bfill%3A%23263746%7D.object-label%7Bfont%3A11px%20ui-sans-serif%2Csystem-ui%2Csans-serif%3Bfill%3A%23263746%7D.object-detail%7Bfont%3A9px%20ui-sans-serif%2Csystem-ui%2Csans-serif%3Bfill%3A%23657587%7D.object-glyph%7Bfont%3A700%2020px%20ui-sans-serif%2Csystem-ui%2Csans-serif%3Bfill%3A%232c5f65%7D%3C%2Fstyle%3E%3Crect%20x%3D%22-28%22%20y%3D%22-28%22%20width%3D%22756%22%20height%3D%22256%22%20fill%3D%22%23f8fafb%22%2F%3E%3Cg%20data-location-id%3D%22bench%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%22220%22%20height%3D%22200%22%20rx%3D%2212%22%20fill%3D%22%23eef4f7%22%20stroke%3D%22%238293a5%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2220%22%20class%3D%22location-label%22%3EPrep%20bench%3C%2Ftext%3E%3Cg%20data-object-id%3D%22maya%22%3E%3Crect%20x%3D%2289%22%20y%3D%2279%22%20width%3D%2242%22%20height%3D%2242%22%20rx%3D%228%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23526173%22%2F%3E%3Ctext%20x%3D%22110%22%20y%3D%22107.56%22%20text-anchor%3D%22middle%22%20class%3D%22object-glyph%22%3E%E2%97%8F%3C%2Ftext%3E%3Ctext%20x%3D%22110%22%20y%3D%22135%22%20text-anchor%3D%22middle%22%20class%3D%22object-label%22%3EMaya%3C%2Ftext%3E%3Ctext%20x%3D%22110%22%20y%3D%22148%22%20text-anchor%3D%22middle%22%20class%3D%22object-detail%22%3Eready%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fg%3E%3Cg%20data-location-id%3D%22chamber%22%3E%3Crect%20x%3D%22240%22%20y%3D%220%22%20width%3D%22220%22%20height%3D%22200%22%20rx%3D%2212%22%20fill%3D%22%23eef4f7%22%20stroke%3D%22%238293a5%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%22252%22%20y%3D%2220%22%20class%3D%22location-label%22%3EChamber%3C%2Ftext%3E%3Cg%20data-object-id%3D%22jon%22%3E%3Crect%20x%3D%22288%22%20y%3D%2243%22%20width%3D%2242%22%20height%3D%2242%22%20rx%3D%228%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23526173%22%2F%3E%3Ctext%20x%3D%22309%22%20y%3D%2271.56%22%20text-anchor%3D%22middle%22%20class%3D%22object-glyph%22%3E%E2%97%8F%3C%2Ftext%3E%3Ctext%20x%3D%22309%22%20y%3D%2299%22%20text-anchor%3D%22middle%22%20class%3D%22object-label%22%3EJon%3C%2Ftext%3E%3Ctext%20x%3D%22309%22%20y%3D%22112%22%20text-anchor%3D%22middle%22%20class%3D%22object-detail%22%3Eready%3C%2Ftext%3E%3C%2Fg%3E%3Cg%20data-object-id%3D%22tray%22%3E%3Crect%20x%3D%22370%22%20y%3D%2243%22%20width%3D%2242%22%20height%3D%2242%22%20rx%3D%228%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23526173%22%2F%3E%3Ctext%20x%3D%22391%22%20y%3D%2271.56%22%20text-anchor%3D%22middle%22%20class%3D%22object-glyph%22%3E%E2%96%B2%3C%2Ftext%3E%3Ctext%20x%3D%22391%22%20y%3D%2299%22%20text-anchor%3D%22middle%22%20class%3D%22object-label%22%3EInstrument%20tray%3C%2Ftext%3E%3Ctext%20x%3D%22391%22%20y%3D%22112%22%20text-anchor%3D%22middle%22%20class%3D%22object-detail%22%3Eprocessed%20%C2%B7%20qty%201%3C%2Ftext%3E%3C%2Fg%3E%3Cg%20data-object-id%3D%22unit%22%3E%3Crect%20x%3D%22288%22%20y%3D%22115%22%20width%3D%2242%22%20height%3D%2242%22%20rx%3D%228%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23526173%22%2F%3E%3Ctext%20x%3D%22309%22%20y%3D%22143.56%22%20text-anchor%3D%22middle%22%20class%3D%22object-glyph%22%3E%E2%97%86%3C%2Ftext%3E%3Ctext%20x%3D%22309%22%20y%3D%22171%22%20text-anchor%3D%22middle%22%20class%3D%22object-label%22%3ESteriliser%3C%2Ftext%3E%3Ctext%20x%3D%22309%22%20y%3D%22184%22%20text-anchor%3D%22middle%22%20class%3D%22object-detail%22%3Ecooling%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fg%3E%3Cg%20data-location-id%3D%22rack%22%3E%3Crect%20x%3D%22480%22%20y%3D%220%22%20width%3D%22220%22%20height%3D%22200%22%20rx%3D%2212%22%20fill%3D%22%23eef4f7%22%20stroke%3D%22%238293a5%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%22492%22%20y%3D%2220%22%20class%3D%22location-label%22%3EHolding%20rack%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E" width="756" height="256" alt="The package’s own drawing of the snapshot: three locations with the actors, tray and steriliser placed inside them">
+          </figure>
+          <figure class="reader api">
+            <figcaption><b>JavaScript API</b> Ask one run for any time.</figcaption>
+            <pre class="cmd" tabindex="0" aria-label="JavaScript API example">const { runtime } = require("workspec");
+const run = runtime.runProject(
+  start, changes, generator,
+  { seed: <span data-seed>17</span>, until: 564 }
+);
+runtime.snapshotRunAt(run, "<span data-time>09:17</span>")
+  .objects.unit;</pre>
+            <pre id="json" tabindex="0" aria-label="Steriliser object in this snapshot">{
+  "id": "unit",
+  "type": "equipment",
+  "name": "Steriliser",
+  "location": "chamber",
+  "properties": {
+    "state": "cooling",
+    "temp": 121,
+    "target": 132,
+    "exposure": 5,
+    "required": 4
+  }
+}</pre>
+          </figure>
+          <figure class="reader">
+            <figcaption><b>Command line</b> Validate the whole project.</figcaption>
+            <pre class="cmd" tabindex="0" aria-label="Validate command">npm install workspec
+npx workspec validate start.workspec.json \
+  --time 09:24 --seed <span data-seed>17</span> --trust</pre>
+            <pre id="cli" tabindex="0" aria-label="Validation report">Validation mode: project | seed: 17 | horizon: requested through 564 minutes; resolved through 564
+✓ No problems found</pre>
+            <details>
+              <summary>Problem Details (JSON)</summary>
+              <pre id="problem-details" tabindex="0" aria-label="Problem Details">[]</pre>
+            </details>
+          </figure>
+        </div>
+      </div>
+      <div class="studio">
+        <div class="wrap">
+          <div>
+            <h2>WorkSpec Studio</h2>
+            <p>Studio is the visual workspace, and it runs in the browser. Edit the four files side by side, play the timeline, inspect objects and review Problems.</p><p>Here it has the same project open with the heater set to 10. It reports the same violation, at the same minute.</p>
+            <a class="button" href="/playground.html">Open Studio</a>
+          </div>
+          <figure>
+            <a href="/assets/images/workspec-cycle-studio.png"><img src="/assets/images/workspec-cycle-studio.png" width="2250" height="1350" loading="lazy" alt="WorkSpec Studio with the Generator and the Constraint open side by side. The Validation panel reports: The load held 132 °C for 0 of 4 required minutes, at 09:17"></a>
+            <figcaption>Screenshot of Studio. Seed 17, heater 10.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="start" aria-labelledby="start-title">
+      <div class="wrap">
+        <h2 id="start-title">Start with what you know.</h2>
+        <div class="creed">
+          <p>For a researcher, that might be a cycle log. For a developer, it might be a packing list and the rule that every dispatched parcel must be sealed. Record the known facts, add behaviour where you need it, and leave your assumptions where someone else can question them.</p>
+          <p>The goal is an honest simulation. When a plan breaks a rule, the run keeps the evidence and says so. A model that quietly corrected the reading would hide the thing you set out to find.</p>
+        </div>
+        <ul class="next">
+          <li><a href="/docs/start/first-project/"><b>Build a first project</b><span>Write a Starting State, add a Change and run it.</span></a></li>
+          <li><a href="/docs/guides/changes-vs-generator/"><b>Choose between Changes and a Generator</b><span>Decide where a known effect or a reaction belongs.</span></a></li>
+          <li><a href="/docs/concepts/valid-file-valid-world/"><b>A valid file and a valid world</b><span>Why validation and Constraints are separate.</span></a></li>
         </ul>
-
-        <div class="nav-actions">
-          <button
-            class="theme-toggle"
-            id="themeToggle"
-            aria-label="Toggle dark mode"
-          >
-            <span class="theme-icon">&#9789;</span>
-          </button>
-          <a href="/playground.html" class="btn btn-primary">WorkSpec Studio</a>
-          <button
-            class="mobile-toggle"
-            id="mobileToggle"
-            aria-label="Toggle menu"
-            aria-expanded="false"
-          >
-            <span></span><span></span><span></span>
-          </button>
-        </div>
       </div>
-    </header>
+    </section>
+  </main>
 
-    <main>
-      <!-- ══════════ HERO ══════════ -->
-      <section class="hero">
-        <div class="container hero-content">
-          <h1>
-            Simulate Real&#8209;World Automation
-            <span class="highlight">Before You Build</span>
-          </h1>
-          <p class="hero-sub">
-            Test workflows, catch failures, and validate processes with
-            timeline&#8209;based simulation.
-          </p>
-          <p class="hero-detail">
-            From manufacturing lines to food production, model complex systems
-            and see what breaks&mdash;before investing time and money.
-          </p>
-          <div class="hero-actions">
-            <a href="/playground.html" class="btn btn-primary btn-lg"
-              >Launch WorkSpec Studio</a
-            >
-            <a href="/docs/" class="btn btn-ghost btn-lg">Read the Docs</a>
-          </div>
-        </div>
-      </section>
-
-      <!-- ══════════ SIMULATION PREVIEW ══════════ -->
-      <section class="sim-preview-section">
-        <div class="container">
-          <div class="sim-preview-wrapper reveal">
-            <div class="sim-preview-bar">
-              <div class="dot-group">
-                <span></span><span></span><span></span>
-              </div>
-              <span class="bar-title">Multi-Shift Bakery Operations</span>
-            </div>
-            <div class="sim-preview-body">
-              <div class="sim-header-row">
-                <h4>Multi-Shift Bakery Operations</h4>
-                <span class="sim-meta">04:00 &ndash; 20:00 &bull; 960 min</span>
-              </div>
-
-              <!-- Head Baker -->
-              <div class="sim-lane">
-                <div class="sim-lane-label">
-                  Head Baker<small>Util: 30.7%</small>
-                </div>
-                <div class="sim-lane-track">
-                  <div
-                    class="sim-task"
-                    style="left: 1.5%; width: 2.1%"
-                    title="Prep Start (20m)"
-                  >
-                    <span class="task-emoji">🔧</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 3.6%; width: 3.6%"
-                    title="Mix Croissant Dough (35m)"
-                  >
-                    <span class="task-emoji">🌀</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 7.3%; width: 4.2%"
-                    title="Laminating (40m)"
-                  >
-                    <span class="task-emoji">📄</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 16.7%; width: 2.6%"
-                    title="First Bake (25m)"
-                  >
-                    <span class="task-emoji">🔥</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 27.6%; width: 3.1%"
-                    title="Bake Batch 2 (30m)"
-                  >
-                    <span class="task-emoji">🍞</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 34.9%; width: 4.2%"
-                    title="Laminate Batch 3 (40m)"
-                  >
-                    <span class="task-emoji">📄</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 44.3%; width: 2.6%"
-                    title="Bake Batch 3 (25m)"
-                  >
-                    <span class="task-emoji">🔥</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 53.6%; width: 3.1%"
-                    title="Bake Afternoon (30m)"
-                  >
-                    <span class="task-emoji">🍞</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 73.4%; width: 2.6%"
-                    title="Bake Evening (25m)"
-                  >
-                    <span class="task-emoji">🔥</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 94.3%; width: 2.6%"
-                    title="Final Bake (25m)"
-                  >
-                    <span class="task-emoji">🔥</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Assistant Baker 1 -->
-              <div class="sim-lane">
-                <div class="sim-lane-label">
-                  Assistant 1<small>Util: 27.1%</small>
-                </div>
-                <div class="sim-lane-track">
-                  <div
-                    class="sim-task"
-                    style="left: 11.5%; width: 5.2%"
-                    title="Shape Croissants (50m)"
-                  >
-                    <span class="task-emoji">🥐</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 24%; width: 3.6%"
-                    title="Batch 2 Mix (35m)"
-                  >
-                    <span class="task-emoji">🌀</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 30.7%; width: 1%"
-                    title="Oven Reset (10m)"
-                  >
-                    <span class="task-emoji">🔥</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 50%; width: 3.6%"
-                    title="Afternoon Mix (35m)"
-                  >
-                    <span class="task-emoji">🍞</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 65.6%; width: 3.6%"
-                    title="Evening Mix (35m)"
-                  >
-                    <span class="task-emoji">🥖</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 81.3%; width: 3.6%"
-                    title="Late Mix (35m)"
-                  >
-                    <span class="task-emoji">🥐</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 89.1%; width: 5.2%"
-                    title="Shape Late Croissants (50m)"
-                  >
-                    <span class="task-emoji">🥐</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Assistant Baker 2 -->
-              <div class="sim-lane">
-                <div class="sim-lane-label">
-                  Assistant 2<small>Util: 26.6%</small>
-                </div>
-                <div class="sim-lane-track">
-                  <div
-                    class="sim-task"
-                    style="left: 4.7%; width: 3.1%"
-                    title="Mix Baguette Dough (30m)"
-                  >
-                    <span class="task-emoji">🥖</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 19.3%; width: 4.2%"
-                    title="Shape Baguettes (40m)"
-                  >
-                    <span class="task-emoji">🥖</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 31.3%; width: 3.6%"
-                    title="Batch 3 Mix (35m)"
-                  >
-                    <span class="task-emoji">🥐</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 39.1%; width: 5.2%"
-                    title="Shape Batch 3 (50m)"
-                  >
-                    <span class="task-emoji">🥐</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 69.3%; width: 4.2%"
-                    title="Shape Evening Baguettes (40m)"
-                  >
-                    <span class="task-emoji">🥖</span>
-                  </div>
-                  <div
-                    class="sim-task"
-                    style="left: 84.9%; width: 4.2%"
-                    title="Late Laminate (40m)"
-                  >
-                    <span class="task-emoji">📄</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="sim-stats-row">
-              <span class="sim-stat"><strong>Duration:</strong> 960 min</span>
-              <span class="sim-stat"><strong>Tasks:</strong> 26</span>
-              <span class="sim-stat"><strong>Actors:</strong> 3</span>
-              <span class="sim-stat"><strong>Equipment:</strong> 5</span>
-              <span class="sim-stat"><strong>Resources:</strong> 6</span>
-              <span class="sim-stat"><strong>Products:</strong> 5</span>
-            </div>
-            <a href="/playground.html" class="sim-preview-cta">
-              Open in WorkSpec Studio
-              <svg
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-              >
-                <path d="M3 8h10M9 4l4 4-4 4" />
-              </svg>
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <!-- ══════════ HOW IT WORKS ══════════ -->
-      <section class="how-it-works">
-        <div class="container">
-          <div class="section-label">How It Works</div>
-          <h2 class="section-title reveal">
-            Design, validate, and iterate&mdash;<br />all in one place.
-          </h2>
-
-          <div class="features-grid reveal-stagger" id="featuresGrid">
-            <div class="feature-card">
-              <h3>Build Real Workflows</h3>
-              <p class="feature-summary">
-                Design processes with code or visually, with changes reflected
-                in both.
-              </p>
-              <button class="expand-toggle" onclick="toggleExpand(this)">
-                <span>Learn more</span>
-                <span class="toggle-arrow">&#9654;</span>
-              </button>
-              <div class="expandable-content">
-                <div class="expandable-inner">
-                  <p class="feature-detail">
-                    A Monaco-powered JSON editor meets drag-and-drop timeline
-                    manipulation. Design processes with actors, equipment, and
-                    resources that interact like they would in the real world,
-                    or define your own custom objects.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="feature-card">
-              <h3>See What Breaks Immediately</h3>
-              <p class="feature-summary">
-                Catch errors, resource conflicts, and timing violations as you
-                design.
-              </p>
-              <button class="expand-toggle" onclick="toggleExpand(this)">
-                <span>Learn more</span>
-                <span class="toggle-arrow">&#9654;</span>
-              </button>
-              <div class="expandable-content">
-                <div class="expandable-inner">
-                  <p class="feature-detail">
-                    The validation engine runs a growing library of
-                    computational checks in real-time. Resource conflicts,
-                    timing violations, scheduling overlaps, profitability
-                    metrics, equipment capacity constraints&mdash;all caught as
-                    you build.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="feature-card">
-              <h3>Custom Metrics for Validation</h3>
-              <p class="feature-summary">
-                Define your own success criteria and validation logic with
-                JavaScript.
-              </p>
-              <button class="expand-toggle" onclick="toggleExpand(this)">
-                <span>Learn more</span>
-                <span class="toggle-arrow">&#9654;</span>
-              </button>
-              <div class="expandable-content">
-                <div class="expandable-inner">
-                  <p class="feature-detail">
-                    Write custom metrics in the Metrics Editor. Infuse the power
-                    of WorkSpec Studio with your own logic, enabling
-                    precise validation of all your simulations against exactly
-                    what matters most.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="feature-card">
-              <h3>Physical. Digital. Displays.</h3>
-              <p class="feature-summary">
-                Model equipment, spaces, and digital systems, including UI
-                displays.
-              </p>
-              <button class="expand-toggle" onclick="toggleExpand(this)">
-                <span>Learn more</span>
-                <span class="toggle-arrow">&#9654;</span>
-              </button>
-              <div class="expandable-content">
-                <div class="expandable-inner">
-                  <p class="feature-detail">
-                    Support for physical and digital locations, digital objects,
-                    and a system for defining UI elements. Model backup
-                    workflows, delivery routes, website order handling, and
-                    more.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ══════════ ENGINE ══════════ -->
-      <section class="engine-section">
-        <div class="container">
-          <div class="section-label">Under the Hood</div>
-          <h2 class="section-title reveal">How The Engine Works</h2>
-
-          <div class="engine-grid reveal-stagger" id="engineGrid">
-            <div class="engine-card expanded">
-              <h3>Timeline-Based Modeling</h3>
-              <p>
-                <span
-                  >Visual drag-and-drop editor for task scheduling, resource
-                  allocation, and actor coordination. Move tasks, resize
-                  durations, add dependencies&mdash;all while validation runs in
-                  the background.</span
-                >
-              </p>
-            </div>
-            <div class="engine-card expanded">
-              <h3>Real-Time Metrics</h3>
-              <p>
-                <span
-                  >Automatically computes throughput rates, resource efficiency,
-                  labor utilisation, cost per unit, and cycle times. Instant
-                  feedback on economic viability and physical feasibility.</span
-                >
-              </p>
-            </div>
-            <div class="engine-card expanded">
-              <h3>Universal Object Model</h3>
-              <p>
-                <span
-                  >Standardised schema distinguishing persistent equipment (with
-                  states like clean/dirty/in-use) from consumable resources
-                  (with depletable quantities). Tasks interact with objects by
-                  modifying their properties.</span
-                >
-              </p>
-            </div>
-            <div class="engine-card expanded">
-              <h3>Interactions Made Simple</h3>
-              <p>
-                <span
-                  >Tasks use the &lsquo;interactions&rsquo; concept. The engine
-                  executes interactions at task start time&mdash;from changing
-                  an emoji to reducing server capacity during a hardware
-                  upgrade.</span
-                >
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ══════════ CATEGORIES ══════════ -->
-      <section class="categories-section">
-        <div class="container">
-          <div class="categories-header">
-            <div class="section-label">What You Can Simulate</div>
-            <h2 class="section-title reveal">
-              Explore interactive simulations<br />by industry domain
-            </h2>
-          </div>
-
-          <div class="categories-grid reveal-stagger" id="categoriesGrid">
-            <a href="/food-production/" class="category-card">
-              <div class="category-icon">🍞</div>
-              <div>
-                <h3>Food Production</h3>
-                <p>
-                  Automated food processing, baking workflows, beverage
-                  production, and more.
-                </p>
-              </div>
-            </a>
-            <a href="/technology/" class="category-card">
-              <div class="category-icon">💻</div>
-              <div>
-                <h3>Technology</h3>
-                <p>
-                  Computing, software development, telecommunications, and
-                  digital infrastructure.
-                </p>
-              </div>
-            </a>
-            <a href="/manufacturing/" class="category-card">
-              <div class="category-icon">🏭</div>
-              <div>
-                <h3>Manufacturing</h3>
-                <p>
-                  Industrial manufacturing automation across sectors and
-                  production workflows.
-                </p>
-              </div>
-            </a>
-            <a href="/transportation/" class="category-card">
-              <div class="category-icon">🚛</div>
-              <div>
-                <h3>Transportation</h3>
-                <p>
-                  Autonomous vehicles, logistics automation, and transportation
-                  system models.
-                </p>
-              </div>
-            </a>
-            <a href="/healthcare/" class="category-card">
-              <div class="category-icon">🏥</div>
-              <div>
-                <h3>Healthcare</h3>
-                <p>
-                  Medical robotics, diagnostic automation, and healthcare
-                  delivery systems.
-                </p>
-              </div>
-            </a>
-            <a href="/entertainment/" class="category-card">
-              <div class="category-icon">🎬</div>
-              <div>
-                <h3>Entertainment</h3>
-                <p>
-                  Automated content creation, gaming systems, and entertainment
-                  production.
-                </p>
-              </div>
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <!-- ══════════ TRUST BADGES ══════════ -->
-      <section class="trust-strip">
-        <div class="container">
-          <div class="trust-grid reveal-stagger" id="trustGrid">
-            <div class="trust-item">
-              <div class="trust-label">Open Source</div>
-              <div class="trust-title">Community-Driven</div>
-              <div class="trust-desc">
-                Transparent validation engine and open metrics catalogue
-              </div>
-            </div>
-            <div class="trust-item">
-              <div class="trust-label">Validated</div>
-              <div class="trust-title">Real-World Metrics</div>
-              <div class="trust-desc">
-                Economic feasibility and operational constraint validation
-              </div>
-            </div>
-            <div class="trust-item">
-              <div class="trust-label">AGPL 3.0</div>
-              <div class="trust-title">Open Core Licensing</div>
-              <div class="trust-desc">
-                Free for open source, enterprise options available
-              </div>
-            </div>
-            <div class="trust-item">
-              <div class="trust-label">No Vendor Lock</div>
-              <div class="trust-title">Extensible Platform</div>
-              <div class="trust-desc">
-                Understand and extend every validation function
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ══════════ BEYOND ══════════ -->
-      <section class="beyond-section">
-        <div class="container">
-          <div class="section-label">More Than Simulation</div>
-          <h2 class="section-title reveal">Beyond Just Simulation</h2>
-
-          <div class="beyond-grid reveal-stagger" id="beyondGrid">
-            <div class="beyond-card expanded">
-              <div class="beyond-number">01</div>
-              <h3>Community Knowledge Base</h3>
-              <p>
-                <span
-                  >WorkSpec Studio connects to a growing wiki of
-                  validated automation processes. Learn from working examples,
-                  contribute your own discoveries, and build on proven
-                  approaches rather than starting from scratch.</span
-                >
-              </p>
-            </div>
-            <div class="beyond-card expanded">
-              <div class="beyond-number">02</div>
-              <h3>Real-World Applications</h3>
-              <p>
-                <span
-                  >The validation framework includes metrics that matter in
-                  actual business contexts: throughput analysis, resource
-                  efficiency calculations, economic feasibility checks, and
-                  operational constraint validation.</span
-                >
-              </p>
-            </div>
-            <div class="beyond-card expanded">
-              <div class="beyond-number">03</div>
-              <h3>Open Development</h3>
-              <p>
-                <span
-                  >The entire platform is transparent and community-driven. The
-                  validation engine, metrics catalogue, and simulation framework
-                  are all open for inspection and contribution. No black box
-                  algorithms&mdash;computational validation you can understand
-                  and extend.</span
-                >
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ══════════ LICENSING ══════════ -->
-      <section class="licensing-section">
-        <div class="container">
-          <div class="section-label">Licensing</div>
-          <h2 class="section-title reveal">Open core, transparent terms</h2>
-
-          <div class="licensing-grid reveal-stagger" id="licensingGrid">
-            <div class="license-card">
-              <span class="license-tag oss">AGPL 3.0</span>
-              <h3>Open Source</h3>
-              <p>
-                The Universal Automation Wiki follows an open core licensing
-                model using the AGPL 3.0 license. You&rsquo;re free to extend,
-                improve, or modify the code&mdash;your changes must be made
-                public and open source under the same license.
-              </p>
-            </div>
-            <div class="license-card">
-              <span class="license-tag ent">Enterprise</span>
-              <h3>Enterprise License</h3>
-              <p>
-                Enterprises can purchase an Apache 2.0 license, permitting
-                private modifications. If you&rsquo;re interested, contact
-                <a href="mailto:contact@universalautomation.wiki"
-                  >contact@universalautomation.wiki</a
-                >.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ══════════ WHY THIS MATTERS ══════════ -->
-      <section class="why-section">
-        <div class="container why-inner">
-          <div class="section-label">The Bigger Picture</div>
-          <h2 class="section-title reveal">Why This Matters</h2>
-          <p class="why-text reveal">
-            Most automation projects fail not because the technology
-            doesn&rsquo;t work, but because the process design doesn&rsquo;t
-            account for real-world constraints. Resource conflicts, timing
-            dependencies, equipment limitations, and human factors. These are
-            predictable problems that a simulation would catch early.
-          </p>
-          <p class="why-text reveal">
-            By testing automation workflows in a validated simulation
-            environment, you can identify genuine bottlenecks, understand real
-            resource requirements, and make informed decisions about
-            what&rsquo;s actually worth automating.
-          </p>
-        </div>
-      </section>
-
-      <!-- ══════════ CTA ══════════ -->
-      <section class="cta-section">
-        <div class="container cta-content">
-          <h2 class="reveal">Ready to Test Your Ideas?</h2>
-          <p class="reveal">
-            Start building validated simulations instead of crossing your
-            fingers and hoping for the best.
-          </p>
-          <a href="/playground.html" class="btn btn-primary btn-lg reveal"
-            >Launch WorkSpec Studio</a
-          >
-        </div>
-      </section>
-    </main>
-
-    <!-- ══════════ FOOTER ══════════ -->
-    <footer class="site-footer">
-      <div class="container">
-        <div class="footer-inner">
-          <div class="footer-brand">
-            <a href="/"
-              ><img
-                src="assets/images/logo-primary-stacked.svg"
-                alt="Universal Automation Wiki"
-            /></a>
-          </div>
-          <div class="footer-columns">
-            <div class="footer-col">
-              <h4>Platform</h4>
-              <ul>
-                <li><a href="/about.html">About</a></li>
-                <li><a href="/playground.html">WorkSpec Studio</a></li>
-              </ul>
-            </div>
-            <div class="footer-col">
-              <h4>Resources</h4>
-              <ul>
-                <li>
-                  <a
-                    href="https://github.com/JamieM0/uaw"
-                    target="_blank"
-                    rel="noopener"
-                    >GitHub</a
-                  >
-                </li>
-                <li><a href="/docs/">Documentation</a></li>
-              </ul>
-            </div>
-            <div class="footer-col">
-              <h4>Connect</h4>
-              <ul>
-                <li>
-                  <a
-                    href="https://twitter.com/uikiw"
-                    target="_blank"
-                    rel="noopener"
-                    >Twitter</a
-                  >
-                </li>
-                <li>
-                  <a href="mailto:contact@universalautomation.wiki">Email</a>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-        <div class="footer-bottom">
-          &copy; 2025 Universal Automation Wiki. All rights reserved.
-        </div>
-      </div>
-    </footer>
-
-    <script>
-      /* ═══════════════════════════════════════════
-           THEME TOGGLE
-           ═══════════════════════════════════════════ */
-      (function () {
-        const toggle = document.getElementById("themeToggle");
-        const icon = toggle.querySelector(".theme-icon");
-        const html = document.documentElement;
-
-        // Load saved preference
-        const saved = localStorage.getItem("uaw-theme");
-        if (saved) {
-          html.setAttribute("data-theme", saved);
-        } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-          html.setAttribute("data-theme", "dark");
-        }
-
-        function updateIcon() {
-          const isDark = html.getAttribute("data-theme") === "dark";
-          icon.textContent = isDark ? "\u2600" : "\u263D"; // ☀ or ☽
-        }
-        updateIcon();
-
-        toggle.addEventListener("click", function () {
-          const current = html.getAttribute("data-theme");
-          const next = current === "dark" ? "light" : "dark";
-          html.setAttribute("data-theme", next);
-          localStorage.setItem("uaw-theme", next);
-          updateIcon();
-        });
-      })();
-
-      /* ═══════════════════════════════════════════
-           MOBILE MENU
-           ═══════════════════════════════════════════ */
-      (function () {
-        const btn = document.getElementById("mobileToggle");
-        const nav = document.getElementById("navLinks");
-
-        btn.addEventListener("click", function () {
-          const expanded = btn.getAttribute("aria-expanded") === "true";
-          btn.setAttribute("aria-expanded", String(!expanded));
-          nav.classList.toggle("open");
-        });
-      })();
-
-      /* ═══════════════════════════════════════════
-           SCROLL REVEAL
-           ═══════════════════════════════════════════ */
-      (function () {
-        const observer = new IntersectionObserver(
-          function (entries) {
-            entries.forEach(function (entry) {
-              if (entry.isIntersecting) {
-                entry.target.classList.add("visible");
-              }
-            });
-          },
-          { threshold: 0.1, rootMargin: "0px 0px -40px 0px" },
-        );
-
-        document
-          .querySelectorAll(".reveal, .reveal-stagger")
-          .forEach(function (el) {
-            observer.observe(el);
-          });
-      })();
-
-      /* ═══════════════════════════════════════════
-           EXPANDABLE TOGGLE
-           ═══════════════════════════════════════════ */
-      function toggleExpand(btn) {
-        var content = btn.nextElementSibling;
-        var isExpanded = content.classList.contains("expanded");
-        content.classList.toggle("expanded");
-        btn.classList.toggle("active");
-        btn.querySelector("span:first-child").textContent = isExpanded
-          ? "Learn more"
-          : "Show less";
-      }
-
-      /* ═══════════════════════════════════════════
-           RESPONSIVE LOGO SWITCH
-           ═══════════════════════════════════════════ */
-      (function () {
-        const desktop = document.querySelector(".logo-desktop");
-        const mobile = document.querySelector(".logo-mobile");
-        function check() {
-          if (window.innerWidth <= 768) {
-            desktop.style.display = "none";
-            mobile.style.display = "block";
-          } else {
-            desktop.style.display = "block";
-            mobile.style.display = "none";
-          }
-        }
-        check();
-        window.addEventListener("resize", check);
-      })();
-    </script>
-  </body>
+  <footer class="wrap">
+    <div class="title-block">
+      <div class="tb-name"><a class="brand" href="/"><img src="/assets/images/workspec-mark.svg" width="104" height="48" alt="">WorkSpec</a></div>
+      <div class="tb-by"><small>Drawn by</small>Jamie Matthews<span>Software Engineering student, Queen’s University Belfast. Independent open-source research, supervised in QLab.</span></div>
+      <div><small>Package</small><a href="https://www.npmjs.com/package/workspec">workspec 1.3.0</a></div>
+      <div><small>Language</small>WorkSpec 2.2</div>
+      <div><small>Licence</small>AGPL-3.0</div>
+      <nav aria-label="Resources">
+        <a href="/docs/">Documentation</a>
+        <a href="/docs/api/overview/">JavaScript API</a>
+        <a href="/docs/cli/overview/">Command line</a>
+        <a href="https://github.com/JamieM0/uaw">GitHub</a>
+      </nav>
+      <div class="tb-uaw"><small>About this address</small><span>universalautomation.wiki is named after the Universal Automation Wiki, a wider idea for a shared record of how work is performed. That project is paused while the work continues on WorkSpec.</span></div>
+    </div>
+  </footer>
+</body>
 </html>

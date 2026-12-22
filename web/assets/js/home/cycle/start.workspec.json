@@ -1,0 +1,52 @@
+{
+  "simulation": {
+    "schema_version": "2.2",
+    "meta": {
+      "title": "Steam cycle",
+      "description": "Illustrative tray movement and chamber exposure.",
+      "domain": "Process modelling"
+    },
+    "config": {
+      "time_unit": "minutes",
+      "start_time": "09:00",
+      "end_time": "09:24"
+    },
+    "world": {
+      "layout": {
+        "locations": [
+          { "id": "bench", "name": "Prep bench",
+            "shape": { "type": "rect", "x": 0, "y": 0, "width": 220, "height": 200 } },
+          { "id": "chamber", "name": "Chamber",
+            "shape": { "type": "rect", "x": 240, "y": 0, "width": 220, "height": 200 } },
+          { "id": "rack", "name": "Holding rack",
+            "shape": { "type": "rect", "x": 480, "y": 0, "width": 220, "height": 200 } }
+        ]
+      },
+      "objects": [
+        { "id": "maya", "type": "actor", "name": "Maya",
+          "location": "bench", "properties": { "state": "ready" } },
+        { "id": "jon", "type": "actor", "name": "Jon",
+          "location": "chamber", "properties": { "state": "ready" } },
+        { "id": "tray", "type": "product", "name": "Instrument tray",
+          "location": "bench", "properties": { "state": "clean", "quantity": 1 } },
+        { "id": "unit", "type": "equipment", "name": "Steriliser",
+          "location": "chamber",
+          "properties": { "state": "idle", "temp": 22, "target": 132,
+            "exposure": 0, "required": 4 } }
+      ]
+    },
+    "process": {
+      "tasks": [
+        { "id": "wrap", "actor_id": "maya", "location": "bench",
+          "start": "09:00", "duration": "3m" },
+        { "id": "load", "actor_id": "jon", "location": "chamber",
+          "depends_on": ["wrap"], "duration": "2m" },
+        { "id": "steam", "actor_id": "jon", "location": "chamber",
+          "depends_on": ["load"], "duration": "12m",
+          "reservations": [{ "resource": "unit", "mode": "exclusive" }] },
+        { "id": "unload", "actor_id": "jon", "location": "rack",
+          "depends_on": ["steam"], "duration": "3m" }
+      ]
+    }
+  }
+}
