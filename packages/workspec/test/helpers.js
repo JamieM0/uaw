@@ -14,10 +14,14 @@ const packageRoot = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(packageRoot, '..', '..');
 const cliPath = path.join(packageRoot, 'bin', 'workspec.js');
 
-function baseDoc() {
+// The schema versions before 2.2. A check that does not need 2.2 project
+// sources runs for both: only 2.0 requires simulation.config.
+const EARLIER_SCHEMA_VERSIONS = ['2.0', '2.1'];
+
+function baseDoc(schemaVersion = '2.1') {
     return {
         simulation: {
-            schema_version: '2.1',
+            schema_version: schemaVersion,
             meta: { title: 't', description: 'd', domain: 'x' },
             config: {
                 time_unit: 'minutes',
@@ -57,6 +61,7 @@ function runCli(args, options = {}) {
 }
 
 module.exports = {
+    EARLIER_SCHEMA_VERSIONS,
     baseDoc,
     cliPath,
     createFixtureDir,
