@@ -182,15 +182,6 @@ function getSimulationTasks(simulation) {
     return simulation.tasks;
 }
 
-function getSimulationLayout(simulation) {
-    if (!isPlainObject(simulation)) return null;
-    if (isWorkSpecV2Simulation(simulation)) {
-        ensureWorkSpecV2Shape(simulation);
-        return simulation.world.layout || null;
-    }
-    return simulation.layout || null;
-}
-
 function getCurrentStateLibraries() {
     try {
         const effectiveEditor = window.activeDayTypeEditor || window.editor || editor;
@@ -1198,12 +1189,6 @@ function openAddTaskModal() {
             }
         };
     }
-
-    // Setup add interaction button
-    const addInteractionBtn = document.getElementById('task-add-interaction-btn');
-    if (addInteractionBtn) {
-        addInteractionBtn.onclick = addInteraction;
-    }
 }
 
 function setupTimeInputToggle() {
@@ -1516,12 +1501,6 @@ function openEditTaskModal(task) {
             e.preventDefault();
             saveTaskToSimulation(); // Use a new function that handles both add and edit
         };
-    }
-
-    // Setup add interaction button
-    const addInteractionBtn = document.getElementById('task-add-interaction-btn');
-    if (addInteractionBtn) {
-        addInteractionBtn.onclick = addInteraction;
     }
 }
 
@@ -2197,7 +2176,7 @@ function addObjectToSimulation() {
         const emoji = document.getElementById('object-emoji-input').value;
 
         if (!objectType || !objectName) {
-            alert('Please fill in object type and name');
+            UAWDialogs.alert('Please fill in object type and name');
             // Reset button state
             btnText.style.display = 'inline-block';
             btnSpinner.style.display = 'none';
@@ -2213,7 +2192,7 @@ function addObjectToSimulation() {
         const simulation = getSimulationRoot(currentJson);
 
         if (!simulation) {
-            alert('Invalid document: missing simulation root');
+            UAWDialogs.alert('Invalid document: missing simulation root');
             return;
         }
 
@@ -2234,7 +2213,7 @@ function addObjectToSimulation() {
             if (customTypeInput && customTypeInput.value) {
                 finalObjectType = customTypeInput.value;
             } else {
-                alert('Please specify a custom type name');
+                UAWDialogs.alert('Please specify a custom type name');
                 return;
             }
 
@@ -2379,7 +2358,7 @@ function addObjectToSimulation() {
 
     } catch (error) {
         console.error('Error adding object:', error);
-        alert(`Error adding object: ${error.message}`);
+        UAWDialogs.alert(`Error adding object: ${error.message}`);
 
         // Reset button state on error
         const addBtn = document.getElementById('object-add-btn');
@@ -2388,171 +2367,6 @@ function addObjectToSimulation() {
         btnText.style.display = 'inline-block';
         btnSpinner.style.display = 'none';
         addBtn.disabled = false;
-    }
-}
-
-// Add task to simulation
-function addTaskToSimulation() {
-    try {
-        const taskId = document.getElementById('task-id-input').value || generateUniqueId('task');
-        const emoji = document.getElementById('task-emoji-input').value || '📋';
-        const actorId = document.getElementById('task-actor-select').value;
-        const location = document.getElementById('task-location-select').value;
-        const startTime = document.getElementById('task-start-input').value;
-
-        if (!taskId || !emoji || !actorId || !startTime) {
-            alert('Please fill in all required fields');
-            return;
-        }
-        
-        const currentJson = JSON.parse(editor.getValue());
-        
-        let duration;
-        const timeInputMode = document.querySelector('input[name="time-input-mode"]:checked').value;
-        if (timeInputMode === 'duration') {
-            duration = Number(document.getElementById('task-duration-input').value);
-        } else {
-            const endTime = document.getElementById('task-end-time-input').value;
-            const startMinutes = parseTimeToMinutes(startTime);
-            const endMinutes = parseTimeToMinutes(endTime);
-            duration = endMinutes - startMinutes;
-        }
-        
-        if (!Number.isInteger(duration) || duration <= 0) {
-            alert(`Please provide a positive whole-number duration in ${getConfiguredTaskDurationUnit()}.`);
-            return;
-        }
-        
-        const newTask = {
-            id: taskId,
-            emoji: emoji,
-            actor_id: actorId,
-            start: startTime,
-            duration: duration,
-            location: location,
-            depends_on: document.getElementById('task-depends-input').value
-                .split(',').map(id => id.trim()).filter(Boolean)
-        };
-        
-        const interactionGroups = document.querySelectorAll('.interaction-group');
-        const addInteractionToTask = (interaction) => {
-            newTask.interactions = Array.isArray(newTask.interactions) ? newTask.interactions : [];
-            newTask.interactions.push(interaction);
-        };
-        interactionGroups.forEach(group => {
-            const counter = group.id.split('-')[1];
-            const changeType = group.querySelector(`select[name="interaction_change_type_${counter}"]`).value;
-            const objectId = group.querySelector(`select[name="interaction_object_${counter}"]`).value;
-            const isTemporary = Boolean(group.querySelector(`input[name="temporary_${counter}"]`)?.checked);
-
-            const interaction = {};
-            if (isTemporary) interaction.temporary = true;
-
-            if (changeType === 'from_to') {
-                const property = group.querySelector(`select[name="interaction_property_${counter}"]`).value;
-                const from = group.querySelector(`input[name="interaction_from_${counter}"]`).value;
-                const to = group.querySelector(`[name="interaction_to_${counter}"]`).value;
-                if (property && to) {
-                    if (!objectId) return;
-                    interaction.target_id = objectId;
-                    interaction.property_changes = from
-                        ? { [property]: { from: from, to: to } }
-                        : { [property]: { set: to } };
-                    addInteractionToTask(interaction);
-                }
-            } else if (changeType === 'delta') {
-                const property = group.querySelector(`input[name="interaction_property_delta_${counter}"]`).value;
-                const delta = group.querySelector(`input[name="interaction_delta_${counter}"]`).value;
-                if (property && delta) {
-                    if (!objectId) return;
-                    interaction.target_id = objectId;
-                    interaction.property_changes = { [property]: { delta: parseFloat(delta) } };
-                    addInteractionToTask(interaction);
-                }
-            } else if (changeType === 'add_object') {
-                const newObjectType = group.querySelector(`select[name="new_object_type_${counter}"]`).value;
-                const newObjectId = group.querySelector(`input[name="new_object_id_${counter}"]`).value;
-                const newObjectName = group.querySelector(`input[name="new_object_name_${counter}"]`).value;
-                const newObjectEmoji = group.querySelector(`input[name="new_object_emoji_${counter}"]`).value;
-                const newObjectLocation = group.querySelector(`select[name="new_object_location_${counter}"]`)?.value;
-
-                if (newObjectType && newObjectId && newObjectName) {
-                    const newObject = {
-                        id: newObjectId,
-                        type: newObjectType,
-                        name: newObjectName,
-                        properties: {}
-                    };
-                    if (newObjectEmoji) newObject.emoji = newObjectEmoji;
-                    if (newObjectLocation) newObject.location = newObjectLocation;
-
-                    const propInputs = group.querySelectorAll('.type-specific-fields-container input, .type-specific-fields-container select');
-                    propInputs.forEach(input => {
-                        if (input.dataset.objectLevel) return;
-                        if (input.value && input.name) {
-                            const propName = normalizeObjectPropertyInputName(input.name, counter);
-                            if (propName === 'location') return;
-                            const isNumberInput = input.tagName === 'INPUT' && input.type === 'number';
-                            newObject.properties[propName] = isNumberInput ? Number(input.value) : input.value;
-                        }
-                    });
-                    const stateLibraryId = safeTrim(group.querySelector('[data-object-level="state_library"]')?.value);
-                    const appearanceId = safeTrim(group.querySelector('[data-object-level="appearance"]')?.value);
-                    if (stateLibraryId) newObject.state_library = stateLibraryId;
-                    if (stateLibraryId && appearanceId) newObject.appearance = appearanceId;
-
-                    const baseType = newObjectType === 'custom' ? '' : newObjectType;
-                    applyCommonWorkSpecDefaults(newObject, baseType);
-                    
-                    addInteractionToTask({ action: 'create', object: newObject });
-                }
-            } else if (changeType === 'remove_object') {
-                if (!objectId) return;
-                addInteractionToTask({ action: 'delete', target_id: objectId });
-            } else if (changeType === 'move_digital_object') {
-                const fromLocationId = group.querySelector(`select[name="from_digital_location_${counter}"]`).value;
-                const toLocationId = group.querySelector(`select[name="to_digital_location_${counter}"]`).value;
-                if (objectId && fromLocationId && toLocationId) {
-                    interaction.target_id = objectId;
-                    interaction.property_changes = {
-                        location: { from: fromLocationId, to: toLocationId }
-                    };
-                    addInteractionToTask(interaction);
-                }
-            } else if (changeType === 'move_display_element') {
-                const fromDisplayId = group.querySelector(`select[name="from_display_${counter}"]`).value;
-                const toDisplayId = group.querySelector(`select[name="to_display_${counter}"]`).value;
-                if (objectId && fromDisplayId && toDisplayId) {
-                    interaction.target_id = objectId;
-                    interaction.property_changes = {
-                        display_id: { from: fromDisplayId, to: toDisplayId }
-                    };
-                    addInteractionToTask(interaction);
-                }
-            }
-        });
-        
-        const simulation = getSimulationRoot(currentJson);
-        if (!simulation) {
-            alert('Invalid document: missing simulation root');
-            return;
-        }
-
-        const tasks = getSimulationTasks(simulation);
-        tasks.push(newTask);
-        
-        editor.setValue(JSON.stringify(currentJson, null, 2));
-        document.getElementById('add-task-modal').style.display = 'none';
-        
-        if (autoRender) {
-            renderSimulation();
-        }
-        
-        showNotification(`Added task: ${taskId}`);
-        
-    } catch (error) {
-        console.error('Error adding task:', error);
-        alert(`Error adding task: ${error.message}`);
     }
 }
 
@@ -2573,7 +2387,7 @@ function saveTaskToSimulation() {
         const preserveActorJson = isEditMode && actorSelect?.dataset.preserveJson === 'true';
         const hasPreservedActor = Boolean(preserveActorJson);
         if (!taskId || !emoji || (!actorId && !hasPreservedActor) || !startTime) {
-            alert('Please fill in all required fields');
+            UAWDialogs.alert('Please fill in all required fields');
             return;
         }
 
@@ -2588,7 +2402,7 @@ function saveTaskToSimulation() {
         if (timeInputMode === 'duration') {
             duration = Number(document.getElementById('task-duration-input').value);
             if (!Number.isInteger(duration) || duration <= 0) {
-                alert(`Please provide a positive whole-number duration in ${getConfiguredTaskDurationUnit()}.`);
+                UAWDialogs.alert(`Please provide a positive whole-number duration in ${getConfiguredTaskDurationUnit()}.`);
                 return;
             }
         } else {
@@ -2599,7 +2413,7 @@ function saveTaskToSimulation() {
             const endMinutes = parseTimeToMinutes(endTime);
             const durationMinutes = endMinutes - startMinutes;
             if (!Number.isFinite(durationMinutes) || durationMinutes <= 0) {
-                alert('Please choose an end time after the start time.');
+                UAWDialogs.alert('Please choose an end time after the start time.');
                 return;
             }
             const existing = isEditMode
@@ -2786,7 +2600,7 @@ function saveTaskToSimulation() {
 
         const simulation = getSimulationRoot(currentJson);
         if (!simulation) {
-            alert('Invalid document: missing simulation root');
+            UAWDialogs.alert('Invalid document: missing simulation root');
             return;
         }
 
@@ -2802,7 +2616,7 @@ function saveTaskToSimulation() {
                 }
             } else {
                 console.error(`Task ${editTaskId} not found for editing`);
-                alert(`Error: Task ${editTaskId} not found for editing`);
+                UAWDialogs.alert(`Error: Task ${editTaskId} not found for editing`);
                 return;
             }
         } else {
@@ -2845,7 +2659,7 @@ function saveTaskToSimulation() {
 
     } catch (error) {
         console.error('Error saving task:', error);
-        alert(`Error saving task: ${error.message}`);
+        UAWDialogs.alert(`Error saving task: ${error.message}`);
     }
 }
 

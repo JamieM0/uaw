@@ -198,7 +198,14 @@
 <p>Duplicate does not copy project assets, checkpoints, or other <code>.uaw</code> settings. Use <a href="/docs/studio/export-share/">Export WorkSpec</a> for a portable copy with assets.</p>
 <h2 id="save-a-checkpoint">Save a checkpoint</h2>
 <p>Press <strong>Cmd/Ctrl+S</strong> or run <strong>Save local checkpoint</strong> from the command palette. Studio first saves current sources, then stores the checkpoint under <code>.uaw/checkpoints/</code>.</p>
-<p>Studio indexes the newest 20 checkpoints. Restoring a checkpoint first creates a checkpoint named <code>Before checkpoint restore</code>.</p>
+<p>Studio indexes the newest 20 checkpoints.</p>
+<h2 id="restore-a-checkpoint">Restore a checkpoint</h2>
+<ol>
+<li>Select the project name in the title bar.</li>
+<li>Select <strong>Restore a checkpoint</strong>.</li>
+<li>Select <strong>Restore</strong> next to the checkpoint.</li>
+</ol>
+<p>Studio first saves your current sources as a checkpoint named <code>Before checkpoint restore</code>. It then replaces Starting State, Changes, Generator, and Constraints. Assets and settings do not change.</p>
 <h2 id="forget-a-remembered-project">Forget a remembered project</h2>
 <ol>
 <li>Open <strong>Projects</strong>.</li>
@@ -217,7 +224,7 @@
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#project-storage-map">Project storage map</a></li><li class="toc-level-2"><a href="#project-folder-structure">Project folder structure</a></li><li class="toc-level-2"><a href="#create-a-blank-project">Create a blank project</a></li><li class="toc-level-2"><a href="#create-a-project-from-a-template">Create a project from a template</a></li><li class="toc-level-2"><a href="#open-an-existing-project-folder">Open an existing project folder</a></li><li class="toc-level-2"><a href="#duplicate-a-project">Duplicate a project</a></li><li class="toc-level-2"><a href="#save-a-checkpoint">Save a checkpoint</a></li><li class="toc-level-2"><a href="#forget-a-remembered-project">Forget a remembered project</a></li><li class="toc-level-2"><a href="#migrate-a-legacy-browser-project">Migrate a legacy browser project</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#project-storage-map">Project storage map</a></li><li class="toc-level-2"><a href="#project-folder-structure">Project folder structure</a></li><li class="toc-level-2"><a href="#create-a-blank-project">Create a blank project</a></li><li class="toc-level-2"><a href="#create-a-project-from-a-template">Create a project from a template</a></li><li class="toc-level-2"><a href="#open-an-existing-project-folder">Open an existing project folder</a></li><li class="toc-level-2"><a href="#duplicate-a-project">Duplicate a project</a></li><li class="toc-level-2"><a href="#save-a-checkpoint">Save a checkpoint</a></li><li class="toc-level-2"><a href="#restore-a-checkpoint">Restore a checkpoint</a></li><li class="toc-level-2"><a href="#forget-a-remembered-project">Forget a remembered project</a></li><li class="toc-level-2"><a href="#migrate-a-legacy-browser-project">Migrate a legacy browser project</a></li></ol></aside>
             </div>
         </main>
     </div>

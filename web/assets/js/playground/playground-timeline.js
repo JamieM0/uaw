@@ -1,91 +1,6 @@
 // Playground Timeline - Timeline rendering and interactions
 // Universal Automation Wiki - Simulation Playground
 
-// Utility functions for JSON parsing and HTML sanitization
-function stripJsonComments(jsonString) {
-    let result = '';
-    let inString = false;
-    let inSingleLineComment = false;
-    let inMultiLineComment = false;
-    let escapeNext = false;
-
-    for (let i = 0; i < jsonString.length; i++) {
-        const char = jsonString[i];
-        const nextChar = jsonString[i + 1];
-
-        if (escapeNext) {
-            result += char;
-            escapeNext = false;
-            continue;
-        }
-
-        if (char === '\\') {
-            escapeNext = true;
-            result += char;
-            continue;
-        }
-
-        if (inString) {
-            result += char;
-            if (char === '"') inString = false;
-            continue;
-        }
-
-        if (char === '"') {
-            inString = true;
-            result += char;
-            continue;
-        }
-
-        if (inSingleLineComment) {
-            if (char === '\n') {
-                inSingleLineComment = false;
-                result += char;
-            }
-            continue;
-        }
-
-        if (inMultiLineComment) {
-            if (char === '*' && nextChar === '/') {
-                inMultiLineComment = false;
-                result += '*/';
-                i++;
-            }
-            continue;
-        }
-
-        if (char === '/' && nextChar === '/') {
-            inSingleLineComment = true;
-            i++;
-            continue;
-        }
-
-        if (char === '/' && nextChar === '*') {
-            inMultiLineComment = true;
-            result += '/*';
-            i++;
-            continue;
-        }
-
-        result += char;
-    }
-    return result;
-}
-
-function sanitizeHTML(unsafe) {
-    if (unsafe === null || unsafe === undefined) {
-        return '';
-    }
-    const safeStr = String(unsafe);
-    return safeStr
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;')
-        .replace(/\//g, '&#x2F;');
-}
-
 // Constants
 const EDGE_DETECTION_THRESHOLD = 8; // pixels for resize edge detection
 const UNASSIGNED_LANE_ID = '__workspec_unassigned__';
@@ -600,7 +515,6 @@ function toggleAllTimeIndicators(show) {
 function renderSimulation(skipJsonValidation = false) {
     // Prevent recursive rendering loops
     if (window.simulationPlayerActive || window.renderingInProgress) {
-        console.log('TIMELINE: Skipping renderSimulation() - already in progress');
         return;
     }
 
@@ -646,8 +560,7 @@ function renderSimulation(skipJsonValidation = false) {
 
         let dataToProcess = simulationData;
 
-        if (simulationData.simulation) {
-        } else {
+        if (!simulationData.simulation) {
             console.warn('TIMELINE: No simulation key found. Trying to adapt structure...');
 
             // If the JSON doesn't have a 'simulation' wrapper, try to adapt it
@@ -656,7 +569,6 @@ function renderSimulation(skipJsonValidation = false) {
                 dataToProcess = {
                     simulation: simulationData
                 };
-                console.log('TIMELINE: Wrapped flat JSON structure');
             } else {
                 console.error('TIMELINE: Invalid simulation data structure:', simulationData);
                 simulationContent.innerHTML = '<p style="color: var(--error-color); text-align: center; margin-top: 2rem;">Cannot render: Invalid simulation data structure. Please check your JSON format.</p>';
@@ -939,7 +851,8 @@ function renderSimulation(skipJsonValidation = false) {
                 }
 
                 taskElement.innerHTML = `<span class="task-emoji" ${emojiStyle}>${sanitizeHTML(task.emoji)}</span><span class="task-block__label">${sanitizeHTML(task.display_name || task.id)}</span><span class="task-block__duration">${sanitizeHTML(task.duration)}m</span>`;
-                taskElement.title = `${sanitizeHTML(task.display_name)} (${sanitizeHTML(task.duration)} minutes)`;
+                // A DOM property, not HTML: escaping here would show entities in the tooltip.
+                taskElement.title = `${task.display_name || task.id} (${task.duration} minutes)`;
 
                 // Add click event listener as backup for jump functionality
                 taskElement.addEventListener("click", (e) => {
@@ -1172,9 +1085,8 @@ window.renderSimulation = renderSimulation;
 
 // Debounced rendering
 function debounceRender() {
-    // Avoid scheduling renders during active scrubbing/playback or while the
-    // simulation player is writing back to the editor.
-    if (window.simulationPlayerActive || window.simulationPlayerUpdatingEditor) {
+    // Avoid scheduling renders during active scrubbing/playback.
+    if (window.simulationPlayerActive) {
         return;
     }
     clearTimeout(renderTimeout);

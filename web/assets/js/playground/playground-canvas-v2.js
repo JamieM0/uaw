@@ -60,10 +60,6 @@
             });
         }
 
-        getEditor(environment = this.active) {
-            return definitions[environment]?.editor() || null;
-        }
-
         getSelection(environment = this.active) {
             const definition = definitions[environment];
             return definition ? definition.selection(definition.editor()) : null;
@@ -73,16 +69,6 @@
             this.selectionByEnvironment.set(environment, this.getSelection(environment));
         }
 
-        switchTo(environment) {
-            const definition = definitions[environment];
-            if (!definition) return false;
-            document.querySelector(`.simulation-panel .tab-btn[data-tab="${definition.tab}"]`)?.click();
-            return true;
-        }
-
-        fitSelection() {
-            this.getEditor()?.zoomToFit?.();
-        }
     }
 
     const workspace = new CanvasWorkspace();

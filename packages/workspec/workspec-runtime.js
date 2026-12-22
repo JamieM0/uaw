@@ -316,36 +316,126 @@
             if (!createDeclarations.has(entry.entity.id)) createDeclarations.set(entry.entity.id, new Set());
             createDeclarations.get(entry.entity.id).add(declaredAt);
         });
-        return {
-            objects: new Map([...index.objects].map(([id, value]) => [id, clone(value)])),
-            locations: new Map([...index.locations].map(([id, value]) => [id, clone(value)])),
+        const state = {
+            objects: new Map([...index.objects].map(([id, value]) => [id, shareable(clone(value))])),
+            locations: new Map([...index.locations].map(([id, value]) => [id, shareable(clone(value))])),
             kinds: new Map(),
             statuses: new Map([...index.tasks.keys()].map((id) => [id, 'pending'])),
-            taskRuntime: new Map([...index.tasks.keys()].map((id) => [id, { actual_end: undefined, progress: undefined, assignment_history: [] }])),
+            taskRuntime: new Map(),
             active: new Map(),
             reservations: [],
             temporary: new Map(),
             usage: new Set(),
             entityKinds: new Map([...index.ids].map(([id, entry]) => [id, entry.kind])),
             createDeclarations,
-            stateLibraries: clone(index.sim.state_libraries || {}),
-            typeDefinitions: clone(index.sim.type_definitions || {})
+            stateLibraries: shareable(clone(index.sim.state_libraries || {})),
+            typeDefinitions: shareable(clone(index.sim.type_definitions || {}))
         };
+        index.tasks.forEach((_task, id) => putOwned(state, 'taskRuntime', id, { actual_end: undefined, progress: undefined, assignment_history: [] }));
+        ownedBy(state).reservations = { live: state.reservations, shared: null };
+        return state;
+    }
+
+    // Run states share what did not change.
+    //
+    // A state is copied several times for each history entry, so a copy must
+    // not cost a deep copy of every object. Instead, the objects, locations,
+    // task records, temporary captures and the reservation list are shared
+    // between a state and its copies, and a state gets its own copy of one of
+    // them only when it is about to change it.
+    //
+    // The rule that keeps this safe: a value that more than one state can
+    // reach is never changed again. A state may change a value in place only
+    // if it owns that value, and `ownership` records what each state owns.
+    // Every in-place change in this file therefore goes through ownedForWrite,
+    // putOwned or ownedReservations. cloneState gives the copy its own
+    // plain-JSON version of each owned value, exactly what the former deep
+    // copy produced, and keeps it until the owner changes the value again.
+    //
+    // Locations, State Libraries, type definitions and create declarations
+    // are never changed after the initial state is built, so they are shared
+    // as they are.
+    const SHARED_STATE_CHECKS = false;
+    const ownership = new WeakMap();
+
+    // With SHARED_STATE_CHECKS on (test/runtime-state-sharing.test.js runs a
+    // build with it on), every shared value is deep-frozen, so a change that
+    // bypasses the rule above throws instead of silently altering recorded
+    // history.
+    function shareable(value) {
+        if (SHARED_STATE_CHECKS) deepFreeze(value);
+        return value;
+    }
+
+    function ownedBy(state) {
+        let owned = ownership.get(state);
+        if (!owned) {
+            owned = { objects: new Map(), taskRuntime: new Map(), temporary: new Map(), reservations: null };
+            ownership.set(state, owned);
+        }
+        return owned;
+    }
+
+    // Returns the value of state[field].get(id) in a form this state may
+    // change in place, or undefined when there is none.
+    function ownedForWrite(state, field, id) {
+        const current = state[field].get(id);
+        if (current === undefined) return undefined;
+        const owned = ownedBy(state)[field];
+        const slot = owned.get(id);
+        if (slot && slot.live === current) { slot.shared = null; return current; }
+        const copy = clone(current);
+        state[field].set(id, copy);
+        owned.set(id, { live: copy, shared: null });
+        return copy;
+    }
+
+    // Stores a new value that this state may go on changing in place.
+    function putOwned(state, field, id, value) {
+        state[field].set(id, value);
+        ownedBy(state)[field].set(id, { live: value, shared: null });
+        return value;
+    }
+
+    // Returns state.reservations as a list this state may change in place.
+    function ownedReservations(state) {
+        const owned = ownedBy(state);
+        const slot = owned.reservations;
+        if (slot && slot.live === state.reservations) { slot.shared = null; return state.reservations; }
+        state.reservations = state.reservations.slice();
+        owned.reservations = { live: state.reservations, shared: null };
+        return state.reservations;
+    }
+
+    function sharedMap(state, field, owned) {
+        const copy = new Map(state[field]);
+        if (owned) owned[field].forEach((slot, id) => {
+            if (copy.get(id) !== slot.live) { owned[field].delete(id); return; }
+            if (!slot.shared) slot.shared = shareable(clone(slot.live));
+            copy.set(id, slot.shared);
+        });
+        return copy;
     }
 
     function cloneState(state) {
+        const owned = ownership.get(state);
+        let reservations = state.reservations;
+        if (owned?.reservations?.live === reservations) {
+            if (!owned.reservations.shared) owned.reservations.shared = shareable(clone(reservations));
+            reservations = owned.reservations.shared;
+        }
         return {
-            objects: new Map([...state.objects].map(([id, value]) => [id, clone(value)])),
-            locations: new Map([...state.locations].map(([id, value]) => [id, clone(value)])),
+            objects: sharedMap(state, 'objects', owned),
+            locations: new Map(state.locations),
             kinds: new Map(state.kinds), statuses: new Map(state.statuses), active: new Map(state.active),
-            taskRuntime: new Map([...state.taskRuntime].map(([id, value]) => [id, clone(value)])),
-            reservations: clone(state.reservations),
-            temporary: new Map([...state.temporary].map(([id, value]) => [id, clone(value)])),
+            taskRuntime: sharedMap(state, 'taskRuntime', owned),
+            reservations,
+            temporary: sharedMap(state, 'temporary', owned),
             usage: new Set(state.usage || []),
             entityKinds: new Map(state.entityKinds || []),
-            createDeclarations: new Map([...(state.createDeclarations || [])].map(([id, instances]) => [id, new Set(instances)])),
-            stateLibraries: clone(state.stateLibraries || {}),
-            typeDefinitions: clone(state.typeDefinitions || {})
+            createDeclarations: new Map(state.createDeclarations || []),
+            stateLibraries: state.stateLibraries || {},
+            typeDefinitions: state.typeDefinitions || {}
         };
     }
 
@@ -1568,16 +1658,20 @@
     // made while they hold the same property, so restoring them later does not
     // erase it.
     function rebaseTemporaryCaptures(state, write, runtimeProblems) {
-        state.temporary.forEach((captures, taskId) => {
+        state.temporary.forEach((heldCaptures, taskId) => {
             if (taskId === write.task) return;
+            let captures = heldCaptures;
             for (let index = captures.length - 1; index >= 0; index -= 1) {
+                if (captures[index].id !== write.id || captures[index].property !== write.property) continue;
+                // A permanent delta combines with the held delta and needs no
+                // change.
+                if (captures[index].mode === 'delta' && write.operation === 'delta') continue;
+                // The captures change below, so take this state's own list.
+                captures = ownedForWrite(state, 'temporary', taskId);
                 const capture = captures[index];
-                if (capture.id !== write.id || capture.property !== write.property) continue;
                 if (capture.mode === 'delta') {
-                    // A permanent delta combines with the held delta and needs
-                    // no change. Any other permanent write sets a new value
-                    // that must outlast the hold.
-                    if (write.operation === 'delta') continue;
+                    // Any other permanent write sets a new value that must
+                    // outlast the hold.
                     captures.splice(index, 1);
                 } else if (write.operation === 'delta' && typeof capture.value === 'number' && typeof write.value === 'number') {
                     capture.value += write.value;
@@ -1636,7 +1730,7 @@
                 }
                 const creationProblems = validateRuntimeCreatedObject(created, state, first.instance);
                 if (creationProblems.length) { markFailed(group); runtimeProblems.push(...creationProblems); return; }
-                state.objects.set(first.id, clone(created));
+                state.objects.set(first.id, shareable(clone(created)));
                 state.entityKinds?.set(first.id, 'object');
                 state.usage.add(first.id);
                 return;
@@ -1658,20 +1752,19 @@
                 const after = before + group.reduce((sum, write) => sum + write.value, 0);
                 if (!Number.isFinite(after)) { markFailed(group); runtimeProblems.push(problem('interaction.operator.non_finite', `Delta on '${first.property}' produced a non-finite number.`, first.instance)); return; }
                 if (temporaryDeltas.length === 1) {
-                    const write = temporaryDeltas[0]; const captures = state.temporary.get(write.task) || [];
+                    const write = temporaryDeltas[0];
+                    const captures = ownedForWrite(state, 'temporary', write.task) || putOwned(state, 'temporary', write.task, []);
                     captures.push({ id: write.id, property: write.property, mode: 'delta', amount: write.value });
-                    state.temporary.set(write.task, captures);
                 }
                 group.filter((write) => !write.temporary).forEach((write) => rebaseTemporaryCaptures(state, write, runtimeProblems));
-                writeProperty(entity, first.property, after);
+                writeProperty(ownedForWrite(state, 'objects', first.id), first.property, after);
                 state.usage.add(first.id);
                 return;
             }
             if (first.from && equalValues(result(before), first.from) !== true) { markFailed(group); runtimeProblems.push(problem('interaction.from.mismatch', `Property '${first.property}' does not equal the required from value.`, first.instance)); return; }
             if (first.temporary) {
-                const captures = state.temporary.get(first.task) || [];
+                const captures = ownedForWrite(state, 'temporary', first.task) || putOwned(state, 'temporary', first.task, []);
                 captures.push({ id: first.id, property: first.property, value: clone(before), existed: before !== undefined });
-                state.temporary.set(first.task, captures);
             }
             let after = first.value;
             if (first.operation === 'delta') after = typeof before === 'number' && Number.isFinite(before) && typeof first.value === 'number' && Number.isFinite(first.value) ? before + first.value : undefined;
@@ -1694,7 +1787,7 @@
                 }
             }
             if (!first.temporary) rebaseTemporaryCaptures(state, { ...first, value: first.operation === 'set' || first.operation === 'to' ? after : first.value }, runtimeProblems);
-            writeProperty(entity, first.property, after);
+            writeProperty(ownedForWrite(state, 'objects', first.id), first.property, after);
             state.usage.add(first.id);
             state.kinds.set(`object:${first.id}:${first.property}`, first.valueKind);
         });
@@ -1703,15 +1796,49 @@
 
     function replaceState(target, source) {
         Object.assign(target, cloneState(source));
+        // Nothing the target owned is in it any more.
+        ownership.delete(target);
     }
 
+    // Replaces each value the state owns with its shareable plain-JSON copy.
+    // The state is then what cloneState(state) would return, and owns nothing.
+    function settleOwned(state) {
+        const owned = ownership.get(state);
+        if (!owned) return;
+        ['objects', 'taskRuntime', 'temporary'].forEach((field) => owned[field].forEach((slot, id) => {
+            if (state[field].get(id) === slot.live) state[field].set(id, slot.shared || shareable(clone(slot.live)));
+        }));
+        if (owned.reservations?.live === state.reservations) state.reservations = owned.reservations.shared || shareable(clone(state.reservations));
+        ownership.delete(state);
+    }
+
+    // The same result as replaceState(target, source) without a second copy,
+    // for a source that cloneState made and that is not used again.
+    function adoptState(target, source) {
+        settleOwned(source);
+        Object.assign(target, source);
+        ownership.delete(target);
+    }
+
+    function setReservations(state, reservations) {
+        state.reservations = reservations;
+        ownedBy(state).reservations = { live: reservations, shared: null };
+    }
+
+    // Applies the writes to a copy first, so that one task's failed write
+    // leaves no trace of that task's other writes.
     function commitTaskWrites(state, writes, runtimeProblems) {
+        if (!writes.length) {
+            // What committing nothing to a copy and taking the copy back does.
+            settleOwned(state);
+            return new Set();
+        }
         const trial = cloneState(state);
         const trialProblems = [];
         const failedTasks = commitWrites(trial, writes, trialProblems);
         runtimeProblems.push(...trialProblems);
         if (!failedTasks.size) {
-            replaceState(state, trial);
+            adoptState(state, trial);
             return failedTasks;
         }
         const successfulWrites = writes.filter((write) => !failedTasks.has(write.task));
@@ -1719,7 +1846,7 @@
         const unexpectedProblems = [];
         commitWrites(successfulState, successfulWrites, unexpectedProblems);
         runtimeProblems.push(...unexpectedProblems);
-        replaceState(state, successfulState);
+        adoptState(state, successfulState);
         return failedTasks;
     }
 
@@ -1769,12 +1896,11 @@
             runtimeProblems.push(problem('task.reference.invalid_actor', `Task '${task.id}' selected '${selected.value}', which is not a live performer object.`, local.instance, { task_id: task.id, actor_id: selected.value })); return false;
         }
         task.__selected_actor_id = selected.value;
-        const record = context.state.taskRuntime.get(task.id) || {};
+        const record = ownedForWrite(context.state, 'taskRuntime', task.id) || putOwned(context.state, 'taskRuntime', task.id, {});
         const selection = normalizeValueExpression(task.actor_id);
         const policy = selection.ok && selection.kind === 'select_member' ? selection.specification.policy : 'value';
         record.selected_actor_id = selected.value;
         record.assignment_history = (record.assignment_history || []).concat([{ actor_id: selected.value, selected_at: context.now, policy }]);
-        context.state.taskRuntime.set(task.id, record);
         return true;
     }
 
@@ -1873,13 +1999,23 @@
                 kind: 'property', id: targetId, property, operation, value: clone(value),
                 valueKind: kindOf(value), task: '$generator', instance: `/generator@${time}`
             });
+            // The Generator gets its own copy of the world as it is now. Most
+            // Generators never read it, so the copy is made on first use, from
+            // values that later steps cannot change.
+            const objectsNow = sharedMap(state, 'objects', ownership.get(state));
+            const locationsNow = state.locations;
+            let world = null;
+            const worldCopy = () => world || (world = {
+                objects: Object.fromEntries([...objectsNow].map(([id, value]) => [id, clone(value)])),
+                locations: Object.fromEntries([...locationsNow].map(([id, value]) => [id, clone(value)]))
+            });
             const context = Object.freeze({
                 time,
                 delta: time === generatorStart ? 0 : 1,
                 random: generatorRandom,
                 state: Object.freeze({
-                    objects: Object.fromEntries([...state.objects].map(([id, value]) => [id, clone(value)])),
-                    locations: Object.fromEntries([...state.locations].map(([id, value]) => [id, clone(value)]))
+                    get objects() { return worldCopy().objects; },
+                    get locations() { return worldCopy().locations; }
                 }),
                 get(targetId, property) {
                     const entity = state.objects.get(targetId) || state.locations.get(targetId);
@@ -1930,28 +2066,29 @@
         function restoreTemporary(tasksToClean) {
             tasksToClean.forEach((task) => {
                 const captures = state.temporary.get(task.id) || [];
-                captures.forEach((capture) => { const entity = state.objects.get(capture.id); if (entity) restoreProperty(entity, capture); });
+                captures.forEach((capture) => { const entity = ownedForWrite(state, 'objects', capture.id); if (entity) restoreProperty(entity, capture); });
                 state.temporary.delete(task.id);
             });
         }
 
         function captureProgress(task, time, snapshot) {
-            const record = state.taskRuntime.get(task.id) || {};
+            const record = ownedForWrite(state, 'taskRuntime', task.id) || putOwned(state, 'taskRuntime', task.id, {});
             record.actual_end = time;
             if (task.progress !== undefined) {
                 const captured = evaluateValue(task.progress, expressionContext(index, snapshot || state, timings, task, time, history, taskInstance(task, index, 'progress')));
                 if (captured.ok) record.progress = clone(captured.value); else runtimeProblems.push(captured.problem);
             }
-            state.taskRuntime.set(task.id, record);
         }
 
         function interruptUntilStable(time) {
             let changed = false;
             for (let pass = 0; pass <= tasks.length; pass += 1) {
-                const snapshot = cloneState(state); const failing = [];
+                // Taken only when a rule is evaluated: no other reader exists.
+                let snapshot = null; const failing = [];
                 tasks.forEach((task) => {
                     if (state.statuses.get(task.id) !== 'active' || task.while === undefined) return;
                     consumeWork();
+                    if (!snapshot) snapshot = cloneState(state);
                     const condition = evaluateCondition(task.while, expressionContext(index, snapshot, timings, task, time, history, taskInstance(task, index, 'while')));
                     if (!condition.ok) { runtimeProblems.push(condition.problem); failing.push(task); }
                     else if (!condition.value) failing.push(task);
@@ -1960,7 +2097,7 @@
                 failing.forEach((task) => captureProgress(task, time, snapshot));
                 failing.forEach((task) => {
                     transition(task, 'interrupted', time); state.active.delete(task.id);
-                    state.reservations = state.reservations.filter((claim) => claim.task !== task.id);
+                    setReservations(state, state.reservations.filter((claim) => claim.task !== task.id));
                 });
                 restoreTemporary(failing); changed = true;
             }
@@ -2011,7 +2148,7 @@
                     index.ids.set(id, { entity: instance, kind: 'task', parts: ['simulation', 'process', 'work_definitions', definitionIndex, 'task'] });
                     state.entityKinds.set(id, 'task');
                     state.statuses.set(id, 'pending');
-                    state.taskRuntime.set(id, {
+                    putOwned(state, 'taskRuntime', id, {
                         actual_end: undefined, progress: undefined,
                         definition_id: definition.id, correlation_id: member.id,
                         correlation_collection: trigger.for_each, instantiated_at: time,
@@ -2023,9 +2160,8 @@
                     instancesByPair.forEach((instance, pair) => {
                         if (instance.__definition_id !== definition.id || liveIds.has(instance.__correlation_id) || state.statuses.get(instance.id) !== 'pending') return;
                         transition(instance, 'cancelled', time);
-                        const record = state.taskRuntime.get(instance.id) || {};
+                        const record = ownedForWrite(state, 'taskRuntime', instance.id) || putOwned(state, 'taskRuntime', instance.id, {});
                         record.actual_end = time; record.cancelled_reason = 'collection_exit';
-                        state.taskRuntime.set(instance.id, record);
                     });
                 }
             });
@@ -2069,11 +2205,13 @@
                 currentTime = next;
 
             // A. Planned completions. Completion wins over any same-time invariant change.
-            const beforeCompletion = cloneState(state);
+            const beforeCompletion = stateBeforeStep;
             const finishing = tasks.filter((task) => state.statuses.get(task.id) === 'active' && timings.get(task.id)?.end === currentTime);
             finishing.forEach(() => consumeWork());
             restoreTemporary(finishing);
-            const finishSnapshot = cloneState(state);
+            // The snapshots below are read only on behalf of the tasks they
+            // are for, so they are not taken when there are none.
+            const finishSnapshot = finishing.length ? cloneState(state) : null;
             const completionFailures = new Set();
             const finishWrites = finishing.flatMap((task) => {
                 const problemCount = runtimeProblems.length;
@@ -2082,17 +2220,17 @@
                 return writes;
             }).filter((write) => !completionFailures.has(write.task));
             commitTaskWrites(state, finishWrites, runtimeProblems).forEach((taskId) => completionFailures.add(taskId));
-            const postCompletion = cloneState(state);
+            const postCompletion = finishing.length ? cloneState(state) : null;
             finishing.forEach((task) => {
                 transition(task, completionFailures.has(task.id) ? 'failed' : 'completed', currentTime); captureProgress(task, currentTime, postCompletion);
-                state.active.delete(task.id); state.reservations = state.reservations.filter((claim) => claim.task !== task.id);
+                state.active.delete(task.id); setReservations(state, state.reservations.filter((claim) => claim.task !== task.id));
             });
 
             // Generator observes completed task effects and then wins any
             // same-target Changes conflict at this logical time. Task decisions
             // below observe the resulting Generator state.
-            const completionKeys = changedObjectProperties(beforeCompletion, state);
             const generatedWrites = currentTime === nextGeneratorTime ? generatorWritesAt(currentTime) : [];
+            const completionKeys = generatedWrites.length ? changedObjectProperties(beforeCompletion, state) : new Set();
             const generatorFailures = commitTaskWrites(state, generatedWrites, runtimeProblems);
             const generatorKeys = generatorFailures.has('$generator') ? new Set() : new Set(generatedWrites.map(writeKey));
             if (!generatorFailures.has('$generator')) {
@@ -2130,7 +2268,7 @@
                 const blocked = validateClaims(candidates, claimMap, state, runtimeProblems);
                 const starting = candidates.filter((task) => !blocked.has(task.id));
                 candidates.filter((task) => blocked.has(task.id)).forEach((task) => transition(task, 'blocked', currentTime));
-                const startSnapshot = cloneState(state);
+                const startSnapshot = starting.length ? cloneState(state) : null;
                 const startFailures = new Set();
                 const startWrites = starting.flatMap((task) => {
                     const problemCount = runtimeProblems.length;
@@ -2152,9 +2290,9 @@
                         return;
                     }
                     transition(task, 'active', currentTime);
-                    state.active.set(task.id, clone(timings.get(task.id)));
+                    state.active.set(task.id, shareable(clone(timings.get(task.id))));
                     const claims = claimMap.get(task.id) || [];
-                    state.reservations.push(...claims);
+                    ownedReservations(state).push(...claims);
                     claims.forEach((claim) => state.usage.add(claim.resource));
                 });
                 interruptUntilStable(currentTime);
@@ -2190,10 +2328,6 @@
             : (Number.isFinite(until) ? until : (finiteHistoryTimes.length ? Math.max(...finiteHistoryTimes) : -Infinity));
         delete index.__consumeWork;
         return { index, timings, state, problems: runtimeProblems, history, initialState: { time: initialHistoryTime, state: initialState }, eventLimitReached, resolvedThrough, processedWorkUnits: eventCount, maxEvents };
-    }
-
-    function timingSignature(timings) {
-        return JSON.stringify([...timings].map(([id, timing]) => [id, timing.resolved ? timing.start : null, timing.error && timing.error.metric_id]));
     }
 
     function replay(documentValue, options) {
@@ -2631,6 +2765,8 @@
         ids.forEach((id) => {
             const left = before?.objects?.get(id); const right = after?.objects?.get(id);
             if (!left || !right) { keys.add(`${id}\u0000$lifecycle`); return; }
+            // Both states share an object that neither has changed.
+            if (left === right) return;
             if (left.location !== right.location) keys.add(`${id}\u0000location`);
             if (left.emoji !== right.emoji) keys.add(`${id}\u0000emoji`);
             const names = new Set([...Object.keys(left.properties || {}), ...Object.keys(right.properties || {})]);
@@ -2702,7 +2838,10 @@
         const beforeFirstEvent = run.initialState && run.history.length && minutes < run.history[0].time;
         const state = beforeFirstEvent ? cloneState(run.initialState.state) : historyStateAt(run.history, minutes);
         if (!state) throw new RangeError(`Authoritative run has no state at ${minutes}.`);
-        const history = run.history.filter((entry) => entry.time <= minutes).map((entry) => ({ time: entry.time, state: cloneState(entry.state) }));
+        // Earlier states are only read here, and serialiseState copies every
+        // value it returns, so share them. Cloning each one made a Constraint
+        // that scans the whole run quadratic.
+        const history = run.history.filter((entry) => entry.time <= minutes);
         return serialiseState({ ...run, state, history });
     }
 

@@ -15,6 +15,29 @@ All mutants returned validation exit 0 with the same five informational
 `object.optimization.unused_resource` notices (zero errors). All snapshots
 returned exit 0, zero runtime problems, and released quantity `2` at 10:30.
 
+## Reproducing these results
+
+The review stored every mutant as a full copy of the four project files. Each
+mutant is now a few lines in [mutations.json](mutations.json): the edits it
+makes to the healthy project, and the Constraints expected to catch it.
+
+```text
+node packages/workspec/scripts/run-steam-sterilisation-mutations.js
+```
+
+The script rebuilds each mutant in a temporary folder, runs the three commands
+above, and fails if an outcome differs from `mutations.json`. It runs every
+mutant twice: against
+[first-pass-constraints.workspec.js](first-pass-constraints.workspec.js), the
+Constraints this review ran against (1 of 10 caught, as recorded below), and
+against the project's current `constraints.workspec.js`, which was extended
+after the review and catches M01, M04, M07, M08 and M09 (5 of 10).
+
+The results below are as recorded at review time. Two details of `validate`
+have changed since: it no longer reports the five `unused_resource` notices,
+and it now also runs a `constraints.workspec.js` found beside the Starting
+State, so it exits 1 for a mutant that the Constraints catch (M08 here).
+
 ## Mutations
 
 ### M01 — understated tray count

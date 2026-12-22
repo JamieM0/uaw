@@ -114,7 +114,15 @@ Duplicate does not copy project assets, checkpoints, or other `.uaw` settings. U
 
 Press **Cmd/Ctrl+S** or run **Save local checkpoint** from the command palette. Studio first saves current sources, then stores the checkpoint under `.uaw/checkpoints/`.
 
-Studio indexes the newest 20 checkpoints. Restoring a checkpoint first creates a checkpoint named `Before checkpoint restore`.
+Studio indexes the newest 20 checkpoints.
+
+## Restore a checkpoint
+
+1. Select the project name in the title bar.
+2. Select **Restore a checkpoint**.
+3. Select **Restore** next to the checkpoint.
+
+Studio first saves your current sources as a checkpoint named `Before checkpoint restore`. It then replaces Starting State, Changes, Generator, and Constraints. Assets and settings do not change.
 
 ## Forget a remembered project
 

@@ -305,10 +305,6 @@
             return true;
         }
 
-        revealPath(path, options = {}) {
-            this.revealPaths([path], options);
-        }
-
         revealPaths(paths, options = {}) {
             if (!this.editor?.getModel) return;
             const tree = this.tree();

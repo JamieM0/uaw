@@ -1,135 +1,35 @@
 // Digital Space Editor - Models digital environments, objects, and storage locations
-class DigitalSpaceEditor {
+class DigitalSpaceEditor extends CanvasEditorBase {
     constructor() {
-        this.canvas = null;
-        this.propsPanel = null;
-        this.monacoEditor = null;
+        super();
+        this.worldClassName = 'digital-world';
+        this.itemSelector = '.digital-location-rect';
+        this.drawingRectClass = 'digital-location-rect drawing';
+        this.panningBodyClass = 'digital-space-panning';
+        this.tabName = 'digital-space';
+        this.logPrefix = 'DIGITAL-SPACE';
+        this.editorReloadDelay = 100; // Longer delay to ensure JSON updates complete first
 
         this.pixelsPerMeter = 20;
-        this.isDrawing = false;
-        this.isDragging = false;
-        this.isPreparingToDrag = false;
-    this.isResizing = false;
-    this.isPreparingToResize = false;
-        this.activeRectEl = null;
-        this.selectedRectId = null;
-        this.startCoords = { x: 0, y: 0 };
-        this.dragOffset = { x: 0, y: 0 };
-        this.currentDragPosition = { x: 0, y: 0 };
-        this.initialMousePosition = { x: 0, y: 0 };
-    this.resizeDirection = null; // 'n','s','e','w','ne','nw','se','sw'
-    this.resizeStartRect = null; // {x,y,width,height}
         this.digitalLocations = [];
         this.digitalObjects = [];
         this.connections = [];
         this.dataFlows = [];
-
-        this.isUpdatingJson = false;
-        this.hasInitiallyLoaded = false;
-        this.world = null;
 
         // Connection visualization
         this.showConnections = true;
         this.selectedConnectionId = null;
         this.connectionElements = new Map();
 
-        // Task integration
-        this.activeTaskId = null;
-        this.taskObjectStates = new Map(); // Track object states during simulation
-
-        // Animation state
-        this.animationFrameId = null;
-        this.currentSimulationTime = null;
-        
-        // Cache for performance optimization
-        this.canvasRect = null;
-        
-        // Debouncing for JSON updates
-        this.updateSimulationJsonTimeout = null;
-        
-        // Layer management
+        // Object type filter
         this.activeLayer = 'all';
-        this.availableLayers = new Set();
-        
-        // Snapping options
-        this.snapSettings = {
-            xEnabled: false,
-            zEnabled: false,
-            tolerance: 10
-        };
-
-        this.view = {
-            scale: 1,
-            x: 0,
-            y: 0,
-            isPanning: false,
-            lastPan: { x: 0, y: 0 },
-            scrollSensitivity: 1.0
-        };
-        
-        // Space key timing for quick tap detection
-        this.spaceKeyState = {
-            isDown: false,
-            downTime: 0,
-            panActivated: false
-        };
-
-        // Animation control state - tracks multiple sources that want animations disabled
-        this.animationDisablers = new Set();
-    }
-
-    disableAnimations(source) {
-        this.animationDisablers.add(source);
-        document.body.classList.add('disable-animations');
-    }
-
-    enableAnimations(source) {
-        this.animationDisablers.delete(source);
-        if (this.animationDisablers.size === 0) {
-            document.body.classList.remove('disable-animations');
-        }
-    }
-
-    initialize(canvasEl, propsPanelEl, editor) {
-        console.log("DIGITAL-SPACE: Initializing digital space editor");
-        this.canvas = canvasEl;
-        this.propsPanel = propsPanelEl;
-        this.monacoEditor = editor;
-        
-        // Create world container
-        this.world = document.createElement('div');
-        this.world.className = 'digital-world';
-        this.canvas.appendChild(this.world);
-        
-        this.setupEventListeners();
-        this.loadFromSimulation();
-        
-        // Listen for editor changes to reload digital space data
-        if (this.monacoEditor && this.monacoEditor.onDidChangeModelContent) {
-            this.monacoEditor.onDidChangeModelContent(() => {
-                // Only reload if we're not currently updating the JSON ourselves
-                if (!this.isUpdatingJson) {
-                    setTimeout(() => {
-                        this.loadFromSimulation();
-                        // Re-render properties panel to update digital objects list
-                        this.renderPropertiesPanel();
-                    }, 100); // Increased delay to ensure JSON updates complete first
-                }
-            });
-        }
-        
-        console.log("DIGITAL-SPACE: Initialization complete");
     }
 
     setupEventListeners() {
         // Drawing button
         const addLocationBtn = document.getElementById('add-digital-location-btn');
         if (addLocationBtn) {
-            addLocationBtn.addEventListener('click', () => {
-                this.isDrawing = true;
-                this.canvas.style.cursor = 'crosshair';
-                this.deselectAll();
-            });
+            addLocationBtn.addEventListener('click', () => this.enterDrawingMode());
         }
 
         // Add digital object button
@@ -140,27 +40,10 @@ class DigitalSpaceEditor {
             });
         }
         
-        // Canvas interactions
-        this.canvas.addEventListener('mousedown', this.onCanvasMouseDown.bind(this));
-        this.canvas.addEventListener('wheel', this.onCanvasWheel.bind(this), { passive: false });
-        document.addEventListener('mousemove', this.onMouseMove.bind(this));
-        document.addEventListener('mouseup', this.onMouseUp.bind(this));
-        document.addEventListener('keydown', this.onKeyDown.bind(this));
-        document.addEventListener('keyup', this.onKeyUp.bind(this));
-        
-        // Cache canvas bounds on resize and initial load
-        this.updateCanvasRect();
-        window.addEventListener('resize', () => this.updateCanvasRect());
+        this.bindCanvasEvents();
+        this.cacheCanvasRect();
+        this.bindZoomButtons('digital-zoom-in-btn', 'digital-zoom-out-btn', 'digital-zoom-fit-btn');
 
-        // Zoom controls
-        const zoomInBtn = document.getElementById('digital-zoom-in-btn');
-        const zoomOutBtn = document.getElementById('digital-zoom-out-btn');
-        const zoomFitBtn = document.getElementById('digital-zoom-fit-btn');
-        
-        if (zoomInBtn) zoomInBtn.addEventListener('click', () => this.zoomIn());
-        if (zoomOutBtn) zoomOutBtn.addEventListener('click', () => this.zoomOut());
-        if (zoomFitBtn) zoomFitBtn.addEventListener('click', () => this.zoomToFit());
-        
         // Layer filtering
         const layerFilter = document.getElementById('digital-layer-filter');
         if (layerFilter) {
@@ -170,13 +53,7 @@ class DigitalSpaceEditor {
             });
         }
 
-        const scrollSensitivitySlider = document.getElementById('digital-scroll-sensitivity');
-        if (scrollSensitivitySlider) {
-            this.view.scrollSensitivity = parseFloat(scrollSensitivitySlider.value);
-            scrollSensitivitySlider.addEventListener('input', (e) => {
-                this.view.scrollSensitivity = parseFloat(e.target.value);
-            });
-        }
+        this.bindScrollSensitivity('digital-scroll-sensitivity');
 
         // Show connections checkbox
         const showConnectionsCheckbox = document.getElementById('digital-show-connections');
@@ -189,14 +66,7 @@ class DigitalSpaceEditor {
         }
     }
 
-    updateCanvasRect() {
-        if (this.canvas) {
-            this.canvasRect = this.canvas.getBoundingClientRect();
-        }
-    }
-
     onCanvasMouseDown(e) {
-
         if (this.view.isPanning) {
             this.view.lastPan = { x: e.clientX, y: e.clientY };
             this.canvas.style.cursor = 'grabbing';
@@ -206,343 +76,41 @@ class DigitalSpaceEditor {
         // Check if clicking on existing location first - use same method as hover detection
         const clickedEl = this.getTopElementAt(e.clientX, e.clientY);
         if (clickedEl) {
-            const locationId = clickedEl.dataset.locationId;
-            this.selectLocation(locationId);
-            // If near edge, prepare for resize; otherwise drag
-            const dir = this.getResizeDirection(e, clickedEl, 12);
-            if (dir) {
-                this.prepareForResize(e, clickedEl, dir);
-            } else {
-                this.prepareForDrag(e, clickedEl);
-            }
+            this.selectLocation(clickedEl.dataset.locationId);
+            this.beginItemGesture(e, clickedEl);
             return;
         }
 
-        // Allow panning on canvas or world container (background areas)
-        const isCanvas = e.target === this.canvas;
-        const isWorld = e.target.classList.contains('digital-world');
-
-        if (isCanvas || isWorld) {
+        // Allow drawing and panning on canvas or world container (background areas)
+        if (e.target === this.canvas || e.target.classList.contains('digital-world')) {
             // Update rect cache for accuracy during interaction
             this.updateCanvasRect();
-            const x = (e.clientX - this.canvasRect.left - this.view.x) / this.view.scale;
-            const y = (e.clientY - this.canvasRect.top - this.view.y) / this.view.scale;
 
             if (this.isDrawing) {
+                const { x, y } = this.screenToWorldCoordinates(e.clientX, e.clientY);
                 this.startDrawing(x, y);
             } else {
                 // Start background panning when not in drawing mode
-                this.view.isPanning = true;
-                this.view.lastPan = { x: e.clientX, y: e.clientY };
-                this.canvas.style.cursor = 'grabbing';
-                document.body.classList.add('digital-space-panning');
-                this.disableAnimations('canvas-pan');
-                this.deselectAll();
-            }
-        } else {
-        }
-    }
-
-    startDrawing(x, y) {
-        this.startCoords = { x, y };
-
-        // Create temporary rectangle
-        this.activeRectEl = document.createElement('div');
-        this.activeRectEl.className = 'digital-location-rect drawing';
-        this.activeRectEl.style.left = x + 'px';
-        this.activeRectEl.style.top = y + 'px';
-        this.activeRectEl.style.width = '0px';
-        this.activeRectEl.style.height = '0px';
-
-        // Disable animations during drawing for performance
-        this.activeRectEl.style.transition = 'none';
-        this.activeRectEl.style.transform = 'none';
-        this.activeRectEl.style.boxShadow = 'none';
-        this.disableAnimations('drawing');
-
-        this.world.appendChild(this.activeRectEl);
-    }
-
-    getTopElementAt(clientX, clientY) {
-        const elements = document.querySelectorAll('.digital-location-rect');
-        let topElement = null;
-        let maxZIndex = -1;
-
-        elements.forEach(el => {
-            const rect = el.getBoundingClientRect();
-            if (clientX >= rect.left && clientX <= rect.right &&
-                clientY >= rect.top && clientY <= rect.bottom) {
-                const zIndex = parseInt(getComputedStyle(el).zIndex) || 0;
-                if (zIndex > maxZIndex) {
-                    maxZIndex = zIndex;
-                    topElement = el;
-                }
-            }
-        });
-
-        return topElement;
-    }
-
-    onMouseMove(e) {
-        if (this.view.isPanning) {
-            const deltaX = e.clientX - this.view.lastPan.x;
-            const deltaY = e.clientY - this.view.lastPan.y;
-            this.view.x += deltaX;
-            this.view.y += deltaY;
-            this.view.lastPan = { x: e.clientX, y: e.clientY };
-            this.updateViewTransform();
-            return;
-        }
-
-        // Hover cursor for resize affordance when idle
-        if (!this.isDrawing && !this.isDragging && !this.isResizing && !this.isPreparingToDrag && !this.isPreparingToResize) {
-            const hoveredEl = this.getTopElementAt(e.clientX, e.clientY);
-            if (hoveredEl) {
-                const dir = this.getResizeDirection(e, hoveredEl, 12);
-                const cursorMap = { n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize', sw: 'nesw-resize' };
-                this.canvas.style.cursor = dir ? cursorMap[dir] : 'default';
-            } else {
-                this.canvas.style.cursor = 'default';
+                this.startCanvasPan(e);
             }
         }
-
-    if (this.isDrawing && this.activeRectEl) {
-            // Use cached canvas rect with fallback
-            const rect = this.canvasRect || this.canvas.getBoundingClientRect();
-            const currentX = (e.clientX - rect.left - this.view.x) / this.view.scale;
-            const currentY = (e.clientY - rect.top - this.view.y) / this.view.scale;
-
-            const width = Math.abs(currentX - this.startCoords.x);
-            const height = Math.abs(currentY - this.startCoords.y);
-            const left = Math.min(this.startCoords.x, currentX);
-            const top = Math.min(this.startCoords.y, currentY);
-
-            // Batch style updates for better performance
-            this.activeRectEl.style.cssText += `left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px;`;
-        }
-
-        // Check if we should start dragging based on mouse movement distance
-        if (this.isPreparingToResize && this.activeRectEl) {
-            const deltaX = e.clientX - this.initialMousePosition.x;
-            const deltaY = e.clientY - this.initialMousePosition.y;
-            const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-            if (distance > 5) {
-                this.startResizing();
-            }
-        } else if (this.isResizing && this.activeRectEl) {
-            this.performResize(e);
-        } else if (this.isPreparingToDrag && this.activeRectEl) {
-            const deltaX = e.clientX - this.initialMousePosition.x;
-            const deltaY = e.clientY - this.initialMousePosition.y;
-            const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-
-            // Start dragging if mouse has moved more than 5 pixels
-            if (distance > 5) {
-                this.startDragging(this.activeRectEl);
-            }
-        }
-
-        if (this.isDragging && this.activeRectEl) {
-            // Use cached canvas rect with fallback
-            const rect = this.canvasRect || this.canvas.getBoundingClientRect();
-            const newX = (e.clientX - rect.left - this.view.x) / this.view.scale - this.dragOffset.x;
-            const newY = (e.clientY - rect.top - this.view.y) / this.view.scale - this.dragOffset.y;
-
-            this.currentDragPosition = { x: newX, y: newY };
-            this.activeRectEl.style.left = newX + 'px';
-            this.activeRectEl.style.top = newY + 'px';
-        }
     }
 
-    onMouseUp(e) {
-        if (this.view.isPanning) {
-            this.view.isPanning = false;
-            this.canvas.style.cursor = 'default';
-            document.body.classList.remove('digital-space-panning');
-            this.enableAnimations('canvas-pan');
-            return;
-        }
-
-        if (this.isDrawing && this.activeRectEl) {
-            this.finishDrawing();
-        }
-
-        if (this.isResizing) {
-            this.finishResizing();
-        } else if (this.isDragging) {
-            this.finishDragging();
-        } else if (this.isPreparingToDrag || this.isPreparingToResize) {
-            // User clicked but didn't drag - just clean up preparation state
-            this.isPreparingToDrag = false;
-            this.isPreparingToResize = false;
-            this.activeRectEl = null;
-        }
-    }
-
-    // ----- Resize helpers (no labels/indicators) -----
-    getResizeDirection(e, rectEl, threshold = 12) {
-        const rect = rectEl.getBoundingClientRect();
-        const nearLeft = (e.clientX - rect.left) <= threshold;
-        const nearRight = (rect.right - e.clientX) <= threshold;
-        const nearTop = (e.clientY - rect.top) <= threshold;
-        const nearBottom = (rect.bottom - e.clientY) <= threshold;
-        let dir = null;
-        if (nearTop && nearLeft) dir = 'nw';
-        else if (nearTop && nearRight) dir = 'ne';
-        else if (nearBottom && nearLeft) dir = 'sw';
-        else if (nearBottom && nearRight) dir = 'se';
-        else if (nearLeft) dir = 'w';
-        else if (nearRight) dir = 'e';
-        else if (nearTop) dir = 'n';
-        else if (nearBottom) dir = 's';
-        return dir;
-    }
-
-    prepareForResize(e, rectEl, dir) {
-        this.isPreparingToResize = true;
-        this.activeRectEl = rectEl;
-        this.resizeDirection = dir;
-        this.initialMousePosition = { x: e.clientX, y: e.clientY };
-
-        const startX = parseFloat(rectEl.style.left) || 0;
-        const startY = parseFloat(rectEl.style.top) || 0;
-        const startW = parseFloat(rectEl.style.width) || rectEl.offsetWidth;
-        const startH = parseFloat(rectEl.style.height) || rectEl.offsetHeight;
-        this.resizeStartRect = { x: startX, y: startY, width: startW, height: startH };
-
-        const cursorMap = { n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize', sw: 'nesw-resize' };
-        this.canvas.style.cursor = cursorMap[dir] || 'default';
-    }
-
-    startResizing() {
-        this.isResizing = true;
-        this.isPreparingToResize = false;
-        if (this.activeRectEl) {
-            this.activeRectEl.style.transition = 'none';
-            this.activeRectEl.classList.add('resizing');
-        }
-        this.disableAnimations('resizing');
-    }
-
-    performResize(e) {
-        if (!this.activeRectEl || !this.resizeStartRect) return;
-        const rect = this.canvasRect || this.canvas.getBoundingClientRect();
-        const mouseX = (e.clientX - rect.left - this.view.x) / this.view.scale;
-        const mouseY = (e.clientY - rect.top - this.view.y) / this.view.scale;
-
-        const minW = 10, minH = 10;
-        const start = this.resizeStartRect;
-        let newX = start.x, newY = start.y, newW = start.width, newH = start.height;
-        const right = start.x + start.width;
-        const bottom = start.y + start.height;
-        const dir = this.resizeDirection;
-
-        if (dir.includes('e')) newW = Math.max(minW, mouseX - start.x);
-        if (dir.includes('s')) newH = Math.max(minH, mouseY - start.y);
-        if (dir.includes('w')) { newX = Math.min(mouseX, right - minW); newW = Math.max(minW, right - newX); }
-        if (dir.includes('n')) { newY = Math.min(mouseY, bottom - minH); newH = Math.max(minH, bottom - newY); }
-
-        // Snap edges to other digital location edges if enabled
-        if (this.applyResizeSnappingBounds) {
-            const snapped = this.applyResizeSnappingBounds(this.activeRectEl, { x: newX, y: newY, width: newW, height: newH }, this.resizeDirection, this.snapSettings, '.digital-location-rect');
-            newX = snapped.x; newY = snapped.y; newW = snapped.width; newH = snapped.height;
-        }
-
-        this.activeRectEl.style.left = newX + 'px';
-        this.activeRectEl.style.top = newY + 'px';
-        this.activeRectEl.style.width = newW + 'px';
-        this.activeRectEl.style.height = newH + 'px';
-    }
-
-    // Snap bounds during resize similar to drag snapping
-    applyResizeSnappingBounds(activeEl, bounds, dir, snapSettings, selector) {
-        if (!snapSettings || (!snapSettings.xEnabled && !snapSettings.yEnabled)) return bounds;
-        const tol = snapSettings.tolerance || 10;
-        const targets = [];
-        document.querySelectorAll(selector).forEach(el => {
-            if (el === activeEl) return;
-            const x = parseFloat(el.style.left) || 0;
-            const y = parseFloat(el.style.top) || 0;
-            const w = parseFloat(el.style.width) || el.offsetWidth;
-            const h = parseFloat(el.style.height) || el.offsetHeight;
-            targets.push({ left: x, right: x + w, top: y, bottom: y + h });
-        });
-
-        let { x, y, width, height } = bounds;
-        const right = x + width;
-        const bottom = y + height;
-
-        if (snapSettings.xEnabled) {
-            if (dir.includes('w')) {
-                for (const t of targets) {
-                    if (Math.abs(x - t.left) <= tol) { const nl = t.left; width = right - nl; x = nl; break; }
-                    if (Math.abs(x - t.right) <= tol) { const nl = t.right; width = right - nl; x = nl; break; }
-                }
-            }
-            if (dir.includes('e')) {
-                for (const t of targets) {
-                    if (Math.abs(right - t.left) <= tol) { width = t.left - x; break; }
-                    if (Math.abs(right - t.right) <= tol) { width = t.right - x; break; }
-                }
-            }
-        }
-
-        if (snapSettings.yEnabled) {
-            if (dir.includes('n')) {
-                for (const t of targets) {
-                    if (Math.abs(y - t.top) <= tol) { const nt = t.top; height = bottom - nt; y = nt; break; }
-                    if (Math.abs(y - t.bottom) <= tol) { const nt = t.bottom; height = bottom - nt; y = nt; break; }
-                }
-            }
-            if (dir.includes('s')) {
-                for (const t of targets) {
-                    if (Math.abs(bottom - t.top) <= tol) { height = t.top - y; break; }
-                    if (Math.abs(bottom - t.bottom) <= tol) { height = t.bottom - y; break; }
-                }
-            }
-        }
-
-        width = Math.max(10, width);
-        height = Math.max(10, height);
-        return { x, y, width, height };
-    }
-
-    finishResizing() {
-        if (!this.isResizing) return;
-        if (this.activeRectEl) {
-            this.activeRectEl.style.transition = '';
-            this.activeRectEl.classList.remove('resizing');
-        }
-        this.enableAnimations('resizing');
-
-        const locationId = this.selectedRectId;
-        const location = this.digitalLocations.find(l => l.id === locationId);
+    commitResize() {
+        const location = this.digitalLocations.find(l => l.id === this.selectedRectId);
         if (location) {
-            const newX = parseFloat(this.activeRectEl.style.left) || 0;
-            const newY = parseFloat(this.activeRectEl.style.top) || 0;
-            const newW = parseFloat(this.activeRectEl.style.width) || this.activeRectEl.offsetWidth;
-            const newH = parseFloat(this.activeRectEl.style.height) || this.activeRectEl.offsetHeight;
-            location.x = newX / this.pixelsPerMeter;
-            location.y = newY / this.pixelsPerMeter;
-            location.width = newW / this.pixelsPerMeter;
-            location.height = newH / this.pixelsPerMeter;
+            const rect = this.readStyleRect(this.activeRectEl);
+            location.x = rect.x / this.pixelsPerMeter;
+            location.y = rect.y / this.pixelsPerMeter;
+            location.width = rect.width / this.pixelsPerMeter;
+            location.height = rect.height / this.pixelsPerMeter;
             this.updateSimulationJson();
             this.renderPropertiesPanel();
         }
-
-        this.isResizing = false;
-        this.isPreparingToResize = false;
-        this.resizeDirection = null;
-        this.resizeStartRect = null;
-        this.activeRectEl = null;
-        this.canvas.style.cursor = 'default';
     }
 
     finishDrawing() {
-        const bounds = this.activeRectEl.getBoundingClientRect();
-        const canvasRect = this.canvas.getBoundingClientRect();
-
-        // Calculate size in meters
+        // Size of the drawn rectangle in pixels
         const widthPx = parseFloat(this.activeRectEl.style.width);
         const heightPx = parseFloat(this.activeRectEl.style.height);
 
@@ -551,10 +119,7 @@ class DigitalSpaceEditor {
 
         if (widthPx < 20 || heightPx < 20) {
             // Too small, cancel
-            this.world.removeChild(this.activeRectEl);
-            this.activeRectEl = null;
-            this.isDrawing = false;
-            this.canvas.style.cursor = 'default';
+            this.endDrawing();
             return;
         }
 
@@ -582,11 +147,7 @@ class DigitalSpaceEditor {
         this.selectLocation(locationId);
         this.updateSimulationJson();
 
-        // Cleanup
-        this.world.removeChild(this.activeRectEl);
-        this.activeRectEl = null;
-        this.isDrawing = false;
-        this.canvas.style.cursor = 'default';
+        this.endDrawing();
     }
 
     renderLocation(location) {
@@ -635,20 +196,12 @@ class DigitalSpaceEditor {
         return icons[storageType] || '💾';
     }
 
+    itemElementSelector(locationId) {
+        return `[data-location-id="${locationId}"]`;
+    }
+
     selectLocation(locationId) {
-        // Remove selection from other elements
-        document.querySelectorAll('.digital-location-rect.selected').forEach(el => {
-            el.classList.remove('selected');
-        });
-        
-        // Select the clicked location
-        const locationEl = document.querySelector(`[data-location-id="${locationId}"]`);
-        if (locationEl) {
-            locationEl.classList.add('selected');
-        }
-        
-        this.selectedRectId = locationId;
-        this.renderPropertiesPanel();
+        this.selectItem(locationId);
     }
 
     renderPropertiesPanel() {
@@ -906,14 +459,6 @@ class DigitalSpaceEditor {
         }
     }
 
-    deselectAll() {
-        document.querySelectorAll('.digital-location-rect.selected').forEach(el => {
-            el.classList.remove('selected');
-        });
-        this.selectedRectId = null;
-        this.renderPropertiesPanel();
-    }
-
     loadFromSimulation() {
         if (!this.monacoEditor) return;
 
@@ -977,7 +522,7 @@ class DigitalSpaceEditor {
                 this.hasInitiallyLoaded = true;
             }
         } catch (e) {
-            console.log("DIGITAL-SPACE: Could not parse JSON for digital space");
+            // The JSON is not parseable (for example mid-edit); keep the current canvas
         }
     }
 
@@ -1181,7 +726,6 @@ class DigitalSpaceEditor {
                 if (dropTarget && dropTarget !== digitalObject.properties?.location_id) {
                     // Move object to new location
                     this.moveDigitalObjectToLocation(digitalObject.id, dropTarget);
-                    console.log(`DIGITAL-SPACE: Moved ${digitalObject.name} to ${this.getLocationName(dropTarget)}`);
                 }
 
                 // Clean up
@@ -1278,103 +822,30 @@ class DigitalSpaceEditor {
         }
     }
 
-    updateSimulationJson() {
-        if (this.isUpdatingJson || !this.monacoEditor) return;
-
-        // Debounce to prevent excessive updates and infinite loops
-        if (this.updateSimulationJsonTimeout) {
-            clearTimeout(this.updateSimulationJsonTimeout);
+    writeToSimulation(simulation) {
+        // Ensure digital_space structure exists within simulation
+        if (!simulation.digital_space) {
+            simulation.digital_space = {};
         }
 
-        this.updateSimulationJsonTimeout = setTimeout(() => {
-            try {
-                const jsonText = this.monacoEditor.getValue();
-                const data = JSON.parse(stripJsonComments(jsonText));
-
-                // Ensure the simulation object exists
-                if (!data.simulation) {
-                    data.simulation = {};
-                }
-
-                // Ensure digital_space structure exists within simulation
-                if (!data.simulation.digital_space) {
-                    data.simulation.digital_space = {};
-                }
-
-                // Update digital locations, objects, connections, and data flows
-                // Always write to the CORRECT nested location inside simulation
-                data.simulation.digital_space.digital_locations = this.digitalLocations;
-                data.simulation.digital_space.digital_objects = this.digitalObjects;
-                data.simulation.digital_space.connections = this.connections;
-                data.simulation.digital_space.data_flows = this.dataFlows;
-
-                this.isUpdatingJson = true;
-                this.monacoEditor.setValue(JSON.stringify(data, null, 2));
-                this.isUpdatingJson = false;
-            } catch (e) {
-                console.error("DIGITAL-SPACE: Error updating simulation JSON:", e);
-            }
-        }, 50); // 50ms debounce for better responsiveness
+        // Update digital locations, objects, connections, and data flows
+        simulation.digital_space.digital_locations = this.digitalLocations;
+        simulation.digital_space.digital_objects = this.digitalObjects;
+        simulation.digital_space.connections = this.connections;
+        simulation.digital_space.data_flows = this.dataFlows;
     }
 
-    // Zoom and view methods (adapted from space editor)
-    zoomIn() {
-        const zoomFactor = 1.2; // 20% zoom in
-        const canvasRect = this.canvas.getBoundingClientRect();
-        const centerX = canvasRect.width / 2;
-        const centerY = canvasRect.height / 2;
-        
-        const oldScale = this.view.scale;
-        this.view.scale = Math.min(5, this.view.scale * zoomFactor); // Cap max zoom at 5x
-        
-        // Zoom towards the center
-        this.view.x = centerX - (centerX - this.view.x) * (this.view.scale / oldScale);
-        this.view.y = centerY - (centerY - this.view.y) * (this.view.scale / oldScale);
-        
-        // Disable transitions during zoom to prevent blinking
+    // Animations are switched off briefly while the zoom changes, to prevent blinking
+    applyZoom(fromWheel) {
         document.body.classList.add('disable-animations');
         this.updateViewTransform();
-        // Re-enable transitions after a brief delay
         setTimeout(() => {
             document.body.classList.remove('disable-animations');
-        }, 10);
+        }, fromWheel ? 5 : 10);
     }
 
-    zoomOut() {
-        const zoomFactor = 0.833; // ~20% zoom out (1/1.2)
-        const canvasRect = this.canvas.getBoundingClientRect();
-        const centerX = canvasRect.width / 2;
-        const centerY = canvasRect.height / 2;
-        
-        const oldScale = this.view.scale;
-        this.view.scale = Math.max(0.1, this.view.scale * zoomFactor); // Cap min zoom at 0.1x
-        
-        // Zoom towards the center
-        this.view.x = centerX - (centerX - this.view.x) * (this.view.scale / oldScale);
-        this.view.y = centerY - (centerY - this.view.y) * (this.view.scale / oldScale);
-        
-        // Disable transitions during zoom to prevent blinking
-        document.body.classList.add('disable-animations');
-        this.updateViewTransform();
-        // Re-enable transitions after a brief delay
-        setTimeout(() => {
-            document.body.classList.remove('disable-animations');
-        }, 10);
-    }
-
-    zoomToFit() {
-        if (this.digitalLocations.length === 0) {
-            this.view.scale = 1;
-            this.view.x = 0;
-            this.view.y = 0;
-            // Disable transitions during zoom to prevent blinking
-            document.body.classList.add('disable-animations');
-            this.updateViewTransform();
-            setTimeout(() => {
-                document.body.classList.remove('disable-animations');
-            }, 10);
-            return;
-        }
+    getZoomToFitTarget() {
+        if (this.digitalLocations.length === 0) return null;
 
         // Fit the selected location when present. A quick Space tap therefore
         // behaves consistently across every canvas.
@@ -1391,121 +862,16 @@ class DigitalSpaceEditor {
             maxY = Math.max(maxY, (location.y + location.height) * this.pixelsPerMeter);
         });
 
-        const contentWidth = maxX - minX;
-        const contentHeight = maxY - minY;
-        const canvasRect = this.canvas.getBoundingClientRect();
-        const padding = 50;
-
-        const scaleX = (canvasRect.width - padding * 2) / contentWidth;
-        const scaleY = (canvasRect.height - padding * 2) / contentHeight;
-        this.view.scale = Math.min(scaleX, scaleY, this.selectedRectId ? 3 : 2);
-
-        this.view.x = (canvasRect.width - contentWidth * this.view.scale) / 2 - minX * this.view.scale;
-        this.view.y = (canvasRect.height - contentHeight * this.view.scale) / 2 - minY * this.view.scale;
-
-        // Disable transitions during zoom to prevent blinking
-        document.body.classList.add('disable-animations');
-        this.updateViewTransform();
-        setTimeout(() => {
-            document.body.classList.remove('disable-animations');
-        }, 10);
+        return {
+            x: minX,
+            y: minY,
+            width: maxX - minX,
+            height: maxY - minY,
+            maxScale: this.selectedRectId ? 3 : 2
+        };
     }
 
-    updateViewTransform() {
-        if (this.world) {
-            this.world.style.transform = `translate(${this.view.x}px, ${this.view.y}px) scale(${this.view.scale})`;
-            // Update CSS custom property for dynamic font scaling
-            this.world.style.setProperty('--current-zoom-scale', this.view.scale);
-            // Update font-specific zoom scale with slower increase curve (40% reduction)
-            const fontZoomScale = Math.pow(this.view.scale, 0.6);
-            this.world.style.setProperty('--current-font-zoom-scale', fontZoomScale);
-        }
-    }
-
-    onCanvasWheel(e) {
-        e.preventDefault();
-        
-        // Detect scroll magnitude - different devices send different deltaY values
-        const rawDelta = Math.abs(e.deltaY);
-        const isTrackpad = rawDelta < 50; // Trackpads typically send smaller values
-        const isMouse = rawDelta >= 100;   // Mice typically send larger values
-        
-        // Normalize delta magnitude to a reasonable range
-        let normalizedDelta = Math.min(rawDelta / 100, 3); // Cap at 3x for very sensitive mice
-        if (isTrackpad) {
-            normalizedDelta = Math.min(rawDelta / 10, 1); // More gentle for trackpads
-        }
-        
-        const direction = e.deltaY > 0 ? -1 : 1;
-        const oldScale = this.view.scale;
-        
-        // Adaptive zoom speed based on current zoom level
-        // At 1x zoom: base speed, at higher zooms: slower, at lower zooms: faster
-        const baseSpeed = 0.014; // Reduced by 30% from space editor's 0.02 for gentler zoom
-        const adaptiveSpeed = baseSpeed * Math.pow(this.view.scale, 0.3); // Gentle scaling curve
-        
-        // Calculate zoom step with maximum limits
-        let zoomStep = direction * adaptiveSpeed * normalizedDelta;
-        
-        // Maximum zoom step limits to prevent dramatic jumps
-        const maxStep = this.view.scale * 0.15; // Never change more than 15% of current scale
-        zoomStep = Math.max(-maxStep, Math.min(maxStep, zoomStep));
-        
-        // Apply exponential zoom curve for smoother feel
-        if (direction > 0) {
-            // Zooming in: multiplicative
-            this.view.scale = Math.min(5, this.view.scale * (1 + Math.abs(zoomStep)));
-        } else {
-            // Zooming out: multiplicative
-            this.view.scale = Math.max(0.1, this.view.scale / (1 + Math.abs(zoomStep)));
-        }
-        
-        // Zoom towards the cursor
-        const rect = this.canvasRect || this.canvas.getBoundingClientRect();
-        const mouseX = e.clientX - rect.left;
-        const mouseY = e.clientY - rect.top;
-        this.view.x = mouseX - (mouseX - this.view.x) * (this.view.scale / oldScale);
-        this.view.y = mouseY - (mouseY - this.view.y) * (this.view.scale / oldScale);
-        
-        // Disable transitions during mouse wheel zoom to prevent blinking
-        document.body.classList.add('disable-animations');
-        this.updateViewTransform();
-        // Use a very short timeout to re-enable transitions quickly
-        setTimeout(() => {
-            document.body.classList.remove('disable-animations');
-        }, 5);
-    }
-
-    onKeyDown(e) {
-        // Don't intercept keys if user is typing in an input field
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.contentEditable === 'true') {
-            return;
-        }
-
-        // Handle space key for panning or zoom-to-fit
-        if (e.code === 'Space' && !this.spaceKeyState.isDown) {
-            // Only start new space key handling if this tab is active
-            if (!this.isTabActive()) {
-                return;
-            }
-            e.preventDefault();
-            this.spaceKeyState.isDown = true;
-            this.spaceKeyState.downTime = Date.now();
-            this.spaceKeyState.panActivated = false;
-            
-            // Start panning after a short delay to allow for quick taps
-            setTimeout(() => {
-                if (this.spaceKeyState.isDown && !this.view.isPanning) {
-                    this.view.isPanning = true;
-                    this.spaceKeyState.panActivated = true;
-                    this.canvas.style.cursor = 'grab';
-                    document.body.classList.add('digital-space-panning');
-                    this.disableAnimations('space-key-pan');
-                }
-            }, 150); // 150ms delay to detect quick taps
-            return;
-        }
-        
+    handleEditorShortcut(e) {
         if (e.key === 'Delete' && this.selectedRectId) {
             this.deleteLocation(this.selectedRectId);
         } else if (e.key === 'n' && (e.ctrlKey || e.metaKey)) {
@@ -1515,106 +881,23 @@ class DigitalSpaceEditor {
         } else if (e.key === 'l' && (e.ctrlKey || e.metaKey)) {
             // Ctrl+L or Cmd+L to create new location
             e.preventDefault();
-            this.isDrawing = true;
-            this.canvas.style.cursor = 'crosshair';
-            this.deselectAll();
+            this.enterDrawingMode();
         }
     }
 
-    onKeyUp(e) {
-        // Don't intercept space key if user is typing in an input field
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.contentEditable === 'true') {
-            return;
-        }
-
-        if (e.code === 'Space' && this.spaceKeyState.isDown) {
-            // Always clean up space key state, but only trigger zoom-to-fit if tab is active
-            const isTabCurrentlyActive = this.isTabActive();
-            const holdDuration = Date.now() - this.spaceKeyState.downTime;
-            
-            // If it was a quick tap (< 150ms) and panning wasn't activated, trigger zoom-to-fit
-            // But only if this tab is currently active
-            if (holdDuration < 150 && !this.spaceKeyState.panActivated && isTabCurrentlyActive) {
-                this.zoomToFit();
-            }
-            
-            // Clean up panning state regardless
-            this.view.isPanning = false;
-            this.spaceKeyState.isDown = false;
-            this.spaceKeyState.panActivated = false;
-            document.body.classList.remove('digital-space-panning');
-            this.canvas.style.cursor = this.isDrawing ? 'crosshair' : 'default';
-            this.enableAnimations('space-key-pan');
-        }
-    }
-
-    prepareForDrag(e, rectEl) {
-        this.isPreparingToDrag = true;
-        this.activeRectEl = rectEl;
-        this.initialMousePosition = { x: e.clientX, y: e.clientY };
-
-        // Disable transitions IMMEDIATELY before any movement to prevent lag
-        if (this.activeRectEl) {
-            this.activeRectEl.style.transition = 'none';
-            // Force reflow to ensure transition is disabled before any position changes
-            this.activeRectEl.offsetHeight;
-        }
-
-        const rect = this.canvasRect || this.canvas.getBoundingClientRect();
-        const mouseX = (e.clientX - rect.left - this.view.x) / this.view.scale;
-        const mouseY = (e.clientY - rect.top - this.view.y) / this.view.scale;
-        const rectX = parseFloat(rectEl.style.left) || 0;
-        const rectY = parseFloat(rectEl.style.top) || 0;
-
-        this.dragOffset = {
-            x: mouseX - rectX,
-            y: mouseY - rectY
-        };
-    }
-
-    startDragging(rectEl) {
-        this.isDragging = true;
-        this.isPreparingToDrag = false;
-
-        // Confirm transitions are disabled and add dragging class
-        rectEl.style.transition = 'none';
-        rectEl.style.transform = 'none';
-        rectEl.classList.add('dragging');
-        // Force reflow before continuing
-        rectEl.offsetHeight;
-
-        this.disableAnimations('dragging');
-        this.canvas.style.cursor = 'move';
-    }
-
-    finishDragging() {
-        if (!this.isDragging || !this.selectedRectId) return;
-
-        // Re-enable CSS styling after dragging
-        if (this.activeRectEl) {
-            this.activeRectEl.style.transition = '';
-            this.activeRectEl.style.transform = '';
-            this.activeRectEl.classList.remove('dragging');
-        }
-        this.enableAnimations('dragging');
-        
+    commitDrag(position) {
         const location = this.digitalLocations.find(l => l.id === this.selectedRectId);
         if (location) {
-            location.x = this.currentDragPosition.x / this.pixelsPerMeter;
-            location.y = this.currentDragPosition.y / this.pixelsPerMeter;
+            location.x = position.x / this.pixelsPerMeter;
+            location.y = position.y / this.pixelsPerMeter;
             this.updateSimulationJson();
             this.renderPropertiesPanel();
         }
-        
-        this.isDragging = false;
-        this.isPreparingToDrag = false;
-        this.activeRectEl = null;
-        this.canvas.style.cursor = 'default';
     }
 
     createNewDigitalObject() {
         if (this.digitalLocations.length === 0) {
-            alert('Please create at least one digital location before adding digital objects.');
+            UAWDialogs.alert('Please create at least one digital location before adding digital objects.');
             return;
         }
 
@@ -1748,7 +1031,7 @@ class DigitalSpaceEditor {
         const encrypted = formData.has('encrypted');
 
         if (!name || !type || !locationId) {
-            alert('Please fill in all required fields.');
+            UAWDialogs.alert('Please fill in all required fields.');
             return;
         }
 
@@ -1775,15 +1058,13 @@ class DigitalSpaceEditor {
 
         // Close modal
         document.getElementById('add-digital-object-modal').style.display = 'none';
-
-        console.log(`DIGITAL-SPACE: Added digital object "${name}" to location "${this.getLocationName(locationId)}"`);
     }
 
-    renameDigitalObject(objectId) {
+    async renameDigitalObject(objectId) {
         const object = this.digitalObjects.find(obj => obj.id === objectId);
         if (!object) return;
 
-        const newName = prompt('Enter a new name for the digital object:', object.name);
+        const newName = await UAWDialogs.prompt('Name', { title: 'Rename digital object', value: object.name, confirmLabel: 'Rename' });
         
         // If user cancels or enters empty name, don't rename
         if (!newName || newName.trim() === '') {
@@ -1820,7 +1101,7 @@ class DigitalSpaceEditor {
         const currentLocationId = obj.properties?.location_id;
         const locations = this.digitalLocations.filter(loc => loc.id !== currentLocationId);
         if (locations.length === 0) {
-            alert('No other locations available to move to.');
+            UAWDialogs.alert('No other locations available to move to.');
             return;
         }
 
@@ -1971,11 +1252,10 @@ class DigitalSpaceEditor {
 
                     if (targetId) {
                         this.createConnection(objectId, targetId, connectionType);
-                        console.log(`DIGITAL-SPACE: Created ${connectionType} connection from ${obj.name} to ${this.digitalObjects.find(o => o.id === targetId)?.name}`);
                         // Reopen dialog to show updated connections
                         setTimeout(() => this.showConnectionDialog(objectId), 100);
                     } else {
-                        alert('Please select a target object');
+                        UAWDialogs.alert('Please select a target object');
                         // Keep modal open
                         return false;
                     }
@@ -2047,17 +1327,6 @@ class DigitalSpaceEditor {
         return icons[objectType] || '📄';
     }
 
-    getLocationName(locationId) {
-        if (!locationId || locationId === 'undefined') return 'No Location';
-        const location = this.digitalLocations.find(l => l.id === locationId);
-        return location ? location.name : 'Unknown Location';
-    }
-
-    applyLayerFilter() {
-        // Layer filtering logic if needed
-        console.log("DIGITAL-SPACE: Layer filter applied:", this.activeLayer);
-    }
-
     applyObjectTypeFilter() {
         // Filter digital objects in the list by type
         const objectItems = document.querySelectorAll('.object-item');
@@ -2088,20 +1357,6 @@ class DigitalSpaceEditor {
         }
     }
 
-    cleanup() {
-        // Remove event listeners and clean up resources
-        if (this.world) {
-            this.world.remove();
-            this.world = null;
-        }
-    }
-
-    isTabActive() {
-        // Check if the digital-space tab is currently active
-        const digitalSpaceTab = document.querySelector('[data-tab="digital-space"]');
-        return digitalSpaceTab && digitalSpaceTab.classList.contains('active');
-    }
-
     // ========== CONNECTION VISUALIZATION SYSTEM ==========
 
     renderAllConnections() {
@@ -2120,19 +1375,12 @@ class DigitalSpaceEditor {
     }
 
     renderConnection(connection) {
-        const fromObject = this.digitalObjects.find(obj => obj.id === connection.from);
-        const toObject = this.digitalObjects.find(obj => obj.id === connection.to);
-
-        if (!fromObject || !toObject) {
-            console.warn(`DIGITAL-SPACE: Cannot render connection ${connection.id} - objects not found`);
-            return;
-        }
-
-        // Get object positions
-        const fromPos = this.getObjectCenterPosition(fromObject);
-        const toPos = this.getObjectCenterPosition(toObject);
+        // Each end is a digital object or a digital location
+        const fromPos = this.getConnectionEndPosition(connection.from);
+        const toPos = this.getConnectionEndPosition(connection.to);
 
         if (!fromPos || !toPos) {
+            console.warn(`DIGITAL-SPACE: Cannot render connection ${connection.id}: ${fromPos ? connection.to : connection.from} is not a placed digital object or location`);
             return;
         }
 
@@ -2253,23 +1501,17 @@ class DigitalSpaceEditor {
         return colors[type] || '#6B7280';
     }
 
-    getObjectCenterPosition(digitalObject) {
-        const locationId = digitalObject.properties?.location_id;
-        if (!locationId) return null;
-
+    // Where a connection end is drawn: the centre of the location itself, or of
+    // the location that holds the object.
+    getConnectionEndPosition(id) {
+        const digitalObject = this.digitalObjects.find(obj => obj.id === id);
+        const locationId = digitalObject ? digitalObject.properties?.location_id : id;
         const location = this.digitalLocations.find(loc => loc.id === locationId);
         if (!location) return null;
 
-        // Get location position in pixels
-        const locX = location.x * this.pixelsPerMeter;
-        const locY = location.y * this.pixelsPerMeter;
-        const locWidth = location.width * this.pixelsPerMeter;
-        const locHeight = location.height * this.pixelsPerMeter;
-
-        // Return center of location (approximate object position)
         return {
-            x: locX + locWidth / 2,
-            y: locY + locHeight / 2
+            x: (location.x + location.width / 2) * this.pixelsPerMeter,
+            y: (location.y + location.height / 2) * this.pixelsPerMeter
         };
     }
 
@@ -2408,150 +1650,6 @@ class DigitalSpaceEditor {
         this.updateSimulationJson();
         return connectionId;
     }
-
-    // ========== TASK INTEGRATION ==========
-
-    setActiveTask(taskId, simulationTime) {
-        this.activeTaskId = taskId;
-        this.currentSimulationTime = simulationTime;
-        this.updateTaskStates();
-    }
-
-    updateTaskStates() {
-        // Clear all task states
-        this.taskObjectStates.clear();
-
-        if (!this.activeTaskId) {
-            this.clearObjectStates();
-            return;
-        }
-
-        // Find active data flows for this task
-        const activeFlows = this.dataFlows.filter(flow => {
-            if (flow.task_id !== this.activeTaskId) return false;
-
-            // Check if flow is active at current simulation time
-            if (!this.currentSimulationTime || !flow.start_time || !flow.duration) return false;
-
-            const flowStart = this.parseTime(flow.start_time);
-            const flowEnd = flowStart + flow.duration;
-            const currentTime = this.parseTime(this.currentSimulationTime);
-
-            return currentTime >= flowStart && currentTime <= flowEnd;
-        });
-
-        // Update object states based on active flows
-        activeFlows.forEach(flow => {
-            this.taskObjectStates.set(flow.source, { state: 'sending', taskId: this.activeTaskId });
-            this.taskObjectStates.set(flow.destination, { state: 'receiving', taskId: this.activeTaskId });
-        });
-
-        // Visual update
-        this.renderTaskIndicators();
-    }
-
-    parseTime(timeString) {
-        // Simple time parser for HH:MM format
-        const parts = timeString.split(':');
-        return parseInt(parts[0]) * 60 + parseInt(parts[1]);
-    }
-
-    renderTaskIndicators() {
-        // Clear existing indicators
-        document.querySelectorAll('.task-indicator').forEach(el => el.remove());
-
-        // Add indicators to active objects
-        this.taskObjectStates.forEach((state, objectId) => {
-            const objectEl = document.querySelector(`.digital-object-visual[data-object-id="${objectId}"]`);
-            if (objectEl) {
-                const indicator = document.createElement('div');
-                indicator.className = 'task-indicator';
-                indicator.style.cssText = `
-                    position: absolute;
-                    top: -3px;
-                    right: -3px;
-                    width: 8px;
-                    height: 8px;
-                    border-radius: 50%;
-                    background: ${state.state === 'sending' ? '#10B981' : '#3B82F6'};
-                    box-shadow: 0 0 6px ${state.state === 'sending' ? '#10B981' : '#3B82F6'};
-                    animation: pulse 1s infinite;
-                    z-index: 10;
-                `;
-                objectEl.style.position = 'relative';
-                objectEl.appendChild(indicator);
-            }
-        });
-    }
-
-    clearObjectStates() {
-        this.taskObjectStates.clear();
-        document.querySelectorAll('.task-indicator').forEach(el => el.remove());
-    }
-
-    // ========== DATA FLOW ANIMATION ==========
-
-    animateDataFlows() {
-        const svg = this.getOrCreateConnectionSvg();
-
-        // Remove existing flow animations
-        svg.querySelectorAll('.flow-animation').forEach(el => el.remove());
-
-        this.dataFlows.forEach(flow => {
-            if (!this.isFlowActive(flow)) return;
-
-            const connection = this.connections.find(c =>
-                c.from === flow.source && c.to === flow.destination
-            );
-
-            if (!connection) return;
-
-            const fromPos = this.getObjectCenterPosition(
-                this.digitalObjects.find(obj => obj.id === flow.source)
-            );
-            const toPos = this.getObjectCenterPosition(
-                this.digitalObjects.find(obj => obj.id === flow.destination)
-            );
-
-            if (!fromPos || !toPos) return;
-
-            // Create animated circle along the connection line
-            const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-            circle.setAttribute('r', '4');
-            circle.setAttribute('fill', '#3B82F6');
-            circle.classList.add('flow-animation');
-
-            const animate = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
-            animate.setAttribute('dur', '2s');
-            animate.setAttribute('repeatCount', 'indefinite');
-
-            const path = `M ${fromPos.x},${fromPos.y} L ${toPos.x},${toPos.y}`;
-            const mpath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            mpath.setAttribute('d', path);
-
-            animate.appendChild(mpath);
-            circle.appendChild(animate);
-            svg.appendChild(circle);
-        });
-    }
-
-    isFlowActive(flow) {
-        if (!this.currentSimulationTime || !flow.start_time || !flow.duration) return false;
-
-        const flowStart = this.parseTime(flow.start_time);
-        const flowEnd = flowStart + flow.duration;
-        const currentTime = this.parseTime(this.currentSimulationTime);
-
-        return currentTime >= flowStart && currentTime <= flowEnd;
-    }
-}
-
-// Utility function for HTML sanitization
-function sanitizeHTML(str) {
-    if (!str) return '';
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
 }
 
 // Export for global use

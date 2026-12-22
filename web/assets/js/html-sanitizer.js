@@ -26,38 +26,7 @@ function sanitizeHTML(unsafe) {
         .replace(/\//g, '&#x2F;');
 }
 
-/**
- * Sanitizes a text string for safe display in HTML context
- * Alias for sanitizeHTML for clarity
- * @param {string} text - The text to sanitize
- * @returns {string} - The sanitized text
- */
-function sanitizeText(text) {
-    // Alias for sanitizeHTML; keep semantics identical (coerce primitives to string)
-    return sanitizeHTML(text);
-}
-
-/**
- * Creates a safe HTML string by sanitizing dynamic content while preserving static HTML structure
- * @param {string} template - HTML template with ${} placeholders
- * @param {object} values - Object with values to substitute
- * @returns {string} - Safe HTML with sanitized values
- */
-function createSafeHTML(template, values) {
-    let safeHTML = template;
-
-    for (const [key, value] of Object.entries(values)) {
-        const placeholder = `\${${key}}`;
-        const sanitizedValue = sanitizeHTML(value);
-        safeHTML = safeHTML.replace(new RegExp(placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), sanitizedValue);
-    }
-
-    return safeHTML;
-}
-
 // Make functions available globally
 if (typeof window !== 'undefined') {
     window.sanitizeHTML = sanitizeHTML;
-    window.sanitizeText = sanitizeText;
-    window.createSafeHTML = createSafeHTML;
 }

@@ -113,7 +113,6 @@ function generateDocsStructure() {
                     "Display Editor Guide",
                     "/docs/playground/display-editor-guide",
                 ),
-                makePage("Smart Actions", "/docs/playground/smart-actions"),
                 makePage("Save & Load", "/docs/playground/save-load"),
                 makePage(
                     "Multi-Day Simulations",

@@ -5,24 +5,15 @@ body {
     height: 100%;
     margin: 0;
     padding: 0;
-    overflow: hidden; /* Prevents the main page scrollbar */
-}
+    overflow: hidden;}
 
 body {
     display: flex;
-    flex-direction: column; /* Stack header and main content vertically */
-}
+    flex-direction: column;}
 
 .playground-main {
     flex: 1;
     min-height: 0;
-}
-
-.playground-container {
-    height: 100vh;
-    display: flex;
-    flex-direction: column;
-    background: var(--bg-color);
 }
 
 .playground-header {
@@ -117,40 +108,8 @@ body {
 }
 
 /* Hide buttons that should be hidden */
-.view-options-group button.hidden,
-.control-buttons button.hidden {
+.view-options-group button.hidden {
     display: none;
-}
-
-/* Legacy classes for compatibility - map to new groups */
-.json-editor-buttons {
-    display: flex;
-    gap: 0.25rem;
-    padding-right: 0.75rem;
-    border-right: 1px solid var(--border-color);
-}
-
-.simulation-buttons {
-    display: flex;
-    gap: 0.25rem;
-    padding-right: 0.75rem;
-    border-right: 1px solid var(--border-color);
-}
-
-.control-buttons {
-    display: flex;
-    gap: 0.25rem;
-    padding-right: 0.75rem;
-    border-right: 1px solid var(--border-color);
-}
-
-.control-buttons button.hidden {
-    display: none;
-}
-
-.action-buttons {
-    display: flex;
-    gap: 0.25rem;
 }
 
 .header-actions .action-btn {
@@ -464,60 +423,6 @@ body {
     margin: 0.25rem 0;
 }
 
-.validation-warning {
-    color: var(--warning-color);
-    background: rgba(255, 193, 7, 0.1);
-    padding: 0.5rem;
-    border-radius: var(--border-radius-sm);
-    margin: 0.25rem 0;
-}
-
-.toolbar {
-    display: flex;
-    gap: 0.5rem;
-}
-
-.toolbar button {
-    background: var(--primary-light);
-    color: white;
-    border: none;
-    padding: 0.5rem 1rem;
-    border-radius: var(--border-radius-sm);
-    cursor: pointer;
-    font-size: var(--font-size-sm);
-    transition: background-color var(--transition-normal);
-}
-
-.toolbar button:hover {
-    background: var(--primary-dark);
-}
-
-.toolbar button:disabled {
-    background: var(--text-lighter);
-    cursor: not-allowed;
-}
-
-.toolbar button.hidden {
-    display: none;
-}
-
-.loading-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(26, 26, 26, 0.8);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 10;
-}
-
-[data-theme="light"] .loading-overlay {
-    background: rgba(255, 255, 255, 0.8);
-}
-
 .spinner {
     width: 40px;
     height: 40px;
@@ -613,11 +518,6 @@ body {
     color: var(--text-color);
 }
 
-.panel-actions {
-    display: flex;
-    gap: 0.5rem;
-}
-
 .metrics-tab-bar {
     display: flex;
     background: var(--bg-light);
@@ -702,10 +602,6 @@ body {
 
 /* Force Monaco editor to respect container size during resize */
 #json-editor-metrics .monaco-editor {
-    min-width: 0 !important;
-}
-
-#json-editor-metrics .monaco-editor .overflow-guard {
     min-width: 0 !important;
 }
 
@@ -1275,15 +1171,9 @@ body {
     box-shadow: none !important;
 }
 
-#save-modal .dialog,
-#load-modal .dialog {
+#save-modal .dialog {
     width: min(92vw, 680px);
     max-width: 680px;
-}
-
-#welcome-overlay .dialog {
-    max-width: 600px;
-    width: 90%;
 }
 
 #add-task-modal .modal-content,
@@ -1342,37 +1232,6 @@ body {
 
 .dialog-content {
     margin-top: 0;
-}
-
-.dialog-form {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-}
-
-.dialog-field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-.dialog-field label {
-    font-weight: 500;
-    color: var(--text-color);
-}
-
-.dialog-field input,
-.dialog-field select,
-.dialog-field textarea {
-    padding: 0.5rem;
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-sm);
-    font-size: var(--font-size-base);
-}
-
-.dialog-field textarea {
-    resize: vertical;
-    min-height: 80px;
 }
 
 .dialog-buttons {
@@ -1494,26 +1353,6 @@ body {
     font-style: italic;
 }
 
-/* Help icon for tooltips */
-.help-icon {
-    display: inline-block;
-    width: 16px;
-    height: 16px;
-    background: #3498db;
-    color: white;
-    border-radius: 50%;
-    text-align: center;
-    line-height: 16px;
-    font-size: 12px;
-    font-weight: bold;
-    cursor: help;
-    margin-left: 0.5rem;
-}
-
-.help-icon:hover {
-    background: #2980b9;
-}
-
 /* Task schedule preview */
 .task-schedule-preview {
     background: #f8f9fa;
@@ -1572,38 +1411,6 @@ body {
     border-color: #3498db;
 }
 
-/* Save/Load Modal Specific Styles */
-.save-warning {
-    background: rgba(255, 193, 7, 0.15);
-    border: 1px solid var(--warning-color);
-    border-radius: var(--border-radius-sm);
-    padding: 1rem;
-    margin-bottom: 1.5rem;
-    color: var(--text-color);
-}
-
-.save-warning p {
-    margin: 0 0 0.5rem 0;
-}
-
-.save-warning p:last-of-type {
-    margin-bottom: 1rem;
-}
-
-.save-warning label {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: var(--font-size-sm);
-    cursor: pointer;
-}
-
-.save-warning label input[type="checkbox"] {
-    width: auto;
-    flex-shrink: 0;
-    margin: 0;
-}
-
 .save-success {
     background: #d4edda;
     border: 1px solid #c3e6cb;
@@ -1616,58 +1423,10 @@ body {
     margin: 0 0 0.5rem 0;
 }
 
-.save-code-display {
-    display: flex;
-    gap: 0.5rem;
-    margin: 1rem 0;
-}
-
-.save-code-display input {
-    flex: 1;
-    font-family: "Courier New", monospace;
-    font-weight: bold;
-    letter-spacing: 1px;
-    text-align: center;
-    background: #f8f9fa;
-    border: 1px solid var(--border-color);
-    padding: 0.5rem;
-    border-radius: var(--border-radius-sm);
-}
-
-.save-loading,
-.load-loading {
+.save-loading {
     text-align: center;
     padding: 1rem;
     color: var(--text-light);
-}
-
-.load-input-container {
-    margin: 1rem 0;
-}
-
-.load-input-container input {
-    width: 100%;
-    font-family: "Courier New", monospace;
-    font-weight: bold;
-    letter-spacing: 2px;
-    text-align: center;
-    padding: 0.75rem;
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-sm);
-    font-size: var(--font-size-lg);
-    text-transform: uppercase;
-}
-
-.load-error {
-    background: #f8d7da;
-    border: 1px solid #f5c6cb;
-    border-radius: var(--border-radius-sm);
-    padding: 1rem;
-    margin: 1rem 0;
-}
-
-.load-error p {
-    margin: 0;
 }
 
 @keyframes spin {
@@ -1708,41 +1467,6 @@ body {
     flex: 1;
 }
 
-/* Submit dialog specific styles */
-.submit-dialog {
-    min-width: 400px;
-}
-
-.cascade-container {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-}
-
-.cascade-dropdown {
-    display: none;
-}
-
-.cascade-dropdown.visible {
-    display: flex;
-}
-
-.page-path-preview {
-    background: var(--bg-light);
-    padding: 0.5rem;
-    border-radius: var(--border-radius-sm);
-    font-family: monospace;
-    font-size: 0.9rem;
-    margin-top: 0.5rem;
-    border: 1px solid var(--border-color);
-}
-
-.task-duration {
-    font-size: 0.7rem;
-    opacity: 0.8;
-    flex-shrink: 0;
-}
-
 .validation-inline {
     display: inline-flex;
     align-items: center;
@@ -1774,71 +1498,6 @@ body {
     color: var(--error-color);
 }
 
-.validation-categories {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem;
-    margin-top: 1rem;
-}
-
-.validation-category {
-    background: var(--bg-light);
-    border-radius: var(--border-radius-md);
-    padding: 1rem;
-    border-left: 4px solid;
-    flex: 1;
-    min-width: 300px;
-}
-
-.validation-category.critical-errors {
-    border-left-color: var(--error-color);
-}
-
-.validation-category.resource-issues {
-    border-left-color: #ffc107;
-}
-
-.validation-category.scheduling-conflicts {
-    border-left-color: #fd7e14;
-}
-
-.validation-category.optimization-suggestions {
-    border-left-color: #0dcaf0;
-}
-
-.validation-category h4 {
-    margin: 0 0 0.5rem 0;
-    font-size: 0.9rem;
-    font-weight: 600;
-}
-
-.validation-issue {
-    background: white;
-    border-radius: var(--border-radius-sm);
-    padding: 0.5rem;
-    margin-bottom: 0.5rem;
-    font-size: 0.8rem;
-    border-left: 3px solid;
-}
-
-.validation-issue.error {
-    border-left-color: var(--error-color);
-}
-
-.validation-issue.warning {
-    border-left-color: #ffc107;
-}
-
-.validation-issue.info {
-    border-left-color: #0dcaf0;
-}
-
-/* Enhanced features styling */
-.json-highlight {
-    background-color: #ffeb3b !important;
-    animation: highlight-fade 2s ease-out;
-}
-
 @keyframes highlight-fade {
     0% {
         background-color: #ffeb3b !important;
@@ -1846,16 +1505,6 @@ body {
     100% {
         background-color: transparent !important;
     }
-}
-
-.task-track.drop-zone {
-    background: rgba(0, 123, 255, 0.1) !important;
-    border: 2px dashed var(--primary-color) !important;
-}
-
-.task-track.drop-zone.invalid {
-    background: rgba(220, 53, 69, 0.1) !important;
-    border: 2px dashed var(--error-color) !important;
 }
 
 .resources-panel {
@@ -1969,8 +1618,7 @@ body {
 }
 
 .tutorial-panel.visible {
-    display: flex; /* Show the panel and let it take up space */
-}
+    display: flex;}
 
 .tutorial-header {
     padding: 1rem 1.1rem;
@@ -2139,7 +1787,6 @@ body {
 }
 
 /* Hide buttons when tutorial is active */
-body.tutorial-active #load-sample-btn,
 body.tutorial-active #render-simulation-btn,
 body.tutorial-active #submit-btn,
 body.tutorial-active #auto-render-toggle {
@@ -2384,31 +2031,6 @@ body[data-highlight-active-objects="false"] [data-temporal-state].resource-item,
     border: 1px solid var(--border-color);
 }
 
-/* Simulation Library specific styles */
-#simulation-library-dropdown a {
-    font-size: 14px;
-    white-space: normal;
-    line-height: 1.3;
-}
-
-#simulation-library-dropdown a::after {
-    content: attr(title);
-    display: block;
-    font-size: 11px;
-    color: #666;
-    margin-top: 2px;
-    font-style: italic;
-}
-
-/* --- Simulation Player Styles --- */
-.player-controls {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0 0.75rem;
-    border-left: 1px solid var(--border-color);
-}
-
 /* --- Dark-mode overrides for simulation render area --- */
 /* Force simulation containers and common child elements to use dark backgrounds
        so they don't show up as white when the page is in dark mode. These use
@@ -2421,20 +2043,16 @@ body[data-highlight-active-objects="false"] [data-temporal-state].resource-item,
 [data-theme="dark"] .actor-lanes,
 [data-theme="dark"] .actor-lane,
 [data-theme="dark"] #digital-space-canvas,
-[data-theme="dark"] #display-canvas,
-[data-theme="dark"] .player-controls {
+[data-theme="dark"] #display-canvas {
     background: var(--bg-color, #0f1113) !important;
     color: var(--text-color, #e6eef3) !important;
 }
 
 /* Child elements that may have hard-coded white backgrounds */
 [data-theme="dark"] .task-block,
-    [data-theme="dark"] .resource-item,
-    [data-theme="dark"] .time-marker,
-    /* Keep playhead red in dark mode (avoid global background overrides turning it dark) */
-    [data-theme="dark"] .simulation-playhead,
-    [data-theme="dark"] .task-block::before,
-    [data-theme="dark"] .task-block::after {
+[data-theme="dark"] .resource-item,
+[data-theme="dark"] .task-block::before,
+[data-theme="dark"] .task-block::after {
     background: var(--bg-surface, #16171a) !important;
     color: var(--text-color, #e6eef3) !important;
     border-color: var(--border-color, #2a2d31) !important;
@@ -2501,49 +2119,10 @@ body[data-highlight-active-objects="false"] [data-temporal-state].resource-item,
     color: var(--text-color);
 }
 
-/* --- Playhead and Scrubbing Styles --- */
-.simulation-playhead {
-    position: absolute;
-    top: 0;
-    bottom: -10000px; /* Extends way down to cover all actor lanes */
-    left: 0; /* Positioned by JavaScript */
-    width: 2px;
-    background-color: rgba(220, 53, 69, 0.8); /* Red line */
-    z-index: 50;
-    pointer-events: none; /* The handle will capture events */
-}
-
-.scrub-handle {
-    position: absolute;
-    top: 0;
-    left: -8px;
-    width: 18px;
-    height: 30px; /* Matches height of time marker bar */
-    cursor: ew-resize;
-    pointer-events: all; /* Make the handle interactive */
-    z-index: 51;
-    background: transparent; /* Keep it invisible but grabbable */
-}
-
-.scrub-handle::after {
-    content: "";
-    position: absolute;
-    top: 5px;
-    left: 8px;
-    width: 2px;
-    height: 20px;
-    background: #dc3545;
-    border-radius: 2px;
-}
-
 /* Dark-mode exception: keep playhead and scrub handle visually red */
 [data-theme="dark"] .timeline-playhead {
     background-color: rgba(220, 53, 69, 0.95) !important; /* brighter red */
     box-shadow: 0 0 6px rgba(220, 53, 69, 0.6) !important;
-}
-
-[data-theme="dark"] .scrub-handle::after {
-    background: #dc3545 !important;
 }
 
 /* Live State Panel Styles */
@@ -2551,8 +2130,7 @@ body[data-highlight-active-objects="false"] [data-temporal-state].resource-item,
     display: flex;
     flex-wrap: wrap;
     gap: 1rem;
-    padding: 0 0.75rem; /* Match simulation-content padding */
-}
+    padding: 0 0.75rem;}
 
 .live-time {
     font-weight: normal;
@@ -2622,13 +2200,11 @@ body[data-highlight-active-objects="false"] [data-temporal-state].resource-item,
     display: flex;
     gap: 1rem;
     margin-bottom: 0.25rem; /* Reduced from 0.5rem */
-    padding: 0.125rem 0; /* Reduced from 0.25rem */
-}
+    padding: 0.125rem 0;}
 
 /* Make radio button row half height */
 .form-row:has(.time-input-toggle) {
-    margin-bottom: 0.375rem; /* Half of the normal 0.75rem */
-}
+    margin-bottom: 0.375rem;}
 
 .time-input-toggle label {
     display: flex;
@@ -2654,21 +2230,6 @@ body[data-highlight-active-objects="false"] [data-temporal-state].resource-item,
 /* Auto-populated field styling */
 input[style*="background-color: #e8f4f8"] {
     border-left: 3px solid var(--primary-color);
-}
-
-/* Required field validation styling */
-.form-group input.required-missing,
-.form-group select.required-missing {
-    border: 2px solid var(--error-color);
-    box-shadow: 0 0 0 2px rgba(220, 53, 69, 0.1);
-}
-
-.form-group input.required-missing:focus,
-.form-group select.required-missing:focus {
-    outline: 2px solid var(--error-color);
-    outline-offset: 2px;
-    border-color: var(--error-color);
-    box-shadow: 0 0 0 2px rgba(220, 53, 69, 0.2);
 }
 
 /* Custom properties styling */
@@ -2779,30 +2340,6 @@ optgroup[label*="Products"] {
     color: #556b2f;
 }
 
-/* Interactions Section */
-.interactions-section {
-    margin-top: 1.5rem;
-    border-top: 1px solid var(--border-color);
-    padding-top: 1rem;
-}
-
-.property-changes-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 0.5rem;
-}
-
-.property-changes-header h6 {
-    margin: 0;
-    font-size: 0.875rem;
-    color: var(--text-color);
-}
-
-.property-changes-list {
-    margin-top: 0.5rem;
-}
-
 .section-header {
     display: flex;
     justify-content: space-between;
@@ -2899,19 +2436,6 @@ optgroup[label*="Products"] {
 .btn-primary:hover {
     background: #0056b3;
     border-color: #004085;
-}
-
-/* Revert After Task checkbox styling */
-.revert-after-checkbox {
-    width: auto !important;
-    flex-shrink: 0;
-    margin: 0;
-}
-
-.special-subtitle {
-    font-family: "IBM Plex Sans", sans-serif;
-    font-weight: 400;
-    color: rgb(18, 108, 168); /* --primary-color-rgb */
 }
 
 /* === INTERACTIONS MODAL STYLES === */
@@ -3036,22 +2560,6 @@ optgroup[label*="Products"] {
     font-size: 0.9rem;
 }
 
-.feedback-success {
-    background: #d4edda;
-    color: #155724;
-    border: 1px solid #c3e6cb;
-    padding: 0.75rem;
-    border-radius: 4px;
-}
-
-.feedback-error {
-    background: #f8d7da;
-    color: #721c24;
-    border: 1px solid #f5c6cb;
-    padding: 0.75rem;
-    border-radius: 4px;
-}
-
 /* Ensure feedback modal feels at home in the playground */
 #feedback-modal .dialog {
     max-width: 500px;
@@ -3149,87 +2657,6 @@ optgroup[label*="Products"] {
     background-color: var(--bg-dark);
 }
 
-/* Save/Load Method Selection Styles */
-.save-method-selection,
-.load-method-selection {
-    margin-bottom: 1.5rem;
-}
-
-.save-method-options,
-.load-method-options {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-
-.save-method-option,
-.load-method-option {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding: 1rem;
-    border: 2px solid var(--border-color);
-    border-radius: var(--border-radius-md);
-    cursor: pointer;
-    transition: all 0.2s ease;
-    background: var(--bg-color);
-}
-
-.save-method-option:hover,
-.load-method-option:hover {
-    border-color: var(--primary-color);
-    background: var(--bg-hover);
-}
-
-.save-method-option input[type="radio"],
-.load-method-option input[type="radio"] {
-    margin-top: 0.2rem;
-}
-
-.save-method-option input[type="radio"]:checked + .save-method-content,
-.load-method-option input[type="radio"]:checked + .load-method-content {
-    color: var(--primary-color);
-}
-
-.save-method-option:has(input[type="radio"]:checked),
-.load-method-option:has(input[type="radio"]:checked) {
-    border-color: var(--primary-color);
-    background: rgba(13, 110, 253, 0.05);
-}
-
-.save-method-content,
-.load-method-content {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-}
-
-.save-method-content strong,
-.load-method-content strong {
-    font-size: 0.95rem;
-    font-weight: 600;
-}
-
-.save-method-content small,
-.load-method-content small {
-    color: var(--text-light);
-    font-size: 0.85rem;
-    line-height: 1.3;
-}
-
-.save-method-option.disabled,
-.load-method-option.disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    background: var(--bg-light);
-}
-
-.save-method-option.disabled:hover,
-.load-method-option.disabled:hover {
-    border-color: var(--border-color);
-    background: var(--bg-light);
-}
-
 /* Local Save Name Input */
 .local-save-name {
     margin-bottom: 1.5rem;
@@ -3268,56 +2695,6 @@ optgroup[label*="Products"] {
     margin-top: 0.5rem;
     color: var(--text-light);
     font-size: 0.8rem;
-}
-
-/* Local Load Section */
-.local-load-container {
-    text-align: center;
-    padding: 1rem;
-    background: var(--bg-hover);
-    border-radius: var(--border-radius-md);
-    border: 1px solid var(--border-color);
-}
-
-#browse-local-file-btn {
-    background: var(--primary-color);
-    color: white;
-    border: 1px solid var(--primary-color);
-    padding: 0.75rem 1.5rem;
-    border-radius: var(--border-radius-sm);
-    cursor: pointer;
-    font-size: 0.9rem;
-    transition: all 0.2s;
-}
-
-#browse-local-file-btn:hover:not(:disabled) {
-    background: #0a5f94;
-    border-color: #0a5f94;
-}
-
-#browse-local-file-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-#selected-file-info {
-    text-align: left;
-    padding: 0.75rem;
-    background: rgba(13, 110, 253, 0.05);
-    border-radius: var(--border-radius-sm);
-    border: 1px solid rgba(13, 110, 253, 0.2);
-}
-
-#selected-file-info p {
-    margin: 0;
-    color: var(--text-color);
-    font-size: 0.9rem;
-}
-
-#selected-file-name {
-    font-family: monospace;
-    font-weight: 600;
-    color: var(--primary-color);
 }
 
 /* Mobile fallback mode: validation-first, optional editor */
@@ -3538,12 +2915,6 @@ body.theme-switching * {
 
 [data-theme="dark"] .actor-lane {
     background: var(--bg-color);
-    border-color: var(--border-color);
-}
-
-[data-theme="dark"] .time-marker {
-    background: var(--bg-light);
-    color: var(--text-color);
     border-color: var(--border-color);
 }
 
@@ -3770,34 +3141,9 @@ body.theme-switching * {
     border-color: var(--border-color);
 }
 
-/* Timeline Header and Background Dark Mode Styles */
-[data-theme="dark"] .timeline-header {
-    background: var(--bg-light) !important;
-    border-color: var(--border-color) !important;
-}
-
-[data-theme="dark"] .timeline-time-axis {
-    background: var(--bg-light) !important;
-    border-color: var(--border-color) !important;
-}
-
 [data-theme="dark"] .timeline-time-markers {
     background: var(--bg-light);
     color: var(--text-color);
-}
-
-[data-theme="dark"] .gantt-actor-row {
-    border-color: var(--border-color) !important;
-    background: var(--bg-color);
-}
-
-[data-theme="dark"] .expanded-timeline-header {
-    background: var(--bg-light) !important;
-    border-color: var(--border-color) !important;
-}
-
-[data-theme="dark"] .expanded-timeline-header h5 {
-    color: var(--text-color) !important;
 }
 
 /* Modal-specific Dark Mode Styles */
@@ -3851,12 +3197,6 @@ body.theme-switching * {
 [data-theme="dark"] #add-object-modal .form-group small,
 [data-theme="dark"] #add-task-modal .form-group small {
     color: var(--text-light);
-}
-
-/* Interactions section in task modal */
-[data-theme="dark"] #add-task-modal .interactions-section {
-    background: var(--bg-color);
-    border-color: var(--border-color);
 }
 
 [data-theme="dark"] #add-task-modal .section-header h4 {
@@ -3935,15 +3275,6 @@ body.theme-switching * {
 [data-theme="dark"] #add-task-modal .inline-checkbox input {
     background: var(--bg-color);
     border-color: var(--border-color);
-}
-
-/* Property changes within interactions */
-[data-theme="dark"] #add-task-modal .property-changes-header {
-    color: var(--text-color);
-}
-
-[data-theme="dark"] #add-task-modal .property-changes-header h6 {
-    color: var(--text-color);
 }
 
 [data-theme="dark"] #add-task-modal .property-change-group {
@@ -4065,18 +3396,6 @@ body.theme-switching * {
     background: var(--bg-light);
     color: var(--text-color);
     border-color: var(--border-color);
-}
-
-[data-theme="dark"] #feedback-modal .feedback-success {
-    background: rgba(74, 222, 128, 0.1);
-    color: var(--success-color);
-    border-color: var(--success-color);
-}
-
-[data-theme="dark"] #feedback-modal .feedback-error {
-    background: rgba(248, 113, 113, 0.1);
-    color: var(--error-color);
-    border-color: var(--error-color);
 }
 
 /* Simulation Library Grid Modal */

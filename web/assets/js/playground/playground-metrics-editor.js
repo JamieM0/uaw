@@ -14,16 +14,14 @@ const VALIDATION_DEBOUNCE_MS = 100;
 
 // Helper functions for user notifications
 function showUserError(message) {
-    console.error('User Error:', message);
-    alert('Error: ' + message);
+    UAWDialogs.alert(message, { title: 'That did not work' });
 }
 
 function showUserSuccess(message) {
-    console.log('Success:', message);
     if (typeof showNotification === 'function') {
         showNotification(message);
     } else {
-        alert(message);
+        UAWDialogs.alert(message);
     }
 }
 
@@ -53,11 +51,12 @@ function safeSetItem(key, value) {
 function setupMetricsMode() {
     
     const toggleBtn = document.getElementById("metrics-mode-toggle");
-    const playgroundTop = document.querySelector(".playground-top");
     
     if (!toggleBtn) {
         return;
     }
+
+    setupAddMetricModal();
 
     const savedMode = getProjectStoredValue(STORAGE_KEYS.METRICS_MODE);
     isMetricsMode = savedMode === 'true';
@@ -115,9 +114,6 @@ function updateMetricsMode() {
         if (metricsControls) {
             metricsControls.style.display = 'block';
         }
-        
-        // Initialize metrics editor component
-        initializeMetricsEditor();
         
         // Re-initialize resize handles since metrics mode handles are now visible
         if (typeof initializeResizeHandles === 'function') {
@@ -747,21 +743,6 @@ function moveComponentsToStandardMode() {
     }
 }
 
-function refreshSpaceEditor() {
-    if (spaceEditor) {
-        try {
-            const currentJson = JSON.parse(editor.getValue());
-            const sim = currentJson.simulation || currentJson;
-            const layout = sim?.world?.layout || sim?.layout;
-            if (layout) {
-                spaceEditor.loadLayout(layout);
-            }
-        } catch(e) {
-            console.warn('Cannot refresh space editor - invalid JSON:', e.message);
-        }
-    }
-}
-
 function refreshAllEditors() {
     try {
         const currentJson = JSON.parse(editor.getValue());
@@ -783,31 +764,6 @@ function refreshAllEditors() {
         }
     } catch(e) {
         console.warn('Cannot refresh editors - invalid JSON:', e.message);
-    }
-}
-
-function initializeMetricsEditor() {
-    // Initialize metrics editor component if available
-    if (typeof MetricsEditor !== 'undefined' && !window.metricsEditorInstance) {
-        const container = document.getElementById('metrics-editor-container');
-        if (container) {
-            window.metricsEditorInstance = new MetricsEditor(container, {
-                catalog: getMergedMetricsCatalog(),
-                validator: getCustomValidatorCode()
-            });
-        }
-    }
-}
-
-function setupMetricsValidationPanel() {
-    // Setup the validation panel for metrics mode
-    const validationPanel = document.getElementById('metrics-validation-panel');
-    if (validationPanel) {
-        // Setup custom validation runner
-        const runBtn = document.getElementById('run-custom-validation-btn');
-        if (runBtn) {
-            runBtn.addEventListener('click', runCustomValidation);
-        }
     }
 }
 
@@ -871,7 +827,6 @@ function runCustomValidation() {
                 displayCompactValidationResults(results);
 
                 // Show success message
-                console.log(`✅ Validation completed in ${duration}ms - ${results.length} checks`);
             } else if (isWorkSpec22) {
                 displayCompactValidationResults([{
                     metricId: 'workspec.validation.project_validator_required',
@@ -958,7 +913,6 @@ function getCustomMetricsCatalog() {
         }
 
         if (!customCatalogText) {
-            console.info('No custom metrics catalog found, using defaults');
             return [];
         }
 
@@ -1054,20 +1008,25 @@ function displayValidationError(message) {
 function setupAddMetricModal() {
     const addMetricBtn = document.getElementById('add-metric-btn');
     const modal = document.getElementById('add-metric-modal');
-    const closeBtn = document.getElementById('close-add-metric-modal');
     
     if (addMetricBtn && modal) {
         addMetricBtn.addEventListener('click', openAddMetricModal);
     }
     
-    if (closeBtn && modal) {
-        closeBtn.addEventListener('click', closeAddMetricModal);
-    }
+    document.getElementById('metric-cancel-btn')?.addEventListener('click', closeAddMetricModal);
+    // The button sits outside the form; requestSubmit keeps required-field checks.
+    document.getElementById('metric-add-btn')?.addEventListener('click', () => {
+        document.getElementById('add-metric-form')?.requestSubmit();
+    });
     
     setupMetricFormHandlers();
 }
 
 function openAddMetricModal() {
+    if (!window.UAWProjectStore?.getCurrent?.()) {
+        showNotification('Open or create a project before adding a rule.', 'warning');
+        return;
+    }
     const modal = document.getElementById('add-metric-modal');
     if (modal) {
         modal.style.display = 'flex';
@@ -1076,6 +1035,8 @@ function openAddMetricModal() {
         const form = document.getElementById('add-metric-form');
         if (form) {
             form.reset();
+            const paramsSection = document.getElementById('metric-params-section');
+            if (paramsSection) paramsSection.style.display = 'none';
             updateGeneratedFields();
         }
     }
@@ -1290,7 +1251,7 @@ function addCustomMetric(e) {
             if (paramsInput) {
                 try {
                     params = JSON.parse(paramsInput);
-                    if (typeof params !== 'object' || Array.isArray(params)) {
+                    if (!params || typeof params !== 'object' || Array.isArray(params)) {
                         showUserError('Parameters must be a JSON object (not array)');
                         return;
                     }
@@ -1347,7 +1308,7 @@ function addCustomMetric(e) {
         }
 
         // Show success and close modal
-        showUserSuccess(`Metric "${name}" added successfully!`);
+        showUserSuccess(`Rule "${name}" added. Edit its check under Rule logic.`);
         closeAddMetricModal();
 
         // Run validation to show new metric
@@ -1362,73 +1323,71 @@ function addCustomMetric(e) {
 }
 
 /**
+ * Rule bodies for the "Validation Logic Template" choices in the New rule
+ * dialog. Keys match the option values in playground.html. Each body fills
+ * `issues` with one message per problem it finds.
+ */
+const RULE_TEMPLATE_BODIES = {
+    basic: `
+    if (tasks.length === 0) issues.push('The project has no tasks.');
+    if (objects.length === 0) issues.push('The project has no objects.');`,
+    resource: `
+    const minimum = metric.params?.minimum ?? 0;
+    objects.filter((object) => object.type === 'resource').forEach((object) => {
+        const quantity = object.properties?.quantity;
+        if (typeof quantity !== 'number') issues.push(\`Resource "\${object.id}" has no numeric quantity.\`);
+        else if (quantity < minimum) issues.push(\`Resource "\${object.id}" starts at \${quantity}, below \${minimum}.\`);
+    });`,
+    timing: `
+    // An empty dependency list or group schedules nothing.
+    const hasDependency = (value) => typeof value === 'string' ? value.length > 0
+        : value && typeof value === 'object' ? Object.values(value).some(hasDependency) : false;
+    tasks.forEach((task) => {
+        if (task.duration === undefined) issues.push(\`Task "\${task.id}" has no duration.\`);
+        if (!task.start && !hasDependency(task.depends_on) && !task.timing && !task.continues) {
+            issues.push(\`Task "\${task.id}" has no start, dependency or timing.\`);
+        }
+    });`,
+    dependency: `
+    const taskIds = new Set(tasks.map((task) => task.id));
+    const dependencyIds = (value) => typeof value === 'string' ? [value]
+        : value && typeof value === 'object' ? Object.values(value).flatMap(dependencyIds) : [];
+    tasks.forEach((task) => dependencyIds(task.depends_on).forEach((id) => {
+        if (!taskIds.has(id)) issues.push(\`Task "\${task.id}" depends on unknown task "\${id}".\`);
+    }));`,
+    custom: `
+    // Replace this line with your own check.
+    issues.push('This rule has no check yet. Write one under Rule logic.');`
+};
+
+/**
  * Generates validator function code from a template.
  *
  * @param {string} functionName - The name of the function
- * @param {string} logicType - The type of validation logic (count, boolean, comparison)
+ * @param {string} logicType - A key of RULE_TEMPLATE_BODIES
  * @param {string} description - Description of what the function validates
  * @returns {string} The generated function code
  */
 function generateValidatorFunctionFromTemplate(functionName, logicType, description) {
-    const templates = {
-        'count': `
-/**
- * ${description}
+    const body = RULE_TEMPLATE_BODIES[logicType] || RULE_TEMPLATE_BODIES.custom;
+    // A description must not be able to close the comment it is written into.
+    const comment = String(description).replace(/\*\//g, '* /').replace(/\r?\n/g, '\n * ');
+    return `/**
+ * ${comment}
  */
 function ${functionName}(metric) {
-    // Count-based validation
-    const simulation = this.simulation;
-    const threshold = metric.params?.threshold || 1;
+    const tasks = this.simulation.process?.tasks || [];
+    const objects = this.simulation.world?.objects || [];
+    const issues = [];
+${body}
 
-    // Add your counting logic here
-    const count = 0; // TODO: Replace with actual count
-
-    this.addResult({
-        metricId: metric.id,
-        status: count >= threshold ? 'success' : 'warning',
-        message: \`Count: \${count} (threshold: \${threshold})\`
-    });
-}`,
-        'boolean': `
-/**
- * ${description}
- */
-function ${functionName}(metric) {
-    // Boolean validation
-    const simulation = this.simulation;
-
-    // Add your boolean logic here
-    const isValid = true; // TODO: Replace with actual logic
-
-    this.addResult({
-        metricId: metric.id,
-        status: isValid ? 'success' : 'error',
-        message: isValid ? 'Validation passed' : 'Validation failed'
-    });
-}`,
-        'comparison': `
-/**
- * ${description}
- */
-function ${functionName}(metric) {
-    // Comparison validation
-    const simulation = this.simulation;
-    const expected = metric.params?.expected;
-    const actual = null; // TODO: Calculate actual value
-
-    const matches = actual === expected;
-
-    this.addResult({
-        metricId: metric.id,
-        status: matches ? 'success' : 'warning',
-        message: \`Expected: \${expected}, Actual: \${actual}\`
-    });
-}`
-    };
-
-    return templates[logicType] || templates.boolean;
+    const status = metric.severity === 'info' ? 'suggestion' : metric.severity;
+    issues.forEach((message) => this.addResult({ metricId: metric.id, status, message }));
+    if (issues.length === 0) {
+        this.addResult({ metricId: metric.id, status: 'success', message: 'No problems found.' });
+    }
+}`;
 }
-
 
 /**
  * Inserts a metric into the custom catalog, checking for duplicates.

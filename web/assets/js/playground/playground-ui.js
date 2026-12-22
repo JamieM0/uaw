@@ -312,7 +312,6 @@ async function syncSpaceEditorState() {
             try {
                 const jsonText = editor.getValue();
                 if (!jsonText || jsonText.trim() === '') {
-                    console.warn(`Attempt ${attempts}: No simulation data available yet for space editor`);
                     continue;
                 }
 
@@ -320,15 +319,13 @@ async function syncSpaceEditorState() {
 
                 // Validate that we have a proper simulation structure
                 if (!parsedData.simulation || typeof parsedData.simulation !== 'object') {
-                    console.warn(`Attempt ${attempts}: Invalid simulation structure for space editor`);
                     continue;
                 }
 
                 validSimulationData = parsedData;
                 break;
             } catch (parseError) {
-                console.warn(`Attempt ${attempts}: Invalid JSON data for space editor:`, parseError.message);
-                continue;
+                continue; // the document is mid-edit; try again shortly
             }
         }
 
@@ -449,7 +446,6 @@ function saveToHistory() {
     historyIndex = history.length - 1;
 
     updateUndoButton();
-    updateRedoButton();
 }
 
 // App-level history belongs to one project. Start it afresh whenever a
@@ -463,7 +459,6 @@ function resetHistory() {
         historyIndex = 0;
     }
     updateUndoButton();
-    updateRedoButton();
 }
 
 window.addEventListener('uaw:project-opened', () => resetHistory());
@@ -478,7 +473,6 @@ function undo() {
             editor.setValue(previousValue);
         }
         updateUndoButton();
-        updateRedoButton();
 
         if (autoRender && typeof debounceRender === 'function') {
             debounceRender();
@@ -497,7 +491,6 @@ function redo() {
             editor.setValue(nextValue);
         }
         updateUndoButton();
-        updateRedoButton();
 
         if (autoRender && typeof debounceRender === 'function') {
             debounceRender();
@@ -512,13 +505,6 @@ function updateUndoButton() {
     const undoBtn = document.getElementById("undo-btn");
     if (undoBtn) {
         undoBtn.disabled = historyIndex <= 0;
-    }
-}
-
-function updateRedoButton() {
-    const redoBtn = document.getElementById("redo-btn");
-    if (redoBtn) {
-        redoBtn.disabled = historyIndex >= history.length - 1;
     }
 }
 
@@ -543,58 +529,6 @@ function updateAutoRenderUI() {
         toggleBtn.textContent = "Auto-render: OFF";
         toggleBtn.setAttribute('aria-pressed', 'false');
     }
-}
-
-// Dialog system
-function openDialog(title, content) {
-    const overlay = document.getElementById("dialog-overlay");
-    const dialogContent = document.getElementById("dialog-content");
-
-    if (!overlay || !dialogContent) {
-        console.error('Dialog elements not found');
-        return;
-    }
-
-    // Set ARIA attributes for accessibility
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-labelledby', 'dialog-title');
-
-    dialogContent.innerHTML = `
-        <h3 id="dialog-title">${title}</h3>
-        ${content}
-    `;
-
-    overlay.style.display = "flex";
-
-    // Focus trap: focus the first focusable element in dialog
-    setTimeout(() => {
-        const focusableElements = dialogContent.querySelectorAll(
-            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-        if (focusableElements.length > 0) {
-            focusableElements[0].focus();
-        }
-    }, 100);
-
-    // Attach emoji pickers to any new emoji fields in the dialog
-    if (window.emojiPicker) {
-        window.emojiPicker.attachToDynamicFields(dialogContent);
-    }
-}
-
-function closeDialog() {
-    const overlay = document.getElementById("dialog-overlay");
-    if (!overlay) {
-        console.error('Dialog overlay not found');
-        return;
-    }
-    overlay.style.display = "none";
-}
-
-// Utility functions
-function generateId(prefix) {
-    return `${prefix}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 }
 
 function setupFullscreenButton() {
@@ -1092,12 +1026,12 @@ function setupToolsMenuActions() {
 
     if (clearBtn && !clearBtn.dataset.listenerAttached) {
         clearBtn.dataset.listenerAttached = 'true';
-        clearBtn.addEventListener('click', () => {
+        clearBtn.addEventListener('click', async () => {
             if (!editor || typeof editor.setValue !== 'function') {
                 showNotification('Editor is not ready yet', 'warning');
                 return;
             }
-            const shouldClear = window.confirm('Replace the current content with a new empty WorkSpec document?');
+            const shouldClear = await UAWDialogs.confirm('Replace the current content with a new empty WorkSpec document?', { title: 'Start a new document?', confirmLabel: 'Replace', danger: true });
             if (!shouldClear) return;
             editor.setValue(JSON.stringify(buildDefaultWorkspecDocument(), null, 2));
             if (typeof renderSimulation === 'function' && typeof autoRender !== 'undefined' && autoRender) {
@@ -1263,161 +1197,6 @@ function setupMobileEditorToggle() {
     syncForViewport();
 }
 
-// Left panel tabs setup
-function setupLeftPanelTabs() {
-    const tabButtons = Array.from(document.querySelectorAll('[data-left-tab]'));
-    const tabContents = document.querySelectorAll('.left-tab-content');
-
-    // Initialize ARIA attributes for left panel tabs
-    tabButtons.forEach(button => {
-        button.setAttribute('role', 'tab');
-        button.setAttribute('aria-selected', 'false');
-        button.setAttribute('tabindex', '-1');
-        const targetTab = button.dataset.leftTab;
-        if (targetTab) {
-            button.setAttribute('aria-controls', `${targetTab}-tab`);
-        }
-    });
-
-    tabContents.forEach(content => {
-        content.setAttribute('role', 'tabpanel');
-        content.setAttribute('aria-hidden', 'true');
-    });
-
-    // Set the first active left tab's ARIA attributes correctly
-    const activeButton = document.querySelector('[data-left-tab].active');
-    if (activeButton) {
-        activeButton.setAttribute('aria-selected', 'true');
-        activeButton.setAttribute('tabindex', '0');
-    }
-
-    const activeContent = document.querySelector('.left-tab-content.active');
-    if (activeContent) {
-        activeContent.setAttribute('aria-hidden', 'false');
-    }
-
-    tabButtons.forEach(button => {
-        button.addEventListener('click', () => {
-            const targetTab = button.dataset.leftTab;
-            switchLeftTab(targetTab);
-        });
-    });
-
-    setupHorizontalTabKeyboardNavigation(tabButtons, (button) => {
-        switchLeftTab(button.dataset.leftTab);
-    });
-}
-
-function switchLeftTab(targetTab) {
-    // Update button states
-    const tabButtons = document.querySelectorAll('[data-left-tab]');
-    const tabContents = document.querySelectorAll('.left-tab-content');
-
-    tabButtons.forEach(btn => {
-        btn.classList.remove('active');
-        btn.setAttribute('aria-selected', 'false');
-        btn.setAttribute('tabindex', '-1');
-    });
-    tabContents.forEach(content => {
-        content.classList.remove('active');
-        content.setAttribute('aria-hidden', 'true');
-    });
-
-    // Activate target button and content
-    const targetButton = document.querySelector(`[data-left-tab="${targetTab}"]`);
-    const targetContent = document.getElementById(`${targetTab}-tab`);
-
-    if (targetButton && targetContent) {
-        targetButton.classList.add('active');
-        targetButton.setAttribute('aria-selected', 'true');
-        targetButton.setAttribute('tabindex', '0');
-        targetContent.classList.add('active');
-        targetContent.setAttribute('aria-hidden', 'false');
-    }
-}
-
-// Feedback modal
-function initializeFeedbackModal() {
-    const feedbackBtn = document.getElementById('feedback-btn');
-    const feedbackModal = document.getElementById('feedback-modal');
-    const closeFeedbackModal = document.getElementById('close-feedback-modal') || document.getElementById('cancel-feedback');
-    const feedbackForm = document.getElementById('feedback-form');
-
-    if (!feedbackBtn || !feedbackModal || !closeFeedbackModal || !feedbackForm) {
-        console.warn('Feedback modal elements not found');
-        return;
-    }
-
-    // Set ARIA attributes
-    feedbackModal.setAttribute('role', 'dialog');
-    feedbackModal.setAttribute('aria-modal', 'true');
-    feedbackModal.setAttribute('aria-labelledby', 'feedback-modal-title');
-    feedbackBtn.setAttribute('aria-label', 'Open feedback modal');
-    closeFeedbackModal.setAttribute('aria-label', 'Close feedback modal');
-
-    feedbackBtn.addEventListener('click', () => {
-        feedbackModal.style.display = 'flex';
-        // Focus the first input
-        setTimeout(() => {
-            const firstInput = feedbackForm.querySelector('input, select, textarea');
-            if (firstInput) {
-                firstInput.focus();
-            }
-        }, 100);
-    });
-
-    closeFeedbackModal.addEventListener('click', () => {
-        feedbackModal.style.display = 'none';
-    });
-
-    // Close modal when clicking outside content
-    feedbackModal.addEventListener('click', (e) => {
-        if (e.target === feedbackModal) {
-            feedbackModal.style.display = 'none';
-        }
-    });
-
-    // Close modal with Escape key
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && feedbackModal.style.display === 'flex') {
-            feedbackModal.style.display = 'none';
-        }
-    });
-
-    feedbackForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-
-        try {
-            const formData = new FormData(feedbackForm);
-            const feedbackData = {
-                name: formData.get('name'),
-                subject: formData.get('subject'),
-                message: formData.get('message'),
-                email: formData.get('email'),
-                timestamp: new Date().toISOString(),
-                userAgent: navigator.userAgent
-            };
-
-            // Validate required fields
-            if (!feedbackData.message || feedbackData.message.trim() === '') {
-                showNotification('Please enter a feedback message', 'warning');
-                return;
-            }
-
-            // In a real implementation, this would send to a server
-            console.log('Feedback submitted:', feedbackData);
-
-            showNotification('Thank you for your feedback!', 'success');
-            feedbackModal.style.display = 'none';
-            feedbackForm.reset();
-
-        } catch (error) {
-            console.error('Error submitting feedback:', error);
-            showNotification('Error submitting feedback. Please try again.', 'error');
-        }
-    });
-}
-
 // Add CSS for notifications if not already present
 function addNotificationStyles() {
     if (document.querySelector('#notification-styles')) return;
@@ -1522,7 +1301,6 @@ function resetPanelSizes() {
             }, 100);
         }
 
-        console.log('Panel sizes reset successfully');
         showNotification('Panel sizes have been reset to defaults', 'success');
     } catch (error) {
         console.error('Error resetting panel sizes:', error);

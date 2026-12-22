@@ -52,7 +52,7 @@ npm --version
    The command prints a package version such as:
 
    ```text
-   1.3.0
+   1.3.1
    ```
 
 5. Optional: Install WorkSpec globally to run `workspec` without `npx`.

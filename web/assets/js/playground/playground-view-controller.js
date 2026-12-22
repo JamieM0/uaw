@@ -286,12 +286,6 @@ class MultiPeriodViewController {
      * Render single-day simulation (backward compatibility)
      */
     renderSingleDay() {
-        // Hide multi-period controls
-        const viewSelector = document.getElementById('multi-period-view-selector');
-        if (viewSelector) {
-            viewSelector.style.display = 'none';
-        }
-
         // Call existing render function
         if (typeof window.renderSimulation === 'function') {
             window.renderSimulation(true); // Skip JSON validation

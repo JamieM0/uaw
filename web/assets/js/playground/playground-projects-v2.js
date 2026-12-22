@@ -648,7 +648,7 @@
         }
 
         async createCheckpoint(label = 'Checkpoint') {
-            if (!this.currentProject || !this.editor) return null;
+            if (!this.currentProject || !this.editor || this.temporaryWorkspace) return null;
             await this.saveCurrent();
             const checkpoint = {
                 id: createId(),
@@ -671,14 +671,18 @@
         }
 
         async restoreCheckpoint(checkpointId) {
-            const checkpoint = this.currentProject?.checkpoints?.find((item) => item.id === checkpointId);
-            if (!checkpoint || !this.editor) return false;
+            const project = this.currentProject;
+            const checkpoint = project?.checkpoints?.find((item) => item.id === checkpointId);
+            // The tutorial borrows the editors, so they hold lesson text then.
+            if (!checkpoint || !this.editor || this.temporaryWorkspace) return false;
             await this.createCheckpoint('Before checkpoint restore');
+            if (this.currentProject !== project) return false;
             this.editor.setValue(checkpoint.workSpec);
             if (this.changesEditor && typeof checkpoint.changes === 'string') this.changesEditor.setValue(checkpoint.changes);
             if (this.generatorEditor && typeof checkpoint.generator === 'string') this.generatorEditor.setValue(checkpoint.generator);
             this.currentProject.constraintsDraft = checkpoint.constraints ?? blankConstraints();
             emit('uaw:constraints-restored', { constraints: this.currentProject.constraintsDraft });
+            await this.saveCurrent();
             return true;
         }
 

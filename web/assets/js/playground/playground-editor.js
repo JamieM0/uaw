@@ -78,321 +78,6 @@ function stripJsonComments(jsonString) {
     return result;
 }
 
-function downloadCurrentWork() {
-    try {
-        const editor = getMonacoEditor();
-        if (!editor) {
-            alert('No editor content found to download.');
-            return;
-        }
-
-        const content = editor.getValue();
-        if (!content || content.trim().length === 0) {
-            alert('Editor is empty - nothing to download.');
-            return;
-        }
-
-        // Monaco permits comments for authoring, but the exported artifact is
-        // strict JSON so it can be consumed by the CLI and other tools.
-        const parsed = JSON.parse(stripJsonComments(content));
-        const exportContent = JSON.stringify(parsed, null, 2);
-        const blob = new Blob([exportContent], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `uaw-simulation-${Date.now()}.json`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        alert('Work downloaded successfully.');
-    } catch (e) {
-        console.error('Failed to download work:', e.message);
-        alert('Failed to download work: ' + e.message);
-    }
-}
-
-// Helper function to get Monaco editor instance
-function getMonacoEditor() {
-    return window.monacoEditor || null;
-}
-
-// Sample simulation data with resources
-const legacySampleSimulation = {
-    simulation: {
-        meta: {
-            id: "sim_breadmaking_v3_full",
-            article_title: "Artisan Bread Making Process",
-            domain: "Bakery Operations",
-        },
-        config: {
-            time_unit: "minute",
-            start_time: "06:00",
-            end_time: "18:00",
-        },
-        layout: {
-            meta: {
-                units: "meters",
-                pixels_per_unit: 20
-            },
-            locations: [
-                {
-                    id: "prep_area", name: "Prep Area",
-                    shape: { type: "rect", x: 50, y: 50, width: 300, height: 150 }
-                },
-                {
-                    id: "oven_area", name: "Oven Area",
-                    shape: { type: "rect", x: 400, y: 50, width: 150, height: 150 }
-                }
-            ]
-        },
-        objects: [
-            // --- ACTORS ---
-            { id: "baker", type: "actor", name: "Baker", properties: { role: "Baker", cost_per_hour: 25, location: "prep_area" }, indicator_property: ["state"] },
-            { id: "assistant", type: "actor", name: "Assistant", properties: { role: "Assistant Baker", cost_per_hour: 18, location: "prep_area" }, indicator_property: ["state"] },
-            // --- EQUIPMENT ---
-            { id: "mixer", type: "equipment", name: "Stand Mixer", properties: { emoji: "🌀", state: "clean", capacity: 1, location: "prep_area" }, indicator_property: ["state"] },
-            { id: "oven", type: "equipment", name: "Commercial Oven", properties: { emoji: "🔥", state: "available", capacity: 4, location: "oven_area" }, indicator_property: ["state", "capacity"] },
-            { id: "workspace", type: "equipment", name: "Prep Counter", properties: { emoji: "🏢", state: "clean", capacity: 2, location: "prep_area" }, indicator_property: ["state"] },
-            { id: "mixing_bowl", type: "equipment", name: "Mixing Bowl", properties: { emoji: "🥣", state: "clean", capacity: 1, location: "prep_area" }, indicator_property: ["state"] },
-            // --- RESOURCES (CONSUMABLES) ---
-            { id: "flour", type: "resource", name: "Flour", properties: { emoji: "🌾", unit: "kg", quantity: 50, location: "prep_area" }, indicator_property: ["quantity"] },
-            { id: "water", type: "resource", name: "Water", properties: { emoji: "💧", unit: "liter", quantity: 20, location: "prep_area" }, indicator_property: ["quantity"] },
-            { id: "yeast", type: "resource", name: "Yeast", properties: { emoji: "🦠", unit: "g", quantity: 500, location: "prep_area" }, indicator_property: ["quantity"] },
-            // --- PRODUCTS (INTERMEDIATE & FINAL) ---
-            { id: "mixed_dough", type: "product", name: "Mixed Dough", properties: { emoji: "🥖", unit: "batch", quantity: 0, location: "prep_area" }, indicator_property: ["quantity"] },
-            { id: "risen_dough", type: "product", name: "Risen Dough", properties: { emoji: "🍞", unit: "batch", quantity: 0, location: "prep_area" }, indicator_property: ["quantity"] },
-            { id: "shaped_loaves", type: "product", name: "Shaped Loaves", properties: { emoji: "🥖", unit: "loaves", quantity: 0, location: "oven_area" }, indicator_property: ["quantity"] },
-            { id: "baked_bread", type: "product", name: "Baked Bread", properties: { emoji: "🍞", unit: "loaves", quantity: 0, location: "oven_area" }, indicator_property: ["quantity"] }
-        ],
-        tasks: [
-            {
-                id: "prepare_ingredients", emoji: "🔧", actor_id: "baker", start: "06:15", duration: 30, location: "prep_area",
-                depends_on: [],
-                interactions: [
-                    {
-                        object_id: "workspace",
-                        property_changes: {
-                            state: { from: "clean", to: "in-use" }
-                        }
-                    }
-                ]
-            },
-            {
-                id: "measure_flour", emoji: "⚖️", actor_id: "baker", start: "06:45", duration: 10, location: "prep_area",
-                depends_on: ["prepare_ingredients"]
-            },
-            {
-                id: "activate_yeast", emoji: "🦠", actor_id: "assistant", start: "06:45", duration: 10, location: "prep_area",
-                depends_on: [],
-                interactions: [
-                    {
-                        object_id: "yeast",
-                        property_changes: {
-                            quantity: { delta: -15 }
-                        }
-                    }
-                ]
-            },
-            {
-                id: "mix_dough", emoji: "🥄", actor_id: "baker", start: "06:55", duration: 20, location: "prep_area",
-                depends_on: ["measure_flour", "activate_yeast"],
-                interactions: [
-                    {
-                        object_id: "flour",
-                        property_changes: {
-                            quantity: { delta: -1 }
-                        }
-                    },
-                    {
-                        object_id: "water",
-                        property_changes: {
-                            quantity: { delta: -0.7 }
-                        }
-                    },
-                    {
-                        object_id: "mixed_dough",
-                        property_changes: {
-                            quantity: { delta: 1 }
-                        }
-                    },
-                    {
-                        object_id: "mixer",
-                        property_changes: {
-                            state: { from: "clean", to: "dirty" }
-                        }
-                    },
-                    {
-                        object_id: "mixing_bowl",
-                        property_changes: {
-                            state: { from: "clean", to: "dirty" }
-                        }
-                    }
-                ]
-            },
-            {
-                id: "knead_dough", emoji: "👋", actor_id: "baker", start: "07:15", duration: 15, location: "prep_area",
-                depends_on: ["mix_dough"],
-                interactions: [
-                    {
-                        object_id: "mixed_dough",
-                        property_changes: {
-                            quantity: { delta: -1 }
-                        }
-                    },
-                    {
-                        object_id: "risen_dough",
-                        property_changes: {
-                            quantity: { delta: 1 }
-                        }
-                    },
-                    {
-                        object_id: "workspace",
-                        property_changes: {
-                            state: { from: "in-use", to: "dirty" }
-                        }
-                    }
-                ]
-            },
-            {
-                id: "first_rise", emoji: "⏰", actor_id: "baker", start: "07:30", duration: 90, location: "prep_area",
-                depends_on: ["knead_dough"],
-                interactions: [
-                    {
-                        object_id: "risen_dough",
-                        property_changes: {
-                            quantity: { delta: -1 }
-                        }
-                    },
-                    {
-                        object_id: "risen_dough",
-                        property_changes: {
-                            quantity: { delta: 1 }
-                        }
-                    },
-                    {
-                        object_id: "workspace",
-                        property_changes: {
-                            state: { from: "dirty", to: "occupied" }
-                        },
-                        revert_after: true
-                    }
-                ]
-            },
-            {
-                id: "clean_mixing_bowls", emoji: "🧼", actor_id: "assistant", start: "07:30", duration: 20, location: "prep_area",
-                depends_on: [],
-                interactions: [
-                    {
-                        object_id: "mixing_bowl",
-                        property_changes: {
-                            state: { from: "dirty", to: "clean" }
-                        }
-                    }
-                ]
-            },
-            {
-                id: "shape_loaves", emoji: "👐", actor_id: "baker", start: "09:00", duration: 25, location: "prep_area",
-                depends_on: ["first_rise"],
-                interactions: [
-                    {
-                        object_id: "risen_dough",
-                        property_changes: {
-                            quantity: { delta: -1 }
-                        }
-                    },
-                    {
-                        object_id: "shaped_loaves",
-                        property_changes: {
-                            quantity: { delta: 1 }
-                        }
-                    },
-                    {
-                        object_id: "workspace",
-                        property_changes: {
-                            state: { from: "dirty", to: "dirty" }
-                        }
-                    }
-                ]
-            },
-            {
-                id: "prepare_baking_sheets", emoji: "🍞", actor_id: "assistant", start: "09:00", duration: 10, location: "prep_area",
-                depends_on: []
-            },
-            {
-                id: "preheat_oven", emoji: "🔥", actor_id: "assistant", start: "09:05", duration: 15, location: "oven_area",
-                depends_on: ["prepare_baking_sheets"],
-                interactions: [
-                    {
-                        object_id: "oven",
-                        property_changes: {
-                            state: { from: "available", to: "in-use" }
-                        }
-                    }
-                ]
-            },
-            {
-                id: "second_rise", emoji: "⏳", actor_id: "baker", start: "09:25", duration: 45, location: "prep_area",
-                depends_on: ["shape_loaves"],
-                interactions: [
-                    {
-                        object_id: "shaped_loaves",
-                        property_changes: {
-                            quantity: { delta: -1 }
-                        }
-                    },
-                    {
-                        object_id: "shaped_loaves",
-                        property_changes: {
-                            quantity: { delta: 1 }
-                        }
-                    }
-                ]
-            },
-            {
-                id: "bake_bread", emoji: "🍞", actor_id: "baker", start: "10:10", duration: 35, location: "oven_area",
-                depends_on: ["second_rise"],
-                interactions: [
-                    {
-                        object_id: "shaped_loaves",
-                        property_changes: {
-                            quantity: { delta: -1 }
-                        }
-                    },
-                    {
-                        object_id: "baked_bread",
-                        property_changes: {
-                            quantity: { delta: 1 }
-                        }
-                    },
-                    {
-                        object_id: "oven",
-                        property_changes: {
-                            state: { from: "in-use", to: "available" }
-                        }
-                    }
-                ]
-            },
-            {
-                id: "wash_equipment", emoji: "🧽", actor_id: "assistant", start: "10:10", duration: 35, location: "prep_area",
-                depends_on: [],
-                interactions: [
-                    {
-                        object_id: "mixer",
-                        property_changes: {
-                            state: { from: "dirty", to: "clean" }
-                        }
-                    }
-                ]
-            }
-        ]
-    },
-    assets: {
-        "image1": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
-        "document1": "data:text/plain;base64,SGVsbG8gV29ybGQ="
-    }
-};
-
 // Sample WorkSpec 2 Starting State (fallback when library isn't loaded)
 const sampleSimulation = {
     "$schema": "https://universalautomation.wiki/workspec/v2.2.schema.json",
@@ -678,7 +363,6 @@ require(["vs/editor/editor.main"], function () {
                 }
             } catch (e) {
                 // Ignore errors during typing - user may be mid-edit
-                console.debug('Auto-collapse skipped due to error:', e.message);
             }
         }, 1000); // 1 second delay to avoid conflicts with user typing
     };
@@ -694,10 +378,7 @@ require(["vs/editor/editor.main"], function () {
     // Editor event handlers
     editor.onDidChangeModelContent(() => {
         if (autoRender) {
-            // Skip auto-render if the simulation player is updating the editor
-            if (!window.simulationPlayerUpdatingEditor) {
-                debounceRender();
-            }
+            debounceRender();
         } else {
             // Even if auto-render is off, we still want to create new panels immediately
             updateDynamicPanels();
@@ -720,7 +401,6 @@ require(["vs/editor/editor.main"], function () {
                 }
             } catch(e) {
                 // Ignore parse errors during typing - user may be mid-edit
-                console.debug('Space editor sync skipped due to invalid JSON during editing');
             }
         } else if (spaceEditor) {
             // Mark that sync is needed when interaction prevents update
@@ -831,7 +511,6 @@ async function autoCollapseAssetsObject(moveToTop = false) {
             const foldAction = editor.getAction('editor.createFoldingRangeFromSelection');
             if (foldAction) {
                 await foldAction.run();
-                console.log('Successfully collapsed assets object');
             } else {
                 console.warn('createFoldingRangeFromSelection action not available');
             }
@@ -900,10 +579,80 @@ function setPlaybackValidationBlocked(problems) {
 }
 window.setPlaybackValidationBlocked = setPlaybackValidationBlocked;
 
-// JSON validation function
-function validateJSON() {
+// Run the WorkSpec checks on a parsed document and show the results.
+// Returns { ran, problems }. A 2.2 project reuses the timeline's shared run
+// (WorkSpecStudioRun) so that validation does not run the project a second time.
+function runWorkSpecChecks(parsed) {
+    const isProject = parsed.simulation?.schema_version === '2.2';
+    const showProblems = (problems) => {
+        const mapped = problems.map((problem) => ({
+            metricId: problem.metric_id || 'system.error',
+            status: problem.severity === 'warning' ? 'warning' : problem.severity === 'info' ? 'suggestion' : 'error',
+            message: problem.detail || problem.title || problem.metric_id || 'Validation error',
+            problem,
+            ...(problem.violation ? { violation: problem.violation } : {})
+        }));
+        displayValidationResults(mapped.length ? mapped : [{
+            metricId: 'workspec.validation.ok',
+            status: 'success',
+            message: 'No problems found.'
+        }]);
+    };
+
+    if (window.WorkSpecValidator && typeof window.WorkSpecValidator.validate === 'function') {
+        let result;
+        if (isProject && window.WorkSpecProjectValidator?.validateProject) {
+            const project = window.UAWProjectStore?.getCurrent?.();
+            const projectOptions = {
+                changesSource: window.workSpecChangesEditor?.getValue?.() ?? project?.changesDraft ?? '',
+                generatorSource: window.workSpecGeneratorEditor?.getValue?.() ?? project?.generatorDraft ?? '',
+                constraintsSource: window.UAWWorkSpecEditor?.constraintSource?.() || '',
+                seed: project?.seed ?? 1
+            };
+            if (window.WorkSpecStudioRun) {
+                projectOptions.precomputedRun = () => window.WorkSpecStudioRun.get(parsed, projectOptions.changesSource, projectOptions.generatorSource, { seed: projectOptions.seed });
+            }
+            result = window.WorkSpecProjectValidator.validateProject(parsed, projectOptions);
+        } else {
+            result = window.WorkSpecValidator.validate(parsed);
+        }
+        const problems = Array.isArray(result?.problems) ? [...result.problems] : [];
+        setPlaybackValidationBlocked(problems);
+        showProblems(problems);
+        return { ran: true, problems };
+    }
+
+    if (isProject) {
+        const problems = [{
+            metric_id: 'workspec.validation.project_validator_unavailable',
+            severity: 'error',
+            detail: 'WorkSpec 2.2 project validation is unavailable; legacy flat-model checks were not substituted.'
+        }];
+        setPlaybackValidationBlocked(problems);
+        showProblems(problems);
+        return { ran: true, problems };
+    }
+
+    // Fallback for older documents when the package validator is missing:
+    // the built-in catalogue checks. Custom checks run from the Rules editor.
+    const mergedCatalog = getMergedMetricsCatalog();
+    if (mergedCatalog && mergedCatalog.length > 0 && window.SimulationValidator) {
+        const validationResults = new window.SimulationValidator(parsed).runChecks(mergedCatalog);
+        setPlaybackValidationBlocked(validationResults);
+        displayValidationResults(validationResults);
+        return { ran: true, problems: validationResults };
+    }
+
+    displayValidationResults([]);
+    setPlaybackValidationBlocked([]);
+    return { ran: false, problems: [] };
+}
+
+// Check the Starting State document: JSON syntax first, then the WorkSpec
+// checks. The checks are skipped while auto-validation is off unless
+// `force` is set (the Validate button and the palette command set it).
+function validateJSON({ force = false } = {}) {
     if (!editor) {
-        console.warn('Cannot validate JSON: editor not initialized');
         return false;
     }
 
@@ -930,94 +679,20 @@ function validateJSON() {
             jsonStatus.title = "JSON syntax is valid; checking WorkSpec rules";
         }
 
-        // Check if simulation content currently shows any error state and re-render if needed
+        // The JSON is valid again after an error state: draw the simulation again.
         const simulationContent = document.getElementById("simulation-content");
         if (simulationContent && (
             simulationContent.innerHTML.includes("Cannot render:") ||
             simulationContent.innerHTML.includes("Render Error:") ||
             simulationContent.innerHTML.includes("var(--error-color)")
-        )) {
-            // JSON is now valid after being in an error state, trigger a re-render
-            if (typeof window.renderSimulation === 'function') {
-                window.renderSimulation(true); // Skip JSON validation since we already validated
-            } else if (typeof renderSimulation === 'function') {
-                renderSimulation(true); // Skip JSON validation since we already validated
-            }
+        ) && typeof window.renderSimulation === 'function') {
+            window.renderSimulation(true); // Skip JSON validation since we already validated
         }
 
-        // Get merged catalog (built-in + custom metrics)
-        const mergedCatalog = getMergedMetricsCatalog();
-
-        // Only run validation if auto-validation is enabled
-        if (window.autoValidationEnabled !== false) {
-            // Prefer WorkSpec v2 validator (RFC 7807 Problem Details)
-            if (window.WorkSpecValidator && typeof window.WorkSpecValidator.validate === 'function') {
-                semanticValidationRan = true;
-                const project = window.UAWProjectStore?.getCurrent?.();
-                const projectOptions = {
-                    changesSource: window.workSpecChangesEditor?.getValue?.() ?? project?.changesDraft ?? '',
-                    generatorSource: window.workSpecGeneratorEditor?.getValue?.() ?? project?.generatorDraft ?? '',
-                    constraintsSource: window.UAWWorkSpecEditor?.constraintSource?.() || '',
-                    seed: project?.seed ?? 1
-                };
-                // Share the timeline's authoritative run instead of running the project again.
-                if (parsed.simulation?.schema_version === '2.2' && window.WorkSpecStudioRun) {
-                    projectOptions.precomputedRun = () => window.WorkSpecStudioRun.get(parsed, projectOptions.changesSource, projectOptions.generatorSource, { seed: projectOptions.seed });
-                }
-                const result = parsed.simulation?.schema_version === '2.2' && window.WorkSpecProjectValidator?.validateProject
-                    ? window.WorkSpecProjectValidator.validateProject(parsed, projectOptions)
-                    : window.WorkSpecValidator.validate(parsed);
-                const problems = Array.isArray(result?.problems) ? [...result.problems] : [];
-                semanticProblems = problems;
-                setPlaybackValidationBlocked(problems);
-                const mapped = problems.map((problem) => ({
-                    metricId: problem.metric_id || 'system.error',
-                    status: problem.severity === 'warning' ? 'warning' : problem.severity === 'info' ? 'suggestion' : 'error',
-                    message: problem.detail || problem.title || problem.metric_id || 'Validation error',
-                    problem,
-                    ...(problem.violation ? { violation: problem.violation } : {})
-                }));
-
-                if (mapped.length === 0) {
-                    displayValidationResults([{
-                        metricId: 'workspec.validation.ok',
-                        status: 'success',
-                        message: 'No problems found.'
-                    }]);
-                } else {
-                    displayValidationResults(mapped);
-                }
-            } else if (parsed.simulation?.schema_version !== '2.2' && mergedCatalog && mergedCatalog.length > 0 && window.SimulationValidator) {
-                semanticValidationRan = true;
-                // Fallback: legacy metrics validator
-                const validator = new window.SimulationValidator(parsed);
-                // Custom validators run asynchronously from the Metrics Editor.
-                // Auto-validation must remain synchronous, so only execute
-                // built-in checks here instead of reporting a false error for
-                // every custom metric.
-                const validationResults = validator.runChecks(mergedCatalog);
-                semanticProblems = validationResults;
-                setPlaybackValidationBlocked(validationResults);
-                displayValidationResults(validationResults);
-            } else if (parsed.simulation?.schema_version === '2.2') {
-                semanticValidationRan = true;
-                semanticProblems = [{
-                    metric_id: 'workspec.validation.project_validator_unavailable',
-                    severity: 'error',
-                    status: 'error',
-                    detail: 'WorkSpec 2.2 project validation is unavailable; legacy flat-model checks were not substituted.'
-                }];
-                displayValidationResults(semanticProblems.map((problem) => ({
-                    metricId: problem.metric_id,
-                    status: problem.status,
-                    message: problem.detail,
-                    problem
-                })));
-                setPlaybackValidationBlocked(semanticProblems);
-            } else {
-                displayValidationResults([]);
-                setPlaybackValidationBlocked([]);
-            }
+        if (force || window.autoValidationEnabled !== false) {
+            const outcome = runWorkSpecChecks(parsed);
+            semanticValidationRan = outcome.ran;
+            semanticProblems = outcome.problems;
         } else {
             // Clear validation results when auto-validation is disabled
             displayValidationResults([]);
@@ -1092,77 +767,10 @@ function validateJSON() {
     }
 }
 
-// Manual validation function for when auto-validation is disabled
+// The Validate button and the palette command: run the checks now, even when
+// auto-validation is off.
 function runManualValidation() {
-    if (!editor) {
-        console.warn('Cannot run manual validation: editor not initialized');
-        return false;
-    }
-
-    const jsonText = editor.getValue();
-    const strippedJson = stripJsonComments(jsonText);
-
-    if (!strippedJson.trim()) {
-        return false;
-    }
-
-    try {
-        const parsed = JSON.parse(strippedJson);
-        
-        // Prefer WorkSpec v2 validator (RFC 7807 Problem Details)
-        if (window.WorkSpecValidator && typeof window.WorkSpecValidator.validate === 'function') {
-            const project = window.UAWProjectStore?.getCurrent?.();
-            const projectOptions = {
-                changesSource: window.workSpecChangesEditor?.getValue?.() ?? project?.changesDraft ?? '',
-                generatorSource: window.workSpecGeneratorEditor?.getValue?.() ?? project?.generatorDraft ?? '',
-                constraintsSource: window.UAWWorkSpecEditor?.constraintSource?.() || '',
-                seed: project?.seed ?? 1
-            };
-            const result = parsed.simulation?.schema_version === '2.2' && window.WorkSpecProjectValidator?.validateProject
-                ? window.WorkSpecProjectValidator.validateProject(parsed, projectOptions)
-                : window.WorkSpecValidator.validate(parsed);
-            const problems = Array.isArray(result?.problems) ? [...result.problems] : [];
-            setPlaybackValidationBlocked(problems);
-            const mapped = problems.map((problem) => ({
-                metricId: problem.metric_id || 'system.error',
-                status: problem.severity === 'warning' ? 'warning' : problem.severity === 'info' ? 'suggestion' : 'error',
-                message: problem.detail || problem.title || problem.metric_id || 'Validation error',
-                problem,
-                ...(problem.violation ? { violation: problem.violation } : {})
-            }));
-
-            if (mapped.length === 0) {
-                displayValidationResults([{
-                    metricId: 'workspec.validation.ok',
-                    status: 'success',
-                    message: 'No problems found.'
-                }]);
-            } else {
-                displayValidationResults(mapped);
-            }
-        } else {
-            // Fallback: legacy metrics validator
-            const mergedCatalog = getMergedMetricsCatalog();
-            if (parsed.simulation?.schema_version === '2.2') {
-                displayValidationResults([{
-                    metricId: 'workspec.validation.project_validator_unavailable',
-                    status: 'error',
-                    message: 'WorkSpec 2.2 project validation is unavailable; legacy flat-model checks were not substituted.'
-                }]);
-            } else if (mergedCatalog && mergedCatalog.length > 0 && window.SimulationValidator) {
-                const validator = new window.SimulationValidator(parsed);
-                // See the auto-validation fallback above: custom checks use
-                // the asynchronous Metrics Editor workflow.
-                const validationResults = validator.runChecks(mergedCatalog);
-                displayValidationResults(validationResults);
-            }
-        }
-        
-        return true;
-    } catch (e) {
-        // JSON is invalid, don't run simulation validation
-        return false;
-    }
+    return validateJSON({ force: true });
 }
 
 function getErrorLine(errorMessage) {

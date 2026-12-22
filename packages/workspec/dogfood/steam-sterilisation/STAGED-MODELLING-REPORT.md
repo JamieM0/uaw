@@ -64,7 +64,7 @@ The healthy model was complete before this pass. Eight initial constraints (157 
 | `release.implant_load_gates` | Release waits for cool/dry/intact packages, mechanical and chemical passes, a negative BI, and authorised review. |
 | `staffing.role_qualification` | Dirty-side, clean-side, steriliser, and release work uses personnel qualified for that responsibility. |
 
-The first healthy constraint run revealed one constraint implementation bug: actor reservations are absent in the state at the exact completion event. Qualification was correctly checked in the immediately preceding resolved state instead. The locked first-pass file is preserved identically in every adversarial mutant (SHA-256 `4d37babda9e83fac534de4ec001af0a0d478ab8da19c14bc302cfc37ae0ad903`).
+The first healthy constraint run revealed one constraint implementation bug: actor reservations are absent in the state at the exact completion event. Qualification was correctly checked in the immediately preceding resolved state instead. The locked first-pass file is preserved as [adversarial/first-pass-constraints.workspec.js](adversarial/first-pass-constraints.workspec.js) (SHA-256 `d1401885c2a804c75c0f1d10465cbcf0600994fdbdec55d89f3a0b497cc6e889`). It was first kept as an identical copy in each adversarial mutant folder.
 
 Approximate change: **157 constraint lines**, plus the small readiness/compatibility additions described in Stage 1.
 
@@ -87,7 +87,7 @@ An independent **GPT-5.6 Luna / Medium** reviewer received only the four healthy
 
 Locked detection was **1/10**. Excluding the three unsupported duration policies, the legitimate staffing alternative, and the externally authoritative cycle-ID relabelling leaves five grounded locally observable challenges; the final set catches **5/5** of those.
 
-Each mutation changed only one semantic line, except M02 (two matching identifiers); removals in M04, M08, and M09 were also single-line edits. The runnable mutant corpus is 6,307 lines because each project deliberately carries standalone copies of all four files. Full raw results are in [adversarial/REVIEW.md](adversarial/REVIEW.md).
+Each mutation changed only one semantic line, except M02 (two matching identifiers); removals in M04, M08, and M09 were also single-line edits. The reviewer stored each mutant as a standalone copy of all four files (about 6,300 lines in total). The mutants are now kept as the edits themselves, in [adversarial/mutations.json](adversarial/mutations.json); `node packages/workspec/scripts/run-steam-sterilisation-mutations.js` rebuilds each one from the healthy project, runs it against both the locked first-pass Constraints and the final Constraints, and fails if the 1/10 and 5/10 results below change. Full raw results are in [adversarial/REVIEW.md](adversarial/REVIEW.md).
 
 ## Stage 5 — retained follow-ups
 

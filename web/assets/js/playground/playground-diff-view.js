@@ -1,14 +1,14 @@
-// Smart Actions Diff - Monaco diff editor for find-and-replace approvals
-// Universal Automation Wiki - Smart Actions Suite
+// Diff view: shows a proposed change beside the current document in Monaco,
+// with Accept and Decline. Used by the Agent and by WorkSpec migration.
 
 (function() {
     'use strict';
 
     /**
-     * Manages Monaco diff editor for showing and approving LLM-suggested changes
+     * Manages Monaco diff editor for showing and approving proposed changes
      * Uses the existing editor container and temporarily replaces it with a diff view
      */
-    class SmartActionsDiff {
+    class UAWDiffView {
         constructor() {
             this.diffEditor = null;
             this.originalEditor = null;
@@ -32,8 +32,8 @@
 
             // Wait for Monaco to be available
             if (typeof monaco === 'undefined' || (!window.editor && !window.monacoEditor)) {
-                console.error('SmartActionsDiff: Monaco editor not loaded');
-                alert('Monaco editor not available. Please refresh the page.');
+                console.error('UAWDiffView: Monaco editor not loaded');
+                UAWDialogs.alert('Monaco editor not available. Please refresh the page.');
                 return;
             }
 
@@ -47,15 +47,15 @@
 
             this.originalEditor = candidateEditor || monacoEditor;
             if (!this.originalEditor) {
-                console.error('SmartActionsDiff: No compatible editor instance found');
-                alert('Editor not available for diff preview. Please exit any special editor mode and try again.');
+                console.error('UAWDiffView: No compatible editor instance found');
+                UAWDialogs.alert('Editor not available for diff preview. Please exit any special editor mode and try again.');
                 return;
             }
 
             // Get the editor container
             const editorContainer = document.getElementById('json-editor');
             if (!editorContainer) {
-                console.error('SmartActionsDiff: Editor container not found');
+                console.error('UAWDiffView: Editor container not found');
                 return;
             }
 
@@ -110,16 +110,16 @@
             this.removeActionBar();
 
             const actionBar = document.createElement('div');
-            actionBar.className = 'smart-diff-action-bar';
-            actionBar.id = 'smart-diff-action-bar';
+            actionBar.className = 'uaw-diff-action-bar';
+            actionBar.id = 'uaw-diff-action-bar';
 
             actionBar.innerHTML = `
-                <div class="smart-diff-action-content">
-                    <div class="smart-diff-action-buttons">
-                        <button type="button" class="smart-diff-btn smart-diff-btn-reject" id="smart-diff-reject">
+                <div class="uaw-diff-action-content">
+                    <div class="uaw-diff-action-buttons">
+                        <button type="button" class="uaw-diff-btn uaw-diff-btn-reject" id="uaw-diff-reject">
                             Decline
                         </button>
-                        <button type="button" class="smart-diff-btn smart-diff-btn-approve" id="smart-diff-approve">
+                        <button type="button" class="uaw-diff-btn uaw-diff-btn-approve" id="uaw-diff-approve">
                             Accept
                         </button>
                     </div>
@@ -132,8 +132,8 @@
             this.actionBar = actionBar;
 
             // Bind event listeners
-            const approveBtn = actionBar.querySelector('#smart-diff-approve');
-            const rejectBtn = actionBar.querySelector('#smart-diff-reject');
+            const approveBtn = actionBar.querySelector('#uaw-diff-approve');
+            const rejectBtn = actionBar.querySelector('#uaw-diff-reject');
 
             approveBtn.addEventListener('click', () => this.handleApprove());
             rejectBtn.addEventListener('click', () => this.handleReject());
@@ -200,7 +200,7 @@
          * Remove action bar
          */
         removeActionBar() {
-            const existingBar = document.getElementById('smart-diff-action-bar');
+            const existingBar = document.getElementById('uaw-diff-action-bar');
             if (existingBar) {
                 existingBar.remove();
             }
@@ -209,6 +209,6 @@
     }
 
     // Export to global scope
-    window.SmartActionsDiff = SmartActionsDiff;
+    window.UAWDiffView = UAWDiffView;
 
 })();

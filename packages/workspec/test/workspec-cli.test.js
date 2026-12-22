@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 
 const cli = require('../bin/workspec.js');
-const { baseDoc, createFixtureDir, runCli, writeJson } = require('./helpers.js');
+const { EARLIER_SCHEMA_VERSIONS, baseDoc, createFixtureDir, runCli, writeJson } = require('./helpers.js');
 
 test('CLI exports stay import-safe and parse arguments consistently', () => {
     const parsed = cli.parseArgs(['validate', '--json', '--yes', 'sample.workspec.json']);
@@ -21,13 +21,14 @@ test('CLI exports stay import-safe and parse arguments consistently', () => {
     assert.equal(parsed.flags.yes, true);
 });
 
-test('CLI custom validation supports explicit metrics catalogs', () => {
+// The custom-validation checks run for 2.0 and for 2.1 documents.
+EARLIER_SCHEMA_VERSIONS.forEach((schemaVersion) => test(`CLI custom validation supports explicit metrics catalogs (schema ${schemaVersion})`, () => {
     const fixtureDir = createFixtureDir();
     const docPath = path.join(fixtureDir, 'sample.workspec.json');
     const customPath = path.join(fixtureDir, 'simulation-validator-custom.js');
     const catalogPath = path.join(fixtureDir, 'metrics-catalog-custom.json');
 
-    const doc = baseDoc();
+    const doc = baseDoc(schemaVersion);
     doc.simulation.world.objects = [
         { id: 'a', type: 'actor', name: 'A', properties: { state: 'idle' } }
     ];
@@ -69,14 +70,14 @@ test('CLI custom validation supports explicit metrics catalogs', () => {
 
     assert.equal(result.status, 1);
     assert.equal(JSON.parse(result.stdout).problems.some((problem) => problem.metric_id === 'custom.minimum_task_count'), true);
-});
+}));
 
-test('CLI auto-discovers validate* custom functions without a catalog', () => {
+EARLIER_SCHEMA_VERSIONS.forEach((schemaVersion) => test(`CLI auto-discovers validate* custom functions without a catalog (schema ${schemaVersion})`, () => {
     const fixtureDir = createFixtureDir();
     const docPath = path.join(fixtureDir, 'sample.workspec.json');
     const customPath = path.join(fixtureDir, 'custom-validator.js');
 
-    const doc = baseDoc();
+    const doc = baseDoc(schemaVersion);
     doc.simulation.world.objects = [
         { id: 'a', type: 'actor', name: 'A', properties: { state: 'idle' } }
     ];
@@ -110,14 +111,14 @@ test('CLI auto-discovers validate* custom functions without a catalog', () => {
 
     assert.equal(result.status, 0);
     assert.equal(JSON.parse(result.stdout).problems.some((problem) => problem.metric_id === 'custom.task_limit' && problem.severity === 'warning'), true);
-});
+}));
 
-test('CLI accepts exported constraint arrays for custom validation', () => {
+EARLIER_SCHEMA_VERSIONS.forEach((schemaVersion) => test(`CLI accepts exported constraint arrays for custom validation (schema ${schemaVersion})`, () => {
     const fixtureDir = createFixtureDir();
     const docPath = path.join(fixtureDir, 'sample.workspec.json');
     const customPath = path.join(fixtureDir, 'constraint-validator.js');
 
-    const doc = baseDoc();
+    const doc = baseDoc(schemaVersion);
     doc.simulation.world.objects = [
         { id: 'a', type: 'actor', name: 'A', properties: { state: 'idle' } }
     ];
@@ -159,14 +160,14 @@ test('CLI accepts exported constraint arrays for custom validation', () => {
 
     assert.equal(result.status, 1);
     assert.equal(JSON.parse(result.stdout).problems.some((problem) => problem.metric_id === 'custom.constraint.utc_timezone' && problem.severity === 'error'), true);
-});
+}));
 
-test('CLI isolates malicious validators that call process.exit', () => {
+EARLIER_SCHEMA_VERSIONS.forEach((schemaVersion) => test(`CLI isolates malicious validators that call process.exit (schema ${schemaVersion})`, () => {
     const fixtureDir = createFixtureDir();
     const docPath = path.join(fixtureDir, 'sample.workspec.json');
     const customPath = path.join(fixtureDir, 'malicious-exit.js');
 
-    writeJson(docPath, baseDoc());
+    writeJson(docPath, baseDoc(schemaVersion));
     fs.writeFileSync(customPath, [
         'function validateEvil(metric) {',
         '    process.exit(42);',
@@ -185,14 +186,14 @@ test('CLI isolates malicious validators that call process.exit', () => {
 
     assert.equal(result.status, 2);
     assert.equal(result.stderr.includes('Custom validation failed:'), true);
-});
+}));
 
-test('CLI requires explicit confirmation when custom validators run non-interactively', () => {
+EARLIER_SCHEMA_VERSIONS.forEach((schemaVersion) => test(`CLI requires explicit confirmation when custom validators run non-interactively (schema ${schemaVersion})`, () => {
     const fixtureDir = createFixtureDir();
     const docPath = path.join(fixtureDir, 'sample.workspec.json');
     const customPath = path.join(fixtureDir, 'safe-custom.js');
 
-    writeJson(docPath, baseDoc());
+    writeJson(docPath, baseDoc(schemaVersion));
     fs.writeFileSync(customPath, 'function validateOk(metric) { return []; }\n', 'utf8');
 
     const untrustedEnv = { ...process.env, WORKSPEC_TRUST: '' };
@@ -206,7 +207,7 @@ test('CLI requires explicit confirmation when custom validators run non-interact
 
     assert.equal(result.status, 2);
     assert.equal(result.stderr.includes('add --trust to this command'), true);
-});
+}));
 
 test('CLI asks for project trust before running Changes, and accepts --trust or WORKSPEC_TRUST', () => {
     const fixtureDir = createFixtureDir();
@@ -254,13 +255,13 @@ test('CLI constraints command fails when no Constraints source exists', () => {
     assert.match(result.stderr, /No Constraints source found/);
 });
 
-test('CLI rejects custom catalogs that name non-validate functions', () => {
+EARLIER_SCHEMA_VERSIONS.forEach((schemaVersion) => test(`CLI rejects custom catalogs that name non-validate functions (schema ${schemaVersion})`, () => {
     const fixtureDir = createFixtureDir();
     const docPath = path.join(fixtureDir, 'sample.workspec.json');
     const customPath = path.join(fixtureDir, 'catalog-function-name.js');
     const catalogPath = path.join(fixtureDir, 'metrics-catalog-custom.json');
 
-    writeJson(docPath, baseDoc());
+    writeJson(docPath, baseDoc(schemaVersion));
     fs.writeFileSync(customPath, [
         'function anythingGoes(metric) {',
         '    return [];',
@@ -291,9 +292,9 @@ test('CLI rejects custom catalogs that name non-validate functions', () => {
         return problem.metric_id === 'custom.bad_function_name'
             && problem.detail.includes('Invalid custom validation function name');
     }), true);
-});
+}));
 
-test('CLI blocks relative path traversal for custom validator inputs', () => {
+EARLIER_SCHEMA_VERSIONS.forEach((schemaVersion) => test(`CLI blocks relative path traversal for custom validator inputs (schema ${schemaVersion})`, () => {
     const fixtureDir = createFixtureDir();
     const subdir = path.join(fixtureDir, 'sandbox');
     const docPath = path.join(subdir, 'sample.workspec.json');
@@ -301,7 +302,7 @@ test('CLI blocks relative path traversal for custom validator inputs', () => {
     const catalogPath = path.join(fixtureDir, 'outside-catalog.json');
 
     fs.mkdirSync(subdir);
-    writeJson(docPath, baseDoc());
+    writeJson(docPath, baseDoc(schemaVersion));
     fs.writeFileSync(customPath, 'function validateAllowed() { return []; }\n', 'utf8');
     fs.writeFileSync(catalogPath, '[]\n', 'utf8');
 
@@ -332,7 +333,7 @@ test('CLI blocks relative path traversal for custom validator inputs', () => {
     });
     assert.equal(catalogResult.status, 2);
     assert.equal(catalogResult.stderr.includes('path traversal segments'), true);
-});
+}));
 
 test('CLI keeps --json stdout parseable when project code logs, and reports malformed projects without crashing', () => {
     const fixtureDir = createFixtureDir();

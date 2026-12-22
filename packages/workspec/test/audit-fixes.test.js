@@ -155,3 +155,17 @@ test('V4, V5, V12: malformed or extreme input returns Problems instead of throwi
         assert.doesNotThrow(() => projectValidator.validateProject(bad));
     }
 });
+
+test('snapshots share earlier history without letting callers change the run', () => {
+    const doc = project({}, [{ id: 'a', actor_id: 'w', start: '09:00', duration: 5 }]);
+    const run = runtime.runProject(doc, '', '');
+    const before = JSON.stringify(run.history.map((entry) => [entry.time, [...entry.state.objects]]));
+    const snapshot = runtime.snapshotRunAt(run, run.resolvedThrough);
+    Object.values(snapshot.objects).forEach((object) => { object.properties = { changed: true }; });
+    assert.equal(JSON.stringify(run.history.map((entry) => [entry.time, [...entry.state.objects]])), before);
+
+    // Copying is bounded by the selected state, not by the length of the run.
+    const states = run.history.slice(0, -1).map((entry) => entry.state.objects);
+    states.forEach((objects) => { objects[Symbol.iterator] = () => { throw new Error('an earlier state was copied'); }; });
+    assert.doesNotThrow(() => runtime.snapshotRunAt(run, run.resolvedThrough));
+});

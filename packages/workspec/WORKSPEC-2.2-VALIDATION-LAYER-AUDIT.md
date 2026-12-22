@@ -354,7 +354,7 @@ than `recipe.compliance.missing_inputs` ([catalog entries](../../web/assets/stat
 
 ## Tests: coverage and gaps
 
-- [`scripts/self-test.js:227-237`](scripts/self-test.js#L227) is the only explicit
+- [`test/workspec-validator.test.js`](test/workspec-validator.test.js) (at the time of this audit, `scripts/self-test.js:227-237`) is the only explicit
   canonical unused-resource test. Its comment acknowledges that Starting State
   cannot establish Changes use; the fixture supplies no Changes/Generator and
   merely locks in the incomplete emission.

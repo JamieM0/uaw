@@ -9,9 +9,7 @@ const noopMotion = {
     dialogEnter() {},
     saved() {},
     toastEnter() {},
-    toastExit(element, complete) { complete?.(); },
-    changeHighlight() {}
-};
+    toastExit(element, complete) { complete?.(); }};
 
 window.UAWMotion = noopMotion;
 
@@ -98,15 +96,7 @@ try {
             });
             if (controls?.then) controls.then(complete);
             else setTimeout(complete, 130);
-        },
-
-        changeHighlight(target) {
-            safeAnimate(target, { backgroundColor: ['rgba(18,108,168,.16)', 'rgba(18,108,168,0)'] }, {
-                duration: 0.7,
-                ease: [0, 0, 0.58, 1]
-            });
-        }
-    };
+        }    };
 
     const setupMotionObservers = () => {
         document.addEventListener('pointerdown', (event) => {

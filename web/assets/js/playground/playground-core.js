@@ -38,11 +38,6 @@ let autoRender = true;
 // Use getter/setter to maintain backward compatibility while ensuring consistency
 let _isPlaygroundInitialized = false;
 
-// Unified initialization flag accessors
-const getInitializationState = () => {
-    return _isPlaygroundInitialized;
-};
-
 const setInitializationState = (value) => {
     _isPlaygroundInitialized = value;
     PlaygroundState.isInitialized = value;
@@ -91,22 +86,7 @@ const PlaygroundUtils = {
       console.error(`Required element not found: #${id}`);
     }
     return element;
-  },
-
-  /**
-   * Safely queries a selector with error logging
-   * @param {string} selector - CSS selector
-   * @param {boolean} required - Whether element is required
-   * @returns {HTMLElement|null}
-   */
-  safeQuerySelector(selector, required = false) {
-    const element = document.querySelector(selector);
-    if (!element && required) {
-      console.error(`Required element not found: ${selector}`);
-    }
-    return element;
-  }
-};
+  }};
 
 // Asset Management System
 const AssetManager = {
@@ -299,12 +279,6 @@ const AssetManager = {
     return value;
   },
 
-  // Remove unused assets (cleanup)
-  cleanupUnusedAssets() {
-    // Asset deletion is explicit in the Assets workspace. Automatic cleanup can
-    // destroy a file while the user is temporarily editing its reference.
-  },
-
   async loadProjectAssets() {
     this.releaseAll();
     const referencedIds = new Set();
@@ -390,46 +364,6 @@ let isDarkMode = false;
 let isEmbedded = false;
 
 /**
- * Welcome overlay handling and initial theme setup
- */
-document.addEventListener("DOMContentLoaded", () => {
-  try {
-    // Check if embedded first, then apply appropriate theme
-    const urlParams = new URLSearchParams(window.location.search);
-    const isEmbeddedCheck = urlParams.get('embedded') === 'true' || window.self !== window.top;
-
-    if (isEmbeddedCheck) {
-      console.log("Embedded mode detected, skipping early theme application");
-    }
-
-    // Handle welcome overlay with null checks
-    const welcomeOverlay = PlaygroundUtils.safeGetElement("welcome-overlay");
-    const continueBtn = PlaygroundUtils.safeGetElement("welcome-continue-btn");
-    const dontShowAgainCheckbox = PlaygroundUtils.safeGetElement("dont-show-again");
-
-    if (!welcomeOverlay || !continueBtn || !dontShowAgainCheckbox) {
-      console.warn("Welcome overlay elements not found - feature disabled");
-    } else {
-      if (window.UAWProjectStore?.getCurrent?.()?.settings?.welcomeSeen) welcomeOverlay.style.display = "none";
-
-      continueBtn.addEventListener("click", () => {
-        welcomeOverlay.style.display = "none";
-        if (dontShowAgainCheckbox.checked) {
-          const project = window.UAWProjectStore?.getCurrent?.();
-          if (project) {
-            project.settings = { ...(project.settings || {}), welcomeSeen: true };
-            window.UAWProjectStore.put(project).catch(error => console.warn('Could not save welcome preference:', error));
-          }
-        }
-      });
-    }
-
-  } catch (error) {
-    console.error("Error in DOMContentLoaded handler:", error);
-  }
-});
-
-/**
  * Data fetching and initialization with comprehensive error handling
  */
 Promise.all([
@@ -481,7 +415,6 @@ Promise.all([
     window.simulationLibrary = simLibData;
     initState.dataLoaded = true;
 
-    console.log('✓ Data files loaded successfully');
 
     // Populate simulation library dropdown
     try {
@@ -505,17 +438,6 @@ Promise.all([
   });
 
 window.debugHelper = {
-  showModules: () =>
-    console.table(Object.keys(window).filter((k) => k.includes("playground"))),
-  whatIsThis: (thing) =>
-    console.log(thing, typeof thing, Object.keys(thing || {})),
-  trace: (funcName) => {
-    const original = window[funcName];
-    window[funcName] = function (...args) {
-      console.log(`Called ${funcName} with:`, args);
-      return original.apply(this, args);
-    };
-  },
 };
 
 /**
@@ -523,7 +445,6 @@ window.debugHelper = {
  * @throws {Error} If critical initialization steps fail
  */
 function initializePlayground() {
-  console.log('Initializing playground...');
 
   try {
     // Setup UI components
@@ -555,7 +476,6 @@ function initializePlayground() {
         spaceEditor = new SpaceEditor(canvas, propsPanel, editor);
         PlaygroundState.spaceEditor = spaceEditor;
         window.spaceEditor = spaceEditor; // Make globally accessible for actor animation
-        console.log('✓ Space editor initialized');
       } else {
         console.warn('SpaceEditor class not available');
       }
@@ -572,7 +492,6 @@ function initializePlayground() {
         digitalSpaceEditor = new DigitalSpaceEditor();
         PlaygroundState.digitalSpaceEditor = digitalSpaceEditor;
         window.digitalSpaceEditor = digitalSpaceEditor;
-        console.log('✓ Digital space editor initialized');
       } else {
         console.warn('DigitalSpaceEditor class not available');
       }
@@ -589,7 +508,6 @@ function initializePlayground() {
         displayEditor = new DisplayEditor();
         PlaygroundState.displayEditor = displayEditor;
         window.displayEditor = displayEditor;
-        console.log('✓ Display editor initialized');
       } else {
         console.warn('DisplayEditor class not available');
       }
@@ -600,14 +518,6 @@ function initializePlayground() {
     // Initialize additional features
     initializeTutorial();
     initializeEmojiPicker();
-
-    if (typeof initializeExperimentalLLM === 'function') {
-      initializeExperimentalLLM();
-    }
-
-    if (typeof initializeSmartActions === "function") {
-      initializeSmartActions();
-    }
 
     // Initial render and validation
     if (typeof renderSimulation === 'function') {
@@ -640,7 +550,6 @@ function initializePlayground() {
 
     debouncedSetup();
 
-    console.log('✓ Playground initialization complete');
     window.dispatchEvent(new CustomEvent('uaw:playground-ready'));
   } catch (error) {
     console.error('Critical error during playground initialization:', error);
@@ -735,7 +644,6 @@ function attemptInitializePlayground() {
 
   // Check if we can proceed with full initialization
   if (initState.editorReady && initState.dataLoaded) {
-    console.log('✓ Full initialization conditions met');
     setInitializationState(true);
     try {
       initializePlayground();
@@ -750,7 +658,6 @@ function attemptInitializePlayground() {
 
   // Handle partial initialization scenarios
   if (initState.monacoLoadFailed && initState.dataLoaded) {
-    console.log('⚠ Monaco failed, using fallback editor');
     setInitializationState(true);
     try {
       initializeFallbackEditor();
@@ -763,7 +670,6 @@ function attemptInitializePlayground() {
   }
 
   if (initState.editorReady && initState.dataLoadFailed) {
-    console.log('⚠ Data loading failed, using minimal editor');
     setInitializationState(true);
     try {
       initializeMinimalEditor();
@@ -785,12 +691,6 @@ function attemptInitializePlayground() {
   }
 
   // Neither condition met yet, wait for next call
-  console.log('Waiting for initialization conditions...', {
-    editorReady: initState.editorReady,
-    dataLoaded: initState.dataLoaded,
-    monacoLoadFailed: initState.monacoLoadFailed,
-    dataLoadFailed: initState.dataLoadFailed
-  });
   return false;
 }
 
@@ -929,7 +829,6 @@ function populateSimulationLibrary() {
   });
 
   renderGrid("all");
-  console.log(`✓ Loaded ${simulations.length} simulations`);
   return true;
 }
 
@@ -1012,7 +911,6 @@ async function loadSimulationFromLibrary(simulationId) {
       }
     }
 
-    console.log(`✓ Loaded simulation: ${simulation.name}`);
     return true;
   } catch (error) {
     console.error(`Failed to load simulation "${simulationId}":`, error);
@@ -1133,9 +1031,6 @@ function initializeFallbackEditor() {
   setupUndoButton();
   renderSimulation();
   validateJSON();
-  if (typeof initializeSmartActions === "function") {
-    initializeSmartActions();
-  }
 
   showInitializationError(
     "Monaco editor failed to load. Using basic text editor.",
@@ -1186,9 +1081,6 @@ function initializeMinimalEditor() {
   setupRenderButton();
   setupUndoButton();
   renderSimulation();
-  if (typeof initializeSmartActions === "function") {
-    initializeSmartActions();
-  }
 
   showInitializationError(
     "Data files failed to load. Some features may be limited.",
@@ -1197,41 +1089,12 @@ function initializeMinimalEditor() {
   );
 }
 
-// Error display function
+// Tell the user when part of Studio could not start.
 function showInitializationError(message, error = null, severity = "error") {
-  const errorContainer =
-    document.getElementById("validation-results") ||
-    document.getElementById("editor-panel");
-  if (!errorContainer) return;
-
-  const errorDiv = document.createElement("div");
-  errorDiv.className = `initialization-error ${severity}`;
-  errorDiv.style.cssText = `
-        background: ${severity === "error" ? "#fee" : "#ffc"};
-        border: 1px solid ${severity === "error" ? "#f88" : "#fa0"};
-        color: ${severity === "error" ? "#c00" : "#860"};
-        padding: 12px;
-        margin: 10px 0;
-        border-radius: 4px;
-        font-size: 14px;
-    `;
-
-  errorDiv.innerHTML = `
-        <strong>${severity === "error" ? "❌" : "⚠️"} Initialization ${severity === "error" ? "Error" : "Warning"}</strong><br>
-        ${message}
-        ${error ? `<br><small>Technical details: ${error.message || error}</small>` : ""}
-    `;
-
-  errorContainer.insertBefore(errorDiv, errorContainer.firstChild);
-
-  // Auto-remove warnings after 10 seconds
-  if (severity === "warning") {
-    setTimeout(() => {
-      if (errorDiv.parentNode) {
-        errorDiv.parentNode.removeChild(errorDiv);
-      }
-    }, 10000);
-  }
+  const detail = error ? ` (${error.message || error})` : "";
+  const shell = window.UAWPlaygroundShell;
+  if (!shell?.shell?.querySelector("#uaw-toast-region")) return;
+  shell.toast(`${message}${detail}`, { duration: severity === "error" ? 12000 : 8000 });
 }
 
 /**
@@ -1303,7 +1166,6 @@ async function initializeEmojiPicker() {
     window.emojiPicker = emojiPicker;
     PlaygroundState.emojiPicker = emojiPicker;
 
-    console.log('✓ Emoji picker initialized');
     return true;
   } catch (error) {
     console.error("Emoji picker initialization error:", error);
@@ -1491,17 +1353,14 @@ function detectEmbedded() {
     // Method 1: Check URL parameter (most reliable)
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('embedded') === 'true') {
-      console.log("Detected embedded via URL parameter");
       return true;
     }
 
     // Method 2: Standard iframe detection
     try {
       const isEmbedded = window.self !== window.top;
-      console.log("Iframe detection result:", isEmbedded);
       return isEmbedded;
     } catch (e) {
-      console.log("Cross-origin iframe detected");
       return true; // Cross-origin iframe
     }
   } catch (error) {
@@ -1520,17 +1379,14 @@ function syncWithParentTheme() {
       // Try to access parent's theme
       const parentTheme = window.parent.document.documentElement.getAttribute('data-theme');
 
-      console.log("Parent theme detected:", parentTheme);
 
       // Use consistent convention: data-theme="dark" = dark mode, no data-theme = light mode
       if (parentTheme === 'dark') {
         isDarkMode = true;
         PlaygroundState.isDarkMode = true;
-        console.log("Setting playground to dark mode");
       } else {
         isDarkMode = false; // default to light mode
         PlaygroundState.isDarkMode = false;
-        console.log("Setting playground to light mode");
       }
 
       // Apply the theme
@@ -1562,12 +1418,10 @@ function setupParentThemeListener() {
             const parentTheme = window.parent.document.documentElement.getAttribute('data-theme');
             const newIsDarkMode = parentTheme === 'dark';
 
-            console.log("Parent theme changed to:", parentTheme, "newIsDarkMode:", newIsDarkMode);
 
             if (newIsDarkMode !== isDarkMode) {
               isDarkMode = newIsDarkMode;
               PlaygroundState.isDarkMode = newIsDarkMode;
-              console.log("Updating playground theme to match parent");
               applyDarkMode();
             }
           } catch (error) {
@@ -1583,7 +1437,6 @@ function setupParentThemeListener() {
       attributeFilter: ['data-theme']
     });
 
-    console.log("Parent theme listener set up successfully");
 
   } catch (e) {
     // Cross-origin - can't set up listener

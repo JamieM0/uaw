@@ -9,8 +9,7 @@
 
 /* --- Space Editor Layout --- */
 .space-editor-container,
-.digital-space-container,
-.display-editor-container { display: flex; height: 100%; }
+.digital-space-container { display: flex; height: 100%; }
 .space-canvas {
     flex: 1;
     position: relative;
@@ -18,8 +17,7 @@
     background-image: linear-gradient(rgba(0, 0, 0, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 0, 0, 0.05) 1px, transparent 1px);
     background-size: 20px 20px;
     overflow: hidden; /* Important for containing rectangles */
-    cursor: crosshair; /* Default cursor for drawing */
-}
+    cursor: crosshair;}
 .space-canvas.is-dragging { cursor: grabbing; }
 
 /* --- Zoom Controls --- */
@@ -149,8 +147,7 @@
 .location-rect.selected { 
     border-style: dashed; 
     background: rgba(59, 130, 246, 0.3); 
-    transition: none; /* Ensure no CSS transitions cause delays */
-}
+    transition: none;}
 .location-rect.colliding { border-color: #ffc107; background: rgba(255, 193, 7, 0.3); }
 
 /* --- Hierarchical Relationship Styles --- */
@@ -659,10 +656,6 @@ input[type="number"]:hover::-webkit-inner-spin-button {
     grid-template-columns: repeat(3, 1fr);
 }
 
-.inline-inputs.cols-4 {
-    grid-template-columns: repeat(4, 1fr);
-}
-
 /* Position & Size specific layouts */
 .inline-inputs.position-size {
     display: grid;
@@ -805,15 +798,13 @@ input[type="number"]:hover::-webkit-inner-spin-button {
 
 .element-icon {
     margin-right: calc(4px / var(--current-font-zoom-scale, 1));
-    font-size: 14px; /* Keep icon size constant */
-}
+    font-size: 14px;}
 
 .element-text {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: calc(12px / var(--current-font-zoom-scale, 1)); /* Slower scaling curve - 40% reduction in increase rate */
-}
+    font-size: calc(12px / var(--current-font-zoom-scale, 1));}
 
 /* Digital Objects List */
 .digital-objects-list {
@@ -1218,27 +1209,6 @@ input[type="number"]:hover::-webkit-inner-spin-button {
     outline-offset: 2px;
 }
 
-/* Display Controls */
-.display-controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.display-controls label {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--text-light);
-}
-
-.display-controls select {
-    padding: 4px 6px;
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    font-size: 12px;
-    background: white;
-}
-
 /* Element Quick Buttons */
 .element-quick-btn {
     padding: var(--spacing-xs) var(--spacing-sm);
@@ -1483,7 +1453,6 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 body.digital-space-panning .digital-world *,
-body.space-panning .space-world *,
 body.disable-animations * {
     transition: none !important;
     animation: none !important;
@@ -1531,11 +1500,6 @@ body.disable-animations * {
     filter: drop-shadow(0 0 4px rgba(59, 130, 246, 0.4));
 }
 
-/* Task Indicators */
-.task-indicator {
-    animation: pulse 1s infinite;
-}
-
 @keyframes pulse {
     0%, 100% {
         opacity: 1;
@@ -1546,52 +1510,6 @@ body.disable-animations * {
         transform: scale(1.2);
     }
 }
-
-/* Data Flow Animation */
-.flow-animation {
-    filter: drop-shadow(0 0 3px rgba(59, 130, 246, 0.6));
-}
-
-/* State Indicators for Digital Objects */
-.digital-object-visual.state-busy {
-    border-color: #F59E0B !important;
-    box-shadow: 0 0 8px rgba(245, 158, 11, 0.6);
-}
-
-.digital-object-visual.state-idle {
-    opacity: 0.7;
-}
-
-.digital-object-visual.state-error {
-    border-color: #EF4444 !important;
-    box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
-}
-
-/* Physical-Digital Connection Indicator */
-.physical-digital-link {
-    position: absolute;
-    bottom: 2px;
-    left: 2px;
-    width: 10px;
-    height: 10px;
-    background: #8B5CF6;
-    border-radius: 50%;
-    box-shadow: 0 0 4px rgba(139, 92, 246, 0.6);
-}
-
-/* Connection Management UI Enhancements */
-.connection-type-indicator {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    margin-right: 6px;
-}
-
-.connection-type-data_flow { background: #3B82F6; }
-.connection-type-network { background: #10B981; }
-.connection-type-backup { background: #F59E0B; }
-.connection-type-sync { background: #8B5CF6; }
 
 /* Different colors for different resize contexts */
 .location-rect .dimension-text {
