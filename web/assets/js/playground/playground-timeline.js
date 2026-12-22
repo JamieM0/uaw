@@ -1085,9 +1085,8 @@ window.renderSimulation = renderSimulation;
 
 // Debounced rendering
 function debounceRender() {
-    // Avoid scheduling renders during active scrubbing/playback or while the
-    // simulation player is writing back to the editor.
-    if (window.simulationPlayerActive || window.simulationPlayerUpdatingEditor) {
+    // Avoid scheduling renders during active scrubbing/playback.
+    if (window.simulationPlayerActive) {
         return;
     }
     clearTimeout(renderTimeout);

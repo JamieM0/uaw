@@ -1339,9 +1339,12 @@ const RULE_TEMPLATE_BODIES = {
         else if (quantity < minimum) issues.push(\`Resource "\${object.id}" starts at \${quantity}, below \${minimum}.\`);
     });`,
     timing: `
+    // An empty dependency list or group schedules nothing.
+    const hasDependency = (value) => typeof value === 'string' ? value.length > 0
+        : value && typeof value === 'object' ? Object.values(value).some(hasDependency) : false;
     tasks.forEach((task) => {
         if (task.duration === undefined) issues.push(\`Task "\${task.id}" has no duration.\`);
-        if (!task.start && !task.depends_on && !task.timing && !task.continues) {
+        if (!task.start && !hasDependency(task.depends_on) && !task.timing && !task.continues) {
             issues.push(\`Task "\${task.id}" has no start, dependency or timing.\`);
         }
     });`,

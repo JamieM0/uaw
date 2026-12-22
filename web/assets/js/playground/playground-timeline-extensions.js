@@ -325,7 +325,7 @@ function createDisplayInteractionFields(interactionType) {
 // Helper functions to get data from the simulation
 function getDigitalLocations() {
     try {
-        const editor = window.playgroundCore?.monacoEditor;
+        const editor = window.editor;
         if (!editor) return [];
 
         const data = JSON.parse(editor.getValue());
@@ -340,7 +340,7 @@ function getDigitalLocations() {
 
 function getDigitalObjects() {
     try {
-        const editor = window.playgroundCore?.monacoEditor;
+        const editor = window.editor;
         if (!editor) return [];
 
         const data = JSON.parse(editor.getValue());
@@ -355,7 +355,7 @@ function getDigitalObjects() {
 
 function getDisplays() {
     try {
-        const editor = window.playgroundCore?.monacoEditor;
+        const editor = window.editor;
         if (!editor) return [];
 
         const data = JSON.parse(editor.getValue());
