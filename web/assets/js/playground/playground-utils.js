@@ -90,62 +90,6 @@ if (typeof window !== 'undefined') {
     window.isoDurationFromMinutes = isoDurationFromMinutes;
 }
 
-// Time conversion utilities
-function parseTimeToMinutes(timeStr) {
-    // Input validation
-    if (!timeStr || typeof timeStr !== 'string') {
-        return 0;
-    }
-
-    // Trim whitespace
-    const trimmedTime = timeStr.trim();
-    if (!trimmedTime) {
-        return 0;
-    }
-
-    // Validate format (HH:MM or H:MM)
-    const timePattern = /^(\d{1,2}):(\d{2})$/;
-    const match = trimmedTime.match(timePattern);
-
-    if (!match) {
-        console.warn(`Invalid time format: "${timeStr}". Expected HH:MM format.`);
-        return 0;
-    }
-
-    const hours = parseInt(match[1], 10);
-    const minutes = parseInt(match[2], 10);
-
-    // Validate ranges
-    if (isNaN(hours) || isNaN(minutes) || hours < 0 || minutes < 0 || minutes >= 60) {
-        console.warn(`Invalid time values in "${timeStr}". Hours: ${hours}, Minutes: ${minutes}`);
-        return 0;
-    }
-
-    return hours * 60 + minutes;
-}
-
-// Display name cleaning
-function cleanDisplayName(name) {
-    // Input validation
-    if (!name || typeof name !== 'string') {
-        return '';
-    }
-
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-        return '';
-    }
-
-    return trimmedName
-        .split("-")
-        .map((word) => {
-            if (!word) return '';
-            return word.charAt(0).toUpperCase() + word.slice(1);
-        })
-        .filter(word => word) // Remove empty strings
-        .join(" ");
-}
-
 // Get current simulation data
 function getCurrentSimulationData() {
     try {
@@ -175,12 +119,7 @@ function getCurrentSimulationData() {
 
         return JSON.parse(trimmedText);
     } catch (e) {
-        console.warn('Failed to parse simulation JSON:', e.message);
-        // Update UI to show parse error if possible
-        if (typeof updateJsonStatus === 'function') {
-            updateJsonStatus(false, e.message);
-        }
-        return null;
+        return null; // the editor shows the syntax error itself
     }
 }
 
@@ -308,21 +247,6 @@ function handleObjectClick(objectId, currentTime) {
 // Make function available globally for simulation-player.js
 window.handleObjectClick = handleObjectClick;
 
-// HTML escaping
-function escapeHtml(text) {
-    // Input validation
-    if (text === null || text === undefined) {
-        return '';
-    }
-
-    // Convert to string if not already
-    const textStr = String(text);
-
-    const div = document.createElement('div');
-    div.textContent = textStr;
-    return div.innerHTML;
-}
-
 // Debounce function
 function debounce(func, wait) {
     // Input validation
@@ -353,26 +277,6 @@ function generateUniqueId(prefix = 'id') {
     }
 
     return `${safePrefix}_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
-}
-
-// Format duration in minutes to human readable
-function formatDuration(minutes) {
-    // Input validation
-    if (typeof minutes !== 'number' || isNaN(minutes)) {
-        return '0min';
-    }
-
-    // Handle negative values
-    const absMinutes = Math.abs(minutes);
-    const roundedMinutes = Math.round(absMinutes);
-
-    if (roundedMinutes < 60) {
-        return `${roundedMinutes}min`;
-    }
-
-    const hours = Math.floor(roundedMinutes / 60);
-    const mins = roundedMinutes % 60;
-    return mins > 0 ? `${hours}h ${mins}min` : `${hours}h`;
 }
 
 // Format time string
@@ -429,135 +333,6 @@ function minutesToTimeString(totalMinutes) {
     const hours = Math.floor(roundedMinutes / 60);
     const minutes = roundedMinutes % 60;
     return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
-}
-
-// Deep clone object
-function deepClone(obj) {
-    // Handle null and primitives
-    if (obj === null || typeof obj !== 'object') {
-        return obj;
-    }
-
-    // Handle Date objects
-    if (obj instanceof Date) {
-        return new Date(obj.getTime());
-    }
-
-    // Handle RegExp objects
-    if (obj instanceof RegExp) {
-        return new RegExp(obj.source, obj.flags);
-    }
-
-    // Handle Arrays
-    if (Array.isArray(obj)) {
-        return obj.map(item => deepClone(item));
-    }
-
-    // Handle plain objects
-    if (Object.prototype.toString.call(obj) === '[object Object]') {
-        const copy = {};
-        Object.keys(obj).forEach(key => {
-            copy[key] = deepClone(obj[key]);
-        });
-        return copy;
-    }
-
-    // For other object types (Map, Set, etc.), return as-is or throw
-    // This prevents issues with DOM nodes, functions, etc.
-    console.warn('Attempting to clone unsupported object type:', obj.constructor.name);
-    return obj;
-}
-
-// Check if object is empty
-function isEmpty(obj) {
-    // Null or undefined
-    if (obj == null) {
-        return true;
-    }
-
-    // String
-    if (typeof obj === 'string') {
-        return obj.trim().length === 0;
-    }
-
-    // Array
-    if (Array.isArray(obj)) {
-        return obj.length === 0;
-    }
-
-    // Object
-    if (typeof obj === 'object') {
-        return Object.keys(obj).length === 0;
-    }
-
-    // Other types (numbers, booleans, etc.) are not considered "empty"
-    return false;
-}
-
-// Get element position relative to document
-function getElementPosition(element) {
-    // Input validation
-    if (!element || !(element instanceof Element)) {
-        console.warn('Invalid element provided to getElementPosition');
-        return { x: 0, y: 0 };
-    }
-
-    let xPosition = 0;
-    let yPosition = 0;
-    let currentElement = element;
-
-    while (currentElement) {
-        xPosition += (currentElement.offsetLeft - currentElement.scrollLeft + currentElement.clientLeft);
-        yPosition += (currentElement.offsetTop - currentElement.scrollTop + currentElement.clientTop);
-        currentElement = currentElement.offsetParent;
-    }
-
-    return { x: xPosition, y: yPosition };
-}
-
-// Check if element is in viewport
-function isElementInViewport(element) {
-    // Input validation
-    if (!element || !(element instanceof Element)) {
-        console.warn('Invalid element provided to isElementInViewport');
-        return false;
-    }
-
-    try {
-        const rect = element.getBoundingClientRect();
-        return (
-            rect.top >= 0 &&
-            rect.left >= 0 &&
-            rect.bottom <= (window.innerHeight || document.documentElement.clientHeight) &&
-            rect.right <= (window.innerWidth || document.documentElement.clientWidth)
-        );
-    } catch (e) {
-        console.warn('Error checking element viewport status:', e);
-        return false;
-    }
-}
-
-// Smooth scroll to element
-function smoothScrollToElement(element, offset = 0) {
-    // Input validation
-    if (!element || !(element instanceof Element)) {
-        console.warn('Invalid element provided to smoothScrollToElement');
-        return;
-    }
-
-    const validOffset = typeof offset === 'number' && !isNaN(offset) ? offset : 0;
-
-    try {
-        const elementPosition = element.getBoundingClientRect().top + window.pageYOffset;
-        const offsetPosition = elementPosition - validOffset;
-
-        window.scrollTo({
-            top: Math.max(0, offsetPosition), // Ensure non-negative scroll position
-            behavior: 'smooth'
-        });
-    } catch (e) {
-        console.warn('Error scrolling to element:', e);
-    }
 }
 
 // Get current timeline context for adding objects/tasks
@@ -676,95 +451,6 @@ function getCurrentTimelineContext() {
             timeUnit: "minute"
         };
     }
-}
-
-// Validate object deletion
-function validateObjectDeletion(simulation, objectIdToDelete, taskStartTime) {
-    // Input validation
-    if (!simulation || typeof simulation !== 'object') {
-        return { valid: false, reason: "Invalid simulation data" };
-    }
-
-    if (!objectIdToDelete || typeof objectIdToDelete !== 'string') {
-        return { valid: false, reason: "Invalid object ID" };
-    }
-
-    if (!taskStartTime || typeof taskStartTime !== 'string') {
-        return { valid: false, reason: "Invalid task start time" };
-    }
-
-    // Validate simulation structure
-    const sim = simulation.simulation || simulation;
-    if (!sim || typeof sim !== 'object') {
-        return { valid: false, reason: "Invalid simulation structure" };
-    }
-
-    const objectsArray = Array.isArray(sim.world?.objects)
-        ? sim.world.objects
-        : Array.isArray(sim.objects)
-            ? sim.objects
-            : [];
-    const tasksArray = Array.isArray(sim.process?.tasks)
-        ? sim.process.tasks
-        : Array.isArray(sim.tasks)
-            ? sim.tasks
-            : [];
-
-    // Find the object
-    const objectIndex = objectsArray.findIndex(obj => obj && obj.id === objectIdToDelete);
-    if (objectIndex === -1) {
-        return { valid: false, reason: "Object not found" };
-    }
-
-    const object = objectsArray[objectIndex];
-    const taskStartMinutes = parseTimeToMinutes(taskStartTime);
-
-    // Check if object is referenced in tasks that start before the new task
-    const referencingTasks = tasksArray.filter(task => {
-        if (!task || typeof task !== 'object') return false;
-
-        const taskTime = parseTimeToMinutes(task.start || "00:00");
-
-        // Only check tasks that start before our new task
-        if (taskTime >= taskStartMinutes) return false;
-
-        // Check if task references this object
-        if (task.actor_id === objectIdToDelete) return true;
-        if (task.location === objectIdToDelete) return true;
-
-        // Check interactions array
-        if (Array.isArray(task.interactions)) {
-            if (task.interactions.some(i => {
-                if (!i || typeof i !== 'object') return false;
-                const targetId = i.target_id || i.object_id;
-                return targetId === objectIdToDelete;
-            })) {
-                return true;
-            }
-        }
-
-        // Check equipment_interactions array
-        if (Array.isArray(task.equipment_interactions)) {
-            if (task.equipment_interactions.some(i => i && i.id === objectIdToDelete)) {
-                return true;
-            }
-        }
-
-        return false;
-    });
-
-    if (referencingTasks.length > 0) {
-        const taskNames = referencingTasks
-            .map(t => (t && t.id) ? t.id : 'unnamed')
-            .join(', ');
-        const objectName = (object && object.name) ? object.name : objectIdToDelete;
-        return {
-            valid: false,
-            reason: `Object "${objectName}" is referenced by earlier tasks: ${taskNames}`
-        };
-    }
-
-    return { valid: true };
 }
 
 // Get next available ID for object type
@@ -914,31 +600,4 @@ function hideProgressIndicator() {
     } catch (e) {
         console.warn('Error hiding progress indicator:', e);
     }
-}
-
-// Export utility functions to global scope if needed
-if (typeof window !== 'undefined') {
-    window.playgroundUtils = {
-        parseTimeToMinutes,
-        cleanDisplayName,
-        getCurrentSimulationData,
-        findObjectStateModifierAtTime,
-        handleObjectClick,
-        escapeHtml,
-        debounce,
-        generateUniqueId,
-        formatDuration,
-        formatTime,
-        minutesToTimeString,
-        deepClone,
-        isEmpty,
-        getElementPosition,
-        isElementInViewport,
-        smoothScrollToElement,
-        getCurrentTimelineContext,
-        validateObjectDeletion,
-        getNextAvailableId,
-        showProgressIndicator,
-        hideProgressIndicator
-    };
 }

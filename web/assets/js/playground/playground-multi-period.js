@@ -498,42 +498,6 @@ class MultiDaySimulator {
     }
 
     /**
-     * Aggregate metrics by week
-     */
-    aggregateByWeek(dailyResults) {
-        const weeks = [];
-        let currentWeek = [];
-        let weekNumber = 1;
-
-        for (const dayResult of dailyResults) {
-            currentWeek.push(dayResult);
-
-            if (currentWeek.length === 7 || dayResult === dailyResults[dailyResults.length - 1]) {
-                // Calculate week totals
-                const weekMetrics = currentWeek.reduce((acc, day) => ({
-                    revenue: acc.revenue + day.metrics.revenue,
-                    costs: acc.costs + day.metrics.costs,
-                    profit: acc.profit + day.metrics.profit,
-                    tasks: acc.tasks + day.metrics.tasks
-                }), { revenue: 0, costs: 0, profit: 0, tasks: 0 });
-
-                weeks.push({
-                    weekNumber: weekNumber,
-                    startDay: currentWeek[0].day,
-                    endDay: currentWeek[currentWeek.length - 1].day,
-                    days: currentWeek,
-                    metrics: weekMetrics
-                });
-
-                currentWeek = [];
-                weekNumber++;
-            }
-        }
-
-        return weeks;
-    }
-
-    /**
      * Get all unique day types used in the simulation
      */
     getAllDayTypes() {

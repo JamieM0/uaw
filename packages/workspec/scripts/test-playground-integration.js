@@ -109,7 +109,7 @@ function normalizeResult(value) {
 function assertPlaybackValidationObserverIsNonReentrant() {
     const source = readText(playgroundLegacyEditorPath);
     const start = source.indexOf('function updatePlaybackControlState');
-    const end = source.indexOf('// JSON validation function', start);
+    const end = source.indexOf('// Run the WorkSpec checks on a parsed document', start);
     assert.ok(start >= 0 && end > start, 'Playback validation functions are not present');
 
     let observerCallback;
@@ -209,7 +209,9 @@ function run() {
         );
     });
     assert.doesNotMatch(scriptEditor, /const (?:CHANGES|GENERATOR|CONSTRAINTS)_TYPES/, 'Studio still embeds WorkSpec declarations');
-    assert.ok((legacyEditor.match(/WorkSpecProjectValidator\.validateProject/g) || []).length >= 2, 'Automatic and manual Studio validation do not share project orchestration');
+    assert.equal((legacyEditor.match(/WorkSpecProjectValidator\.validateProject\(/g) || []).length, 1, 'Studio validation must call the project validator from one place');
+    assert.match(legacyEditor, /function runManualValidation\(\) \{\s*return validateJSON\(\{ force: true \}\);\s*\}/, 'Manual validation does not use the automatic validation path');
+    assert.match(legacyEditor, /precomputedRun = \(\) => window\.WorkSpecStudioRun\.get\(/, 'Studio validation does not reuse the shared run');
     assert.doesNotMatch(legacyEditor, /runtime\.problems\.filter\([^\n]+startsWith/, 'Studio still filters runtime problems by metric prefix');
     assert.match(metricsEditor, /Legacy built-in Metrics Catalog checks are not authoritative for WorkSpec 2\.2/, 'Metrics Editor does not identify its legacy 2.2 limitation');
     assert.match(metricsEditor, /metric\.source === 'custom'/, 'Metrics Editor still runs legacy built-in metrics for WorkSpec 2.2');
@@ -222,7 +224,8 @@ function run() {
     assert.doesNotMatch(scriptEditor, /new Function|\beval\s*\(/, 'Studio must not execute authored JavaScript directly');
     assert.doesNotMatch(playgroundHtml, />Interactions</, 'Model must not expose legacy task interactions');
     assert.doesNotMatch(playgroundHtml, /task-add-interaction-btn/, 'Task editor must not offer legacy interactions in Starting State');
-    assert.match(objectEditor, /depends_on: document\.getElementById\('task-depends-input'\)\.value/, 'Task dependencies are not persisted from Model');
+    assert.match(objectEditor, /const dependencyText = document\.getElementById\('task-depends-input'\)\.value\.trim\(\);/, 'Task dependencies are not read from the Model task form');
+    assert.match(objectEditor, /depends_on: dependsOn\b/, 'Task dependencies are not persisted from Model');
     assertPlaybackValidationObserverIsNonReentrant();
 
     const tutorial = JSON.parse(readText(tutorialContentPath));

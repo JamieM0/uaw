@@ -376,7 +376,6 @@ class ActorAnimationManager {
             this.actorElements.set(actorId, element);
         });
 
-        console.log(`ActorAnimation: Initialized ${this.actorElements.size} actor elements`);
     }
 
     updateActorVisual(actor, element) {

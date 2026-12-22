@@ -168,11 +168,9 @@
 }
 
 .metric-value.positive {
-    /* Inherit text color from parent */
 }
 
 .metric-value.negative {
-    /* Inherit text color from parent */
 }
 
 .calendar-summary {
@@ -245,19 +243,6 @@
     justify-content: space-between;
     font-size: 1.1rem;
     font-weight: 600;
-}
-
-.calendar-legend {
-    margin-top: 1.5rem;
-    padding: 1rem;
-    background: white;
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-sm);
-}
-
-.calendar-legend h5 {
-    margin: 0 0 0.75rem 0;
-    font-size: 1rem;
 }
 
 .legend-items {
@@ -353,7 +338,6 @@
 }
 
 .week-actor-label-header {
-    /* Empty header cell above actor labels */
 }
 
 .week-day-header {
@@ -509,10 +493,6 @@
     border-color: var(--error-color);
 }
 
-.metric-icon {
-    font-size: 2rem;
-}
-
 .metric-content {
     flex: 1;
 }
@@ -543,7 +523,6 @@
 
 /* Responsive adjustments */
 @media (max-width: 1200px) {
-    .calendar-day-cells,
     .calendar-day-headers,
     .week-day-headers,
     .week-actor-row {
@@ -648,11 +627,6 @@
 [data-theme="dark"] .breakdown-item {
     background: var(--bg-color, #1a1a1a);
     border: 1px solid var(--border-color, #404040);
-}
-
-[data-theme="dark"] .calendar-legend {
-    background: var(--bg-color, #1a1a1a);
-    border-color: var(--border-color, #404040);
 }
 
 [data-theme="dark"] .legend-color {

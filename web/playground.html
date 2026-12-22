@@ -42,19 +42,12 @@
         <meta name="theme-color" content="#007bff" />
         <meta name="color-scheme" content="light dark" />
 
-        <!-- Preload critical CSS for better performance -->
-        <link rel="preload" href="/assets/css/main.css" as="style" />
-        <link rel="preload" href="/assets/css/playground.css" as="style" />
-
-        <link rel="stylesheet" href="/assets/css/main.css" />
-        <link rel="stylesheet" href="/assets/css/components.css" />
-        <link rel="stylesheet" href="/assets/css/simulation.css" />
-        <link rel="stylesheet" href="/assets/css/space-editor.css" />
-        <link rel="stylesheet" href="/assets/css/playground.css" />
-        <link rel="stylesheet" href="/assets/css/drag-overlay.css" />
-        <link rel="stylesheet" href="/assets/css/emoji-picker.css" />
-        <link rel="stylesheet" href="/assets/css/smart-actions.css" />
-        <link rel="stylesheet" href="/assets/css/multi-period.css" />
+        <link rel="stylesheet" href="/assets/css/playground-base.css?v=20261222a" />
+        <link rel="stylesheet" href="/assets/css/space-editor.css?v=20261222a" />
+        <link rel="stylesheet" href="/assets/css/playground.css?v=20261222a" />
+        <link rel="stylesheet" href="/assets/css/drag-overlay.css?v=20261222a" />
+        <link rel="stylesheet" href="/assets/css/emoji-picker.css?v=20261222a" />
+        <link rel="stylesheet" href="/assets/css/multi-period.css?v=20261222a" />
         <link rel="stylesheet" href="/assets/css/playground-v2.css?v=20261222a" />
 
         <link rel="icon" href="/favicon.ico" type="image/x-icon" />
@@ -150,68 +143,27 @@
         <!-- Monaco Editor for JSON syntax highlighting -->
         <script src="https://unpkg.com/monaco-editor@0.44.0/min/vs/loader.js"></script>
         
-        <!-- JSZip - Load after Monaco to avoid AMD conflicts -->
+        <!-- JSZip (project import and export) -->
         <script>
-            // Load JSZip after Monaco Editor is ready to avoid AMD conflicts
-            let jszipLoadAttempted = false;
-            
-            function loadJSZip() {
-                if (jszipLoadAttempted) return;
-                jszipLoadAttempted = true;
-                
-                // Temporarily disable AMD to force global registration
-                const originalDefine = window.define;
-                window.define = undefined;
-                
-                // Try local first
-                const localScript = document.createElement('script');
-                localScript.src = '/assets/js/jszip.min.js';
-                localScript.onload = () => {
-                    // Restore AMD after a brief delay
-                    setTimeout(() => {
-                        window.define = originalDefine;
-                        if (typeof window.JSZip !== 'undefined') {
-                            window.JSZipReady = true;
-                        } else {
-                            loadJSZipFromCDN();
-                        }
-                    }, 100);
-                };
-                localScript.onerror = () => {
-                    window.define = originalDefine;
-                    loadJSZipFromCDN();
-                };
-                document.head.appendChild(localScript);
-            }
-            
-            function loadJSZipFromCDN() {
-                // Temporarily disable AMD to force global registration
-                const originalDefine = window.define;
-                window.define = undefined;
-                
-                const cdnScript = document.createElement('script');
-                cdnScript.src = 'https://unpkg.com/jszip@3.10.1/dist/jszip.min.js';
-                cdnScript.onload = () => {
-                    // Restore AMD after a brief delay
-                    setTimeout(() => {
-                        window.define = originalDefine;
-                        if (typeof window.JSZip !== 'undefined') {
-                            window.JSZipReady = true;
-                        } else {
-                            window.JSZipFailed = true;
-                        }
-                    }, 100);
-                };
-                cdnScript.onerror = () => {
-                    window.define = originalDefine;
-                    window.JSZipFailed = true;
-                };
-                document.head.appendChild(cdnScript);
-            }
-            
-            // Load JSZip after DOM is ready and Monaco has had time to initialize
+            // Monaco's loader defines the AMD `define`, and JSZip registers with AMD when it
+            // finds one. So load JSZip through that loader and publish it as window.JSZip.
+            // (Hiding `define` while JSZip loads broke any Monaco module that arrived meanwhile.)
             document.addEventListener('DOMContentLoaded', () => {
-                setTimeout(loadJSZip, 1000); // Wait 1 second for Monaco to settle
+                const sources = ['/assets/js/jszip.min.js', 'https://unpkg.com/jszip@3.10.1/dist/jszip.min.js'];
+                const amd = typeof window.define === 'function' && window.define.amd && typeof window.require === 'function';
+                const load = (index) => {
+                    if (index >= sources.length || window.JSZip) return;
+                    if (amd) {
+                        window.require([sources[index]], (JSZip) => { window.JSZip = JSZip; }, () => load(index + 1));
+                    } else {
+                        // No AMD loader (Monaco did not load): a plain script registers the global itself.
+                        const script = document.createElement('script');
+                        script.src = sources[index];
+                        script.onerror = () => load(index + 1);
+                        document.head.appendChild(script);
+                    }
+                };
+                load(0);
             });
         </script>
 
@@ -271,13 +223,6 @@
                 // Apply iframe-specific class immediately to prevent layout shift
                 if (detectIframe()) {
                     document.documentElement.classList.add('iframe-embedded');
-                    // Also hide the welcome overlay when in iframe
-                    document.addEventListener('DOMContentLoaded', function() {
-                        const welcomeOverlay = document.getElementById('welcome-overlay');
-                        if (welcomeOverlay) {
-                            welcomeOverlay.style.display = 'none';
-                        }
-                    });
                 }
 
                 // Add domain data attribute for CSS targeting
@@ -289,31 +234,6 @@
 
     </head>
     <body>
-        <div id="welcome-overlay" class="dialog-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
-            <div class="dialog">
-                <h2 id="welcome-title" class="special-subtitle">Welcome to WorkSpec Studio!</h2>
-                <p>Learn and build WorkSpec 2 projects: Starting State, explicit Changes, Constraints, an optional Generator, and the resolved Simulation.</p>
-                <p>UAW is open source. Project and issues: <a href="https://github.com/JamieM0/uaw" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
-                <p><strong>First visit?</strong> The short tutorial uses one small project and restores your current project when you exit.</p>
-                <ul>
-                    <li><strong>Emoji picker:</strong> <strong>Ctrl + .</strong> or <strong>Cmd + .</strong></li>
-                    <li><strong>Space editors:</strong> tap <strong>Space</strong> to fit, hold <strong>Space</strong> to pan</li>
-                </ul>
-                <div class="dialog-buttons" style="margin-top: 1rem; justify-content: center; flex-direction: column;">
-                    <div style="margin-bottom: 1rem;">
-                        <label>
-                            <input type="checkbox" id="dont-show-again">
-                            Don't show again
-                        </label>
-                    </div>
-                    <button type="button" class="btn-primary" id="welcome-continue-btn" style="display: none;">Continue</button>
-                    <div style="display: flex; justify-content: center; gap: 1rem;">
-                        <button type="button" class="btn-secondary" id="skip-tutorial-btn">Skip Tutorial</button>
-                        <button type="button" class="btn-primary" id="start-tutorial-welcome-btn">Start Tutorial</button>
-                    </div>
-                </div>
-            </div>
-        </div>
         <header class="playground-header" role="banner">
             <div class="container header-container">
                 <div class="logo">
@@ -390,18 +310,10 @@
 
                     <!-- Advanced Tools Group -->
                     <div class="advanced-tools-group">
-                        <div class="dropdown" id="smart-actions-dropdown">
-                            <button class="action-btn" id="smart-actions-menu-btn" aria-haspopup="true" aria-expanded="false">Smart Actions ▼</button>
-                            <div class="dropdown-content" role="menu">
-                                <button type="button" id="smart-action-chat" class="dropdown-item-button" role="menuitem">Chat</button>
-                                <button type="button" id="smart-action-setup" class="dropdown-item-button" role="menuitem">Setup</button>
-                            </div>
-                        </div>
                         <div class="dropdown">
                             <button id="help-menu-btn" class="action-btn" aria-haspopup="true" aria-expanded="false" aria-label="Help menu">Help ▼</button>
                             <div class="dropdown-content" role="menu">
                                 <button type="button" id="start-tutorial-btn" class="dropdown-item-button" role="menuitem">Start Tutorial</button>
-                                <button type="button" id="start-llm-btn" class="dropdown-item-button" role="menuitem">Experimental LLM</button>
                                 <button type="button" id="feedback-btn" class="dropdown-item-button" title="Send feedback about WorkSpec Studio" role="menuitem">Feedback</button>
                             </div>
                         </div>
@@ -1056,50 +968,6 @@
             </div>
         </div>
 
-        <div id="llm-info-overlay" class="dialog-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="llm-info-title">
-            <div class="dialog">
-                <h3 id="llm-info-title">🚀 Experimental AI Feature (Canary)</h3>
-                <p>You are about to test UAW's integration with an experimental, built-in AI. This feature uses the new Prompt API which is under active development.</p>
-                
-                <strong>Requirements:</strong>
-                <ul>
-                    <li>You must be using <strong>Google Chrome Canary</strong>.</li>
-                    <li>The API must be enabled via a feature flag.</li>
-                </ul>
-                
-                <strong>How to Enable:</strong>
-                <ol>
-                    <li>Download and install <a href="https://www.google.com/chrome/canary/" target="_blank">Google Chrome Canary</a>.</li>
-                    <li>In Canary, go to <code>chrome://flags/#prompt-api-for-gemini-nano</code> <strong>and</strong> <code>chrome://flags/#optimization-guide-on-device-model</code>, set both to <strong>Enabled</strong>, and restart the browser.</li>
-                    <li>After around 15 minutes, you should see a new entry in <code>chrome://components/</code> - Optimization Guide On Device Model. Wait for this to be on 'Status - Updated' before clicking continue.</li>
-                </ol>
-                <p><small>This API is experimental and subject to change. It may not work on all devices.</small></p>
-
-                <div class="dialog-buttons">
-                    <button type="button" class="btn-secondary" id="llm-cancel-btn">Cancel</button>
-                    <button type="button" class="btn-primary" id="llm-proceed-btn">Continue</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Overlay 2: The Chat Interface -->
-        <div id="llm-chat-overlay" class="dialog-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="llm-chat-title">
-            <div class="dialog" style="max-width: 600px; display: flex; flex-direction: column;">
-                <h3 id="llm-chat-title">Chat with Built-in AI</h3>
-                <div id="llm-chat-history" style="flex: 1; overflow-y: auto; border: 1px solid var(--border-color); padding: 1rem; border-radius: 4px; min-height: 300px; margin-bottom: 1rem;"></div>
-                <div id="llm-thinking-indicator" style="display: none; font-style: italic; color: var(--text-light); margin-bottom: 1rem;">AI is thinking...</div>
-                <form id="llm-chat-form">
-                    <div style="display: flex; gap: 1rem;">
-                        <input type="text" id="llm-chat-input" placeholder="Ask a question about your simulation..." style="flex: 1;">
-                        <button type="submit" class="btn-primary">Send</button>
-                    </div>
-                </form>
-                <div class="dialog-buttons" style="justify-content: center;">
-                    <button type="button" class="btn-secondary" id="llm-chat-close-btn">Close</button>
-                </div>
-            </div>
-        </div>
-
         <!-- Feedback Modal -->
         <div id="feedback-modal" class="dialog-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title">
             <div class="dialog">
@@ -1259,6 +1127,7 @@
 
         <!-- Playground v2 application shell. These modules preserve the legacy
              component IDs while providing the project workspace around them. -->
+        <script src="/assets/js/playground/playground-dialogs.js?v=20261222a" defer></script>
         <script src="/assets/js/playground/playground-projects-v2.js?v=20261222a" defer></script>
         <script src="/assets/js/playground/playground-shell-v2.js?v=20261222a" defer></script>
         <script src="/assets/js/playground/playground-editor-workspace.js?v=20261126a" defer></script>
@@ -1268,13 +1137,7 @@
 
         <script src="/assets/js/context-menu.js?v=20260821a" defer></script>
         <script src="/assets/js/html-sanitizer.js?v=20261126a" defer></script>
-        <!-- Smart Actions modules -->
-        <script src="/assets/js/playground/smart-actions-markdown.js?v=20261126a" defer></script>
-        <script src="/assets/js/playground/smart-actions-context.js?v=20260818c" defer></script>
-        <script src="/assets/js/playground/smart-actions-client.js?v=20261126a" defer></script>
-        <script src="/assets/js/playground/smart-actions-diff.js?v=20261126a" defer></script>
-        <script src="/assets/js/playground/smart-actions-setup.js?v=20260818c" defer></script>
-        <script src="/assets/js/playground/smart-actions-ui.js?v=20261126a" defer></script>
+        <script src="/assets/js/playground/playground-diff-view.js?v=20261222a" defer></script>
 
         <script src="/assets/js/playground/playground-migration.js?v=20261126a" defer></script>
 
@@ -1301,31 +1164,5 @@
         <script src="/assets/js/space-editor-actor-animation.js?v=20261126a" defer></script>
         <script src="/assets/js/playground/playground-core.js?v=20260915a" defer></script>
         <script src="/assets/js/playground/playground-canvas-v2.js?v=20260814h" defer></script>
-        <script>
-            document.addEventListener('DOMContentLoaded', () => {
-                const continueBtn = document.getElementById('welcome-continue-btn');
-                const skipBtn = document.getElementById('skip-tutorial-btn');
-                const startBtn = document.getElementById('start-tutorial-welcome-btn');
-                const realStartBtn = document.getElementById('start-tutorial-btn');
-
-                if (skipBtn && continueBtn) {
-                    skipBtn.addEventListener('click', () => {
-                        continueBtn.click();
-                    });
-                }
-
-                if (startBtn && continueBtn && realStartBtn) {
-                    startBtn.addEventListener('click', () => {
-                        continueBtn.click();
-                        if (typeof window.startTutorial === 'function') {
-                            window.startTutorial();
-                        } else {
-                            window.__startTutorialOnReady = true;
-                            realStartBtn.click();
-                        }
-                    });
-                }
-            });
-        </script>
     </body>
 </html>

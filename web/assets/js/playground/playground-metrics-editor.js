@@ -14,16 +14,14 @@ const VALIDATION_DEBOUNCE_MS = 100;
 
 // Helper functions for user notifications
 function showUserError(message) {
-    console.error('User Error:', message);
-    alert('Error: ' + message);
+    UAWDialogs.alert(message, { title: 'That did not work' });
 }
 
 function showUserSuccess(message) {
-    console.log('Success:', message);
     if (typeof showNotification === 'function') {
         showNotification(message);
     } else {
-        alert(message);
+        UAWDialogs.alert(message);
     }
 }
 
@@ -116,9 +114,6 @@ function updateMetricsMode() {
         if (metricsControls) {
             metricsControls.style.display = 'block';
         }
-        
-        // Initialize metrics editor component
-        initializeMetricsEditor();
         
         // Re-initialize resize handles since metrics mode handles are now visible
         if (typeof initializeResizeHandles === 'function') {
@@ -748,21 +743,6 @@ function moveComponentsToStandardMode() {
     }
 }
 
-function refreshSpaceEditor() {
-    if (spaceEditor) {
-        try {
-            const currentJson = JSON.parse(editor.getValue());
-            const sim = currentJson.simulation || currentJson;
-            const layout = sim?.world?.layout || sim?.layout;
-            if (layout) {
-                spaceEditor.loadLayout(layout);
-            }
-        } catch(e) {
-            console.warn('Cannot refresh space editor - invalid JSON:', e.message);
-        }
-    }
-}
-
 function refreshAllEditors() {
     try {
         const currentJson = JSON.parse(editor.getValue());
@@ -784,31 +764,6 @@ function refreshAllEditors() {
         }
     } catch(e) {
         console.warn('Cannot refresh editors - invalid JSON:', e.message);
-    }
-}
-
-function initializeMetricsEditor() {
-    // Initialize metrics editor component if available
-    if (typeof MetricsEditor !== 'undefined' && !window.metricsEditorInstance) {
-        const container = document.getElementById('metrics-editor-container');
-        if (container) {
-            window.metricsEditorInstance = new MetricsEditor(container, {
-                catalog: getMergedMetricsCatalog(),
-                validator: getCustomValidatorCode()
-            });
-        }
-    }
-}
-
-function setupMetricsValidationPanel() {
-    // Setup the validation panel for metrics mode
-    const validationPanel = document.getElementById('metrics-validation-panel');
-    if (validationPanel) {
-        // Setup custom validation runner
-        const runBtn = document.getElementById('run-custom-validation-btn');
-        if (runBtn) {
-            runBtn.addEventListener('click', runCustomValidation);
-        }
     }
 }
 
@@ -872,7 +827,6 @@ function runCustomValidation() {
                 displayCompactValidationResults(results);
 
                 // Show success message
-                console.log(`✅ Validation completed in ${duration}ms - ${results.length} checks`);
             } else if (isWorkSpec22) {
                 displayCompactValidationResults([{
                     metricId: 'workspec.validation.project_validator_required',
@@ -959,7 +913,6 @@ function getCustomMetricsCatalog() {
         }
 
         if (!customCatalogText) {
-            console.info('No custom metrics catalog found, using defaults');
             return [];
         }
 

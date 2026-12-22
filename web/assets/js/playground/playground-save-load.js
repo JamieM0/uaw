@@ -188,7 +188,7 @@ function loadSimulationFromFileInput() {
 
         // Validate file size
         if (file.size > MAX_FILE_SIZE_BYTES) {
-            alert(`File too large. Maximum size is ${MAX_FILE_SIZE_MB}MB. Your file is ${(file.size / (1024 * 1024)).toFixed(2)}MB.`);
+            UAWDialogs.alert(`File too large. Maximum size is ${MAX_FILE_SIZE_MB}MB. Your file is ${(file.size / (1024 * 1024)).toFixed(2)}MB.`);
             return;
         }
 
@@ -196,9 +196,9 @@ function loadSimulationFromFileInput() {
             const fileNameLower = file.name.toLowerCase();
             if (fileNameLower.endsWith('.zip')) await loadFromZipFile(file);
             else if (fileNameLower.endsWith('.start.workspec.json') || fileNameLower.endsWith('.json')) await loadFromJsonFile(file);
-            else alert('Invalid file type. Please select start.workspec.json or a .workspec.zip project.');
+            else UAWDialogs.alert('Invalid file type. Please select start.workspec.json or a .workspec.zip project.');
         } catch (error) {
-            if (error?.name !== 'AbortError') alert(`Import failed: ${error.message}`);
+            if (error?.name !== 'AbortError') UAWDialogs.alert(`Import failed: ${error.message}`);
         }
     });
 
@@ -215,7 +215,7 @@ async function loadFromJsonFile(file, directoryHandle = null) {
 
                 // Validate it's not empty
                 if (!content || content.trim() === '') {
-                    alert('File is empty');
+                    UAWDialogs.alert('File is empty');
                     reject(new Error('Empty file'));
                     return;
                 }
@@ -245,20 +245,20 @@ async function loadFromJsonFile(file, directoryHandle = null) {
                     showNotification(`Loaded simulation from ${file.name}`);
                     resolve(data);
                 } else {
-                    alert('Editor not initialized');
+                    UAWDialogs.alert('Editor not initialized');
                     reject(new Error('Editor not initialized'));
                 }
 
             } catch (error) {
                 console.error('Error loading JSON file:', error);
-                alert(`Error loading file: ${error.message}`);
+                UAWDialogs.alert(`Error loading file: ${error.message}`);
                 reject(error);
             }
         };
 
         reader.onerror = function(error) {
             console.error('Error reading file:', error);
-            alert('Error reading file. Please try again.');
+            UAWDialogs.alert('Error reading file. Please try again.');
             reject(error);
         };
 
@@ -270,7 +270,7 @@ async function loadFromJsonFile(file, directoryHandle = null) {
 async function loadFromZipFile(file, directoryHandle = null) {
     // Check if JSZip is available
     if (typeof JSZip === 'undefined') {
-        alert('ZIP file support is not available. JSZip library not loaded.');
+        UAWDialogs.alert('ZIP file support is not available. JSZip library not loaded.');
         return;
     }
 
@@ -282,7 +282,7 @@ async function loadFromZipFile(file, directoryHandle = null) {
 
         const simulationFile = zipContents.file(STARTING_STATE_FILE);
         if (!simulationFile) {
-            alert(`Invalid ZIP file: missing ${STARTING_STATE_FILE}`);
+            UAWDialogs.alert(`Invalid ZIP file: missing ${STARTING_STATE_FILE}`);
             return;
         }
 
@@ -293,7 +293,7 @@ async function loadFromZipFile(file, directoryHandle = null) {
         try {
             data = parseImportedWorkSpec(simulationContent, `${file.name}:${STARTING_STATE_FILE}`);
         } catch (error) {
-            alert('Invalid simulation.json in ZIP: ' + error.message);
+            UAWDialogs.alert('Invalid simulation.json in ZIP: ' + error.message);
             return;
         }
 
@@ -331,7 +331,7 @@ async function loadFromZipFile(file, directoryHandle = null) {
             const validatorFile = zipContents.file('simulation-validator-custom.js');
 
             if (catalogFile || validatorFile) {
-                const loadMetrics = confirm('This ZIP file contains custom metrics. Do you want to load them? (This will replace your current custom metrics)');
+                const loadMetrics = await UAWDialogs.confirm('This ZIP file contains custom rules. Loading them replaces the custom rules in the current project.', { title: 'Load custom rules?', confirmLabel: 'Load rules', cancelLabel: 'Skip' });
 
                 if (loadMetrics) {
                     const project = window.UAWProjectStore?.getCurrent?.();
@@ -344,7 +344,7 @@ async function loadFromZipFile(file, directoryHandle = null) {
                             window.metricsCatalogEditor?.setValue?.(catalogContent);
                         } catch (error) {
                             console.error('Invalid metrics catalog in ZIP:', error);
-                            alert('Warning: Custom metrics catalog is invalid and was not loaded.');
+                            UAWDialogs.alert('Warning: Custom metrics catalog is invalid and was not loaded.');
                         }
                     }
 
@@ -352,16 +352,15 @@ async function loadFromZipFile(file, directoryHandle = null) {
                         const validatorContent = await validatorFile.async('text');
 
                         // SECURITY: Double confirmation for custom validators from ZIP files
-                        const firstConfirm = confirm(
-                            '⚠️ WARNING: This ZIP file contains a custom JavaScript validator.\n\n' +
+                        const firstConfirm = await UAWDialogs.confirm(
+                            'This ZIP file contains a custom JavaScript validator.\n\n' +
                             'Custom validators are executed in a sandboxed environment but still pose potential security risks.\n\n' +
-                            'Only proceed if you trust the source of this file.\n\n' +
-                            'Do you want to continue loading the custom validator?'
+                            'Only proceed if you trust the source of this file.',
+                            { title: 'Load the custom validator?', confirmLabel: 'Continue', cancelLabel: 'Do not load', danger: true }
                         );
 
                         if (firstConfirm) {
-                            const secondConfirm = prompt(
-                                '⛔ CRITICAL SECURITY WARNING ⛔\n\n' +
+                            const secondConfirm = await UAWDialogs.prompt(
                                 'You are about to execute arbitrary JavaScript code from this ZIP file.\n\n' +
                                 'This code will have access to:\n' +
                                 '  - Your simulation data (read-only)\n' +
@@ -374,7 +373,8 @@ async function loadFromZipFile(file, directoryHandle = null) {
                                 '  1. You have reviewed the validator code\n' +
                                 '  2. You trust the source completely\n' +
                                 '  3. You accept all responsibility for any consequences\n\n' +
-                                'Type "I UNDERSTAND THE RISKS" to proceed:'
+                                'Type "I UNDERSTAND THE RISKS" to proceed:',
+                                { title: 'Security warning', confirmLabel: 'Load validator', cancelLabel: 'Do not load', danger: true, placeholder: 'I UNDERSTAND THE RISKS' }
                             );
 
                             if (secondConfirm === 'I UNDERSTAND THE RISKS') {
@@ -413,12 +413,12 @@ async function loadFromZipFile(file, directoryHandle = null) {
                 renderSimulation();
             }
         } else {
-            alert('Editor not initialized');
+            UAWDialogs.alert('Editor not initialized');
         }
 
     } catch (error) {
         console.error('Error loading ZIP file:', error);
-        alert(`Error loading ZIP file: ${error.message}`);
+        UAWDialogs.alert(`Error loading ZIP file: ${error.message}`);
     }
 }
 
@@ -442,16 +442,6 @@ function getCurrentGeneratorForExport() {
         ?? window.UAWProjectStore?.getCurrent?.()?.generatorDraft
         ?? ''
     );
-}
-
-function hasNonDefaultChanges(changes) {
-    const normalized = String(changes || '').trim();
-    const defaultChanges = [
-        '// WorkSpec 2 Changes',
-        '// Register task behaviour with WorkSpec.task(...).',
-        '// set, change, move, create and remove are available inside handlers.'
-    ].join('\n');
-    return Boolean(normalized && normalized !== defaultChanges);
 }
 
 function exportAssetExtension(mimeType) {

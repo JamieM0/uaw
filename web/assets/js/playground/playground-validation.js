@@ -35,14 +35,6 @@ function formatMetricIdFallback(metricId) {
 function displayValidationResults(results) {
     // Use the new grouped validation display
     const normalizedResults = normalizeValidationResults(results);
-    try {
-        window.__uawValidationResultsCache = {
-            timestamp: Date.now(),
-            results: [...normalizedResults],
-        };
-    } catch (error) {
-        console.warn('SmartActions: failed to cache validation results.', error);
-    }
     displayGroupedValidationResults(normalizedResults);
 }
 
@@ -94,14 +86,6 @@ function displayGroupedValidationResults(results) {
             default:
                 console.warn(`Unknown validation status: ${result.status}`);
         }
-    }
-
-    try {
-        if (window.__uawValidationResultsCache) {
-            window.__uawValidationResultsCache.stats = stats;
-        }
-    } catch (error) {
-        // Ignore cache failures silently
     }
 
     // Update stat counters
@@ -292,7 +276,6 @@ function getMetricDisplayName(metricId, mergedCatalog = null) {
     if (!metric) {
         if (!loggedUnknownMetricIds.has(metricId)) {
             loggedUnknownMetricIds.add(metricId);
-            console.info(`Metric not found in catalog, using fallback display: ${metricId}`);
         }
         return formatMetricIdFallback(metricId);
     }
@@ -616,40 +599,6 @@ function filterBySource(source, groups) {
     });
 }
 
-// Compact validation display functions
-function displayCompactValidationResults(results) {
-    // Use the same grouped display for compact view
-    displayGroupedValidationResults(results);
-}
-
-function filterValidationResults() {
-    // Legacy function - now handled by applyValidationFilter
-}
-
-function displayValidationError(message) {
-    // Ensure we have a valid error message
-    if (!message || typeof message !== 'string') {
-        message = 'An unknown validation error occurred. Please check your simulation data.';
-    }
-
-    // Add helpful context based on common error types
-    let enhancedMessage = message;
-    if (message.includes('JSON')) {
-        enhancedMessage = `${message}\n\nTip: Check for missing commas, quotes, or brackets in your JSON.`;
-    } else if (message.includes('simulation data')) {
-        enhancedMessage = `${message}\n\nMake sure your simulation follows the Universal Object Model structure.`;
-    }
-
-    const errorResult = [
-        {
-            metricId: 'validation-error',
-            status: 'error',
-            message: enhancedMessage
-        }
-    ];
-    displayGroupedValidationResults(errorResult);
-}
-
 // Function to insert validation example code
 function insertValidationExample(metricId) {
     if (!isMetricsMode) return;
@@ -802,51 +751,6 @@ function disableBuiltinMetric(metricId) {
     }
 }
 
-// Enable a builtin metric by removing from disabled_metrics array
-function enableBuiltinMetric(metricId) {
-    try {
-        const customCatalog = getCustomMetricsCatalog();
-        
-        // Find disabled_metrics entry
-        const disabledMetricsEntry = customCatalog.find(item => item.disabled_metrics);
-        
-        if (disabledMetricsEntry && disabledMetricsEntry.disabled_metrics) {
-            // Remove metric ID from disabled list
-            const index = disabledMetricsEntry.disabled_metrics.indexOf(metricId);
-            if (index > -1) {
-                disabledMetricsEntry.disabled_metrics.splice(index, 1);
-            }
-            
-            // Remove the entire disabled_metrics entry if it's empty
-            if (disabledMetricsEntry.disabled_metrics.length === 0) {
-                const entryIndex = customCatalog.indexOf(disabledMetricsEntry);
-                if (entryIndex > -1) {
-                    customCatalog.splice(entryIndex, 1);
-                }
-            }
-        }
-        
-        // Persist the catalogue with the current folder-backed project.
-        const catalogJson = JSON.stringify(customCatalog, null, 2);
-        safeSetItem('uaw-metrics-catalog-custom', catalogJson);
-        
-        if (window.metricsCatalogEditor) {
-            window.metricsCatalogEditor.setValue(catalogJson);
-        }
-        
-        // Re-run validation to reflect the change
-        if (typeof runCustomValidation === 'function') {
-            runCustomValidation();
-        } else {
-            // If not in custom validation mode, refresh current validation display
-            refreshValidationDisplay();
-        }
-        
-    } catch (e) {
-        console.error('Error enabling metric:', e);
-    }
-}
-
 // Refresh the current validation display (re-run validation to update buttons/visibility)
 function refreshValidationDisplay() {
     try {
@@ -967,7 +871,5 @@ function jumpToValidationTarget(message) {
         } catch (error) {
             console.error(`Error jumping to ${targetType} '${targetId}':`, error);
         }
-    } else {
-        console.log('No jumpable target found in validation message:', message);
     }
 }

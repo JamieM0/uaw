@@ -25,12 +25,12 @@
     }
 
     function showMigrationDiff(oldContent, newContent) {
-        if (typeof window.SmartActionsDiff !== 'function') {
-            alert('Diff preview is unavailable (SmartActionsDiff not loaded).');
+        if (typeof window.UAWDiffView !== 'function') {
+            UAWDialogs.alert('Diff preview is unavailable (UAWDiffView not loaded).');
             return;
         }
 
-        const diff = new window.SmartActionsDiff();
+        const diff = new window.UAWDiffView();
         diff.show(
             oldContent,
             newContent,
@@ -38,7 +38,7 @@
                 try {
                     const editorInstance = getPrimaryEditor();
                     if (!editorInstance || typeof editorInstance.setValue !== 'function') {
-                        alert('Editor not available to apply migration.');
+                        UAWDialogs.alert('Editor not available to apply migration.');
                         return;
                     }
                     editorInstance.setValue(approvedContent);
@@ -47,7 +47,7 @@
                     }
                 } catch (error) {
                     console.error('Migration apply failed:', error);
-                    alert(`Migration apply failed: ${error.message || error}`);
+                    UAWDialogs.alert(`Migration apply failed: ${error.message || error}`);
                 }
             },
             () => {
@@ -61,13 +61,13 @@
         closeDropdownMenus();
 
         if (!window.WorkSpecMigration || typeof window.WorkSpecMigration.migrate !== 'function') {
-            alert('Migration tool not available (WorkSpecMigration not loaded).');
+            UAWDialogs.alert('Migration tool not available (WorkSpecMigration not loaded).');
             return;
         }
 
         const editorInstance = getPrimaryEditor();
         if (!editorInstance || typeof editorInstance.getValue !== 'function') {
-            alert('Editor not ready yet.');
+            UAWDialogs.alert('Editor not ready yet.');
             return;
         }
 
@@ -78,13 +78,13 @@
             raw = result.raw;
             parsed = result.parsed;
         } catch (error) {
-            alert('Invalid JSON. Fix JSON errors before migrating.');
+            UAWDialogs.alert('Invalid JSON. Fix JSON errors before migrating.');
             return;
         }
 
         const sim = parsed?.simulation;
         if ((sim?.schema_version === '2.0' || sim?.schema_version === '2.1') && sim?.world && sim?.process) {
-            alert(`This document already looks like WorkSpec ${sim.schema_version}.`);
+            UAWDialogs.alert(`This document already looks like WorkSpec ${sim.schema_version}.`);
             return;
         }
 
@@ -98,7 +98,7 @@
             });
         } catch (error) {
             console.error('Migration failed:', error);
-            alert(`Migration failed: ${error.message || error}`);
+            UAWDialogs.alert(`Migration failed: ${error.message || error}`);
             return;
         }
 

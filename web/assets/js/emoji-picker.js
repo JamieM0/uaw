@@ -511,7 +511,6 @@ class EmojiPicker {
         // Check if we're in a metrics editor by looking at the container hierarchy
         const isInMetricsEditor = monacoInnerNode.closest('.metrics-editor-panel') !== null;
         const isInMetricsJsonEditor = monacoInnerNode.closest('#json-editor-metrics-container') !== null;
-        console.warn('EmojiPicker: In metrics editor:', isInMetricsEditor, 'In metrics JSON editor:', isInMetricsJsonEditor);
         
         // Walk up the DOM tree to find a container with actual dimensions
         let editorContainer = monacoInnerNode;
@@ -783,32 +782,6 @@ class EmojiPicker {
         return false;
     }
     
-    // Method to attach picker to dynamically created fields
-    attachToDynamicFields(containerElement = document) {
-        if (!this.workplaceEmojis) {
-            console.warn('EmojiPicker: Not initialized, cannot attach to dynamic fields');
-            return;
-        }
-        
-        // Find all unattached emoji fields
-        const emojiFields = containerElement.querySelectorAll('.object-emoji, input[maxlength="2"]');
-        let attachedCount = 0;
-        
-        emojiFields.forEach(field => {
-            // Skip if already has emoji picker class
-            if (field.classList.contains('emoji-picker-enabled')) {
-                return;
-            }
-            
-            this.attachToInput(field, { autoOpen: true });
-            attachedCount++;
-        });
-        
-        if (attachedCount > 0) {
-            console.warn(`EmojiPicker: Attached to ${attachedCount} dynamic emoji fields`);
-        }
-    }
-    
     destroy() {
         // Remove event listeners
         document.removeEventListener('click', this.handleDocumentClick);
@@ -818,8 +791,6 @@ class EmojiPicker {
         if (this.container && this.container.parentNode) {
             this.container.parentNode.removeChild(this.container);
         }
-        
-        console.warn('EmojiPicker: Destroyed');
     }
 }
 

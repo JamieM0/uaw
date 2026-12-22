@@ -70,7 +70,6 @@
                 this.drawer.querySelector('#uaw-agent-input')?.focus();
             });
             window.addEventListener('uaw:project-opened', () => this.renderConversation());
-            window.addEventListener('uaw:settings-rendered', () => this.syncSettingsState());
         }
 
         render() {
@@ -137,7 +136,6 @@
                 this.connected = false;
                 this.setConnectionState('offline', 'Local bridge not connected');
             }
-            this.syncSettingsState();
         }
 
         setConnectionState(state, label) {
@@ -146,11 +144,6 @@
             if (status) status.dataset.state = state;
             if (text) text.textContent = label || (state === 'checking' ? 'Checking local bridge…' : 'Local bridge not connected');
             document.body.classList.toggle('uaw-agent-connected', state === 'connected');
-        }
-
-        syncSettingsState() {
-            const target = document.getElementById('uaw-settings-agent-state');
-            if (target) target.textContent = this.connected ? 'Codex bridge connected' : 'Local bridge not connected';
         }
 
         renderConversation() {
@@ -339,8 +332,8 @@
             }
 
             window.UAWPlaygroundShell?.setWorkspace('source');
-            if (window.SmartActionsDiff) {
-                const diff = new window.SmartActionsDiff();
+            if (window.UAWDiffView) {
+                const diff = new window.UAWDiffView();
                 diff.show(original, proposed, async (approved) => {
                     if (proposalErrors.length) {
                         window.UAWPlaygroundShell?.toast('Fix the proposal validation errors before applying it');

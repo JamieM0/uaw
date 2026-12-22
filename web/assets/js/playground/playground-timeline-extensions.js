@@ -413,121 +413,15 @@ function processDigitalDisplayInteractions(task, timeInMinutes) {
 function processDigitalInteraction(interaction, isCompleted) {
     // Implementation would depend on how you want to visualize digital interactions
     // This could update the digital space editor visualization in real-time
-    console.log('Processing digital interaction:', interaction, 'completed:', isCompleted);
 }
 
 function processDisplayInteraction(interaction, isCompleted) {
     // Implementation would depend on how you want to visualize display interactions
     // This could update the display editor visualization in real-time
-    console.log('Processing display interaction:', interaction, 'completed:', isCompleted);
-}
-
-// Extend the task creation process to collect digital and display interactions
-function collectDigitalDisplayInteractionsFromTask() {
-    const interactionItems = document.querySelectorAll('.interaction-item');
-    const digitalInteractions = [];
-    const displayInteractions = [];
-    
-    interactionItems.forEach(item => {
-        const typeSelect = item.querySelector('.interaction-type-select');
-        const objectSelect = item.querySelector('.interaction-object-select');
-        
-        if (!typeSelect || !objectSelect) return;
-        
-        const interactionType = typeSelect.value;
-        const objectId = objectSelect.value;
-        
-        if (interactionType.startsWith('digital_')) {
-            const digitalFields = item.querySelector('.digital-display-fields');
-            if (digitalFields) {
-                const digitalInteraction = collectDigitalInteractionData(interactionType, digitalFields);
-                if (digitalInteraction) {
-                    digitalInteractions.push(digitalInteraction);
-                }
-            }
-        } else if (interactionType.startsWith('display_')) {
-            const displayFields = item.querySelector('.digital-display-fields');
-            if (displayFields) {
-                const displayInteraction = collectDisplayInteractionData(interactionType, displayFields);
-                if (displayInteraction) {
-                    displayInteractions.push(displayInteraction);
-                }
-            }
-        }
-    });
-    
-    return { digitalInteractions, displayInteractions };
-}
-
-function collectDigitalInteractionData(interactionType, fieldsElement) {
-    const interaction = { type: interactionType };
-    
-    switch (interactionType) {
-        case 'digital_object_create':
-            interaction.object_name = fieldsElement.querySelector('.digital-object-name')?.value;
-            interaction.object_type = fieldsElement.querySelector('.digital-object-type')?.value;
-            interaction.location_id = fieldsElement.querySelector('.digital-target-location')?.value;
-            interaction.size_mb = parseFloat(fieldsElement.querySelector('.digital-object-size')?.value || '1');
-            break;
-            
-        case 'digital_object_move':
-            interaction.object_id = fieldsElement.querySelector('.digital-source-object')?.value;
-            interaction.from_location_id = fieldsElement.querySelector('.digital-source-location')?.value;
-            interaction.to_location_id = fieldsElement.querySelector('.digital-target-location')?.value;
-            break;
-            
-        case 'digital_object_modify':
-            interaction.object_id = fieldsElement.querySelector('.digital-source-object')?.value;
-            interaction.property = fieldsElement.querySelector('.digital-property')?.value;
-            interaction.new_value = fieldsElement.querySelector('.digital-new-value')?.value;
-            break;
-            
-        case 'digital_object_delete':
-            interaction.object_id = fieldsElement.querySelector('.digital-source-object')?.value;
-            break;
-    }
-    
-    return interaction;
-}
-
-function collectDisplayInteractionData(interactionType, fieldsElement) {
-    const interaction = { type: interactionType };
-    
-    interaction.display_id = fieldsElement.querySelector('.display-select')?.value;
-    
-    switch (interactionType) {
-        case 'display_element_show':
-        case 'display_element_hide':
-            interaction.element_id = fieldsElement.querySelector('.display-element-select')?.value;
-            break;
-            
-        case 'display_element_click':
-            interaction.element_id = fieldsElement.querySelector('.display-element-select')?.value;
-            interaction.click_type = fieldsElement.querySelector('.click-type')?.value;
-            break;
-            
-        case 'display_element_modify':
-            interaction.element_id = fieldsElement.querySelector('.display-element-select')?.value;
-            interaction.property = fieldsElement.querySelector('.display-property')?.value;
-            interaction.new_value = fieldsElement.querySelector('.display-new-value')?.value;
-            break;
-            
-        case 'display_window_open':
-            interaction.window_title = fieldsElement.querySelector('.window-title')?.value;
-            interaction.window_type = fieldsElement.querySelector('.window-type')?.value;
-            break;
-            
-        case 'display_window_close':
-            interaction.element_id = fieldsElement.querySelector('.display-element-select')?.value;
-            break;
-    }
-    
-    return interaction;
 }
 
 // Initialize the timeline extensions
 function initializeTimelineExtensions() {
-    console.log('TIMELINE-EXTENSIONS: Initializing digital and display interaction support');
     
     // Extend the task creation process
     extendTaskWithDigitalDisplayInteractions();
@@ -555,7 +449,6 @@ function initializeTimelineExtensions() {
         };
     }
     
-    console.log('TIMELINE-EXTENSIONS: Initialization complete');
 }
 
 // Auto-initialize when the script loads
@@ -570,6 +463,4 @@ document.addEventListener('DOMContentLoaded', () => {
 window.TimelineExtensions = {
     initializeTimelineExtensions,
     extendTaskWithDigitalDisplayInteractions,
-    processDigitalDisplayInteractions,
-    collectDigitalDisplayInteractionsFromTask
-};
+    processDigitalDisplayInteractions};
