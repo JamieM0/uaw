@@ -897,7 +897,7 @@ class DigitalSpaceEditor extends CanvasEditorBase {
 
     createNewDigitalObject() {
         if (this.digitalLocations.length === 0) {
-            alert('Please create at least one digital location before adding digital objects.');
+            UAWDialogs.alert('Please create at least one digital location before adding digital objects.');
             return;
         }
 
@@ -1031,7 +1031,7 @@ class DigitalSpaceEditor extends CanvasEditorBase {
         const encrypted = formData.has('encrypted');
 
         if (!name || !type || !locationId) {
-            alert('Please fill in all required fields.');
+            UAWDialogs.alert('Please fill in all required fields.');
             return;
         }
 
@@ -1060,11 +1060,11 @@ class DigitalSpaceEditor extends CanvasEditorBase {
         document.getElementById('add-digital-object-modal').style.display = 'none';
     }
 
-    renameDigitalObject(objectId) {
+    async renameDigitalObject(objectId) {
         const object = this.digitalObjects.find(obj => obj.id === objectId);
         if (!object) return;
 
-        const newName = prompt('Enter a new name for the digital object:', object.name);
+        const newName = await UAWDialogs.prompt('Name', { title: 'Rename digital object', value: object.name, confirmLabel: 'Rename' });
         
         // If user cancels or enters empty name, don't rename
         if (!newName || newName.trim() === '') {
@@ -1101,7 +1101,7 @@ class DigitalSpaceEditor extends CanvasEditorBase {
         const currentLocationId = obj.properties?.location_id;
         const locations = this.digitalLocations.filter(loc => loc.id !== currentLocationId);
         if (locations.length === 0) {
-            alert('No other locations available to move to.');
+            UAWDialogs.alert('No other locations available to move to.');
             return;
         }
 
@@ -1255,7 +1255,7 @@ class DigitalSpaceEditor extends CanvasEditorBase {
                         // Reopen dialog to show updated connections
                         setTimeout(() => this.showConnectionDialog(objectId), 100);
                     } else {
-                        alert('Please select a target object');
+                        UAWDialogs.alert('Please select a target object');
                         // Keep modal open
                         return false;
                     }
@@ -1375,19 +1375,12 @@ class DigitalSpaceEditor extends CanvasEditorBase {
     }
 
     renderConnection(connection) {
-        const fromObject = this.digitalObjects.find(obj => obj.id === connection.from);
-        const toObject = this.digitalObjects.find(obj => obj.id === connection.to);
-
-        if (!fromObject || !toObject) {
-            console.warn(`DIGITAL-SPACE: Cannot render connection ${connection.id} - objects not found`);
-            return;
-        }
-
-        // Get object positions
-        const fromPos = this.getObjectCenterPosition(fromObject);
-        const toPos = this.getObjectCenterPosition(toObject);
+        // Each end is a digital object or a digital location
+        const fromPos = this.getConnectionEndPosition(connection.from);
+        const toPos = this.getConnectionEndPosition(connection.to);
 
         if (!fromPos || !toPos) {
+            console.warn(`DIGITAL-SPACE: Cannot render connection ${connection.id}: ${fromPos ? connection.to : connection.from} is not a placed digital object or location`);
             return;
         }
 
@@ -1508,23 +1501,17 @@ class DigitalSpaceEditor extends CanvasEditorBase {
         return colors[type] || '#6B7280';
     }
 
-    getObjectCenterPosition(digitalObject) {
-        const locationId = digitalObject.properties?.location_id;
-        if (!locationId) return null;
-
+    // Where a connection end is drawn: the centre of the location itself, or of
+    // the location that holds the object.
+    getConnectionEndPosition(id) {
+        const digitalObject = this.digitalObjects.find(obj => obj.id === id);
+        const locationId = digitalObject ? digitalObject.properties?.location_id : id;
         const location = this.digitalLocations.find(loc => loc.id === locationId);
         if (!location) return null;
 
-        // Get location position in pixels
-        const locX = location.x * this.pixelsPerMeter;
-        const locY = location.y * this.pixelsPerMeter;
-        const locWidth = location.width * this.pixelsPerMeter;
-        const locHeight = location.height * this.pixelsPerMeter;
-
-        // Return center of location (approximate object position)
         return {
-            x: locX + locWidth / 2,
-            y: locY + locHeight / 2
+            x: (location.x + location.width / 2) * this.pixelsPerMeter,
+            y: (location.y + location.height / 2) * this.pixelsPerMeter
         };
     }
 

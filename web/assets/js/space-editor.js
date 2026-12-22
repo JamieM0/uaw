@@ -670,37 +670,35 @@ class SpaceEditor extends CanvasEditorBase {
         });
     }
 
-    showConnectionSelector(loc) {
-        const availableLocations = this.locations.filter(l => 
-            l.id !== loc.id && 
+    async showConnectionSelector(loc) {
+        const availableLocations = this.locations.filter(l =>
+            l.id !== loc.id &&
             !(loc.connectedLocations || []).includes(l.id)
         );
-        
+
         if (availableLocations.length === 0) {
-            alert('No available locations to connect to.');
+            UAWDialogs.alert('No available locations to connect to.');
             return;
         }
-        
-        const locationName = prompt(
-            'Enter the name/ID of the location to connect:\n' + 
-            availableLocations.map(l => `• ${l.name || l.id}`).join('\n')
-        );
-        
-        if (locationName) {
-            const targetLoc = availableLocations.find(l => 
-                (l.name && l.name.toLowerCase() === locationName.toLowerCase()) ||
-                l.id.toLowerCase() === locationName.toLowerCase()
-            );
-            
-            if (targetLoc) {
-                if (!loc.connectedLocations) loc.connectedLocations = [];
-                loc.connectedLocations.push(targetLoc.id);
-                this.populateConnectedLocations(loc);
-                this.updateJson();
-            } else {
-                alert('Location not found.');
-            }
-        }
+
+        const choice = await UAWDialogs.form({
+            title: 'Connect a location',
+            confirmLabel: 'Connect',
+            fields: [{
+                name: 'target',
+                label: 'Location',
+                type: 'select',
+                value: availableLocations[0].id,
+                options: availableLocations.map(l => ({ value: l.id, label: l.name || l.id }))
+            }]
+        });
+        const targetLoc = choice && availableLocations.find(l => l.id === choice.target);
+        if (!targetLoc) return;
+
+        if (!loc.connectedLocations) loc.connectedLocations = [];
+        loc.connectedLocations.push(targetLoc.id);
+        this.populateConnectedLocations(loc);
+        this.updateJson();
     }
 
     populateTransitionLayersDropdown(loc) {

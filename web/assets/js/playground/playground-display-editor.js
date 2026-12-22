@@ -103,7 +103,7 @@ class DisplayEditor extends CanvasEditorBase {
 
     showElementTypeDialog() {
         if (!this.getActiveDisplay()) {
-            alert('Please create or select a display first.');
+            UAWDialogs.alert('Please create or select a display first.');
             return;
         }
 
@@ -165,7 +165,7 @@ class DisplayEditor extends CanvasEditorBase {
 
     createQuickElement(elementType) {
         if (!this.getActiveDisplay()) {
-            alert('Please create or select a display first.');
+            UAWDialogs.alert('Please create or select a display first.');
             return;
         }
 
@@ -379,9 +379,10 @@ class DisplayEditor extends CanvasEditorBase {
     }
 
     // Turns the drawn rectangle into a new display
-    finishDrawing() {
-        const widthPx = parseFloat(this.activeRectEl.style.width);
-        const heightPx = parseFloat(this.activeRectEl.style.height);
+    async finishDrawing() {
+        const outline = this.activeRectEl;
+        const widthPx = parseFloat(outline.style.width);
+        const heightPx = parseFloat(outline.style.height);
 
         // Re-enable animations after drawing
         this.enableAnimations('drawing');
@@ -392,13 +393,14 @@ class DisplayEditor extends CanvasEditorBase {
             return;
         }
 
-        // Prompt for display name
-        const displayName = prompt('Enter a name for the new display:', 'New Display');
-        if (!displayName || displayName.trim() === '') {
-            // User cancelled or entered empty name, abort creation
-            this.endDrawing();
-            return;
-        }
+        // Leave drawing mode now. The outline stays on the canvas while the name is asked for.
+        this.activeRectEl = null;
+        this.isDrawing = false;
+        this.isDrawingDisplay = false;
+        this.canvas.style.cursor = 'default';
+        const displayName = await UAWDialogs.prompt('Display name', { title: 'New display', value: 'New Display', confirmLabel: 'Create display' });
+        outline.remove();
+        if (!displayName || displayName.trim() === '') return; // cancelled
 
         // Generate ID from name (replace spaces with underscores, make lowercase, add timestamp for uniqueness)
         const displayId = displayName.trim().toLowerCase().replace(/[^a-z0-9]/g, '_') + '_' + Date.now();
@@ -419,8 +421,6 @@ class DisplayEditor extends CanvasEditorBase {
         this.updateDisplaySelect();
         this.updateSimulationJson();
 
-        this.endDrawing();
-        
         // Render the new display
         this.renderActiveDisplay();
         this.renderPropertiesPanel();
@@ -1133,18 +1133,23 @@ class DisplayEditor extends CanvasEditorBase {
         // Interaction management
         const addInteractionBtn = document.getElementById('add-interaction-btn');
         if (addInteractionBtn) {
-            addInteractionBtn.addEventListener('click', () => {
-                const trigger = prompt('Interaction trigger (click, hover, focus):', 'click');
-                if (!trigger) return;
-                const action = prompt('Action (navigate, show_tooltip, update_value, toggle_visibility):', 'navigate');
-                if (!action) return;
-                const target = prompt('Target element ID or screen:', '');
+            addInteractionBtn.addEventListener('click', async () => {
+                const interaction = await UAWDialogs.form({
+                    title: 'Add interaction',
+                    confirmLabel: 'Add interaction',
+                    fields: [
+                        { name: 'trigger', label: 'Trigger', type: 'select', value: 'click', options: ['click', 'hover', 'focus'] },
+                        { name: 'action', label: 'Action', type: 'select', value: 'navigate', options: ['navigate', 'show_tooltip', 'update_value', 'toggle_visibility'] },
+                        { name: 'target', label: 'Target', placeholder: 'Element ID or screen' }
+                    ]
+                });
+                if (!interaction) return;
 
                 if (!element.interactions) element.interactions = [];
                 element.interactions.push({
-                    trigger,
-                    action,
-                    target,
+                    trigger: interaction.trigger,
+                    action: interaction.action,
+                    target: interaction.target,
                     task_id: null
                 });
                 this.renderPropertiesPanel();
