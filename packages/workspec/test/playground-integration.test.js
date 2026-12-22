@@ -176,3 +176,57 @@ test('Studio preserves compact expression interactions and dynamic actor binding
     assert.match(source, /dataset\.originalActorId = JSON\.stringify\(task\.actor_id\)/);
     assert.match(source, /actor_id: preserveActorJson \? JSON\.parse\(actorSelect\.dataset\.originalActorId\) : actorId/);
 });
+
+const studioScript = (name) => path.join(repoRoot, 'web', 'assets', 'js', 'playground', name);
+
+test('Studio has one sanitizeHTML and it is safe inside attributes', () => {
+    // Studio scripts share one global scope: a second declaration in any of
+    // them silently replaces the first.
+    const scripts = [...readText(playgroundHtmlPath).matchAll(/<script[^>]* src="(\/assets\/js\/[^"?]+)/g)]
+        .map((match) => path.join(repoRoot, 'web', match[1]));
+    const declaring = scripts.filter((file) => /function sanitizeHTML\s*\(/.test(readText(file)));
+    assert.deepEqual(declaring.map((file) => path.basename(file)), ['html-sanitizer.js']);
+
+    const sandbox = {};
+    vm.createContext(sandbox);
+    vm.runInContext(readText(declaring[0]), sandbox);
+    assert.equal(sandbox.sanitizeHTML(0), '0');
+    assert.equal(sandbox.sanitizeHTML(null), '');
+    assert.equal(sandbox.sanitizeHTML('a" onerror=\'x\'<b>'), 'a&quot; onerror=&#039;x&#039;&lt;b&gt;');
+});
+
+test('New rule templates cover every dialog option and report real problems', () => {
+    const sandbox = { window: { addEventListener() {} }, console };
+    vm.createContext(sandbox);
+    vm.runInContext(readText(studioScript('playground-metrics-editor.js')), sandbox);
+    const select = readText(playgroundHtmlPath).match(/<select id="metric-validation-logic">([\s\S]*?)<\/select>/)[1];
+    const options = [...select.matchAll(/value="([^"]+)"/g)].map((match) => match[1]);
+    assert.deepEqual(vm.runInContext('Object.keys(RULE_TEMPLATE_BODIES)', sandbox).join(), options.join());
+
+    const simulation = {
+        world: { objects: [{ id: 'flour', type: 'resource', properties: { quantity: -1 } }] },
+        process: { tasks: [{ id: 'mix', depends_on: { all: ['missing', { any: ['mix'] }] } }] }
+    };
+    const run = (logic, sim = simulation) => {
+        const code = sandbox.generateValidatorFunctionFromTemplate('validateX', logic, 'Ends */ throw 1; /* the comment');
+        const results = [];
+        new Function('self', 'metric', `"use strict";\n${code}\nvalidateX.call(self, metric);`)(
+            { simulation: sim, addResult: (result) => results.push(result) }, { id: 'custom.x', severity: 'warning', params: {} });
+        return results.map((result) => `${result.status}: ${result.message}`);
+    };
+    assert.deepEqual(run('basic'), ['success: No problems found.']);
+    assert.deepEqual(run('resource'), ['warning: Resource "flour" starts at -1, below 0.']);
+    assert.deepEqual(run('timing'), ['warning: Task "mix" has no duration.']);
+    assert.deepEqual(run('dependency'), ['warning: Task "mix" depends on unknown task "missing".']);
+    assert.match(run('custom')[0], /^warning: .*no check yet/);
+});
+
+test('Studio wires the New rule dialog and checkpoint restore', () => {
+    const rules = readText(studioScript('playground-metrics-editor.js'));
+    assert.match(rules.match(/function setupMetricsMode\(\) \{[\s\S]*?\n\}/)[0], /setupAddMetricModal\(\)/);
+    const html = readText(playgroundHtmlPath);
+    for (const id of ['add-metric-btn', 'metric-cancel-btn', 'metric-add-btn']) {
+        assert.ok(html.includes(`id="${id}"`) && rules.includes(`'${id}'`), `${id} is not wired`);
+    }
+    assert.match(readText(studioScript('playground-shell-v2.js')), /projectStore\.restoreCheckpoint\(/);
+});

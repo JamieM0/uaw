@@ -229,6 +229,16 @@
                     </section>
                 </div>
 
+                <div class="uaw-confirm-dialog" id="uaw-checkpoints-dialog" hidden>
+                    <div class="uaw-command-palette__backdrop" data-close-checkpoints></div>
+                    <section class="uaw-confirm-card uaw-checkpoints-card" role="dialog" aria-modal="true" aria-labelledby="uaw-checkpoints-title" aria-describedby="uaw-checkpoints-copy">
+                        <p class="uaw-eyebrow">CHECKPOINTS</p><h2 id="uaw-checkpoints-title">Restore a checkpoint</h2>
+                        <p id="uaw-checkpoints-copy">Replaces Starting State, Changes, Generator and Constraints. Your current sources are saved as a checkpoint first. Assets and settings are not changed.</p>
+                        <ul class="uaw-checkpoints-list" id="uaw-checkpoints-list"></ul>
+                        <div><button type="button" data-close-checkpoints>Close</button></div>
+                    </section>
+                </div>
+
                 <div class="uaw-confirm-dialog" id="uaw-object-type-dialog" hidden>
                     <div class="uaw-command-palette__backdrop" data-cancel-object-type></div>
                     <form class="uaw-confirm-card uaw-object-type-card" id="uaw-object-type-form">
@@ -386,6 +396,7 @@
                 { id: 'project.import', label: 'Import WorkSpec', run: () => click('load-simulation-btn') },
                 { id: 'project.export', label: 'Export WorkSpec', run: () => click('save-simulation-btn') },
                 { id: 'project.checkpoint', label: 'Save local checkpoint', shortcut: '⌘ S', run: () => this.saveCheckpoint() },
+                { id: 'project.restore-checkpoint', label: 'Restore a checkpoint', run: () => this.openCheckpoints() },
                 { id: 'edit.undo', label: 'Undo last change', shortcut: '⌘ Z', run: () => click('undo-btn') },
                 { id: 'edit.redo', label: 'Redo last undone change', shortcut: '⇧⌘ Z', run: () => window.redo?.() },
                 { id: 'edit.task', label: 'New task', run: () => click('add-task-btn') },
@@ -435,6 +446,7 @@
             this.shell.querySelector('[data-close-palette]')?.addEventListener('click', () => this.closeCommandPalette());
             this.shell.querySelectorAll('[data-close-shortcuts]').forEach((button) => button.addEventListener('click', () => this.closeShortcuts()));
             this.shell.querySelectorAll('[data-cancel-confirm]').forEach((button) => button.addEventListener('click', () => this.closeDeleteConfirmation()));
+            this.shell.querySelectorAll('[data-close-checkpoints]').forEach((button) => button.addEventListener('click', () => this.closeCheckpoints()));
             this.shell.querySelectorAll('[data-cancel-object-type]').forEach((button) => button.addEventListener('click', () => this.closeCustomObjectTypeDialog()));
             this.shell.querySelector('#uaw-object-type-form')?.addEventListener('submit', (event) => this.saveCustomObjectType(event));
             this.shell.querySelectorAll('[data-cancel-project-setup]').forEach((button) => button.addEventListener('click', () => this.closeProjectSetup()));
@@ -1259,7 +1271,7 @@
                 </div>
                 <div class="uaw-project-menu__actions">
                     <button type="button" data-project-menu-action="manage">Manage projects</button>
-                    ${current ? '<button type="button" data-project-menu-action="rename">Rename current project</button>' : ''}
+                    ${current ? '<button type="button" data-project-menu-action="rename">Rename current project</button><button type="button" data-project-menu-action="checkpoints">Restore a checkpoint</button>' : ''}
                 </div>
             `;
             menu.querySelectorAll('[data-switch-project]').forEach(button => button.addEventListener('click', async () => {
@@ -1274,6 +1286,10 @@
             menu.querySelector('[data-project-menu-action="rename"]')?.addEventListener('click', () => {
                 this.toggleProjectMenu(false);
                 this.renameCurrentProject();
+            });
+            menu.querySelector('[data-project-menu-action="checkpoints"]')?.addEventListener('click', () => {
+                this.toggleProjectMenu(false);
+                this.openCheckpoints();
             });
         }
 
@@ -1862,12 +1878,54 @@
         }
 
         async saveCheckpoint() {
-            await this.projectStore?.saveCurrent();
-            await this.projectStore?.createCheckpoint('Manual checkpoint');
-            this.toast('Checkpoint saved locally', {
-                action: 'Export',
-                onAction: () => document.getElementById('save-simulation-btn')?.click()
-            });
+            try {
+                const checkpoint = await this.projectStore?.createCheckpoint('Manual checkpoint');
+                if (!checkpoint) return this.toast(this.checkpointUnavailableReason());
+                this.toast('Checkpoint saved locally', { action: 'View', onAction: () => this.openCheckpoints() });
+            } catch (error) { this.toast(`Could not save the checkpoint: ${error.message}`); }
+        }
+
+        checkpointUnavailableReason() {
+            return this.projectStore?.temporaryWorkspace
+                ? 'Checkpoints are not available during the tutorial'
+                : 'Open or create a project to use checkpoints';
+        }
+
+        openCheckpoints() {
+            const project = this.projectStore?.getCurrent?.();
+            const dialog = this.shell?.querySelector('#uaw-checkpoints-dialog');
+            if (!dialog) return;
+            if (!project || this.projectStore.temporaryWorkspace) return this.toast(this.checkpointUnavailableReason());
+            const format = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
+            const list = dialog.querySelector('#uaw-checkpoints-list');
+            const checkpoints = [...(project.checkpoints || [])].reverse();
+            list.innerHTML = checkpoints.map((checkpoint) => {
+                const date = new Date(checkpoint.createdAt);
+                const created = Number.isNaN(date.getTime()) ? 'Unknown time' : format.format(date);
+                return `<li><span><strong>${escapeHTML(created)}</strong><small>${escapeHTML(checkpoint.label || 'Checkpoint')}</small></span><button type="button" data-restore-checkpoint="${escapeHTML(checkpoint.id)}" aria-label="Restore checkpoint from ${escapeHTML(created)}">Restore</button></li>`;
+            }).join('') || '<li>No checkpoints yet. Use “Save local checkpoint” in the command palette to make one.</li>';
+            list.querySelectorAll('[data-restore-checkpoint]').forEach((button) => button.addEventListener('click', () => this.restoreCheckpoint(button.dataset.restoreCheckpoint)));
+            dialog.hidden = false;
+            requestAnimationFrame(() => dialog.querySelector('section button')?.focus());
+            window.UAWMotion?.dialogEnter?.('.uaw-checkpoints-card');
+        }
+
+        async restoreCheckpoint(checkpointId) {
+            const buttons = this.shell.querySelectorAll('[data-restore-checkpoint]');
+            buttons.forEach((button) => { button.disabled = true; });
+            try {
+                const restored = await this.projectStore.restoreCheckpoint(checkpointId);
+                this.closeCheckpoints();
+                this.toast(restored ? 'Checkpoint restored. Your previous sources were saved as a checkpoint.' : 'That checkpoint could not be restored');
+            } catch (error) {
+                buttons.forEach((button) => { button.disabled = false; });
+                this.toast(`Could not restore the checkpoint: ${error.message}`);
+            }
+        }
+
+        closeCheckpoints() {
+            const dialog = this.shell?.querySelector('#uaw-checkpoints-dialog');
+            if (dialog) dialog.hidden = true;
         }
 
         openCommandPalette(query = '') {
@@ -1969,6 +2027,7 @@
                 this.closeShortcuts();
                 this.closeObjectMenu();
                 this.closeDeleteConfirmation();
+                this.closeCheckpoints();
                 this.closeCustomObjectTypeDialog();
                 this.closeProjectSetup();
                 return;

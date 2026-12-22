@@ -202,6 +202,9 @@ body.uaw-v2[data-uaw-workspace="run"][data-run-view="rules"] .standard-mode-layo
 body .uaw-trust-dialog .uaw-confirm-card button { color: var(--uaw-slate-900); background: white; }
 body .uaw-trust-dialog .uaw-confirm-card button.uaw-primary-button { color: white; background: var(--uaw-blue); border-color: var(--uaw-blue-strong); }
 .uaw-confirm-card .uaw-trust-detail { font-size: 13px; }
+.uaw-checkpoints-list { max-height: 300px; margin: 12px 0 0; padding: 0; overflow-y: auto; list-style: none; border-top: 1px solid var(--uaw-slate-200); }
+.uaw-checkpoints-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 2px; border-bottom: 1px solid var(--uaw-slate-200); font-size: 13px; }
+.uaw-checkpoints-list small { display: block; color: var(--uaw-slate-600); font-size: 12px; }
 
 /* Compact onboarding, sized like a helper panel rather than a billboard. */
 .uaw-onboarding { min-height: 0 !important; padding: 12px 46px 12px 14px !important; gap: 24px !important; }

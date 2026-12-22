@@ -2546,13 +2546,5 @@ class DigitalSpaceEditor {
     }
 }
 
-// Utility function for HTML sanitization
-function sanitizeHTML(str) {
-    if (!str) return '';
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
-}
-
 // Export for global use
 window.DigitalSpaceEditor = DigitalSpaceEditor;

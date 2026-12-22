@@ -2702,7 +2702,10 @@
         const beforeFirstEvent = run.initialState && run.history.length && minutes < run.history[0].time;
         const state = beforeFirstEvent ? cloneState(run.initialState.state) : historyStateAt(run.history, minutes);
         if (!state) throw new RangeError(`Authoritative run has no state at ${minutes}.`);
-        const history = run.history.filter((entry) => entry.time <= minutes).map((entry) => ({ time: entry.time, state: cloneState(entry.state) }));
+        // Earlier states are only read here, and serialiseState copies every
+        // value it returns, so share them. Cloning each one made a Constraint
+        // that scans the whole run quadratic.
+        const history = run.history.filter((entry) => entry.time <= minutes);
         return serialiseState({ ...run, state, history });
     }
 

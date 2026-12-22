@@ -72,20 +72,6 @@ function stripJsonComments(jsonString) {
     return result;
 }
 
-function sanitizeHTML(unsafe) {
-    if (unsafe === null || unsafe === undefined) {
-        return '';
-    }
-    const safeStr = String(unsafe);
-    return safeStr
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;')
-        .replace(/\//g, '&#x2F;');
-}
-
 // Constants
 const EDGE_DETECTION_THRESHOLD = 8; // pixels for resize edge detection
 const UNASSIGNED_LANE_ID = '__workspec_unassigned__';
@@ -939,7 +925,8 @@ function renderSimulation(skipJsonValidation = false) {
                 }
 
                 taskElement.innerHTML = `<span class="task-emoji" ${emojiStyle}>${sanitizeHTML(task.emoji)}</span><span class="task-block__label">${sanitizeHTML(task.display_name || task.id)}</span><span class="task-block__duration">${sanitizeHTML(task.duration)}m</span>`;
-                taskElement.title = `${sanitizeHTML(task.display_name)} (${sanitizeHTML(task.duration)} minutes)`;
+                // A DOM property, not HTML: escaping here would show entities in the tooltip.
+                taskElement.title = `${task.display_name || task.id} (${task.duration} minutes)`;
 
                 // Add click event listener as backup for jump functionality
                 taskElement.addEventListener("click", (e) => {
