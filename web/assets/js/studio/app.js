@@ -92,8 +92,16 @@ function draw() {
   const w = el.main.clientWidth, h = el.main.clientHeight - 44, on = S.view[S.screen];
   patch(el.main, home ? projects.projects(w) : html`${S.lesson ? panels.lesson() : ''}${banners()}${!m && S.screen !== 'editor' ? fault() : S.screen === 'editor' ? panels.editor(w) : S.screen === 'assets' ? panels.assets(w) : html`${bar(m)}${VIEW[on][0](m, w, h)}`}`);
   if (side) patch(el.side, inspector.side(m)); patch(el.notice, projects.notice());
-  drew(); place(); panels.after?.();
+  $$('.bar').forEach(fitBar); drew(); place(); panels.after?.();
 }
+/* A bar gives up its least important parts, one at a time, until none of its tabs is covered. */
+const fits = new Map();
+function fitBar(bar) {
+  const row = $('.tabs', bar), key = `${bar.clientWidth} ${bar.textContent} ${$$('.btn', bar).length}`; if (!row) return;
+  if (!fits.has(key)) { let level = 0; bar.dataset.tight = ''; while (level < 7 && (row.scrollWidth > row.clientWidth + 1 || bar.scrollWidth > bar.clientWidth + 1)) bar.dataset.tight += ` ${++level}`; fits.set(key, bar.dataset.tight) }
+  bar.dataset.tight = fits.get(key);
+}
+document.fonts?.ready.then(() => { fits.clear(); render() });
 /* Moves the playhead and fills the bars. Runs on every frame of playback and rebuilds nothing. */
 function place() {
   const m = showing(); if (!m) return; const t = S.t;

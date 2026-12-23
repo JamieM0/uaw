@@ -89,7 +89,7 @@ button.tl-label:hover { background: var(--hover) }
 .tl-under { z-index: auto }
 .links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
 .links path { fill: none; stroke: var(--soft); stroke-width: 1.5 }
-.tl-head .tl-label { display: flex; align-items: end; justify-content: space-between; height: 2.75rem; padding-bottom: .4rem; font-weight: var(--strong) }
+.tl-head .tl-label { display: flex; align-items: end; white-space: nowrap; justify-content: space-between; height: 2.75rem; padding-bottom: .4rem; font-weight: var(--strong) }
 .tl-head .btn { height: 1.75rem; padding: 0 .4rem; margin: 0 -.2rem -.15rem 0; font-weight: var(--regular); color: var(--soft); font-size: var(--t-13) }
 .tl-rest { display: grid; flex: 1; grid-template-columns: var(--lane) 1fr; min-height: 1rem }
 .tl-rest i { position: relative; z-index: 6; border-right: 1px solid var(--line); background: var(--surface) }
@@ -344,8 +344,9 @@ button.tl-label:hover { background: var(--hover) }
 #side .pane { flex: 1 }
 .path { display: flex; flex: none; align-items: center; gap: .3rem; height: 2.25rem; padding: 0 var(--s3) 0 var(--s4); color: var(--soft); font-size: var(--t-13) }
 .path .i { flex: none; width: .75rem; height: .75rem; color: var(--faint) }
-.path .pick { margin-left: auto }
-.path .seed { display: flex; align-items: center; gap: .5rem; margin-left: auto }
+.path-end { display: flex; align-items: center; gap: var(--s2); margin-left: auto }
+.path-end .btn { height: 1.6rem; padding: 0 .4rem; font-size: var(--t-13) }
+.path .seed { display: flex; align-items: center; gap: .5rem }
 .path .seed .input { width: 5rem; height: 1.6rem }
 #side .path { height: 2.75rem }
 #side .path .input { flex: none; width: 10.5rem; margin-right: var(--s2) }
@@ -474,7 +475,7 @@ button.tl-label:hover { background: var(--hover) }
   .versus > div + div { border: 0; border-top: 1px solid var(--line) }
   .evidence { --lane: 7rem }
   .panes { grid-template-columns: minmax(0, 1fr) }
-  .table .opt, .state .val, .tl-label .who { display: none }
+  .table .opt, .state .val, .tl-label .who, .tl-head .btn span { display: none }
   .table .c-rule { width: auto }
   .tl-label { grid-template-columns: minmax(0, 1fr); padding-inline: var(--s3) var(--s2) }
   .month { grid-template-columns: repeat(2, minmax(0, 1fr)) }
@@ -482,4 +483,8 @@ button.tl-label:hover { background: var(--hover) }
   .assets > .panel { border: 0; border-top: 1px solid var(--line) }
   .setting, .keys { grid-template-columns: 1fr; columns: 1 }
   .lesson { flex-wrap: wrap }
+  .library { padding: var(--s4) }
+  .library > header { flex-wrap: wrap }
+  .library h2 { flex: 1 }
+  .library header p { flex: 1 1 100%; order: 1 }
 }

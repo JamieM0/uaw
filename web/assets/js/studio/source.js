@@ -180,8 +180,8 @@ export function openProblem(p) {
   try { const n = nodeOf(parseTree(S.project.files.start), p.instance || '/simulation'); return openAt('start', n?.start ?? 0, { editor: true }) } catch { return openAt('start', S.fault?.offset ?? 0, { editor: true }) }
 }
 export const openFault = () => openAt('start', S.fault?.offset ?? 0, { editor: true });
-export async function format() {
-  const slot = S.screen === 'editor' ? ['left', 'right'].find((s) => slots[s]?.ed.hasTextFocus()) || (slots.left?.file === S.file || !slots.right?.host.isConnected ? 'left' : 'right') : 'side', s = slots[slot]; if (!s?.host.isConnected) return toast('Open a source file first.');
+export async function format(at) {
+  const slot = slots[at] ? at : S.screen === 'editor' ? ['left', 'right'].find((s) => slots[s]?.ed.hasTextFocus()) || (slots.left?.file === S.file || !slots.right?.host.isConnected ? 'left' : 'right') : 'side', s = slots[slot]; if (!s?.host.isConnected) return toast('Open a source file first.');
   await s.ed.getAction('editor.action.formatDocument').run(); commitAll(); toast(`Formatted ${nameOf(s.file)}.`);
 }
 
@@ -214,7 +214,7 @@ WorkSpec.onUpdate(({ time, change, random, state }) => {
 const unused = (id) => id === 'generator' && !S.project.files.generator.trim() ? html`<p class="plain-note">This file is optional. Use it for things that change as time passes without a task, such as a room that cools or customers who arrive. ${btn('start-generator', 'Start from an example', { cls: 'link' })}</p>` : '';
 export function pane(i, only, narrow) {
   const id = S.panes[i], slot = i ? 'right' : 'left', bad = (f) => f === 'start' && S.fault ? '!' : '';
-  return html`<section class="pane" aria-label="${nameOf(id)}"><div class="bar">${tabs(i ? 'Right pane' : 'Left pane', SOURCES.map(([k, t]) => [k, t, bad(k) ? html`<span class="count bad" aria-label="cannot be read">!</span>` : '']), id, `pane-${i}`)}<div class="tools">${i === 0 && S.behind ? btn('check', 'Check now', { icon: 'refresh', cls: 'line' }) : ''}${only || i ? btn('format', 'Format', { icon: 'text', title: 'Tidy the spacing of this file' }) : ''}${narrow ? '' : only ? btn('split', '', { icon: 'split', cls: 'icon', label: 'Show two files' }) : i ? btn('split', '', { icon: 'x', cls: 'icon', label: 'Show one file' }) : ''}</div></div><div class="path">${trail(id, slot)}${partPick(id)}${seed(id)}</div>${unused(id)}${code(slot, id)}</section>`;
+  return html`<section class="pane" aria-label="${nameOf(id)}"><div class="bar">${tabs(i ? 'Right pane' : 'Left pane', SOURCES.map(([k, t]) => [k, t, bad(k) ? html`<span class="count bad" aria-label="cannot be read">!</span>` : '']), id, `pane-${i}`)}<div class="tools">${i === 0 && S.behind ? btn('check', 'Check now', { icon: 'refresh', cls: 'line' }) : ''}${narrow ? '' : only ? btn('split', '', { icon: 'split', cls: 'icon', label: 'Show two files' }) : i ? btn('split', '', { icon: 'x', cls: 'icon', label: 'Show one file' }) : ''}</div></div><div class="path">${trail(id, slot)}<span class="path-end">${partPick(id)}${seed(id)}${btn('format', 'Format', { icon: 'text', arg: slot, title: 'Tidy the spacing of this file' })}</span></div>${unused(id)}${code(slot, id)}</section>`;
 }
 export function source() {
   const id = S.file === 'library' ? 'start' : S.file;
