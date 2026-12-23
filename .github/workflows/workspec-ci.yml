@@ -6,6 +6,9 @@ on:
       - "web/assets/**"
       - "web/playground.html"
       - "web/scripts/**"
+      - "web/test/**"
+      - "web/package.json"
+      - "web/package-lock.json"
       - "packages/workspec/**"
       - "web/packages/workspec/**"
       - "web/workspec/**"
@@ -17,6 +20,9 @@ on:
       - "web/assets/**"
       - "web/playground.html"
       - "web/scripts/**"
+      - "web/test/**"
+      - "web/package.json"
+      - "web/package-lock.json"
       - "packages/workspec/**"
       - "web/packages/workspec/**"
       - "web/workspec/**"
@@ -62,3 +68,20 @@ jobs:
           ./node_modules/.bin/workspec --version
           ./node_modules/.bin/workspec --help >/dev/null
           node "$GITHUB_WORKSPACE/packages/workspec/scripts/smoke-test-installed.js" "$install_dir/node_modules/workspec"
+
+  test-studio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the browser tests
+        working-directory: web
+        run: npm ci && npx playwright install --with-deps chromium
+
+      - name: Test Studio
+        working-directory: web
+        run: npm run test:studio

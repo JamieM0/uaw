@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "scripts": {
+    "docs:build": "python3 scripts/generate-docs.py",
+    "docs:check": "python3 scripts/generate-docs.py --check",
+    "workspec:migrate": "node scripts/workspec-migrate.js",
+    "studio:version": "node scripts/studio-version.js",
+    "test:studio": "node scripts/studio-version.js --check && node --test test/studio-modules.test.mjs test/studio-smoke.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

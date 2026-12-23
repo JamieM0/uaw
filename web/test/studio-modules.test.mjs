@@ -1,0 +1,73 @@
+/* Studio's modules without a browser: source text, the calendar, time, and how much a view draws. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url), studio = (name) => import(`../assets/js/studio/${name}`);
+globalThis.window = globalThis; globalThis.requestAnimationFrame = () => 0;
+globalThis.WorkSpecRuntime = require('../packages/workspec/workspec-runtime.js');
+globalThis.WorkSpecValidator = require('../packages/workspec/workspec-validator.js');
+globalThis.WorkSpecProjectValidator = require('../packages/workspec/workspec-project-validator.js');
+
+const document = (over = {}) => ({
+  simulation: {
+    schema_version: '2.2', meta: { title: 'Test', description: 'A project for tests.', domain: 'Test' },
+    world: { objects: [{ id: 'worker', type: 'actor', name: 'Worker', properties: { state: 'idle' } }, { id: 'oven', type: 'equipment', name: 'Oven', properties: { state: 'cold', temperature: 180 } }], layout: { locations: [{ id: 'prep', name: 'Preparation' }] } },
+    process: { tasks: [{ id: 'mix', actor_id: 'worker', start: '08:30', duration: '15m', location: 'prep' }] }, ...over
+  }
+});
+const files = (doc, more = {}) => ({ start: JSON.stringify(doc, null, 2), changes: '', generator: '', constraints: '', ...more });
+
+test('source text: finding things, and saying what differs', async () => {
+  const T = await studio('source-tools.js'), doc = document(), text = JSON.stringify(doc, null, 2), tree = T.parseTree(text);
+  assert.deepEqual(T.findPath(doc, 'object', 'oven'), ['simulation', 'world', 'objects', 1]);
+  assert.deepEqual(T.findPath(doc, 'location', 'prep'), ['simulation', 'world', 'layout', 'locations', 0]);
+  assert.deepEqual(T.findPath(doc, 'task', 'mix'), ['simulation', 'process', 'tasks', 0]);
+  const oven = T.nodeAt(tree, ['simulation', 'world', 'objects', 1]);
+  assert.match(text.slice(oven.start, oven.end), /"temperature": 180/);
+  const at = T.thingAt(tree, text.indexOf('"temperature"'));
+  assert.deepEqual([at.kind, at.id], ['object', 'oven']);
+  const next = structuredClone(doc); next.simulation.world.objects[1].properties.temperature = 210; next.simulation.world.objects.push({ id: 'tray', type: 'equipment' });
+  assert.deepEqual(T.diffPaths(doc, next), [['simulation', 'world', 'objects', 1, 'properties', 'temperature'], ['simulation', 'world', 'objects', 2]]);
+  assert.throws(() => T.parse('{\n  "a": 1,\n  "b" 2\n}'), (e) => e.line === 3);
+});
+
+test('every template survives an edit and an undo of it, byte for byte', async () => {
+  const T = await studio('source-tools.js'), library = JSON.parse(readFileSync(new URL('../assets/static/simulation-library.json', import.meta.url), 'utf8')).simulations;
+  for (const s of library) {
+    const text = JSON.stringify({ simulation: s.simulation }, null, 2), doc = T.parse(text); assert.equal(T.rewrite(text, doc), text);
+    const task = doc.simulation.process.tasks[1], was = task.duration; task.duration = '7m'; const edited = T.rewrite(text, doc);
+    assert.equal(edited.split('\n').filter((l, i) => l !== text.split('\n')[i]).length, 1, `${s.id}: one edit changed more than one line`);
+    task.duration = was; assert.equal(T.rewrite(edited, doc), text);
+  }
+});
+
+test('time: a clock-only project has no date, a dated one shows its own zone', async () => {
+  const { resolve } = await studio('run.js'), { label, status, beat } = await studio('model.js'), { readDuration } = await studio('calendar.js');
+  const { m } = resolve(files(document())); assert.equal(m.frame.dated, false); assert.equal(label(m, 510), '08:30');
+  const task = m.taskById.get('mix'); assert.deepEqual([509, 510, 524, 525].map((t) => status(task, t)), ['upcoming', 'active', 'active', 'done']);
+  assert.ok(beat(m, 509) < beat(m, 510), 'The page is not redrawn when a task starts');
+  const dated = document({ config: { time_unit: 'minutes', start_time: '2027-03-14T08:00:00Z', timezone: 'UTC' }, schema_version: '2.1' });
+  dated.simulation.process.tasks = [{ id: 'setup', actor_id: 'worker', start: '2027-03-14T08:30:00Z', duration: 60 }, { id: 'report', actor_id: 'worker', start: '2027-04-15T10:32:00Z', duration: '2h' }];
+  const d = resolve(files(dated)).m; assert.equal(d.frame.dated, true); assert.equal(d.multi, true);
+  const report = d.taskById.get('report'); assert.equal(report.end - report.start, 120); assert.match(label(d, report.start), /15 Apr|Apr 15/); assert.match(label(d, report.start), /10:32$/);
+  assert.deepEqual(['30m', '2h', '1h 30m', '90'].map(readDuration), [30, 120, 90, 90]);
+});
+
+test('an update from WorkSpec 1 changes no outcome', async () => {
+  globalThis.WorkSpecMigration = require('../packages/workspec/workspec-migrate-v1-to-v2.js');
+  const { upgrade } = await studio('upgrade.js'), old = document({ schema_version: '2.1', config: { time_unit: 'minutes', start_time: '08:00' } });
+  old.simulation.process.tasks[0].interactions = [{ target_id: 'oven', property_changes: { state: { from: 'cold', to: 'hot' } } }];
+  const got = upgrade({ ...files(old), seed: 1 }), next = JSON.parse(got.start); assert.equal(next.simulation.schema_version, '2.2'); assert.equal(next.simulation.process.tasks[0].interactions, undefined); assert.match(got.changes, /oven/);
+  const end = (f) => WorkSpecRuntime.serialiseState(WorkSpecRuntime.runProject(JSON.parse(f.start), f.changes, '', { seed: 1 })).objects.oven.properties.state;
+  assert.equal(end({ ...files(old) }), 'hot'); assert.equal(end({ start: got.start, changes: got.changes }), 'hot');
+});
+
+test('ten thousand images draw one page of names, and none of their bytes', async () => {
+  const { S } = await studio('state.js'), { resolve } = await studio('run.js'), assets = await studio('views/assets.js');
+  S.m = resolve(files(document())).m; S.project = { files: files(document()), settings: {} }; S.view.assets = 'images';
+  S.assets = Array.from({ length: 10000 }, (_, i) => ({ id: `asset_${i}`, name: `Asset ${i}`, mimeType: 'image/png', data: `bytes-${i}` }));
+  const markup = String(assets.assets()); const cards = markup.match(/data-act="pick-asset"/g).length;
+  assert.ok(cards > 20 && cards <= 60, `${cards} cards`); assert.match(markup, /of 10,?000/); assert.doesNotMatch(markup, /bytes-/);
+});
