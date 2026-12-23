@@ -31,6 +31,8 @@ Select a Problem in the list. Studio shows:
 
 The [Problems reference](/docs/workspec/problems/) defines Problem fields, scopes, provenance, and stable metric IDs. The [Constraint violations reference](/docs/workspec/constraints/violations/) defines domain violation results.
 
+Studio says what is wrong in plain words. When these differ from WorkSpec's own message, or one cause has several reports, **What WorkSpec reports** lists every message with its metric ID.
+
 ## Go to the moment or the source
 
 Select **Go to** and the time to move the clock and open the timeline at that moment. Use the button beside it to open the source at the related line.
@@ -80,9 +82,13 @@ Custom rules are an older form of check. Studio stores them with the project set
 
 Some scheduling Problems include a corrected start time. Select **Start it at** and the time to apply it. The Starting State editor offers the same correction as a code action.
 
+## Give a task a performer
+
+A task without a performer is a Problem. Choose a performer beside **Who or what does it?**, or select **New performer** and enter a name. One undo removes a new performer and gives the task back.
+
 ## When playback stops
 
-A `temporal.scheduling.dependency_violation` error blocks playback. The transport explains why, and links to the Problem. Playback returns when the schedule is correct.
+A `temporal.scheduling.dependency_violation` error blocks playback. The transport and the Inspector explain why, and link to the Problem. The clock stays inside the part of the run that WorkSpec could resolve. Playback returns when the schedule is correct.
 
 Other Problems do not block playback.
 

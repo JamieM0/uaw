@@ -22,7 +22,7 @@
     {
       "id": "edit_starting_state",
       "title": "Change what exists",
-      "instructions": "<p>Find <code>parts</code> on the left and change its quantity from <code>2</code> to <code>3</code>. This changes what is there at 09:00. It does not describe an event.</p>",
+      "instructions": "<p>Find <code>parts</code> in the Starting State and change its quantity from <code>2</code> to <code>3</code>. This changes what is there at 09:00. It does not describe an event.</p>",
       "open": {
         "screen": "editor",
         "panes": [
@@ -57,7 +57,7 @@
     {
       "id": "add_change",
       "title": "Say what the task does",
-      "instructions": "<p><strong>Changes</strong> say what is different when a task starts or finishes. Add this to the Changes file, on the right. The task finds it by its ID.</p><pre><code>WorkSpec.task(&quot;pack_kit&quot;).onComplete(() =&gt; {\n    change(&quot;parts&quot;, &quot;quantity&quot;, -1);\n    change(&quot;kits&quot;, &quot;quantity&quot;, 1);\n});</code></pre>",
+      "instructions": "<p><strong>Changes</strong> say what is different when a task starts or finishes. Add this to the Changes file. The task finds it by its ID.</p><pre><code>WorkSpec.task(&quot;pack_kit&quot;).onComplete(() =&gt; {\n    change(&quot;parts&quot;, &quot;quantity&quot;, -1);\n    change(&quot;kits&quot;, &quot;quantity&quot;, 1);\n});</code></pre>",
       "open": {
         "screen": "editor",
         "panes": [

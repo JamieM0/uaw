@@ -21,6 +21,8 @@ Studio runs a project each time you change it. You then move through the run, se
 2. Select **Play**, or open the sample to see every part of it.
 3. Change anything. Studio then keeps your own copy in this browser.
 
+To start from nothing, select **New project**. Each empty view then offers starting points, such as a short process or a row of rooms. Everything they add is ordinary project content that you can change or undo.
+
 A sample needs no account and no folder. See [Projects and source files](/docs/studio/projects/) to choose where a project is kept.
 
 ## Studio workspaces
@@ -59,6 +61,10 @@ The [project files guide](/docs/studio/projects/) explains source files, `.uaw` 
 3. Select the Problems count to see what broke.
 4. Select **Go to** and the time to move the clock to that moment.
 5. Correct the project, and check that the Problem is gone.
+
+## On a phone
+
+Studio works on a phone for reading, playing, and small edits. The workspaces move to the bottom of the screen. Drawings stand above a list of their contents, and share numbers with it where names do not fit. Use a larger screen to draw or arrange.
 
 ## Side panel
 

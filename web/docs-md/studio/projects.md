@@ -15,15 +15,17 @@ Studio keeps a project in a folder on your computer, or in this browser. The fil
 
 ## Where a project is kept
 
-The text beside the project name always states where the project is:
+The header always states whether the project is saved, beside its name:
 
 | Text | Meaning |
 |---|---|
 | **Sample, not saved** | An unchanged sample. Nothing is saved until you change it. |
 | **Saved in this browser** | The project is in this browser's private storage. |
-| **Saved in FOLDER** | The project is in a folder that you chose. |
+| **Saved** | The project is in a folder that you chose. |
 | **In this tab only** | The browser gave Studio no storage. Closing the tab deletes the project. |
 | **Not saved** | The last save failed. Select **Try again** or **Allow access**. |
+
+Select **Saved** or **Saved in this browser** to see where the project is, with the folder's name. The same menu saves to a folder, exports, and saves a checkpoint.
 
 > **Warning:** Clearing this site's data deletes every project that is kept in the browser. Save important work to a folder, or export it.
 

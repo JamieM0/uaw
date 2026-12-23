@@ -25,7 +25,9 @@ Studio's **Model** workspace provides visual views of the process and the places
 
 These views update Starting State. Use [Starting State reference pages](/docs/workspec/starting-state/overview/) for the canonical field meanings.
 
-Select any item to edit it in the Inspector. An object has three tabs: its state at the current time, its **Starting State**, and its **History** during the run. You can edit only the Starting State, because the run calculates the rest.
+Select any item to edit it in the Inspector. In **Process** and **Objects**, select anywhere on a row, or use the up and down arrows and **Enter**. An object has three tabs: its state at the current time, its **Starting State**, and its **History** during the run. You can edit only the Starting State, because the run calculates the rest.
+
+An empty view offers starting points. **Process** has short patterns of work, **Objects** has the common types, and **Physical** has simple floor plans.
 
 ## Edit the physical layout
 

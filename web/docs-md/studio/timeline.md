@@ -47,6 +47,16 @@ Projects without a calendar date show clock times only. Studio does not invent a
 
 Hold **Ctrl** and scroll, or use the zoom buttons. Press `0` to show the whole run. When you are zoomed in, a bracket in the transport shows which part of the run is visible. Drag it to move along the run.
 
+## Add a task
+
+1. Select **Add task**.
+2. Enter what gets done.
+3. Choose a performer. To add one, choose **New performer…** and enter a name. The first task in a project asks for the name directly.
+4. Enter the duration, and when the task starts.
+5. Select **Add task**.
+
+Studio adds a new performer to **Objects** as an actor, in the same step as the task. You can change the performer of an existing task in the Inspector.
+
 ## Edit tasks on the timeline
 
 | Edit | Pointer | Keyboard |

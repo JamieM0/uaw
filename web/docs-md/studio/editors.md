@@ -83,6 +83,6 @@ During the tutorial, Studio saves nothing. The tutorial borrows the editors, and
 
 The [trusted-code security contract](/docs/workspec/sources/security/) explains the execution boundary and hosting requirements.
 
-## If the editor does not load
+## If the code editor is slow or does not load
 
-The code editor loads from the internet. Without a connection, Studio uses a plain text field, and every source stays editable.
+The code editor loads from the internet. Studio shows each file at once in a plain text editor, and you can type in it straight away. The code editor takes its place when it is ready, and keeps your text, cursor, and scroll position. Without a connection, the plain editor stays.
