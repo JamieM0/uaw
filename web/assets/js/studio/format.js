@@ -1,7 +1,7 @@
 /* Words and numbers for people. Pure functions, no DOM. */
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-export const humanise = (id) => { const s = String(id ?? '').replace(/[_-]+/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1) };
+export const humanise = (id) => { const s = String(id ?? '').replace(/[_.-]+/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1) };
 export const lower = (s) => /^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
 export const sentence = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
 export const listed = (items) => items.length < 3 ? items.join(' and ') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
@@ -41,3 +41,6 @@ export function ago(when, now = Date.now()) {
   if (s < 172800) return 'yesterday';
   return d.toLocaleDateString([], { day: 'numeric', month: 'long', ...(d.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
 }
+
+/* An icon someone chose. Anything that is not a short symbol is left out rather than drawn over its neighbours. */
+export const symbol = (v) => typeof v === 'string' && v.length <= 12 && !/[\w<>&]/.test(v) ? v.trim() : '';

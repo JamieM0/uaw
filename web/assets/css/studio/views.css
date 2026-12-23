@@ -40,7 +40,7 @@
 /* ---------- Bars of work ---------- */
 .p0, .p1, .p2, .p3, .p4, .p5, .p6, .p7, .p8 { --tint: color-mix(in oklab, var(--c) 17%, var(--surface)) }
 .task { position: absolute; display: block; font-size: var(--t-13); line-height: 1.2; white-space: nowrap; touch-action: none }
-.task .paint { position: absolute; inset: 0; border-radius: var(--r1); background: var(--tint); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--c) var(--edge), var(--surface)); overflow: hidden }
+.task .paint { position: absolute; inset: 0; border-radius: var(--r1); background: var(--tint); box-shadow: inset 0 0 0 1px var(--c); overflow: hidden }
 .task .paint > span { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 .5rem; overflow: hidden }
 .task .paint b { font-weight: var(--medium) }
 .task .paint .fill { background: var(--w, none) var(--c); color: var(--on); clip-path: inset(0 calc(100% - var(--done) * 1%) 0 0) }
@@ -127,6 +127,8 @@ button.tl-label:hover { background: var(--hover) }
 .plist { border-right: 1px solid var(--line); overflow: auto }
 .plist .filter { position: sticky; z-index: 2; top: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--fine); background: var(--surface) }
 .pitem { display: grid; grid-template-columns: 1rem minmax(0, 1fr) auto; gap: .15rem .6rem; width: 100%; padding: var(--s3) var(--s4); border-bottom: 1px solid var(--fine) }
+.pitem.fold { min-height: 2.75rem; align-items: center; color: var(--soft) }
+.pitem.fold .i { margin: 0; color: var(--soft) }
 .pitem:hover { background: var(--hover) }
 .pitem[aria-current=true] { background: var(--picked); box-shadow: inset 2px 0 var(--ink) }
 .pitem:focus-visible { outline-offset: -2px }
@@ -180,11 +182,21 @@ button.tl-label:hover { background: var(--hover) }
 .outline button:hover { background: var(--hover) }
 .outline button[aria-current=true] { background: var(--picked); font-weight: var(--strong) }
 .outline > button > .i { color: var(--soft) }
-.outline .thing { padding-left: 2rem; color: var(--soft); font-size: var(--t-13) }
+.outline > button > .glyph { margin-left: -.125rem }
+.outline .thing { padding-left: calc(1.75rem + var(--deep, 0) * 1rem); color: var(--soft); font-size: var(--t-13) }
 .outline .thing[aria-current=true] { color: var(--ink) }
 .outline .thing small { margin-left: auto; font-size: var(--t-12); color: var(--faint) }
 .outline .nest { padding-left: calc(.5rem + var(--deep) * 1rem) }
+.outline .nest-head { padding: var(--s3) .5rem .3rem; color: var(--soft); font-size: var(--t-13) }
+.outline .screens { margin: .15rem 0 .4rem 1.1rem; padding-left: .4rem; border-left: 1px solid var(--line) }
+.outline .screens button { min-height: 1.75rem; color: var(--soft) }
+.outline .screens [aria-current] { background: none; box-shadow: inset 2px 0 var(--ink); border-radius: 0; color: var(--ink); font-weight: var(--medium) }
+.outline .link-row { min-height: 2.75rem; line-height: 1.25 }
+.outline .link-row span { min-width: 0 }
+.outline .link-row .cut { display: block }
+.outline .link-row small { color: var(--soft); font-size: var(--t-13) }
 .floor { position: relative; overflow: hidden; background-color: var(--paper); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: var(--m) var(--m); background-position: var(--ox) var(--oy); outline: none; touch-action: none }
+.floor.plain { background-image: none }
 .floor:focus-visible { box-shadow: inset 0 0 0 2px var(--ink) }
 .floor.drawing { cursor: crosshair }
 .floor.panning { cursor: grabbing }
@@ -194,22 +206,29 @@ button.tl-label:hover { background: var(--hover) }
 .room.loose { border-style: dashed }
 .room[aria-pressed=true] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) }
 .room:hover { border-color: var(--ink) }
+.room.drop, .store.drop { border-color: var(--ink); background: var(--picked) }
 .room .label { position: absolute; bottom: calc(100% + .3rem); left: -1.5px; max-width: calc(100% + 1.4rem); font-size: var(--t-13); font-weight: var(--medium); line-height: 1.2 }
 .room[aria-pressed=true] .label { font-weight: var(--strong) }
 .room .label small { font-size: var(--t-12); font-weight: var(--regular); color: var(--soft) }
-.room .doing { position: absolute; right: .5rem; bottom: .4rem; left: .5rem; font-size: var(--t-13); font-weight: var(--medium) }
+.room .doings { position: absolute; inset: auto .375rem .3rem; display: grid; gap: .25rem }
+.room .doing { display: flex; align-items: center; gap: .4rem; min-width: 0; height: 1.25rem; font-size: var(--t-13); font-weight: var(--medium) }
 .thing-in { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: .4rem; height: 1.75rem; padding: 0 .3rem; border-radius: var(--r1); font-size: var(--t-13); translate: var(--x) var(--y); transition: translate var(--move) var(--ease), opacity var(--quick) }
 .dragging .thing-in { transition: none }
+.thing-in.held { z-index: 5; background: var(--raised); box-shadow: var(--e2); cursor: grabbing }
+.thing-in.from, .store.from { outline: 2px solid var(--ink); outline-offset: 1px }
 .thing-in:hover { background: var(--press) }
 .thing-in[aria-pressed=true] { background: var(--picked); outline: 2px solid var(--ink) }
 .thing-in .cut { flex: 1 }
+.thing-in .glyph, .outline .thing .glyph { width: 1.5rem }
+.thing-in.sending { background: var(--tint); box-shadow: inset 0 0 0 1px var(--c) }
 .thing-in .st { flex: 0 1 auto; max-width: 45%; color: var(--soft) }
 .thing-in .st.changed { color: var(--ink); font-weight: var(--medium) }
 .thing-in.none { color: var(--faint) }
 .thing-in.tiny { justify-content: center; padding: 0 }
-.thing-in.art { flex-direction: column; justify-content: end; gap: .15rem; height: 4.5rem; padding: .2rem }
-.thing-in.art .glyph { flex: 1; width: 100%; min-height: 0 }
-.thing-in.art .cut { flex: none; max-width: 100% }
+.thing-in.big { gap: .6rem; padding: .25rem }
+.thing-in.big .glyph { flex: none; width: auto; height: 100%; aspect-ratio: 1; padding: .2rem; border: 1px solid var(--line); border-radius: var(--r1); background: var(--surface) }
+.thing-in.big > .cut { line-height: 1.3 }
+.thing-in.big small { display: block; font-size: var(--t-13); color: var(--soft) }
 .rest { position: absolute; top: 0; left: 0; display: grid; align-items: center; height: 1.75rem; padding: 0 .4rem; color: var(--soft); font-size: var(--t-13); translate: var(--x) var(--y); white-space: nowrap }
 .handle { position: absolute; z-index: 3; width: 1.25rem; height: 1.25rem; translate: -50% -50%; touch-action: none }
 .handle::before { content: ""; position: absolute; inset: .375rem; border: 1.5px solid var(--ink); background: var(--surface) }
@@ -220,12 +239,18 @@ button.tl-label:hover { background: var(--hover) }
 .frame-on { position: absolute; z-index: 6; pointer-events: none; outline: 1.5px solid var(--ink) }
 .frame-on .handle { pointer-events: auto }
 .dim { position: absolute; z-index: 7; padding: 0 .35rem; border-radius: 2px; background: var(--ink); color: var(--on-ink); font-size: var(--t-12); line-height: 1.35rem; white-space: nowrap; pointer-events: none }
+.guide { position: absolute; z-index: 6; border: solid var(--bad); border-width: 1px 0 0 1px; pointer-events: none }
 .lasso { position: absolute; z-index: 6; border: 1.5px dashed var(--ink); background: color-mix(in oklab, var(--ink) 6%, transparent); pointer-events: none }
 .wires { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: visible }
 .wires path { fill: none; stroke: var(--control); stroke-width: 1.5 }
 .wires .hit { stroke: transparent; stroke-width: 14; cursor: pointer; pointer-events: stroke }
 .wires .flow { stroke: var(--ink); stroke-width: 2.5 }
-.wires .dashed { stroke-dasharray: 5 4 }
+.wires .dashed { stroke-dasharray: 6 4 }
+.wires .dotted { stroke-dasharray: 1.5 4; stroke-linecap: round }
+.wires [class^=p] .flow { stroke: var(--c); stroke-dasharray: 9 5; animation: along 700ms linear infinite }
+.wires .who-tip path { fill: var(--c) }
+@keyframes along { to { stroke-dashoffset: -14 } }
+@media (prefers-reduced-motion: reduce) { .wires .flow { animation: none } }
 .wires .on { stroke: var(--ink); stroke-width: 2.5 }
 .wires marker path { fill: var(--control); stroke: none }
 .wires marker.ink path { fill: var(--ink) }
@@ -239,17 +264,50 @@ button.tl-label:hover { background: var(--hover) }
 .store { position: absolute; display: block; border: 1.5px solid var(--control); border-radius: var(--r2); background: var(--surface) }
 .store:hover, .store[aria-pressed=true] { border-color: var(--ink) }
 .store[aria-pressed=true] { box-shadow: 0 0 0 1px var(--ink) }
-.store header { display: flex; align-items: center; gap: .5rem; height: 2.25rem; padding: 0 .6rem; border-bottom: 1px solid var(--fine) }
-.store header b { font-weight: var(--medium) }
-.store header .i { color: var(--soft) }
+.store .top { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: .5rem; height: 2.25rem; padding: 0 .6rem; border-bottom: 1px solid var(--fine) }
+.store.low .top { height: 100%; border: 0 }
+.store .top b { font-weight: var(--medium) }
+.store .top .i { color: var(--soft) }
+.carry { position: absolute; z-index: 4; translate: -50% -50%; display: grid; border-radius: var(--r1); box-shadow: 0 0 0 2px var(--paper) }
 .store .cap { position: absolute; right: .6rem; bottom: .45rem; left: .6rem; display: grid; gap: .25rem; color: var(--soft); font-size: var(--t-12) }
 .store .cap i { height: 3px; background: linear-gradient(90deg, var(--ink) calc(var(--full) * 1%), var(--press) 0) }
 
 /* Displays */
 .screen { position: absolute; background: var(--screen); box-shadow: 0 0 0 1.5px var(--control), var(--e2); overflow: hidden }
-.screen .el { position: absolute; display: flex; align-items: center; overflow: hidden; color: var(--screen-ink); font-size: calc(14px * var(--k)); line-height: 1.25; text-align: left; cursor: default }
+.screen .el { position: absolute; display: flex; align-items: center; overflow: hidden; color: var(--screen-ink); font-size: calc(16px * var(--k)); line-height: 1.25; text-align: left; cursor: default }
 .screen .el:hover { outline: 1px solid var(--ink) }
+.screen.on { box-shadow: 0 0 0 2px var(--ink), var(--e2) }
+.screen-name { position: absolute; left: 0; font-size: var(--t-14); font-weight: var(--medium); line-height: 1.5rem; white-space: nowrap }
+.screen-name small { margin-left: .4rem; font-size: var(--t-13); font-weight: var(--regular); color: var(--soft) }
 .screen .el.away { opacity: .35 }
+.screen .el.off { opacity: .5 }
+.screen .el.chosen, .screen .el.titled::before { background: var(--screen-fill) }
+.screen .el.wrong { box-shadow: inset 0 0 0 2px var(--bad-solid) }
+.screen .el.unsure { box-shadow: inset 0 0 0 2px var(--p8) }
+.screen .el.titled::before { content: ""; position: absolute; inset: 0 0 auto; height: calc(34px * var(--k)); border-bottom: 1px solid var(--screen-line) }
+.screen .el.titled > * { position: relative }
+.screen .el > .i { flex: none; width: calc(16px * var(--k)); height: calc(16px * var(--k)); margin: 0 calc(8px * var(--k)) }
+.screen .entry { background: var(--screen) }
+.screen .bare { overflow: visible; gap: calc(8px * var(--k)) }
+.screen .bare > span { padding-inline: 0 }
+.screen .tickbox { display: grid; flex: none; place-items: center; width: calc(18px * var(--k)); height: calc(18px * var(--k)); border: 1px solid var(--screen-ink); border-radius: calc(3px * var(--k)) }
+.screen .tickbox.radio { border-radius: 50% }
+.screen .tickbox.on { background: var(--screen-ink); color: var(--screen) }
+.screen .tickbox.radio.on { box-shadow: inset 0 0 0 calc(4px * var(--k)) var(--screen) }
+.screen .tickbox .i { width: 80%; height: 80% }
+.screen .rail { position: relative; flex: 1; height: calc(6px * var(--k)); margin: 0 calc(8px * var(--k)); border-radius: 9px; background: linear-gradient(90deg, var(--screen-ink) calc(var(--at) * 1%), var(--screen-line) 0) }
+.screen .rail::after { content: ""; position: absolute; top: 50%; left: calc(var(--at) * 1%); width: calc(20px * var(--k)); height: calc(20px * var(--k)); translate: -50% -50%; border: 1px solid var(--screen-ink); border-radius: 50%; background: var(--screen) }
+.screen .filled { position: absolute; inset: 0 calc(100% - var(--at) * 1%) 0 0; background: var(--fill, var(--screen-line)) }
+.screen .filled + span { position: relative }
+.screen .under { gap: 0; box-shadow: inset 0 -1px 0 var(--screen-line) }
+.screen .tab-part { flex: none; align-content: center; height: 100% }
+.screen .tab-part.on { box-shadow: inset 0 calc(-2px * var(--k)) 0 var(--screen-ink) }
+.screen .stack, .screen .cols { display: flex; flex: 1; align-self: start; padding: 0 }
+.screen .stack { flex-direction: column }
+.screen .stack span { padding: calc(8px * var(--k)) calc(12px * var(--k)); border-bottom: 1px solid var(--screen-line) }
+.screen .cols span { flex: 1; padding: calc(11px * var(--k)) calc(12px * var(--k)) }
+.screen .el > .gap { display: grid; place-items: center; padding: 0; background: var(--screen-fill); color: var(--screen-line) }
+.screen .el > .gap .i { width: 2.5rem; max-width: 60%; height: 2.5rem; max-height: 60% }
 .screen .el > span { flex: 1; min-width: 0; padding: calc(4px * var(--k)) calc(10px * var(--k)); overflow: hidden; text-overflow: ellipsis }
 .screen .el.tall { align-items: start }
 .screen .el.center { text-align: center }
@@ -262,13 +320,18 @@ button.tl-label:hover { background: var(--hover) }
 .screen .el > .art svg { width: 100%; height: 100%; fill: none; stroke: var(--screen-line) }
 .screen .el img { width: 100%; height: 100%; object-fit: contain }
 .frame-on.also { outline-width: 1px }
-.starters { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--s5); margin-top: var(--s5) }
-.starters button { display: grid; gap: var(--s2); text-align: left }
+.aligner { display: flex; justify-content: space-between; border: 1px solid var(--line); border-radius: var(--r1) }
+.side-body ul.form { margin-bottom: var(--s2) }
+.swatch { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; align-items: center; gap: var(--s2) }
+.starters { display: grid; grid-template-columns: repeat(auto-fill, minmax(17.25rem, 1fr)); gap: var(--s5); margin-top: var(--s5) }
+.starters button { display: grid; align-content: start; gap: var(--s2); text-align: left }
 .starters .pic { position: relative; display: grid; place-items: center; height: 10rem; border: 1px solid var(--line); border-radius: var(--r1); background: var(--paper); overflow: hidden }
 .starters button:hover .pic { border-color: var(--ink) }
 .starters b { font-weight: var(--medium) }
 .starters small { font-size: var(--t-13); color: var(--soft) }
-.begin { max-width: 60rem; margin: 0 auto; padding: var(--s7) var(--s6) }
+.begin { width: 100%; max-width: 60rem; margin: 0 auto; padding: var(--s7) var(--s6) }
+.begin h3 { margin-top: var(--s6); font-weight: var(--strong) }
+.begin > .acts { margin-top: var(--s5) }
 .begin h2 { font-size: var(--t-24); font-weight: var(--strong); letter-spacing: -.012em }
 .begin > p { max-width: 38rem; margin-top: var(--s2); color: var(--soft); text-wrap: pretty }
 
@@ -287,6 +350,9 @@ button.tl-label:hover { background: var(--hover) }
 #side .path { height: 2.75rem }
 #side .path .input { flex: none; width: 10.5rem; margin-right: var(--s2) }
 .code { position: relative; flex: 1; min-height: 0 }
+.code-host { position: absolute; inset: 0 }
+.plain-note { padding: var(--s2) var(--s4); border-bottom: 1px solid var(--fine); color: var(--soft); font-size: var(--t-13) }
+.code textarea { width: 100%; height: 100%; padding: var(--s3) var(--s4); border: 0; background: var(--surface); color: var(--ink); font-family: var(--mono); font-size: var(--t-13); line-height: 1.55; resize: none; tab-size: 2; white-space: pre }
 .code .empty { padding-top: var(--s5) }
 .monaco-editor .hit { background: var(--code-hit); box-shadow: inset 2px 0 var(--ink) }
 .monaco-editor .changed-line { background: var(--code-added) }
@@ -307,6 +373,23 @@ button.tl-label:hover { background: var(--hover) }
 .asset:hover .pic { border-color: var(--control) }
 .asset[aria-pressed=true] .pic { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) }
 .asset img, .matrix img { max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; object-fit: contain }
+.more-row { display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s4) var(--s5) }
+.pickable { padding: 0 }
+.asset .cut { font-size: var(--t-13) }
+.bigpic { display: grid; place-items: center; min-height: 10rem; padding: var(--s3); background: var(--paper) }
+.bigpic img { max-width: 100%; max-height: 20rem; object-fit: contain }
+.dropzone { display: grid; justify-items: center; gap: var(--s2); width: 100%; margin-top: var(--s5); padding: var(--s7) var(--s5); border: 1.5px dashed var(--control); border-radius: var(--r2); background: var(--paper); color: var(--soft) }
+.dropzone:hover, .over .dropzone { border-color: var(--ink); color: var(--ink) }
+.dropzone small { font-size: var(--t-13) }
+.dropzone b { font-weight: var(--medium); color: var(--ink) }
+.dropzone .i { width: 1.75rem; height: 1.75rem }
+.ideas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(25rem, 100%), 1fr)); gap: var(--s4); margin-top: var(--s3) }
+.ideas button { display: grid; gap: var(--s3); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r1); text-align: left }
+.ideas button:hover { border-color: var(--ink) }
+.ideas .who-line { display: flex; align-items: center; gap: .5rem }
+.ideas b { font-weight: var(--medium) }
+.ideas small { color: var(--soft); font-size: var(--t-13) }
+.ideas .states { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2) }
 .asset small { color: var(--soft); font-size: var(--t-13) }
 .assets.over { box-shadow: inset 0 0 0 3px var(--ink) }
 .matrix { border-collapse: separate; border-spacing: 0 }
@@ -314,19 +397,32 @@ button.tl-label:hover { background: var(--hover) }
 .matrix td { padding: 0 var(--s3) var(--s3) 0 }
 .slot { display: grid; place-items: center; width: 6.5rem; height: 5.5rem; padding: var(--s2); border: 1px dashed var(--control); border-radius: var(--r1); color: var(--faint) }
 .slot.full { border-style: solid; border-color: var(--line); background: var(--paper) }
+.slot.small { align-content: center; gap: .3rem; width: auto; min-width: 0; height: 4rem; color: var(--faint) }
+.slot.small .cut { max-width: 100%; color: var(--soft); font-size: var(--t-13) }
+.slot.lost { border-color: var(--bad); color: var(--bad) }
+.slot.over, tr.over .slot { border-style: solid; border-color: var(--ink); background: var(--picked) }
+.state-head { display: flex; align-items: center; justify-content: space-between; gap: .25rem; color: var(--ink) }
+.matrix th small { display: block; max-width: 6.5rem; font-size: var(--t-12); overflow: hidden; text-overflow: ellipsis }
 .slot:hover { border-color: var(--ink); color: var(--ink) }
 .library { padding: var(--s5); border-bottom: 1px solid var(--line) }
 .library > header { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s4) }
-.library h3 { flex: 1; font-size: var(--t-17); font-weight: var(--strong) }
+.library h2 { font-size: var(--t-17); font-weight: var(--strong) }
+.library header p { flex: 1; min-width: 0 }
 .library .scroll { overflow: auto }
+.library > .acts { align-items: center }
 
 /* ---------- Agent, tutorial and settings ---------- */
 .talk { display: flex; flex: 1; flex-direction: column; min-height: 0 }
 .said { flex: 1; min-height: 0; padding: var(--s4); overflow: auto }
 .said li + li { margin-top: var(--s4) }
+.talk > .sec { display: grid; gap: var(--s3) }
+.talk .steps { padding-left: 1.2rem; list-style: decimal }
+.talk code { padding: 0 .2em; background: var(--press) }
+.talk .asks { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3) }
 .said .me { margin-left: var(--s6); padding: var(--s2) var(--s3); border-radius: var(--r2); background: var(--press) }
 .said p { white-space: pre-wrap; overflow-wrap: anywhere }
 .said .work-log { margin-top: var(--s1); color: var(--soft); font-size: var(--t-13) }
+.said .work-log pre { overflow: auto; white-space: pre-wrap }
 .said .offer { margin-top: var(--s2); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r1) }
 .said .offer p { margin-bottom: var(--s2) }
 .ask-box { flex: none; padding: var(--s3) var(--s4); border-top: 1px solid var(--line) }
@@ -334,11 +430,15 @@ button.tl-label:hover { background: var(--hover) }
 .lesson { display: flex; flex: none; align-items: start; gap: var(--s4); padding: var(--s3) var(--s3) var(--s3) var(--s4); border-bottom: 1px solid var(--line); background: var(--picked) }
 .lesson .words { flex: 1; min-width: 0; max-width: 60rem }
 .lesson h2 { font-weight: var(--strong) }
+.lesson h2 span { margin-left: .5rem; font-weight: var(--regular); color: var(--soft) }
+.lesson pre { margin-top: var(--s2); padding: var(--s2) var(--s3); background: var(--press); font-family: var(--mono); font-size: var(--t-13); overflow: auto }
+.lesson pre code { padding: 0; background: none }
 .lesson code { padding: 0 .2em; background: var(--press) }
 .lesson .met { display: flex; align-items: center; gap: .4rem; margin-top: .25rem; font-weight: var(--medium) }
-.lesson .acts { flex: none; flex-wrap: nowrap }
+.lesson .acts { margin-left: auto; flex: none; flex-wrap: nowrap }
 .setting { display: grid; grid-template-columns: minmax(0, 1fr) 14rem; gap: var(--s4); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--fine) }
 .setting:last-child { border: 0 }
+.setting b { font-weight: var(--medium) }
 .setting small { display: block; font-size: var(--t-13); color: var(--soft) }
 .keys { columns: 2; column-gap: var(--s6) }
 .keys section { break-inside: avoid; margin-bottom: var(--s4) }
@@ -346,12 +446,14 @@ button.tl-label:hover { background: var(--hover) }
 .keys div { display: flex; justify-content: space-between; gap: var(--s4); padding: .2rem 0; border-bottom: 1px solid var(--fine) }
 .keys kbd { color: var(--ink) }
 
-@container main (max-width: 960px) {
+@container main (max-width: 1060px) {
   .table .fold { display: none }
   .table .c-perf { width: 30% }
   .assets { grid-template-columns: minmax(0, 1fr) 19rem }
 }
 @container main (max-width: 800px) {
+  .table .slim { display: none }
+  .table .c-mid { width: 26% }
   .canvas { grid-template-columns: minmax(0, 1fr) }
   .outline { display: none }
   .probs { grid-template-columns: 17rem minmax(0, 1fr) }

@@ -27,7 +27,7 @@ export const openProblems = () => problems().filter((p) => p.severity !== 'info'
 let ruleTimer, ruleRun = 0;
 function checkOwnRules() {
   clearTimeout(ruleTimer); const mine = ++ruleRun; if (!S.m || !readRules(S.project.settings).rules.length) { S.custom = { problems: [], passed: [] }; return }
-  ruleTimer = setTimeout(async () => { const r = await runRules(S.project.settings, S.m.sim); if (mine !== ruleRun) return; S.custom = { ...r, problems: r.problems.map((p) => ({ ...p, key: `${p.metric_id}|${p.detail}` })) }; render() }, 150);
+  ruleTimer = setTimeout(async () => { const r = await runRules(S.project.settings, S.m.sim); if (mine !== ruleRun) return; S.custom = { ...r, problems: r.problems.map((p) => ({ ...p, said: p.detail, key: `${p.metric_id}|${p.detail}` })) }; render() }, 150);
 }
 
 /* ---------- Running ---------- */
@@ -78,11 +78,13 @@ export function select(kind, id, o = {}) {
   if (kind === 'display') { S.display = id; S.displayScreen = '' }
   if (kind === 'element' && !o.ids) S.display = S.m.displays.find((d) => d.id === S.display && (d.rectangles || []).some((e) => e.id === id))?.id || S.m.displays.find((d) => (d.rectangles || []).some((e) => e.id === id))?.id || S.display;
   const shown = S.screen === 'model' ? S.view.model === HOME[kind] || kind === 'object' && /process|physical/.test(S.view.model) || kind === 'task' && S.view.model === 'physical' : S.screen === 'simulate' && S.view.simulate === 'timeline' && /task|object/.test(kind);
-  if (kind && !o.stay && !shown) { S.screen = 'model'; S.view.model = HOME[kind] }
+  if (kind && !o.stay && !shown) { S.tool = 'select'; S.screen = 'model'; S.view.model = HOME[kind] }
   render();
 }
 export function go(screen, view) {
-  S.screen = screen; if (view && S.view[screen]) S.view[screen] = view;
+  /* Projects has a clock of its own, for the sample it plays. */
+  const from = S.screen; if (screen === 'projects' && from !== 'projects') { saveLayout(); S.kept = S.t; S.t = 516 } else if (screen !== 'projects' && from === 'projects' && S.kept != null) { S.t = S.kept; S.kept = null }
+  S.tool = 'select'; S.screen = screen; if (view && S.view[screen]) S.view[screen] = view;
   if (screen === 'projects') { S.playing = false; refreshRows() }
   if (screen === 'model' && S.sel && HOME[S.sel.kind] !== S.view.model && !(S.sel.kind === 'object' && S.view.model === 'physical')) S.sel = null;
   if (screen === 'simulate' && S.sel && !/task|object/.test(S.sel.kind)) S.sel = null;
@@ -92,12 +94,12 @@ export function go(screen, view) {
 /* ---------- Opening ---------- */
 export function enter(p, o = {}) {
   history.past.length = history.next.length = 0; S.playing = false; clearTimeout(ruleTimer); ruleRun++;
-  Object.assign(S, { project: p, m: null, fault: null, stale: false, sel: null, problem: null, range: null, tracks: null, period: 'day', t: 0, assets: [], custom: { problems: [], passed: [] }, display: null, displayScreen: '', scope: 'whole', layer: '', lesson: o.lesson || null, notice: null, view: { model: 'process', simulate: 'timeline' }, screen: o.screen || 'model' });
+  Object.assign(S, { project: p, m: null, fault: null, stale: false, sel: null, problem: null, range: null, tracks: null, period: 'day', t: 0, assets: [], custom: { problems: [], passed: [] }, display: null, displayScreen: '', scope: 'whole', layer: '', lesson: o.lesson || null, notice: null, kept: null, tool: 'select', view: { model: 'process', simulate: 'timeline' }, screen: o.screen || 'model' });
   recompute(); const was = o.fresh ? null : layoutOf(p.id);
   if (was) { S.screen = o.screen || was.screen || 'model'; S.view = { ...S.view, ...was.view }; if (was.panes?.length) S.panes = was.panes; if (was.file) S.file = was.file; if (was.tracks?.length && S.m) S.tracks = was.tracks.filter((k) => S.m.series.has(k)); if (was.period) S.period = was.period }
   if (S.screen === 'projects') S.screen = 'model';
   if (S.m) { S.t = clamp(Number.isFinite(was?.t) ? was.t : S.m.t0, S.m.t0, S.m.t1); if (S.m.multi) S.range = dayRange(S.m, Math.floor(S.t / 1440), S.period) }
-  hooks.entered(p); render();
+  hooks.entered(p); if (!S.lesson) store.note().catch(() => {}); render();
 }
 export async function refreshRows() { const rows = await store.list(); await store.findOld().catch(() => {}); S.rows = rows; S.old = store.old; render() }
 export async function refreshAssets() {

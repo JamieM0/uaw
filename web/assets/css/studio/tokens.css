@@ -74,7 +74,6 @@
   --weave: light-dark(rgb(255 255 255 / .2), rgb(10 13 26 / .2));
 
   /* How much of a performer's colour outlines work that has not started */
-  --edge: 45%;
 
   /* A project's own display, which keeps its look in both themes */
   --screen: #ffffff;
@@ -138,6 +137,5 @@
   --move: 420ms;
 }
 [data-theme=light] { color-scheme: light }
-[data-theme=dark] { color-scheme: dark; --edge: 72% }
-@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --edge: 72% } }
+[data-theme=dark] { color-scheme: dark }
 @media (prefers-reduced-motion: reduce) { :root { --quick: 0ms; --move: 0ms } }

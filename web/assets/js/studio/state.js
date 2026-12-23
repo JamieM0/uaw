@@ -29,5 +29,5 @@ export const savePrefs = () => store(PREFS, { speed: S.speed, sideWidth: S.sideW
 export const layoutOf = (id) => load(LAYOUT)[id];
 export function saveLayout() {
   if (!S.project || S.lesson) return; const all = load(LAYOUT), { [S.project.id]: _, ...rest } = all, ids = Object.keys(rest).slice(-29);
-  store(LAYOUT, { ...Object.fromEntries(ids.map((k) => [k, rest[k]])), [S.project.id]: { screen: S.screen, view: S.view, t: S.t, panes: S.panes, file: S.file, tracks: S.tracks, period: S.period } });
+  store(LAYOUT, { ...Object.fromEntries(ids.map((k) => [k, rest[k]])), [S.project.id]: { screen: S.screen, view: S.view, t: S.kept ?? S.t, panes: S.panes, file: S.file, tracks: S.tracks, period: S.period } });
 }

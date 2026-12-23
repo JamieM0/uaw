@@ -13,8 +13,12 @@ a { color: inherit; text-underline-offset: .2em }
 code, pre { font-family: var(--mono); font-size: var(--t-12); letter-spacing: 0 }
 b, strong { font-weight: var(--strong) }
 i, em { font-style: normal }
+small { font-size: var(--t-12) }
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0 }
 [hidden] { display: none }
+/* A press or ⌘A works on the project, so only words worth copying can be selected. */
+#app { user-select: none; -webkit-user-select: none }
+#side .side-body p, #side .side-body dd, .banner p, .empty, .pdet, .lesson, .talk, .home h1, .home p, input, textarea { user-select: text; -webkit-user-select: text }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
 :focus:not(:focus-visible) { outline: none }
 ::selection { background: var(--ink); color: var(--on-ink) }

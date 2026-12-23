@@ -22,7 +22,8 @@ export const blank = {
     }
   }, null, 2),
   changes: () => '// WorkSpec 2 Changes\n// Register task behaviour with WorkSpec.task(...).\n// set, change, move, create and remove are available inside handlers.\n',
-  generator: () => '// WorkSpec 2 Generator (optional)\n// onUpdate runs once per whole simulation minute after execution starts.\n// WorkSpec.onStart(({ set, random, state }) => {});\n// WorkSpec.onUpdate(({ time, delta, change, random, state }) => {});\n',
+  /* Empty on purpose: a Generator that holds only comments still runs for every minute of the project. */
+  generator: () => '',
   constraints: () => '// WorkSpec 2 Constraints\n// Rules inspect the resolved simulation with ctx.state(), ctx.stateAt(), ctx.get(), ctx.getAt(), and ctx.times().\n'
 };
 const complete = (files = {}) => Object.fromEntries(PARTS.map((k) => [k, files[k] ?? blank[k]()]));
@@ -113,6 +114,8 @@ export class ProjectStore {
     if (p.place === 'memory' || !this.db && (await this.ready, !this.db)) { this.memory.set(r.id, r); return }
     await this.#registry('readwrite', (s) => s.put(r));
   }
+  /* A project that was only opened has not been saved, so the list learns its shape here. */
+  async note() { const p = this.current, s = p && p.place !== 'sample' && !this.paused && this.summary(p); if (s) { p.summary = s; await this.#remember(p) } }
   async #forget(id) { this.memory.delete(id); await this.ready; if (this.db) await this.#registry('readwrite', (s) => s.delete(id)) }
   setLast(id) { try { this.env.localStorage?.setItem(LAST, id) } catch { /* Not remembered. */ } }
   last() { try { return this.env.localStorage?.getItem(LAST) || null } catch { return null } }

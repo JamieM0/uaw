@@ -1,0 +1,35 @@
+/* Settings, for Studio and for the open project, and the feedback form. */
+import { html, btn, dialog, field, input, area, pick, select, check, toast, download } from '../ui.js';
+import { S, recompute, render } from '../session.js';
+import { SPEEDS, savePrefs } from '../state.js';
+
+const FEEDBACK = 'https://4hmwnax7r1.execute-api.us-east-1.amazonaws.com/default/uaw-feedback-handler';
+let theme = () => {}; export const onTheme = (f) => { theme = f };
+const row = (title, hint, control) => html`<div class="setting"><div><b>${title}</b>${hint ? html`<small>${hint}</small>` : ''}</div>${control}</div>`;
+function settings() {
+  const chosen = document.documentElement.dataset.theme || 'system', p = S.project && !S.lesson && S.screen !== 'projects' ? S.project : null, days = S.m?.multi;
+  dialog({
+    title: 'Settings', body: html`<section><h3>Studio</h3>${row('Theme', '', pick('Theme', [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']], chosen, 'pick-theme', 'wide'))}
+      ${row('Run while I type', 'Off, Studio waits until you select Check now.', check('auto-check', 'On', S.autoCheck))}${row('Playback speed', days ? 'Nights and closed days pass faster.' : '', select('speed', SPEEDS.map((n) => [n, `${n}×`]), S.speed, { label: 'Playback speed' }))}${row('Snap to the grid', 'When you move things in Physical, Digital and Displays.', check('snap', 'On', S.snap))}</section>
+      ${p ? html`<section><h3>${p.name}</h3>${row('Seed', 'The same seed gives the Generator the same random values.', input('seed', p.seed, { number: true, label: 'Seed' }))}${row('Agent', p.settings.agentEndpoint || 'On this computer', btn('agent-address', 'Change the address', { cls: 'line' }))}${row('Older rules', 'Checks from before Constraints. They run apart from the page, without the network.', btn('view-simulate', 'Open Rules', { cls: 'line', arg: 'rules' }))}</section>` : ''}`,
+    foot: btn('dismiss', 'Done', { cls: 'main', focus: true }),
+    on: { 'pick-theme': (id, el) => { for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el)); theme(id) } }
+  });
+}
+function feedback() {
+  const d = dialog({
+    title: 'Send feedback', body: html`<p>What were you trying to do, and what happened? This goes to the people who make WorkSpec, with the address of this page. Your project is not sent.</p>${field('Subject', input(null, '', { name: 'subject', focus: true, max: 200 }))}${field('Message', area(null, '', { name: 'body', rows: 6 }))}<div class="two">${field('Your name, if you like', input(null, '', { name: 'name' }))}${field('Email, if you want a reply', input(null, '', { name: 'email', type: 'email' }))}</div>`,
+    foot: html`<span class="start">${btn('keep-feedback', 'Download instead')}</span>${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Send feedback', { cls: 'main', type: 'submit' })}`,
+    on: { 'keep-feedback': () => { const x = read(new FormData(d.form)); download(`${x.message}\n\n${[x.name, x.email].filter(Boolean).join(', ')}\n`, 'workspec-feedback.txt', 'text/plain') } },
+    submit: async (data) => {
+      const x = read(data); if (!data.get('subject').trim() || !data.get('body').trim()) { d.error('Write a subject and a message.'); return false }
+      const r = await fetch(FEEDBACK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(x) }).catch(() => null); if (!r?.ok) { d.error('It could not be sent. Check the connection and try again, or download it and send it later.'); return false }
+      toast('Thank you. Your feedback was sent.'); return true;
+    }
+  });
+}
+const read = (data) => ({ name: data.get('name').trim() || 'Anonymous', email: data.get('email').trim(), message: `${data.get('subject').trim()}\n\n${data.get('body').trim()}`, pageUrl: location.origin + location.pathname });
+export const acts = { settings, feedback };
+export const sets = {
+  'auto-check': (on) => { S.autoCheck = on; savePrefs(); if (on && S.behind) { recompute(); render() } }, speed: (v) => { S.speed = +v; savePrefs(); render() }, snap: (on) => { S.snap = on; savePrefs(); render() }
+};

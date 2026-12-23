@@ -1,5 +1,5 @@
 /* Reads a resolved run into what the views draw. No WorkSpec rule is evaluated here. */
-import { humanise, hhmm, initials } from './format.js';
+import { humanise, hhmm, initials, sentence, symbol } from './format.js';
 import { DAY, frame, dayName, clockAt } from './calendar.js';
 
 export const KEY = '\u0000';
@@ -43,7 +43,7 @@ export function read({ doc, run, result, text, limit = null }) {
     const ok = Number.isFinite(timing?.start), start = ok ? timing.start - off : null, end = ok ? (timing.completion ?? timing.end) - off : null, source = taskSource(text.changes, refs, d.id);
     const by = typeof d.actor_id === 'string' ? d.actor_id : '';
     return {
-      id: d.id, raw: d, name: d.name || taskName(d.id, start ?? 0), emoji: d.emoji, start, end, duration: timing?.duration ?? 0, ok, by, chosen: d.actor_id && !by, performer: by ? nameOf(by) : d.actor_id ? 'Chosen at run time' : 'No performer',
+      id: d.id, raw: d, name: d.name || taskName(d.id, start ?? 0), emoji: symbol(d.emoji), start, end, duration: timing?.duration ?? 0, ok, by, chosen: d.actor_id && !by, performer: by ? nameOf(by) : d.actor_id ? 'Chosen at run time' : 'No performer',
       location: d.location, all: Array.isArray(d.depends_on) ? d.depends_on : typeof d.depends_on === 'string' ? [d.depends_on] : list0(d.depends_on?.all), any: list0(d.depends_on?.any), fixed: d.start != null, reservations: list(d.reservations),
       source, effects: (source?.text.match(/\b(?:set|change|move|create|remove)\(/g) || []).length, line: statuses.get(d.id), error: timing?.error
     };
@@ -66,14 +66,17 @@ export function read({ doc, run, result, text, limit = null }) {
   for (const p of performers) { p.tasks = timed.filter((t) => t.by === p.id); p.busy = union(p.tasks) }
   for (const t of tasks) t.who = slots.get(t.by);
 
-  const t0 = timed.length ? Math.min(...timed.map((t) => t.start)) : 0;
+  const t0 = timed.length ? Math.min(...timed.map((t) => t.start)) : 480;
   const t1 = Math.max(t0, limit ?? 0, Number.isFinite(run?.resolvedThrough) ? run.resolvedThrough - off : 0, ...timed.map((t) => t.end));
   const hours = timed.length ? [Math.floor(Math.min(...timed.map((t) => mod(t.start))) / 30) * 30, Math.min(DAY, Math.ceil(Math.max(...timed.map((t) => mod(t.start) + t.end - t.start)) / 30) * 30 + 30)] : [0, DAY];
   const events = [];
   for (const s of series.values()) s.points.forEach((p, i) => { if (i && p.t >= t0) events.push({ t: p.t, object: s.object, property: s.property, from: s.points[i - 1].v, to: p.v }) });
   events.sort((a, b) => a.t - b.t);
+  const names = (text) => String(text || '').replace(/'([a-z][a-z0-9_]*)'/g, (all, id) => { const n = taskById.get(id)?.name || byId.get(id)?.name || locations.find((l) => l.id === id)?.name; return n ? `“${n}”` : all });
   const edges = timed.flatMap((t) => [t.start, t.end]);
   const problems = grouped((result?.problems || []).map((p) => ({ ...p, time: minute(p.violation?.time ?? p.context?.time, off), objects: p.violation?.objects || p.context?.objects || (p.context?.object_id ? [p.context.object_id] : []) })));
+  /* The package names things by ID. People know them by name. */
+  for (const p of problems) p.said = (p.metric_id === 'generator.execution.failed' ? `The Generator stopped: ${names(p.detail)}` : names(p.detail)) || sentence(p.title);
   return {
     doc, sim, run, frame: f, objects, made: [...byId.values()].filter((o) => o.made), byId, locations, tasks, timed, taskById, performers, series, life, events, t0, t1, hours,
     /* Playback redraws only when it crosses one of these. */
@@ -99,14 +102,15 @@ function grouped(problems) {
     if (had) { had.times.push(p.time); continue }
     out.set(k, { ...p, times: p.time == null ? [] : [p.time] });
   }
-  const rank = { error: 0, warning: 1 };
-  return [...out.values()].sort((a, b) => (rank[a.severity] ?? 2) - (rank[b.severity] ?? 2) || (a.time ?? -1) - (b.time ?? -1)).map((p, n) => ({ ...p, n, key: `${p.metric_id}|${p.instance}|${p.detail}` }));
+  /* A run that stopped early explains the problems that follow from it. */
+  const rank = { error: 0, warning: 1 }, limits = (p) => +p.metric_id.startsWith('runtime.execution');
+  return [...out.values()].sort((a, b) => (rank[a.severity] ?? 2) - (rank[b.severity] ?? 2) || limits(b) - limits(a) || (a.time ?? -1) - (b.time ?? -1)).map((p, n) => ({ ...p, n, key: `${p.metric_id}|${p.instance}|${p.detail}` }));
 }
 export const open = (m) => m.problems.filter((p) => p.severity !== 'info');
 
 /* The constraint functions as written: id, the comment above, and where to find it. */
 export function constraints(source, problems = []) {
-  const out = [], re = /^[ \t]*(['"])([\w.:-]+)\1\s*:\s*(?:async\s*)?(?:\(|function\b|[A-Za-z_$][\w$]*\s*=>)/gm;
+  const out = [], re = /^[ \t]*(?:WorkSpec\.constraint\(\s*)?(['"])([\w.:-]+)\1\s*[:,]\s*(?:async\s*)?(?:\(|function\b|[A-Za-z_$][\w$]*\s*=>)/gm;
   for (const m of String(source || '').matchAll(re)) {
     const before = source.slice(0, m.index).split('\n').slice(0, -1), notes = [];
     while (before.length && /^\s*\/\//.test(before.at(-1))) notes.unshift(before.pop().replace(/^\s*\/\/\s?/, ''));

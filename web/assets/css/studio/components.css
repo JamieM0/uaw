@@ -92,6 +92,7 @@ textarea.input { height: auto; padding-block: .4rem; resize: vertical; line-heig
 .table tr[aria-selected=true] td { background: var(--picked) }
 .table tr[aria-selected=true] td:first-child { box-shadow: inset 2px 0 var(--ink) }
 .table tr[aria-selected=true] .rowlink { font-weight: var(--strong) }
+.table .group td { height: 2.5rem; border-color: var(--line); background: none }
 .table .group th { position: static; height: 2.5rem; padding-top: .5rem; font-size: var(--t-14); color: var(--ink) }
 .table .group th span { color: var(--faint) }
 .table .changed { font-weight: var(--medium) }
@@ -184,7 +185,10 @@ textarea.input { height: auto; padding-block: .4rem; resize: vertical; line-heig
 .banner.bad > .i { color: var(--bad) }
 
 #toast { position: fixed; z-index: 60; left: 50%; bottom: calc(var(--dock) + var(--s4)); translate: -50% 0; display: flex; align-items: center; gap: var(--s4); max-width: calc(100vw - 2rem); padding: .6rem 1rem; border-radius: var(--r1); background: var(--ink); color: var(--on-ink) }
-#toast:empty { display: none }
+#notice { position: fixed; z-index: 8; left: calc(var(--lane) + var(--s4)); bottom: calc(var(--dock) + var(--s4)); display: flex; align-items: center; gap: var(--s3); width: min(38rem, calc(100vw - var(--lane) - 2rem)); padding: .75rem 1rem; border: 1px solid var(--line); border-radius: var(--r2); background: var(--raised); box-shadow: var(--e2) }
+#notice p { flex: 1; text-wrap: pretty }
+#notice:not(:empty) ~ #toast { bottom: calc(var(--dock) + var(--s4) + 5rem) }
+#toast:empty, #notice:empty { display: none }
 #toast button { text-decoration: underline; text-underline-offset: .2em }
 
 /* Read-only code extract */
