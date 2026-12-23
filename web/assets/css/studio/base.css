@@ -1,0 +1,28 @@
+*, ::before, ::after { box-sizing: border-box }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
+body {
+  margin: 0; height: 100dvh; overflow: hidden; background: var(--paper); color: var(--ink);
+  font: var(--regular) var(--t-14)/1.4 var(--sans); letter-spacing: .005em; -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4, p, dl, dd, ul, ol, figure, pre { margin: 0; padding: 0; font: inherit }
+ul, ol { list-style: none }
+button, input, select, textarea { font: inherit; letter-spacing: inherit; color: inherit }
+button { padding: 0; border: 0; background: none; text-align: inherit; cursor: pointer; touch-action: manipulation }
+button:disabled { cursor: default }
+a { color: inherit; text-underline-offset: .2em }
+code, pre { font-family: var(--mono); font-size: var(--t-12); letter-spacing: 0 }
+b, strong { font-weight: var(--strong) }
+i, em { font-style: normal }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0 }
+[hidden] { display: none }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+:focus:not(:focus-visible) { outline: none }
+::selection { background: var(--ink); color: var(--on-ink) }
+* { scrollbar-width: thin; scrollbar-color: var(--line) transparent }
+
+.i { display: block; flex: none; width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5 }
+.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.soft { color: var(--soft) }
+.faint { color: var(--faint) }
+.sr, .skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.skip:focus { position: absolute; z-index: 99; padding: var(--s3); background: var(--raised) }

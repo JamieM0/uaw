@@ -1,0 +1,143 @@
+/* WorkSpec Studio tokens. The only Studio file that may contain a raw colour.
+
+   One rule for colour: a hue says who. Performers own the hues, red says something
+   broke, and everything else (selection, focus, the playhead, live values) is ink. */
+
+@font-face {
+  font-family: "Clash Grotesk";
+  src: url("/assets/ClashGrotesk/WEB/fonts/ClashGrotesk-Variable.woff2") format("woff2");
+  font-weight: 200 700;
+  font-display: swap;
+  /* The face sits high in its line box. These centre it against icons. */
+  ascent-override: 95%;
+  descent-override: 21%;
+  line-gap-override: 0%;
+  /* Its degree sign is too small to read, so that glyph comes from the fallback. */
+  unicode-range: U+0-AF, U+B1-FFFF;
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Two grounds: tools and tables sit on surface, open space is paper */
+  --surface: light-dark(#ffffff, #14182c);
+  --paper: light-dark(#eceff6, #0a0d1a);
+  --raised: light-dark(#ffffff, #1b2039);
+  --hover: light-dark(#f3f5fa, #1c213a);
+  --press: light-dark(#e3e7f1, #282f50);
+  --picked: light-dark(#e6eaf5, #2a3155);
+  --segment: light-dark(#ffffff, #4a5480);
+  --segment-on: light-dark(#ccd4e7, #3a4470);
+  --scrim: light-dark(rgb(18 22 45 / .4), rgb(3 5 12 / .66));
+
+  /* Text */
+  --ink: light-dark(#12162d, #f1f3fc);
+  --soft: light-dark(#474e69, #b6bed8);
+  --faint: light-dark(#636b88, #939cbc);
+  --on-ink: light-dark(#ffffff, #0e1122);
+  --ink-hover: light-dark(#343b5e, #cfd5ec);
+
+  /* Rules */
+  --fine: light-dark(#e6eaf3, #232947);
+  --line: light-dark(#cbd2e1, #38406a);
+  --control: light-dark(#7d86a4, #707aa0);
+  --grid: light-dark(#dde2ed, #141930);
+
+  /* Broken, and nearly broken */
+  --bad: light-dark(#c22f0c, #ff8f6e);
+  --bad-solid: light-dark(#c22f0c, #cf3f18);
+  --bad-wash: light-dark(#fdeee9, #3a1d1f);
+  --warn: light-dark(#7d5300, #f3c054);
+  --on-solid: #ffffff;
+
+  /* Performers, in fixed order: solid, and the text that sits on it. Every pair is
+     separable with full colour vision and with each colour deficiency. After eight,
+     the hues repeat with a diagonal weave. */
+  --p1: light-dark(#8836e1, #a86bfd);
+  --p2: light-dark(#149483, #00a17d);
+  --p3: light-dark(#045797, #0871c1);
+  --p4: light-dark(#f44bc9, #fb6fb6);
+  --p5: light-dark(#4e5d04, #855e02);
+  --p6: light-dark(#0795fd, #15b6ee);
+  --p7: light-dark(#980563, #be0098);
+  --p8: light-dark(#b27f02, #c8900f);
+  --p0: light-dark(#5a6485, #8f98b8);
+  --on1: light-dark(#ffffff, #12162d);
+  --on2: #12162d;
+  --on3: #ffffff;
+  --on4: #12162d;
+  --on5: #ffffff;
+  --on6: #12162d;
+  --on7: #ffffff;
+  --on8: #12162d;
+  --on0: light-dark(#ffffff, #12162d);
+  --weave: light-dark(rgb(255 255 255 / .2), rgb(10 13 26 / .2));
+
+  /* How much of a performer's colour outlines work that has not started */
+  --edge: 45%;
+
+  /* A project's own display, which keeps its look in both themes */
+  --screen: #ffffff;
+  --screen-ink: #1b2036;
+  --screen-line: #aeb6c9;
+  --screen-fill: #eef1f7;
+
+  /* Code */
+  --code-hit: light-dark(#eef1f9, #20274a);
+  --code-key: light-dark(#12162d, #f1f3fc);
+  --code-word: light-dark(#7a2ad0, #c39bff);
+  --code-string: light-dark(#00707e, #5fd9c9);
+  --code-number: light-dark(#1d4fe0, #8fb0ff);
+  --code-comment: light-dark(#636b88, #939cbc);
+  --code-added: light-dark(#d9f2e8, #12382f);
+  --code-removed: light-dark(#fbe0d9, #45211f);
+
+  /* Type: one family, six sizes, three weights. Strong is for the title, the current
+     item and the live value, and nothing else. */
+  --sans: "Clash Grotesk", "Avenir Next", "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-12: .75rem;
+  --t-13: .8125rem;
+  --t-14: .875rem;
+  --t-17: 1.0625rem;
+  --t-24: 1.5rem;
+  --t-40: 2.5rem;
+  --regular: 420;
+  --medium: 500;
+  --strong: 600;
+
+  /* Space: 4px steps */
+  --s1: .25rem;
+  --s2: .5rem;
+  --s3: .75rem;
+  --s4: 1rem;
+  --s5: 1.5rem;
+  --s6: 2rem;
+  --s7: 3rem;
+
+  /* Shape and depth */
+  --r1: 3px;
+  --r2: 6px;
+  --e1: 0 1px 2px light-dark(rgb(18 22 45 / .16), rgb(0 0 0 / .5));
+  --e2: 0 0 0 1px var(--line), 0 12px 32px -8px light-dark(rgb(18 22 45 / .28), rgb(0 0 0 / .7));
+  --e3: 0 0 0 1px var(--line), 0 32px 80px -16px light-dark(rgb(18 22 45 / .45), rgb(0 0 0 / .85));
+
+  /* Frame. The lane column is shared by the dock, the timeline and the plan outline,
+     so one playhead can run through all of them. */
+  --head: 3rem;
+  --bar: 2.75rem;
+  --dock: 4.5rem;
+  --low: 18rem;
+  --lane: 17.5rem;
+  --side: 20rem;
+  --gutter: 1.5rem;
+  --control-h: 2rem;
+
+  --ease: cubic-bezier(.3, 0, .1, 1);
+  --quick: 120ms;
+  --move: 420ms;
+}
+[data-theme=light] { color-scheme: light }
+[data-theme=dark] { color-scheme: dark; --edge: 72% }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --edge: 72% } }
+@media (prefers-reduced-motion: reduce) { :root { --quick: 0ms; --move: 0ms } }
