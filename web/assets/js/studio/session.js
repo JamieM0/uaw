@@ -16,7 +16,7 @@ export const render = () => hooks.render();
 /* A project's timeline in a few numbers, so the list can draw it without reading the project. */
 export function summaryOf(m) {
   if (!m) return null; const order = new Map(m.performers.map((p, i) => [p.id, i])), step = Math.ceil(m.timed.length / 240);
-  return { tasks: m.tasks.length, performers: m.performers.length, t0: m.t0, t1: m.t1, days: m.multi ? Math.ceil(m.t1 / 1440) - Math.floor(m.t0 / 1440) : 0, problems: problems().filter((p) => p.severity !== 'info').length, range: domain(m), marks: m.timed.filter((_, i) => i % step === 0).map((t) => [Math.round(t.start), Math.round(t.end), order.get(t.by) ?? -1]) };
+  return { tasks: m.tasks.length, performers: m.performers.length, t0: m.t0, t1: m.t1, days: m.multi ? Math.ceil(m.t1 / 1440) - Math.floor(m.t0 / 1440) : 0, problems: problems().filter((p) => p.severity !== 'info').length, range: domain(m), marks: m.timed.filter((_, i) => i % step === 0).map((t) => [Math.round(t.start), Math.round(t.end), order.get(t.by) ?? -1, t.who?.slot ?? -1]) };
 }
 export const store = new ProjectStore({ trust: (o) => hooks.trust(o), validate: isValid, summary: (p) => p === S.project ? summaryOf(S.m) : null, changed: () => hooks.render() });
 

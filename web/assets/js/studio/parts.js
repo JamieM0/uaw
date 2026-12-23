@@ -93,7 +93,7 @@ export function strip(m) {
 }
 export function fingerprint(s, range) {
   if (!s?.marks?.length) return html`<div class="print none" aria-hidden="true"></div>`; const [a, b] = range || s.range, { h, off } = depth(s.performers || 1);
-  return html`<div class="print" aria-hidden="true">${s.marks.filter((x) => x[1] > a && x[0] < b).map(([from, to, n]) => html`<i class="${hue(n < 0 ? null : { slot: n })}" style="left:${((from - a) / (b - a) * 100).toFixed(2)}%;width:max(2px, calc(${((to - from) / (b - a) * 100).toFixed(2)}% - 1px));top:${(off + Math.max(n, 0) * h).toFixed(2)}%;height:calc(${h.toFixed(2)}% - 1.5px)"></i>`)}</div>`;
+  return html`<div class="print" aria-hidden="true">${s.marks.filter((x) => x[1] > a && x[0] < b).map(([from, to, n, slot = n]) => html`<i class="${hue(slot < 0 ? null : { slot })}" style="left:${((from - a) / (b - a) * 100).toFixed(2)}%;width:max(2px, calc(${((to - from) / (b - a) * 100).toFixed(2)}% - 1px));top:${(off + Math.max(n, 0) * h).toFixed(2)}%;height:calc(${h.toFixed(2)}% - 1.5px)"></i>`)}</div>`;
 }
 
 /* ---------- State over time ---------- */
