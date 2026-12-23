@@ -7,10 +7,10 @@ import { parse } from '../source-tools.js';
 import { commitAll, diff } from '../source.js';
 import { plural } from '../format.js';
 
-export const ENDPOINT = 'http://127.0.0.1:4317';
+const ENDPOINT = 'http://127.0.0.1:4317';
 const PROMPTS = [['Explain this project', 'Explain the current WorkSpec and identify the most important missing information.'], ['Fix its problems', 'Validate the current WorkSpec and propose fixes for every error.'], ['Look for waiting and clashes', 'Inspect the schedule for conflicts, unnecessary waiting and resource bottlenecks.']];
 let link = 'unknown', busy = null, draft = '';
-export const endpoint = () => S.project?.settings?.agentEndpoint || ENDPOINT;
+const endpoint = () => S.project?.settings?.agentEndpoint || ENDPOINT;
 const talk = () => S.project.settings.agentConversation || { threadId: null, messages: [] };
 /* Kept with the project, but not a change to it: talking about a sample does not make a copy of it. */
 const keep = (settings) => { S.project.settings = { ...S.project.settings, ...settings }; store.touch({ quiet: true }) };

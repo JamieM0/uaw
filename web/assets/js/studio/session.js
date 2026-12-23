@@ -72,7 +72,7 @@ export function exists(sel) {
   const m = S.m; if (!m || !sel) return false; const has = (l) => l.some((x) => x.id === sel.id);
   return { task: () => m.taskById.has(sel.id), object: () => m.byId.has(sel.id), location: () => has(m.locations), 'digital-location': () => has(m.digital.locations), 'digital-object': () => has(m.digital.objects), connection: () => has(m.digital.connections), display: () => has(m.displays), element: () => m.displays.some((d) => (d.rectangles || []).some((e) => e.id === sel.id)) }[sel.kind]?.() || false;
 }
-export const HOME = { task: 'process', object: 'objects', location: 'physical', 'digital-location': 'digital', 'digital-object': 'digital', connection: 'digital', display: 'displays', element: 'displays' };
+const HOME = { task: 'process', object: 'objects', location: 'physical', 'digital-location': 'digital', 'digital-object': 'digital', connection: 'digital', display: 'displays', element: 'displays' };
 export function select(kind, id, o = {}) {
   S.sel = kind ? { kind, id, ...(o.ids ? { ids: o.ids } : {}) } : null; if (o.inspect) S.inspect = o.inspect; if (S.side === 'agent' && kind) S.side = 'inspector';
   if (kind === 'display') { S.display = id; S.displayScreen = '' }

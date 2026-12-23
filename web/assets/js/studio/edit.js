@@ -5,11 +5,11 @@ import { humanise, slug, unique } from './format.js';
 
 const list = (box, key) => Array.isArray(box[key]) ? box[key] : box[key] = [];
 const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
-export const tasksOf = (sim) => list(sim.process ||= {}, 'tasks');
+const tasksOf = (sim) => list(sim.process ||= {}, 'tasks');
 export const objectsOf = (sim) => list(sim.world ||= {}, 'objects');
-export const locationsOf = (sim) => { const w = sim.world ||= {}; return !w.layout?.locations && Array.isArray(w.locations) ? w.locations : list(w.layout ||= {}, 'locations') };
+const locationsOf = (sim) => { const w = sim.world ||= {}; return !w.layout?.locations && Array.isArray(w.locations) ? w.locations : list(w.layout ||= {}, 'locations') };
 export const digitalOf = (sim, key) => list(sim.digital_space ||= {}, key);
-export const displaysOf = (sim) => !sim.displays && Array.isArray(sim.world?.displays) ? sim.world.displays : list(sim, 'displays');
+const displaysOf = (sim) => !sim.displays && Array.isArray(sim.world?.displays) ? sim.world.displays : list(sim, 'displays');
 const LISTS = { task: tasksOf, object: objectsOf, location: locationsOf, display: displaysOf, 'digital-location': (s) => digitalOf(s, 'digital_locations'), 'digital-object': (s) => digitalOf(s, 'digital_objects'), connection: (s) => digitalOf(s, 'connections') };
 export const itemsOf = (sim, kind) => LISTS[kind](sim);
 export const item = (sim, kind, id) => itemsOf(sim, kind).find((x) => x?.id === id);

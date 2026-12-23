@@ -80,7 +80,7 @@ function open(markup, o) {
   root().append(node); stack.push(layer);
   return layer;
 }
-export function closeMenus() { for (const l of [...stack]) if (!l.modal) l.close() }
+function closeMenus() { for (const l of [...stack]) if (!l.modal) l.close() }
 export const closeAll = () => { for (const l of [...stack].reverse()) l.close() };
 
 /* items: [text, icon, act, arg, shortcut] | '-' | {text, icon, run, key, disabled} */

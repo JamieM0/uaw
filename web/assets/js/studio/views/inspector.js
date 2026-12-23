@@ -46,9 +46,9 @@ function taskPanel(m, t) {
   return html`${head(html`${t.emoji ? `${t.emoji} ` : ''}${t.name}`, sub)}<div class="side-body">
     ${problems.map((p) => html`<div class="sec"><button type="button" class="entry bad" data-act="problem" data-arg="${p.key}">${icon('problem')}<b>${p.said}</b></button></div>`)}
     <div class="sec form"><div class="with-start">${field('Icon', input('emoji', raw.emoji || '', { max: 8, label: 'Icon, one emoji' }))}${field('Name', input('name', t.name, { max: 200 }))}</div>
-    ${group('Performer', html`<div class="with-start" style="grid-template-columns:1.5rem minmax(0,1fr);align-items:center">${who(t.who)}${t.chosen ? html`<span class="soft">Chosen at run time. Edit the rule in the source.</span>` : select('performer', [['', 'Nobody yet'], ...(known ? [] : [[t.by, `${t.by} (missing)`]]), ...people.map(byName)], t.by, { label: 'Performer' })}</div>`)}
+    ${group('Performer', html`<div class="with-start tagged">${who(t.who)}${t.chosen ? html`<span class="soft">Chosen at run time. Edit the rule in the source.</span>` : select('performer', [['', 'Nobody yet'], ...(known ? [] : [[t.by, `${t.by} (missing)`]]), ...people.map(byName)], t.by, { label: 'Performer' })}</div>`)}
     <div class="two">${field('Duration', input('duration', t.ok ? minutes(t.end - t.start) : String(raw.duration ?? ''), {}))}${field('Ends', input('ends', t.ok ? clockAt(m.frame, t.end) : '', { disabled: !t.ok }))}</div>
-    ${group('Starts', html`<div class="form" style="gap:.4rem">${pick('Starts', [['at', 'At a time'], ['after', 'After other tasks']], waits ? 'after' : 'at', 'starts', 'wide')}
+    ${group('Starts', html`<div class="form snug">${pick('Starts', [['at', 'At a time'], ['after', 'After other tasks']], waits ? 'after' : 'at', 'starts', 'wide')}
       ${waits ? html`<div class="tokens">${t.all.map((id) => token(id))}${t.any.map((id) => token(id))}${free.length ? btn('link', '', { icon: 'plus', cls: 'icon', label: 'Wait for another task', menu: true }) : ''}</div>${t.all.length + t.any.length > 1 ? select('join', [['all', 'When all of them finish'], ['any', 'When any one finishes']], t.any.length && !t.all.length ? 'any' : 'all', { label: 'How many must finish' }) : ''}${raw.start != null ? html`<div class="with-end">${input('start', t.ok ? clockAt(m.frame, t.start) : '', { label: 'Not before' })}${btn('start-asap', 'As soon as it can', { cls: 'line' })}</div>` : ''}` : html`<div class="${m.multi || m.frame.dated ? 'two' : ''}">${m.frame.dated ? input('date', t.ok ? new Date(m.frame.date(day * DAY + 720)).toISOString().slice(0, 10) : '', { type: 'date', label: 'Date' }) : m.multi ? input('day', day + 1, { label: 'Day', unit: 'day' }) : ''}${input('start', t.ok ? clockAt(m.frame, t.start) : '', { label: 'Start time', placeholder: '09:30' })}</div>`}</div>`)}
     ${field('Location', select('location', [nowhere, ...m.locations.map(byName)], t.location || ''))}
     ${group('Reserves', html`<div class="tokens">${t.reservations.map((r, i) => html`<span class="token"><span class="cut">${m.nameOf(r.resource)}${r.mode === 'capacity' ? `, ${r.amount ?? '?'}` : ''}</span><button type="button" data-act="unreserve" data-arg="${i}" aria-label="Stop reserving ${m.nameOf(r.resource)}">${icon('x')}</button></span>`)}${btn('reserve', t.reservations.length ? '' : 'Reserve something', { icon: 'plus', cls: t.reservations.length ? 'icon' : 'line', label: t.reservations.length ? 'Reserve something else' : null })}</div>`, { hint: t.reservations.length ? '' : 'Equipment or a place that no other task can use meanwhile.' })}
@@ -100,18 +100,18 @@ const now = () => E.item(S.m.sim, S.sel.kind, S.sel.id);
 export const set = (path, value, o = {}) => edit((sim) => E.put(E.item(sim, S.sel.kind, S.sel.id), path, value), { flash: true, ...o });
 const onTask = (f) => edit((sim) => f(E.item(sim, 'task', S.sel.id), S.m.taskById.get(S.sel.id), sim), { flash: true });
 const refuse = (text) => { toast(text); render() };
-export function renameId(next) {
+function renameId(next) {
   const { kind, id } = S.sel, to = String(next).trim(); if (to === id) return; if (!ID.test(to)) return refuse('An ID uses small letters, numbers and underscores, and starts with a letter.');
   if (kind !== 'element' && E.itemsOf(structuredClone(S.m.sim), kind).some((x) => x?.id === to)) return refuse(`Another ${E.NOUN[kind]} already has the ID ${to}.`);
   let r; const { start, ...sources } = S.project.files;
   if (kind === 'element') { if (S.m.displays.find((d) => d.id === S.display)?.rectangles.some((x) => x.id === to)) return refuse(`Another element already has the ID ${to}.`); S.sel = { kind, id: to }; edit((sim) => E.renameElement(E.item(sim, 'display', S.display), id, to), { flash: true }); return }
   S.sel = { kind, id: to }; if (S.display === id) S.display = to; edit((sim) => { r = E.rename(sim, sources, kind, id, to) }, { flash: true, sources: () => r.sources }); toast(r.count ? `Renamed, and updated ${plural(r.count, 'reference')}.` : 'Renamed.');
 }
-export function removeSelected() {
+function removeSelected() {
   const s = S.sel; if (!s || !S.m) return; if (s.kind === 'element') return panels.removeElements?.(); const it = now(); if (!it) return; const name = s.kind === 'task' ? S.m.taskById.get(s.id).name : it.name || humanise(it.id), { undo } = panels; S.sel = null;
   edit((sim) => E.remove(sim, s.kind, s.id, S.m), { flash: true }); toast(`Deleted ${name}.`, { text: 'Undo', run: undo });
 }
-export function duplicateSelected() { const s = S.sel; if (!s || !S.m) return; if (s.kind === 'element') return panels.duplicateElements?.(); const id = edit((sim) => E.duplicate(sim, s.kind, s.id, S.m.frame), { flash: true }); if (id) choose(s.kind, id) }
+function duplicateSelected() { const s = S.sel; if (!s || !S.m) return; if (s.kind === 'element') return panels.duplicateElements?.(); const id = edit((sim) => E.duplicate(sim, s.kind, s.id, S.m.frame), { flash: true }); if (id) choose(s.kind, id) }
 export function itemMenu(_, e) { const k = S.sel.kind; menu(e, [{ text: 'Show in source', icon: 'code', run: () => panels.reveal() }, k !== 'connection' && { text: 'Duplicate', icon: 'copy', key: '⌘D', run: duplicateSelected }, k === 'task' && { text: 'Go to its start', icon: 'clock', run: () => panels.goto(S.m.taskById.get(S.sel.id).start) }, ...panels.extras(k), '-', { text: 'Delete', icon: 'trash', key: '⌫', run: removeSelected }].filter(Boolean)) }
 function reserve() {
   const m = S.m, list = m.objects.filter((o) => /equipment|resource|service/.test(E.baseType(m.sim, o.type))), all = [...list, ...m.objects.filter((o) => !list.includes(o) && o.type !== 'actor')]; if (!all.length) return toast('Add equipment or a resource first.');

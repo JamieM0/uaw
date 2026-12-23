@@ -22,6 +22,7 @@
 .crumb.name { font-weight: var(--strong) }
 .slash { flex: none; color: var(--control) }
 .saved { display: flex; align-items: center; gap: .35rem; flex: none; margin-left: .35rem; color: var(--soft); font-size: var(--t-13); white-space: nowrap }
+.saved .cut { max-width: 14rem }
 .saved .i { width: .875rem; height: .875rem; color: var(--faint) }
 .saved.bad, .saved.bad .i { color: var(--bad) }
 .keep { flex: none; margin-left: .5rem; height: 1.75rem }

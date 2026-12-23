@@ -31,7 +31,7 @@ export const token = (name) => { const v = getComputedStyle(document.documentEle
    One rule. A name sits inside its bar when it fits. Otherwise it flies from a pole planted at the
    start of the bar, and poles are staggered so that no name covers another name or its pole. */
 const MAX_ROWS = 4;
-export function nameBars(tasks, ax, width, o = {}) {
+function nameBars(tasks, ax, width, o = {}) {
   const size = rem() * .8125, X = (t) => ax.x(t) / 100 * width, out = new Map(), flags = [];
   const free = (span, x, r) => flags.every((f) => (f.r !== r || span[1] <= f.span[0] || span[0] >= f.span[1]) && !(f.r <= r && x > f.span[0] && x < f.span[1]) && !(f.r >= r && f.x > span[0] && f.x < span[1]));
   for (const t of [...tasks].sort((a, b) => b.start - a.start)) {
@@ -91,7 +91,7 @@ export function plot(s, ax, t) {
   return html`<div class="plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${line(ax.b)}"/>${t > ax.a ? html`<path class="past" d="${line(t)}"/>` : ''}</svg><span class="lim hi">${showAs(s.property, hi)}</span>${hi === lo ? '' : html`<span class="lim lo">${showAs(s.property, lo)}</span>`}${t >= ax.a && t <= ax.b && typeof now === 'number' ? html`<i class="pt" style="top:${y(now).toFixed(1)}%"></i>` : ''}</div>`;
 }
 /* A value that cannot be read in the room it has is not shown. It is there on hover, focus and in History. */
-export function bands(m, s, ax, t, width, text = show) {
+function bands(m, s, ax, t, width, text = show) {
   const size = rem() * .8125, all = s.points.map((p, i) => ({ v: p.v, from: p.t, a: Math.max(p.t, ax.a), e: Math.min(s.points[i + 1]?.t ?? ax.b, ax.b) })).filter((p) => p.e > p.a), few = all.length < 13;
   return all.map(({ v, from, a, e }) => { const x = ax.x(a), w = ax.x(e) - x, on = t >= a && t < e, words = text(v), fits = textWidth(words, size) + 16 <= w / 100 * width, tip = `${words}, from ${from === -Infinity ? 'the start' : label(m, from)}`;
     return html`<button type="button" class="band ${on ? 'on' : e <= t ? 'past' : ''}" data-act="go-time" data-arg="${Math.max(a, m.t0)}" tabindex="${fits || !few ? -1 : 0}" ${attr('data-band', on && `${a},${e}`)} style="--done:${on ? ((t - a) / (e - a) * 100).toFixed(1) : 0};left:${x.toFixed(3)}%;width:max(2px, calc(${w.toFixed(3)}% - 1px))" aria-label="${tip}" data-tip="${tip}">${fits ? words : ''}</button>` });

@@ -37,12 +37,12 @@ export function constraint(id, r) {
   const holds = r.kind === 'limit' ? `typeof value !== 'number' || value ${r.limit === 'min' ? '>=' : '<='} ${literal(r.value)}` : `value !== ${literal(r.value)}`;
   return `(ctx) => {\n    for (const time of ctx.times()) {\n      const value = ctx.getAt(time, ${at});\n      if (${holds}) continue;\n      return { time, ${tail};\n    }\n    return null;\n  }`;
 }
-export function insertConstraint(source, id, note, body) {
+function insertConstraint(source, id, note, body) {
   const comment = `// ${String(note).replace(/\s*\n\s*/g, ' ')}`, box = /module\.exports\s*=\s*\{/.exec(source);
   if (box) { const at = box.index + box[0].length, lead = source.slice(at).match(/^\s*?\n([ \t]+)/)?.[1] || '  ', text = `\n${lead}${comment}\n${lead}${q(id)}: ${body.replace(/\n/g, `\n${lead.slice(2)}`)},`; return { text: source.slice(0, at) + text + source.slice(at).replace(/^(?!\s*\n)/, '\n'), at: at + text.indexOf('(ctx)') } }
   const was = source.replace(/\s*$/, ''), text = `${was ? '\n\n' : ''}${comment}\nWorkSpec.constraint(${q(id)}, ${body.replace(/\n {2}/g, '\n')});\n`; return { text: was + text, at: was.length + text.indexOf('(ctx)') };
 }
-export function newRule() {
+function newRule() {
   const m = S.m; if (!m) return; const first = m.byId.get(S.sel?.kind === 'object' ? S.sel.id : S.tracks[0]?.split(KEY)[0]) || m.objects[0], r = { group: 'run', kind: m.objects.length ? 'limit' : 'write', object: first?.id, property: '', limit: 'min', value: '', severity: 'error', message: '', template: 'timing' };
   const settle = () => { if (!r.object) return; const list = propertiesOf(r.object, r.kind === 'limit'); if (!list.includes(r.property)) { r.property = list[0] || ''; r.value = '' } if (r.value === '' && r.property) { const v = valuesOf(r.object, r.property); r.value = r.kind === 'limit' ? 0 : r.kind === 'end' ? v.at(-1) ?? '' : v[0] ?? '' } };
   const body = () => {

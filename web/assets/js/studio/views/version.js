@@ -7,7 +7,7 @@ import { humanise, listed } from '../format.js';
 
 /* A file kept on one line is laid out first, or everything would look changed. */
 const laid = (text) => { if (text.trim().includes('\n')) return text; try { return JSON.stringify(JSON.parse(text), null, 2) } catch { return text } };
-export function updateVersion() {
+function updateVersion() {
   let r; try { r = upgrade(S.project.files, S.project.seed) } catch (e) { return dialog({ title: 'This project cannot be updated yet', body: html`<p>${e.line ? `Line ${e.line} of the Starting State has a mistake. ${e.message}` : e.message}</p>`, foot: btn('dismiss', 'Close', { cls: 'main', focus: true }) }) }
   const files = S.project.files, moved = r.changes !== files.changes, nothing = r.start === files.start && !moved, blocked = r.same === false; let close = () => {};
   const names = listed(r.stuck.slice(0, 4).map(humanise)) + (r.stuck.length > 4 ? ` and ${r.stuck.length - 4} more` : '');

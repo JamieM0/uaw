@@ -26,7 +26,7 @@ function fit() {
   const { bounds: b, w, h, cam, pad = [40, 40, 56, 40], max = 3, min = .05 } = cfg, [top, right, bottom, left] = pad;
   cam.k = clamp(Math.min((w - left - right) / (b.width || 1), (h - top - bottom) / (b.height || 1)), min, max); cam.x = left + (w - left - right - b.width * cam.k) / 2 - b.x * cam.k; cam.y = top + (h - top - bottom - b.height * cam.k) / 2 - b.y * cam.k;
 }
-export function zoomTo(k, px = cfg.w / 2, py = cfg.h / 2) { const c = cfg.cam, next = clamp(k, cfg.min ? cfg.min / 4 : .05, (cfg.max || 3) * 3), r = next / c.k; c.x = px - (px - c.x) * r; c.y = py - (py - c.y) * r; c.k = next; c.auto = false; render() }
+function zoomTo(k, px = cfg.w / 2, py = cfg.h / 2) { const c = cfg.cam, next = clamp(k, cfg.min ? cfg.min / 4 : .05, (cfg.max || 3) * 3), r = next / c.k; c.x = px - (px - c.x) * r; c.y = py - (py - c.y) * r; c.k = next; c.auto = false; render() }
 export const zoomBy = (f) => zoomTo(cfg.cam.k * f);
 export const fitAll = () => { cfg.cam.auto = true; render() };
 export const zoomer = (cam, o = {}) => html`<div class="zoom">${btn('canvas-zoom', '', { icon: 'minus', cls: 'icon', label: 'Zoom out', arg: -1 })}<output aria-live="off">${Math.round(cam.k / (o.unit || 1) * 100)}%</output>${btn('canvas-zoom', '', { icon: 'plus', cls: 'icon', label: 'Zoom in', arg: 1 })}${btn('canvas-zoom', '', { icon: 'fit', cls: 'icon', label: 'Show everything', arg: 0 })}</div>`;

@@ -85,6 +85,10 @@ button.tl-label:hover { background: var(--hover) }
 .tl-over .g { width: 1px; background: var(--fine) }
 .tl-over .g.day { background: var(--line) }
 .tl-over .broke { border-left: 1.5px dashed var(--bad) }
+.tl-track .tl-track { margin: 0; height: 100% }
+.hero.wait { height: 24rem }
+.hero .head-line { top: 1.6rem; bottom: 1.9rem }
+.tl .acts.lost { align-items: center; padding: .5rem }
 .tl-over .head-line { top: 2.25rem }
 .tl-under { z-index: auto }
 .links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
@@ -277,7 +281,7 @@ button.tl-label:hover { background: var(--hover) }
 .screen .el { position: absolute; display: flex; align-items: center; overflow: hidden; color: var(--screen-ink); font-size: calc(16px * var(--k)); line-height: 1.25; text-align: left; cursor: default }
 .screen .el:hover { outline: 1px solid var(--ink) }
 .screen.on { box-shadow: 0 0 0 2px var(--ink), var(--e2) }
-.screen-name { position: absolute; left: 0; font-size: var(--t-14); font-weight: var(--medium); line-height: 1.5rem; white-space: nowrap }
+.screen-name { position: absolute; top: -1.75rem; left: 0; font-size: var(--t-14); font-weight: var(--medium); line-height: 1.5rem; white-space: nowrap }
 .screen-name small { margin-left: .4rem; font-size: var(--t-13); font-weight: var(--regular); color: var(--soft) }
 .screen .el.away { opacity: .35 }
 .screen .el.off { opacity: .5 }
@@ -358,10 +362,6 @@ button.tl-label:hover { background: var(--hover) }
 .monaco-editor .hit { background: var(--code-hit); box-shadow: inset 2px 0 var(--ink) }
 .monaco-editor .changed-line { background: var(--code-added) }
 .diff { height: min(26rem, 50vh); border: 1px solid var(--line); border-radius: var(--r1); overflow: hidden }
-.shelf { padding: var(--s3) var(--s4) var(--s5); overflow: auto }
-.shelf li { padding: var(--s3) 0; border-bottom: 1px solid var(--fine) }
-.shelf li > div { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s2) }
-.shelf b { font-weight: var(--medium) }
 
 /* ---------- Assets ---------- */
 .assets { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) 24rem; min-height: 0 }

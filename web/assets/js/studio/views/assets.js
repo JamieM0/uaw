@@ -55,9 +55,9 @@ function library(m, id, l) {
 const onLib = (id, f) => edit((sim) => f(E.librariesOf(sim)[id], sim), { flash: true }), join = (sim, id, objects) => { const lib = E.librariesOf(sim)[id], look = Object.keys(lib.appearances || {})[0]; for (const o of objects) { o.state_library = id; if (look && !lib.appearances[o.appearance]) o.appearance = look; const now = o.properties?.state; if (typeof now === 'string' && now && !lib.states.includes(now)) lib.states.push(now) } };
 
 /* ---------- Files ---------- */
-export function choosePictures(many = true) { return new Promise((ok) => { const x = document.createElement('input'); x.type = 'file'; x.accept = 'image/*'; x.multiple = many; x.addEventListener('change', () => ok([...x.files])); x.addEventListener('cancel', () => ok([])); x.click() }) }
+function choosePictures(many = true) { return new Promise((ok) => { const x = document.createElement('input'); x.type = 'file'; x.accept = 'image/*'; x.multiple = many; x.addEventListener('change', () => ok([...x.files])); x.addEventListener('cancel', () => ok([])); x.click() }) }
 /* Returns the ids given to the files, in order. A file named like a missing image takes its place. */
-export async function addPictures(files, as = null) {
+async function addPictures(files, as = null) {
   const good = files.filter((f) => f.type.startsWith('image/') && f.size <= MOST), bad = files.length - good.length, ids = []; if (!good.length) { if (bad) toast(files.some((f) => f.size > MOST) ? 'Images can be up to 25 MB.' : 'Those files are not images.'); return ids }
   busy++; render(); const made = globalThis.WorkSpecStateVisuals?.assetIdFromFilename || slug, taken = new Set(everything().map((a) => a.id));
   try { for (const f of good) { const id = as || unique(made(f.name) || 'image', taken); taken.add(id); const item = await store.putAsset({ id, name: f.name, mimeType: f.type, data: f }); forget(id); sizes.set(item.id, f.size); ids.push(id) } }

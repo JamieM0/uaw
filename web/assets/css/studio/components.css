@@ -15,7 +15,6 @@
 .btn.big { height: 2.5rem; padding: 0 1.125rem }
 .btn:disabled { color: var(--faint); background: none }
 .btn.main:disabled { background: var(--press); color: var(--faint) }
-.btn .badge { font-size: var(--t-12); color: var(--faint) }
 .link { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: .2em }
 .link:hover { text-decoration-color: currentColor }
 kbd { font: inherit; font-size: var(--t-12); color: var(--faint); letter-spacing: .04em; white-space: nowrap }
@@ -70,6 +69,8 @@ textarea.input { height: auto; padding-block: .4rem; resize: vertical; line-heig
 .four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2) }
 .with-end { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); align-items: end }
 .with-start { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: var(--s2) }
+.with-start.tagged { grid-template-columns: 1.5rem minmax(0, 1fr); align-items: center }
+.form.snug { gap: .4rem }
 .check { display: flex; align-items: start; gap: .5rem; min-height: 1.5rem }
 .check input { flex: none; width: 1rem; height: 1rem; margin: .15rem 0 0; accent-color: var(--ink) }
 .check small { display: block; font-size: var(--t-13); color: var(--soft) }
@@ -158,6 +159,7 @@ textarea.input { height: auto; padding-block: .4rem; resize: vertical; line-heig
 .choice small { grid-column: 2 / -1; font-size: var(--t-13); color: var(--soft) }
 .choice .print { width: 9rem; height: 1.5rem }
 .choice.scroll { max-height: 17rem; overflow: auto }
+.choice.tall { max-height: 24rem }
 
 /* Search and commands */
 .palette { align-self: start; margin-top: 9vh; width: min(40rem, 100%); border-radius: var(--r2); background: var(--raised); box-shadow: var(--e3); overflow: hidden }
@@ -194,6 +196,7 @@ textarea.input { height: auto; padding-block: .4rem; resize: vertical; line-heig
 
 /* Read-only code extract */
 .snip { padding: var(--s3); border-radius: var(--r1); background: var(--hover); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; tab-size: 2 }
+.snip.short { max-height: 16rem; overflow: auto }
 .snip .k { color: var(--code-word) }
 .snip .s { color: var(--code-string) }
 .snip .m { color: var(--code-number) }

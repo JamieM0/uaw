@@ -9,14 +9,14 @@ import * as E from '../edit.js';
 import { humanise, plural, show, showAs, symbol } from '../format.js';
 import { head, idField } from './inspector.js';
 
-const PPU = 20, ROW = 28; export const ppu = (m) => m.sim.world?.layout?.meta?.pixels_per_unit || PPU;
+const PPU = 20, ROW = 28; const ppu = (m) => m.sim.world?.layout?.meta?.pixels_per_unit || PPU;
 const nameOf = (l) => l.name || humanise(l.id), sized = (l) => l.shape && l.shape.width > 0 && l.shape.height > 0;
 const layerOf = (l) => l.layer || 'ground';
-export const layers = (m) => [...new Set(m.locations.map(layerOf))];
+const layers = (m) => [...new Set(m.locations.map(layerOf))];
 const boxOf = (s) => ({ x: +s.x || 0, y: +s.y || 0, width: +s.width, height: +s.height });
 
 /* Every location gets a box. One without a shape is laid out in a row, dashed, until someone places it. */
-export function plan(m) {
+function plan(m) {
   const all = m.locations.filter((l) => !S.layer || layerOf(l) === S.layer), boxes = new Map(), loose = new Set(), u = ppu(m);
   for (const l of all) if (sized(l)) boxes.set(l.id, boxOf(l.shape));
   const rest = all.filter((l) => !sized(l)).sort((a, b) => (a.position?.y ?? 0) - (b.position?.y ?? 0) || (a.position?.x ?? 0) - (b.position?.x ?? 0)); if (!rest.length) return { all, boxes, loose };

@@ -7,7 +7,7 @@ import { TYPE_GROUP, TYPES, addObject, defineType, typesOf } from '../edit.js';
 import { humanise, plural, show } from '../format.js';
 import { findBox } from './process.js';
 
-export const groupName = (m, type) => TYPE_GROUP[type] || m.sim.type_definitions?.[type]?.name || humanise(type);
+const groupName = (m, type) => TYPE_GROUP[type] || m.sim.type_definitions?.[type]?.name || humanise(type);
 export const tools = (m) => { const types = [...new Set(m.objects.map((o) => o.type))]; return html`${findBox('objects', 'an object')}${types.length > 1 ? select('filter', [['', 'All types'], ...types.map((t) => [t, groupName(m, t)])], S.types.objects, { arg: 'objects', label: 'Type' }) : ''}${btn('add-object', 'Add object', { icon: 'plus', cls: 'line' })}` };
 export function objects(m) {
   if (!m.objects.length) return html`<div class="work">${empty('Who and what is involved?', 'Add the people who do the work, the equipment they use, and the materials that go in and come out. Each keeps a state that tasks can change.', html`${btn('add-object', 'Add a person', { icon: 'actor', cls: 'main', arg: 'actor' })}${btn('add-object', 'Add equipment', { icon: 'equipment', cls: 'line', arg: 'equipment' })}${btn('add-object', 'Add a resource', { icon: 'resource', cls: 'line', arg: 'resource' })}`)}</div>`;
@@ -19,7 +19,7 @@ export function objects(m) {
     ${groups.map((g) => { const mine = list.filter((o) => o.type === g); return html`<tbody data-key="${g}"><tr class="group"><th scope="rowgroup">${groupName(m, g)} <span>${mine.length}</span></th><td></td><td></td><td class="opt fold"></td><td class="opt"></td></tr>${mine.map((o) => { const n = value(m, o.id, 'quantity', t) ?? o.properties?.quantity, st = value(m, o.id, 'state', t) ?? o.properties?.state, first = m.series.get(`${o.id}\u0000state`)?.points[0]?.v, at = whereIs(m, o.id, t), jobs = used(o), p = slot.get(o.id);
       return html`<tr data-key="${o.id}" aria-selected="${String(picked('object', o.id))}"><td><button type="button" class="rowlink" data-act="select-object" data-arg="${o.id}">${p ? who(p) : glyph(o)}<span class="cut" title="${o.name || o.id}">${o.name || humanise(o.id)}</span></button></td><td class="soft">${at ? m.place(at) : html`<span class="faint">None</span>`}</td><td class="${m.run && st !== first ? 'changed' : ''}">${st === undefined ? html`<span class="faint">No state</span>` : show(st)}</td><td class="opt fold">${typeof n === 'number' ? `${show(n)} ${o.properties?.unit || ''}` : ''}</td><td class="opt soft">${jobs ? plural(jobs, 'task') : html`<span class="faint">Nothing</span>`}</td></tr>` })}</tbody>` })}</table><button type="button" class="addrow" data-act="add-object">${icon('plus')}Add object</button></div>`;
 }
-export function newObject(type, at) {
+function newObject(type, at) {
   const m = S.m; if (!m) return; const types = typesOf(m.sim, S.project.settings), d = dialog({
     title: 'New object', body: html`${field('Name', input(null, '', { name: 'name', focus: true, placeholder: type === 'actor' ? 'For example, Baker' : 'For example, Oven', max: 120 }))}${group('Type', typeList(types, type || 'actor'))}${field('Location', select(null, [['', 'Nowhere in particular'], ...m.locations.map((l) => [l.id, l.name || humanise(l.id)])], at || S.sel?.kind === 'location' && S.sel.id || '', { name: 'location' }))}`,
     foot: html`<span class="start">${btn('define', 'Define a type')}</span>${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add object', { cls: 'main', type: 'submit' })}`, on: { define: () => newType(d) },

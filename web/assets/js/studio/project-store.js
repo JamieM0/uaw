@@ -73,7 +73,7 @@ async function freshDirectory(parent, name) {
 }
 const EXTENSION = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'video/mp4': 'mp4', 'application/pdf': 'pdf' };
 export const extension = (type) => EXTENSION[type] || 'bin';
-export function toBlob(data) {
+function toBlob(data) {
   if (data instanceof Blob) return data;
   const m = String(data || '').match(/^data:([^;,]+)?(;base64)?,(.*)$/s); if (!m) return new Blob([data || '']);
   const s = m[2] ? atob(m[3]) : decodeURIComponent(m[3]), out = m[2] ? Uint8Array.from(s, (c) => c.charCodeAt(0)) : s;

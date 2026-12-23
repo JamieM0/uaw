@@ -45,10 +45,10 @@ export function projects(width) {
   return html`<div class="work"><div class="home plain"><div class="top"><h1>Projects</h1>${starts(true)}</div>${S.rows.length ? html`<ul class="proj">${S.rows.map(row)}</ul>` : ''}${oldRows()}<h2>Samples</h2><ul class="proj">${more.map(sampleRow)}</ul></div></div>`;
 }
 function hero(width) {
-  const m = S.demo; if (!m) return html`<div class="hero" style="height:24rem"></div>`;
+  const m = S.demo; if (!m) return html`<div class="hero wait"></div>`;
   const W = Math.min(width, 1184) - 64 - 48, [a, b] = domain(m), ax = axis(a, b, W), heat = m.series.get(`steam_steriliser${KEY}chamber_temperature_c`), on = m.timed.filter((t) => status(t, S.t) === 'active');
   let top = 0; const rows = m.performers.map((p) => { const l = lane(m, p.tasks, ax, W), at = top; top += l.height; return html`<div style="position:absolute;inset:${at}rem 0 auto;height:${l.height}rem">${l.bars}</div>` });
-  return html`<section class="hero" aria-label="Sample: ${sample(DEMO).name}"><div class="stage" data-axis="${a},${b}"><div class="trace">${heat ? html`${plot(heat, ax, S.t)}<span class="reading"><b data-value="${heat.object} ${heat.property}">${showAs(heat.property, value(m, heat.object, heat.property, S.t))}</b> in the steriliser</span>` : ''}</div><div class="rows" style="height:${top}rem">${rows}</div><i class="head-line" style="top:1.6rem;bottom:1.9rem"></i><div class="ticks" aria-hidden="true">${ticksOf(m, ax).map((t) => html`<span style="left:${ax.x(t)}%">${tickText(m, ax, t)}</span>`)}</div></div>
+  return html`<section class="hero" aria-label="Sample: ${sample(DEMO).name}"><div class="stage" data-axis="${a},${b}"><div class="trace">${heat ? html`${plot(heat, ax, S.t)}<span class="reading"><b data-value="${heat.object} ${heat.property}">${showAs(heat.property, value(m, heat.object, heat.property, S.t))}</b> in the steriliser</span>` : ''}</div><div class="rows" style="height:${top}rem">${rows}</div><i class="head-line"></i><div class="ticks" aria-hidden="true">${ticksOf(m, ax).map((t) => html`<span style="left:${ax.x(t)}%">${tickText(m, ax, t)}</span>`)}</div></div>
     <footer><button type="button" class="playbtn" data-act="play" aria-label="${S.playing ? 'Pause' : 'Play'} the sample">${icon(S.playing ? 'pause' : 'play')}</button><div class="clock" data-clock>${clockFace(label(m, S.t))}</div><p><b>${sample(DEMO).name}</b><span class="soft">${on.map((t) => t.name).join(' and ') || (S.t >= m.t1 ? 'Finished' : 'Between tasks')}</span></p>${btn('open-demo', 'Open this sample', { cls: 'main big' })}</footer></section>`;
 }
 
@@ -76,17 +76,16 @@ function newProject(from = '') {
 }
 const openFolder = guard('This folder did not open', async () => { const p = await store.openFolder(); if (!p) return; if (p.locked) return toast(`Studio was not given access to “${p.name}”.`); enter(p); if (p.copied) toast('Opened as a separate copy.') });
 const pickFile = (accept, multiple) => new Promise((ok) => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = Boolean(multiple); i.addEventListener('change', () => ok([...i.files])); i.addEventListener('cancel', () => ok([])); i.click() });
-export { pickFile };
 /* A file dropped on the page is imported, with the same questions as one that was chosen. */
 export const dropped = (files) => { if (files[0]) importFile(files[0]) };
-export const importFile = guard('This file was not imported', async (file) => {
+const importFile = guard('This file was not imported', async (file) => {
   file ||= (await pickFile('.zip,.json'))[0]; if (!file) return; const got = await readImport(file);
   dialog({
     title: `Import “${got.name}”?`, body: html`<p>It came from ${file.name}. Its Changes, Generator and Constraints are JavaScript, and Studio runs them to work out what happens. Import it only if you know who wrote it.</p>${where()}`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line', focus: true })}${btn(null, 'Trust and import', { cls: 'main', type: 'submit' })}`,
     submit: async (data) => {
       const parent = await parentFor(data); if (parent === undefined) return false; let settings = got.settings;
-      if (got.rules) { const yes = await confirm({ title: 'Import its custom rules too?', danger: true, yes: 'Import the rules', no: 'Leave them out', text: 'The file also carries checks written for an earlier version of Studio. They are code, so read them first.', more: html`<pre class="snip" style="max-height:16rem;overflow:auto" tabindex="0"><code>${got.rules.validator || 'No code, only a list of rules.'}</code></pre>` }); if (yes) settings = { ...settings, customMetrics: got.rules } }
+      if (got.rules) { const yes = await confirm({ title: 'Import its custom rules too?', danger: true, yes: 'Import the rules', no: 'Leave them out', text: 'The file also carries checks written for an earlier version of Studio. They are code, so read them first.', more: html`<pre class="snip short" tabindex="0"><code>${got.rules.validator || 'No code, only a list of rules.'}</code></pre>` }); if (yes) settings = { ...settings, customMetrics: got.rules } }
       const p = await store.create({ name: got.name, files: got.files, seed: got.seed, settings, assets: got.assets, parent }); keepSafe(p); enter(p, { fresh: true }); toast(`Imported ${got.name}.`); return true;
     }
   });
@@ -101,7 +100,7 @@ const remove = guard('The project was not removed', async (id) => {
   if (!yes) return; const open = S.project?.id === p.id; await store.remove(p.id); if (open) S.project = null; if (open) go('projects'); await refreshRows(); toast(folder ? 'Removed from the list.' : 'Deleted.');
 });
 const save = guard('The project was not saved to a folder', async () => { if (!store.canPickFolder) return dialog({ title: 'This browser cannot save to a folder', body: html`<p>Chrome and Edge can. Here, export the project as a zip file to keep a copy outside the browser.</p>`, foot: html`${btn('dismiss', 'Close', { cls: 'line' })}${btn(null, 'Export', { cls: 'main', type: 'submit' })}`, submit: () => { setTimeout(exportProject); return true } }); const p = await store.saveToFolder(); if (!p) return; S.notice = null; toast(`Saved in the folder “${p.dir.name}”. Studio saves there as you work.`); render() });
-export const exportProject = guard('The project was not exported', async (id) => {
+const exportProject = guard('The project was not exported', async (id) => {
   const p = !id || S.project?.id === id ? S.project : await store.peek(id); if (!p) return;
   const rules = Boolean(p.settings?.customMetrics?.catalog || p.settings?.customMetrics?.validator);
   dialog({
@@ -124,7 +123,7 @@ function checkpoints() {
 }
 /* ---------- What the saved state says ---------- */
 export function saved() {
-  const { state } = store.status, p = S.project; if (!p) return ''; const text = (i, t, cls = '') => html`<span class="saved ${cls}" role="status" title="${t}">${i ? icon(i) : ''}<span class="cut" style="max-width:14rem">${t}</span></span>`, keep = btn('save-folder', 'Save to a folder', { icon: 'folder', cls: 'line keep' });
+  const { state } = store.status, p = S.project; if (!p) return ''; const text = (i, t, cls = '') => html`<span class="saved ${cls}" role="status" title="${t}">${i ? icon(i) : ''}<span class="cut">${t}</span></span>`, keep = btn('save-folder', 'Save to a folder', { icon: 'folder', cls: 'line keep' });
   if (state === 'lesson') return text('', 'Tutorial, nothing here is saved');
   if (state === 'failed' || state === 'locked') return html`${text('problem', 'Not saved', 'bad')}${btn(state === 'locked' ? 'restore-access' : 'retry', state === 'locked' ? 'Allow access' : 'Try again', { cls: 'line keep' })}`;
   if (state === 'saving') return text(p.place === 'folder' ? 'folder' : 'browser', 'Saving');

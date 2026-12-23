@@ -152,7 +152,7 @@ function markers() {
   if (models.generator) { const p = m.problems.find((x) => x.metric_id.startsWith('generator.')); put('generator', p ? [{ ...span(models.generator, 0, 1), message: p.detail, severity: E.Error, source: 'WorkSpec' }] : []) }
 }
 /* The value a problem points at, or its nearest parent that exists. */
-export function nodeOf(tree, pointer) { const path = String(pointer).split('/').slice(1).map((k) => k.replace(/~1/g, '/').replace(/~0/g, '~')); for (; path.length; path.pop()) { const n = nodeAt(tree, path.map((k) => /^\d+$/.test(k) ? +k : k)); if (n) return n } return null }
+function nodeOf(tree, pointer) { const path = String(pointer).split('/').slice(1).map((k) => k.replace(/~1/g, '/').replace(/~0/g, '~')); for (; path.length; path.pop()) { const n = nodeAt(tree, path.map((k) => /^\d+$/.test(k) ? +k : k)); if (n) return n } return null }
 
 /* ---------- Finding a place in the text ---------- */
 const inSide = (file, at, focus) => { S.side = 'source'; S.file = file; S.scope = 'whole'; wanted = at == null ? null : { file, at, focus } };
@@ -179,7 +179,7 @@ export function openProblem(p) {
   if (p.scope === 'custom') return go('simulate', 'rules');
   try { const n = nodeOf(parseTree(S.project.files.start), p.instance || '/simulation'); return openAt('start', n?.start ?? 0, { editor: true }) } catch { return openAt('start', S.fault?.offset ?? 0, { editor: true }) }
 }
-export const openFault = () => openAt('start', S.fault?.offset ?? 0, { editor: true });
+const openFault = () => openAt('start', S.fault?.offset ?? 0, { editor: true });
 export async function format(at) {
   const slot = slots[at] ? at : S.screen === 'editor' ? ['left', 'right'].find((s) => slots[s]?.ed.hasTextFocus()) || (slots.left?.file === S.file || !slots.right?.host.isConnected ? 'left' : 'right') : 'side', s = slots[slot]; if (!s?.host.isConnected) return toast('Open a source file first.');
   await s.ed.getAction('editor.action.formatDocument').run(); commitAll(); toast(`Formatted ${nameOf(s.file)}.`);
