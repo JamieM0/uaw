@@ -27,7 +27,7 @@ export const openProblems = () => problems().filter((p) => p.severity !== 'info'
 let ruleTimer, ruleRun = 0;
 function checkOwnRules() {
   clearTimeout(ruleTimer); const mine = ++ruleRun; if (!S.m || !readRules(S.project.settings).rules.length) { S.custom = { problems: [], passed: [] }; return }
-  ruleTimer = setTimeout(async () => { const r = await runRules(S.project.settings, S.m.sim); if (mine !== ruleRun) return; S.custom = { ...r, problems: r.problems.map((p) => ({ ...p, said: p.detail, key: `${p.metric_id}|${p.detail}` })) }; render() }, 150);
+  ruleTimer = setTimeout(async () => { const r = await runRules(S.project.settings, S.m.sim); if (mine !== ruleRun) return; S.custom = { ...r, problems: r.problems.map((p) => ({ ...p, said: p.detail, key: `${p.metric_id}|${p.detail}` })) }; render(); store.note().catch(() => {}) }, 150);
 }
 
 /* ---------- Running ---------- */

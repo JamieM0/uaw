@@ -41,7 +41,7 @@ export async function readImport(file) {
   const listed = new Map((Array.isArray(manifest.assets) ? manifest.assets : []).map((a) => [a?.file, a])), assets = [];
   for (const e of entries) if (!e.dir && e.name.startsWith('assets/')) { const n = e.name.split('/').pop(), a = listed.get(e.name) || {}, mimeType = TYPES[n.split('.').pop().toLowerCase()] || 'application/octet-stream'; assets.push({ id: typeof a.id === 'string' ? a.id : n.replace(/\.[^.]+$/, ''), name: typeof a.name === 'string' ? a.name : n, mimeType, data: new Blob([await e.async('uint8array')], { type: mimeType }) }) }
   const catalog = await text(CATALOG), validator = await text(VALIDATOR);
-  return { name: doc.simulation.meta?.title || baseName(file.name), files, seed: Number.isSafeInteger(manifest.seed) ? manifest.seed : 1, settings: {}, assets, rules: catalog || validator ? { catalog: catalog || null, validator: validator || null } : null };
+  return { name: (typeof manifest.name === 'string' && manifest.name.trim().slice(0, 120)) || doc.simulation.meta?.title || baseName(file.name), files, seed: Number.isSafeInteger(manifest.seed) ? manifest.seed : 1, settings: {}, assets, rules: catalog || validator ? { catalog: catalog || null, validator: validator || null } : null };
 }
 
 /* Older documents kept images inside the JSON. They travel as files instead. */
@@ -57,7 +57,7 @@ export async function exportZip(project, store, { rules = false } = {}) {
   for (const a of await store.assets(project)) { const blob = await store.readAsset(a, project); if (!blob) continue; const file = `assets/${a.id.replace(/[^a-zA-Z0-9_-]/g, '_')}.${extension(a.mimeType)}`; zip.file(file, blob); assets.push({ id: a.id, file, name: a.name, mime_type: a.mimeType, size: blob.size }) }
   const own = rules ? project.settings.customMetrics : null;
   if (own?.catalog) zip.file(CATALOG, own.catalog); if (own?.validator) zip.file(VALIDATOR, own.validator);
-  zip.file(MANIFEST, JSON.stringify({ format_version: 2, workspec_version: doc?.simulation?.schema_version || null, starting_state_file: FILE.start, changes_file: FILE.changes, generator_file: FILE.generator, constraints_file: FILE.constraints, seed: project.seed, assets, custom_metrics: own ? { catalog_file: CATALOG, validator_file: VALIDATOR } : null, created_at: new Date().toISOString() }, null, 2));
+  zip.file(MANIFEST, JSON.stringify({ format_version: 2, name: project.name, workspec_version: doc?.simulation?.schema_version || null, starting_state_file: FILE.start, changes_file: FILE.changes, generator_file: FILE.generator, constraints_file: FILE.constraints, seed: project.seed, assets, custom_metrics: own ? { catalog_file: CATALOG, validator_file: VALIDATOR } : null, created_at: new Date().toISOString() }, null, 2));
   return { name: `${baseName(project.name)}.workspec.zip`, blob: await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }) };
 }
 export const exportParts = (project) => Object.entries(FILE).map(([k, name]) => ({ name, text: k === 'start' ? withoutEmbedded(project.files.start).start : project.files[k] }));

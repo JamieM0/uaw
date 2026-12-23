@@ -360,7 +360,7 @@ export class ProjectStore {
     this.paused = { project: this.current, status: this.status };
     this.current = { id: 'lesson', name: 'Tutorial', place: 'lesson', files: complete(files), seed: 1, settings: {}, checkpoints: [] }; this.status = { state: 'lesson' }; this.changed(); return this.current;
   }
-  giveBack() { const held = this.paused; if (!held) return null; this.paused = null; this.current = held.project; this.status = held.project ? held.status : { state: 'none' }; this.changed(); return held.project }
+  giveBack() { const held = this.paused; if (!held) return null; this.paused = null; this.current = held.project; this.status = held.project ? held.status : { state: 'none' }; return held.project }
 
   /* ---------- Projects from earlier versions of Studio ---------- */
   async #oldStore(name) { await this.ready; return this.db?.objectStoreNames.contains(name) ? wait(this.db.transaction(name, 'readonly').objectStore(name).getAll()) : [] }

@@ -98,7 +98,7 @@ function dragTask(e, el) {
     if (size) { end = Math.max(t.start + 1, at(t.end + dx * per)); el.style.width = `calc(${(end - t.start) / (b - a) * 100}% - 2px)`; note.textContent = `${minutes(end - t.start)}, to ${clockAt(m.frame, end)}` }
     else {
       start = Math.abs(dx) < 3 ? t.start : Math.max(0, at(t.start + dx * per)); el.style.left = `${(start - a) / (b - a) * 100}%`; el.style.translate = `0 ${dy}px`;
-      const over = document.elementsFromPoint(v.clientX, v.clientY).map((n) => n.closest?.('[data-lane]')).find(Boolean); to = over?.dataset.lane || t.by; for (const r of $$('.tl-row.drop')) r.classList.remove('drop'); if (over && to !== t.by) over.classList.add('drop');
+      const over = document.elementsFromPoint(v.clientX, v.clientY).filter((n) => !el.contains(n)).map((n) => n.closest?.('[data-lane]')).find(Boolean); to = over?.dataset.lane || t.by; for (const r of $$('.tl-row.drop')) r.classList.remove('drop'); if (over && to !== t.by) over.classList.add('drop');
       const from = ready(m, t); note.textContent = `${from != null && start <= from ? 'As soon as it can' : clockAt(m.frame, start)}${to !== t.by ? `, ${m.nameOf(to)}` : ''}`;
     }
     note.style.cssText = 'left:0;top:calc(100% + 5px)';
