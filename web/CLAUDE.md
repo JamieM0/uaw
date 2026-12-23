@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with th
 
 ## Frontend Overview
 
-The UAW web frontend is a static site with rich interactive features, built with vanilla JavaScript, modular CSS, and no framework dependencies. It serves simulation playgrounds, category browsing, and article rendering.
+The UAW web frontend is a static site built with vanilla JavaScript and CSS, with no framework and no build step. It serves WorkSpec Studio (`playground.html`), the documentation, category browsing, and article rendering.
 
 ## Local Development
 
@@ -21,7 +21,7 @@ python -m http.server 8000
 - **Categories**: http://localhost:8000/technology/, /manufacturing/, etc.
 
 ### Testing Protocol
-1. **Playground functionality**: Load playground.html, click "Load Sample", verify "✓ Valid JSON"
+1. **WorkSpec Studio**: Run `npm run test:studio`. Then open playground.html, open a sample, press Play, change a task, and check the Problems count
 2. **Navigation**: Test category navigation and article links
 3. **Responsive design**: Check mobile/desktop layouts
 4. **JavaScript console**: Verify no errors on page load
@@ -40,40 +40,52 @@ web/
 ├── docs/              # Documentation pages
 ├── [categories]/      # Technology, manufacturing, healthcare, etc.
 ├── index.html         # Main landing page
-└── playground.html    # Interactive simulation editor
+└── playground.html    # WorkSpec Studio
 ```
 
 ### CSS Architecture
 - **main.css**: Core variables, typography, layout primitives
 - **components.css**: Reusable UI components and cards
 - **simulation.css**: Simulation player and visualization styles
-- **playground.css**: Interactive editor and Monaco integration
+- **studio/**: WorkSpec Studio only. See below
 - **category.css**: Category page layouts and navigation
 - **responsive.css**: Mobile-first responsive design
 
 ### JavaScript Components
-- **playground.js**: Main application logic for simulation editor
-- **simulation-validator.js**: Client-side validation engine (Universal Object Model compliant)
-- **simulation-player.js**: Timeline playback and animation system
+- **studio/**: WorkSpec Studio, as ES modules. See below
 - **simulation-viewer.js**: Static simulation rendering for articles
 - **tree-viewer.js**: Hierarchical process tree display
-- **space-editor.js**: Visual drag-and-drop timeline editor
 - **components.js**: Shared UI utilities and helpers
 
 ## Key Features
 
-### Simulation Playground
-- **Monaco Editor**: External CDN dependency for JSON editing with syntax highlighting
-- **Real-time Validation**: Uses `metrics-catalog.json` for computational checks
-- **Visual Timeline**: Drag-and-drop interface for editing task timing and resources
-- **Sample Loading**: Pre-built simulation examples for testing
-- **Export/Import**: JSON download and file upload capabilities
+### WorkSpec Studio
+`playground.html` holds the page frame. Everything else is drawn by the modules in `assets/js/studio/`.
 
-### Validation System
-- **Metrics Catalog**: `assets/static/metrics-catalog.json` defines validation rules
-- **Computational Validation**: JavaScript functions for structural and logical checks
-- **Error Reporting**: Categorized by severity (error, warning, info)
-- **Universal Object Model**: Standardized simulation data structure
+| Module | Job |
+|---|---|
+| `app.js` | Starts Studio, draws the frame, and sends each event to its handler |
+| `state.js`, `session.js` | What is on screen; the open project, its run, and undo |
+| `project-store.js` | Projects in a folder, in the browser, or in memory; trust, checkpoints, images |
+| `run.js`, `model.js` | One call to the WorkSpec package, and the questions views ask of its result |
+| `edit.js`, `source-tools.js` | Edits to the Starting State that change only the affected lines |
+| `source.js` | Monaco, its themes, and diagnostics |
+| `clock.js`, `calendar.js` | The one clock, playback, and time formats |
+| `ui.js`, `icons.js`, `parts.js` | Shared components, icons, and the drawing of tasks and values |
+| `commands.js` | Every command and shortcut, once |
+| `transfer.js`, `upgrade.js`, `custom-rules.js` | Import and export, WorkSpec updates, older custom rules |
+| `views/` | One module for each view |
+
+Rules:
+- WorkSpec's rules belong to `packages/workspec`. Studio calls the package and never repeats its checks.
+- Write markup with the `html` template from `ui.js`. It escapes every value. `raw()` is only for Studio's own icons and logo, and a test lists each use.
+- Take colours, sizes, and spacing from `assets/css/studio/tokens.css`. No raw colours elsewhere.
+- A performer's hue means who. Red means broken. Everything else is ink.
+- After any change to Studio's scripts or styles, run `npm run studio:version -- YYYYMMDDx` to stamp the page. `npm run studio:version -- --check` verifies it, and the tests run that check.
+
+### Studio tests
+- `npm run test:studio` runs module tests and the main loop in a browser. It needs `npm install` and `npx playwright install chromium` once. Set `STUDIO_BROWSER` to `chrome`, `firefox`, or `webkit` for another browser.
+- `packages/workspec` has tests that hold Studio to the package's behaviour. Run `npm test` there as well.
 
 ### Content Rendering
 - **Category Navigation**: Auto-generated from directory structure
@@ -84,8 +96,8 @@ web/
 ## Data Files
 
 ### Static JSON Assets
-- **metrics-catalog.json**: Validation rules and computational functions
-- **tutorial-content.json**: Playground tutorial content and examples
+- **simulation-library.json**: The sample projects in WorkSpec Studio
+- **tutorial-content.json**: The steps of the Studio tutorial
 
 ### Generated Content
 Articles are generated by the backend pipeline and include embedded simulation data for the JavaScript player to consume.
@@ -93,13 +105,13 @@ Articles are generated by the backend pipeline and include embedded simulation d
 ## External Dependencies
 
 ### CDN Resources
-- **Google Fonts**: Inter, IBM Plex Sans, Geologica font families
-- **Monaco Editor**: Code editor with JSON syntax highlighting (`unpkg.com`)
+- **Google Fonts**: Inter, IBM Plex Sans, Geologica font families. WorkSpec pages, including Studio, use the self-hosted Clash Grotesk
+- **Monaco Editor**: Studio's code editor (`unpkg.com`)
 - **Font Awesome**: Icon fonts (if used)
 
 ### Graceful Degradation
 - External font loading with fallbacks to system fonts
-- Monaco editor degrades to basic textarea if CDN blocked
+- Studio's code editor falls back to a plain text field if the CDN is blocked
 - Core functionality preserved without external resources
 
 ## Development Guidelines
@@ -109,19 +121,12 @@ Articles are generated by the backend pipeline and include embedded simulation d
 2. Follow existing naming pattern: `component-name.js`
 3. Use revealing module pattern or ES6 classes
 4. Include error handling for missing dependencies
-5. Add console logging for debugging
 
 ### CSS Best Practices
 - Use CSS custom properties (variables) defined in `main.css`
-- Follow BEM-like naming for component styles
+- Follow BEM-like naming for component styles (Studio has its own tokens and short class names)
 - Mobile-first responsive approach
 - Maintain component modularity
-
-### Validation Rule Development
-1. Add new metrics to `assets/static/metrics-catalog.json`
-2. Implement corresponding JavaScript function in `simulation-validator.js`
-3. Follow naming pattern: `validate[MetricName]`
-4. Include error handling and descriptive messages
 
 ## Common Issues
 
@@ -131,9 +136,8 @@ Articles are generated by the backend pipeline and include embedded simulation d
 - **Editor not initializing**: Check for JavaScript errors in console
 
 ### Validation Issues
-- **Metrics not loading**: Verify `metrics-catalog.json` syntax and fetch success
-- **Functions not found**: Ensure validation function names match catalog entries
-- **Performance**: Large simulations may require debounced validation
+- **Unexpected Problem**: Rules live in `packages/workspec`. Fix the data or the package, then sync the browser copies
+- **Rule missing in the browser**: Run `node packages/workspec/scripts/check-sync.js` from the repository root
 
 ### Static File Serving
 - **404 errors**: Verify relative paths from current page location
@@ -146,7 +150,8 @@ Articles are generated by the backend pipeline and include embedded simulation d
 - ES6+ JavaScript support (modern browsers)
 - CSS Grid and Flexbox support
 - Fetch API for JSON loading
-- LocalStorage for playground state persistence
+- Origin private file system and IndexedDB for Studio projects, with memory as the fallback
+- File System Access API (Chrome and Edge) for projects in folders
 
 ### Testing Targets
 - Chrome/Edge (latest)
@@ -158,14 +163,14 @@ Articles are generated by the backend pipeline and include embedded simulation d
 
 ### Loading Optimization
 - CSS variables for consistent theming without JavaScript
-- Lazy loading of Monaco editor until playground interaction
+- Monaco loads only when a source is first shown
 - Minimal inline styles to prevent layout shift
 - Placeholder elements to reserve space during loading
 
 ### Runtime Performance  
-- Debounced validation to prevent excessive computation
-- Efficient DOM manipulation in simulation player
-- Memory management for large simulation datasets
+- Studio runs a project once for each edit, and every view reads that run
+- During playback Studio redraws only when a value or task changes, and moves the playhead between
+- `patch()` in `ui.js` updates only the parts of the page that differ
 - Event delegation for dynamic content
 
 # Crucial Notes

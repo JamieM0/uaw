@@ -23,7 +23,7 @@ Always reference these instructions first and fallback to search or bash command
 - Serve locally: `cd web && python3 -m http.server 8000`
 - Access main site: http://localhost:8000/
 - Access playground: http://localhost:8000/playground.html
-- **Playground functionality tested and working**: Load samples, validation, JSON editing, simulation rendering
+- The playground is WorkSpec Studio: samples, editing, validation, and playback
 
 ### Key File Locations:
 - **Main build script**: `routines/assemble.py` (generates HTML from JSON using Jinja2)
@@ -37,7 +37,7 @@ Always reference these instructions first and fallback to search or bash command
 ## Validation
 
 ### Manual Testing Requirements:
-- **ALWAYS test the playground after making changes**: Load http://localhost:8000/playground.html, click "Load Sample", verify validation shows "✓ Valid JSON"
+- **ALWAYS test the playground after making changes**: Load http://localhost:8000/playground.html, open a sample, press Play, and check that the header shows "No problems"
 - **Test basic web functionality**: Navigate to main site, check that CSS/JS loads correctly
 - **Verify Python scripts**: Run `python3 -m py_compile` on any modified Python files
 - **Test article generation**: Create a simple flow using `flow-maker.py` with a basic topic
@@ -45,7 +45,8 @@ Always reference these instructions first and fallback to search or bash command
 ### Automated Validation:
 - **No formal linting configured** - validate manually by compilation
 - **GitHub Pages deployment**: Automatic via `.github/workflows/github-pages.yml` (uploads `/web` directory)
-- **JavaScript validation**: Built-in playground validation via `web/assets/js/simulation-validator.js`
+- **WorkSpec**: `npm test` in `packages/workspec`. Studio uses that package for all validation
+- **WorkSpec Studio**: `npm run test:studio` in `web`
 
 ## Common Tasks
 
@@ -58,7 +59,7 @@ Always reference these instructions first and fallback to search or bash command
 - **Python routines**: Add new scripts in `routines/` following existing patterns
 - **Web components**: Add JS/CSS in `web/assets/` and reference in HTML templates
 - **Templates**: Modify Jinja2 templates in `templates/` for layout changes
-- **Metrics**: Add new validation rules to `web/assets/static/metrics-catalog.json`
+- **Validation rules**: Change `packages/workspec`, then sync the browser copies (see `AGENTS.md`)
 
 ### Debugging:
 - **LLM connection issues**: Check `ollama serve` is running and model is available
@@ -76,7 +77,7 @@ Always reference these instructions first and fallback to search or bash command
 ### Frontend:
 - **Vanilla JavaScript** - no framework dependencies
 - **CSS3** with custom components and responsive design
-- **Interactive features**: Monaco editor integration, simulation player, validation system
+- **Interactive features**: WorkSpec Studio (`web/assets/js/studio/`), with Monaco for source editing
 
 ### Infrastructure:
 - **GitHub Pages** deployment (static files only)
@@ -96,8 +97,8 @@ Always reference these instructions first and fallback to search or bash command
 ### Known Limitations:
 - **Ollama requires internet connection** for initial model download
 - **External fonts/CDNs may be blocked** in sandboxed environments (functionality preserved)
-- **Monaco editor requires external CDN** - editor will have limited features if blocked
-- **No automated test suite** - rely on manual validation steps above
+- **Monaco editor requires external CDN** - Studio uses a plain text field if it is blocked
+- **Only WorkSpec and Studio have automated tests** - use the manual steps above for the rest
 - **Build process is LLM-dependent** - requires working Ollama installation for content generation
 
 ### When Things Don't Work:
@@ -120,7 +121,7 @@ Always reference these instructions first and fallback to search or bash command
 │   └── flow/                         # Generated content (UUID directories)
 ├── web/                              # Static website files
 │   ├── assets/                       # CSS, JS, images, data files
-│   ├── playground.html               # Interactive simulation editor
+│   ├── playground.html               # WorkSpec Studio
 │   └── index.html                    # Main site
 ├── templates/                        # Jinja2 HTML templates
 ├── metrics/                          # Validation rules and persona definitions

@@ -1,6 +1,6 @@
 ---
 title: "Projects and source files"
-description: "Create, open, duplicate, and manage Studio projects without confusing source files, metadata, and browser records."
+description: "Create, open, save, and manage Studio projects in a folder or in the browser."
 section: "studio"
 type: "how-to"
 level: "beginner"
@@ -11,21 +11,23 @@ order: 20
 
 # Projects and source files
 
-Studio projects use folders that you choose. Studio writes project content to those folders and remembers folder handles in the browser.
+Studio keeps a project in a folder on your computer, or in this browser. The files are the same in both places.
 
-## Project storage map
+## Where a project is kept
 
-The following stores have different roles:
+The text beside the project name always states where the project is:
 
-| Store | Contents | Portable project content? |
-|---|---|---:|
-| Project folder root | Four WorkSpec source files | Yes |
-| Project folder `assets/` | Asset bytes | Yes |
-| Project folder `.uaw/` | Studio metadata, asset metadata, recovery data, and checkpoints | Studio-specific |
-| Browser project registry | Project ID, display name, and folder handle | No |
-| Browser preferences | Onboarding and time-scale preferences | No |
+| Text | Meaning |
+|---|---|
+| **Sample, not saved** | An unchanged sample. Nothing is saved until you change it. |
+| **Saved in this browser** | The project is in this browser's private storage. |
+| **Saved in FOLDER** | The project is in a folder that you chose. |
+| **In this tab only** | The browser gave Studio no storage. Closing the tab deletes the project. |
+| **Not saved** | The last save failed. Select **Try again** or **Allow access**. |
 
-The browser registry does not contain the four project sources. Forgetting a project in Studio leaves its folder unchanged.
+> **Warning:** Clearing this site's data deletes every project that is kept in the browser. Save important work to a folder, or export it.
+
+Folders need a browser with the File System Access API, such as Chrome or Edge. In other browsers, keep projects in the browser and export them.
 
 ## Project folder structure
 
@@ -52,7 +54,7 @@ PROJECT_FOLDER/
 | `changes.workspec.js` | WorkSpec | Task-linked Changes source. |
 | `generator.workspec.js` | WorkSpec | Optional Generator source. |
 | `constraints.workspec.js` | WorkSpec | Constraint source. |
-| `assets/` | Studio host | Binary files addressed by asset ID. |
+| `assets/` | Studio host | Image files addressed by asset ID. |
 | `.uaw/project.json` | Studio | Project ID, name, settings, seed, and checkpoint index. |
 | `.uaw/assets.json` | Studio | Asset IDs, filenames, media types, and update times. |
 | `.uaw/last-valid-start.workspec.json` | Studio | Last valid Starting State recovery copy. |
@@ -60,84 +62,87 @@ PROJECT_FOLDER/
 
 The [executable source reference](/docs/workspec/sources/authoring/) defines the four source roles. Studio does not change their WorkSpec semantics.
 
-## Create a blank project
+## Create a project
 
 1. Open **Projects**.
 2. Select **New project**.
-3. Enter the **Project name**.
-4. Select **Choose location…**.
-5. Choose a parent folder in the browser picker.
+3. Enter a **Name**.
+4. Choose **An empty project** or a template.
+5. Under **Keep it in**, choose **This browser** or **A folder on this computer**.
+6. Select **Create project**.
 
-Studio creates a dedicated child folder. If that name exists, Studio adds a numeric suffix such as `Project (2)`.
+For a folder, the browser asks for a parent folder. Studio creates a child folder with the project's name. If that name exists, Studio adds a number, such as `Project (2)`.
 
-Folder-backed projects require a browser with the File System Access API. Studio reports a compatibility error when the browser lacks this API.
+## Save a project to a folder
 
-## Create a project from a template
+1. Select the project name in the header.
+2. Select **Save to a folder**.
+3. Choose a parent folder.
 
-1. Open **Projects**.
-2. Select **From template**.
-3. Choose a template in **Simulation Library**.
-4. Enter the project name.
-5. Select a parent folder.
-
-Studio writes the template's Starting State, Changes, Generator, and Constraints sources into the new folder.
+Studio moves the sources, images, checkpoints, seed, and settings into the folder. It then saves there as you work.
 
 ## Open an existing project folder
 
 1. Open **Projects**.
-2. Select **Open project folder**.
+2. Select **Open folder**.
 3. Choose the folder that contains `start.workspec.json`.
 4. Grant read and write access when the browser asks.
-5. If Studio asks **Trust this project?**, select **Trust and open** only if you made the project or trust its author.
+5. If Studio asks whether you trust the project, select **Trust and open** only if you know who wrote it.
 
-Studio runs a project's Changes, Generator and Constraints as JavaScript, and shows its names and labels inside its pages. It therefore asks once, before it loads anything from a project it has not opened before in this browser. Projects you create from a blank project, a built-in template, or a duplicate of a trusted project are trusted automatically. An imported project is not: Studio asks before it opens.
+Studio runs a project's Changes, Generator, and Constraints as JavaScript. It therefore asks once, before it runs or shows anything from a project that is new to this browser. Projects that you create, and duplicates of a trusted project, are trusted automatically.
 
-If you choose **Don't open**, Studio keeps the current project open and loads nothing from the folder. Removing a project from **Projects** also forgets its trust.
+If you select **Keep it closed**, Studio keeps the current project open and loads nothing from the folder. Removing a project from **Projects** also forgets its trust.
 
-If you open a copy of a project folder that Studio already knows (it has the same id in `.uaw/project.json`), Studio gives the copy its own id, so it never edits the original.
+If you open a copy of a folder that Studio already knows, it has the same id in `.uaw/project.json`. Studio gives the copy its own id, so the two projects cannot overwrite each other.
 
-Studio requires `start.workspec.json`. Missing executable source files receive blank source templates when Studio opens the project.
+Studio requires `start.workspec.json`. A missing JavaScript source opens as an empty template.
 
-The browser can require renewed folder access after a restart. Select the project card to restore access.
+The browser can ask for access again after a restart. The project then shows **Needs access**. Select it, and then select **Allow access**.
+
+## Return to your last project
+
+Studio opens the last project you used, at the same view and time. Select **Projects** in the header to see the full list.
+
+Each row shows the shape of the project's run and its number of Problems. Select the play button on a row to open the project and run it.
 
 ## Duplicate a project
 
-1. Open **Projects**.
-2. Select **Duplicate** on the project card.
-3. Choose a parent folder.
+1. Open the project's menu, from its name in the header or its row in **Projects**.
+2. Select **Duplicate**.
 
-Studio saves the open project first, then creates a project named with the suffix `copy`. It copies the four current sources, including Constraints, and the Generator seed.
-
-Duplicate does not copy project assets, checkpoints, or other `.uaw` settings. Use [Export WorkSpec](/docs/studio/export-share/) for a portable copy with assets.
+Studio saves the open project first. It then copies the sources, images, checkpoints, seed, and settings into a new project in this browser. The name ends with `copy`.
 
 ## Save a checkpoint
 
-Press **Cmd/Ctrl+S** or run **Save local checkpoint** from the command palette. Studio first saves current sources, then stores the checkpoint under `.uaw/checkpoints/`.
+Press **Cmd/Ctrl+S**, or select **Save a checkpoint** in the project menu. Studio stores all four sources under `.uaw/checkpoints/`.
 
-Studio indexes the newest 20 checkpoints.
+Studio keeps the newest 20 checkpoints. You do not need a checkpoint to save your work, because Studio saves each change.
 
 ## Restore a checkpoint
 
-1. Select the project name in the title bar.
-2. Select **Restore a checkpoint**.
-3. Select **Restore** next to the checkpoint.
+1. Select the project name in the header.
+2. Select **Checkpoints**.
+3. Select **Restore** beside the checkpoint.
 
-Studio first saves your current sources as a checkpoint named `Before checkpoint restore`. It then replaces Starting State, Changes, Generator, and Constraints. Assets and settings do not change.
+Studio first saves the current sources as a new checkpoint, so you can return to them. It then replaces all four sources. Images and settings do not change.
 
-## Forget a remembered project
+## Remove a project
 
 1. Open **Projects**.
-2. Select **Remove Project** on the project card.
-3. Confirm the action.
+2. Open the menu on the project's row.
+3. Select **Remove from Projects** or **Delete**.
+4. Confirm the action.
 
-Studio clears only the browser registry record. The folder, source files, assets, and `.uaw` data stay on disk.
+**Remove from Projects** applies to a project in a folder. The folder and its files stay on disk. Use **Open folder** to add it again.
 
-To reconnect the project, select **Open project folder** and choose its folder again.
+**Delete** applies to a project that is kept in the browser. It deletes the project, its images, and its checkpoints.
 
-## Migrate a legacy browser project
+## Move a project from an earlier version
 
-Studio shows **Move browser projects into folders** when it finds an older browser-stored project.
+Studio lists projects from older versions under **From an earlier version**. Select one to move it to the current format. Studio removes the older copy only after the new one is written.
 
-Select the recovered project and choose a parent folder. Studio clears the browser copy only after the folder write succeeds.
+## Update an older WorkSpec document
 
-> **Warning:** Select **Delete browser copy** only if you no longer need the recovered data. Studio cannot restore that browser copy.
+Studio offers **Update to WorkSpec 2.2** when a project uses an older language version. It shows the changes before it applies them.
+
+The WorkSpec package migrates the document. Task interactions become Changes, because WorkSpec 2.2 has no interactions in the Starting State. Select **Undo** to return to the earlier sources.

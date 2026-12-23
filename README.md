@@ -200,16 +200,14 @@ This allows the same WorkSpec history to support timeline views, diagrams, game-
 
 Studio currently brings together:
 
-- Starting State, Changes, and Generator editors;
-- Monaco-based source editing;
-- project validation and problem reporting;
-- object and task editing;
-- timeline and temporal navigation;
+- a visual model of the process, objects, places, storage, and displays;
+- source editors for the Starting State, Changes, Generator, and Constraints;
+- Problems that lead to the moment and the source of each one;
+- an editable timeline with one clock for every view;
 - visual playback of resolved world state;
 - state-driven object appearances;
-- custom constraints and constraint libraries;
-- project import/export; and
-- persistent project/workspace settings.
+- rules, custom Constraints, and Constraint Libraries; and
+- projects kept in a folder or in the browser, with import and export.
 
 Studio is intentionally not the definition of WorkSpec. The format, runtime, validator, and playback model are designed so they can also be used headlessly or embedded in other tools.
 

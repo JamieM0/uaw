@@ -11,61 +11,64 @@ order: 50
 
 # Timeline and playback
 
-Studio's **Timeline** displays the resolved project execution and updates visible state through one application clock.
+**Simulate** > **Timeline** shows the resolved run: who does what, and how each value changes. One clock controls every view in Studio.
 
-## Open the timeline
+## Read the timeline
 
-1. Open **Simulate**.
-2. Select **Timeline**.
-3. Review the task lanes and live object panels.
+Each performer has a lane, and each task is a bar in that lane. The colour identifies the performer. A task fills with colour as the clock passes through it, so the page shows what is done, active, and still to come.
 
-Studio resolves WorkSpec 2.2 dependency schedules with the shared runtime. The clock range includes the configured end time and resolved task end times.
+A task's name is inside its bar when it fits. Otherwise the name stands above the bar, tied to the bar's start.
 
-The timeline is an inspection view. The [runtime execution model](/docs/workspec/runtime/execution-model/) owns the normative execution contract.
+Below the lanes, **State over time** shows how object values change. Select **Choose** to choose which values to show. A red mark shows the moment a Problem starts.
+
+The timeline is a view of the resolved run. The [runtime execution model](/docs/workspec/runtime/execution-model/) owns the normative execution contract.
 
 ## Play the run
 
-Select **Play** to advance the application clock. Select **Pause** to stop it.
+Press **Space**, or select **Play** in the transport at the bottom of the window. The transport is present in every workspace where time matters.
 
-Use the playback speed menu to choose `0.5x`, `1x`, `2x`, `5x`, or `10x`. Playback restarts at the run start after it reaches the end.
+| Action | Control |
+|---|---|
+| Play or pause | **Space** |
+| Next or previous change | **Shift** with the right or left arrow |
+| One minute forward or back | Right or left arrow |
+| Start or end of the run | **Home** or **End** |
+| Playback speed | The speed menu: `0.5×`, `1×`, `2×`, `5×`, or `10×` |
 
-Studio marks tasks as upcoming, active, or completed. It applies the same clock to Model rows, live objects, locations, and other visible entities.
+At `1×`, five minutes of the project pass in one second. Projects that cover several days play faster, and pass quickly through nights and closed days.
 
-## Scrub to a time
+## Move to a time
 
-1. Select the date and time in the title bar.
-2. Drag **Current WorkSpec time** in the **Time scrubber**.
-3. Close the scrubber when you finish.
+Drag along the ruler, or drag the playhead in the transport. You can also press **Cmd/Ctrl+K** and type a time, such as `10:15` or `day 3 09:00`.
 
-The scrubber shows the resolved start and end. Its scale buttons are **Day**, **Week**, and **Month**.
+Projects without a calendar date show clock times only. Studio does not invent a date for them.
 
-The scale changes the scrubber step size. It does not change WorkSpec time semantics.
+## Zoom
 
-## Inspect resolved object state
+Hold **Ctrl** and scroll, or use the zoom buttons. Press `0` to show the whole run. When you are zoomed in, a bracket in the transport shows which part of the run is visible. Drag it to move along the run.
 
-Live object panels show each object's resolved state and quantity when available. An object's tooltip lists its current location and scalar resolved properties.
+## Edit tasks on the timeline
 
-Studio obtains WorkSpec 2.2 object state from runtime snapshots. This includes authored Changes and Generator effects at the selected time.
+| Edit | Pointer | Keyboard |
+|---|---|---|
+| Move a task in time | Drag the bar | **Alt** with left or right |
+| Change its duration | Drag the end of the bar | **Shift+Alt** with left or right |
+| Give it to another performer | Drag it to another lane | **Alt** with up or down |
 
-Runtime-created objects can appear in live object panels. Deleted objects leave the resolved live collection after their removal time.
+Press **Escape** during a drag to cancel it. A task that starts after other tasks moves with them, so change its start in the Inspector.
 
-The [snapshot reference](/docs/workspec/runtime/snapshots/) defines resolved-state behavior. Studio only documents how to inspect that state.
+## Inspect state at a time
 
-## Use multi-period views
+Select a task or object to open it in the Inspector. The Inspector shows its values at the current time, and what changed them last.
 
-For a multi-period project, **Timeline** adds **Day**, **Week**, and **Month** view buttons.
+Studio reads these values from runtime snapshots, which include Changes and Generator effects. Objects that the run creates appear after they are created. Deleted objects disappear after their removal time.
 
-These buttons change the timeline presentation. They are separate from the time scrubber's scale buttons.
+The [snapshot reference](/docs/workspec/runtime/snapshots/) defines resolved-state behavior.
+
+## Use day, week, and month views
+
+A project that covers several days adds **Day**, **Week**, and **Month**. Use the arrows to turn to the next or previous day or week. Select a day in **Month** to open it.
 
 ## Follow a Problem to the timeline
 
-Select a runtime Constraint Problem that contains a time. Studio moves the clock to that time.
-
-If the affected object is hidden, Studio opens **Timeline** and highlights it. See [Validation and Problems](/docs/studio/problems/) for the diagnostic workflow.
-
-## Playback limits
-
-Studio disables playback for an unresolved dependency-scheduling error. Review **Problems** and fix the reported task schedule.
-
-The Gantt header can include presentation padding outside the canonical scrubber range. Use the title-bar clock and scrubber for the selected runtime time.
-
+Select **Go to** and the time in a Problem. Studio opens the timeline at that moment and selects what is involved. See [Validation and Problems](/docs/studio/problems/).

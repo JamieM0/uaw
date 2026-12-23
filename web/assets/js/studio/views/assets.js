@@ -1,8 +1,8 @@
 /* Assets: the project's images, and the State Libraries that give each state of an object its picture. */
-import { html, btn, icon, tabs, count, menu, dialog, confirm, ask, toast } from '../ui.js';
+import { html, btn, icon, tabs, count, menu, dialog, confirm, ask, toast, patch, $ } from '../ui.js';
 import { S, edit, render, store, refreshAssets } from '../session.js';
 import { glyph } from '../parts.js';
-import { drop as forget, picture } from '../pictures.js';
+import { drop as forget, onReady, picture } from '../pictures.js';
 import { embeddedAssets } from '../transfer.js';
 import * as E from '../edit.js';
 import { ago, bytes, humanise, listed, plural, show, slug, unique } from '../format.js';
@@ -67,7 +67,10 @@ const setSlot = (lib, look, state, id) => onLib(lib, (l) => { const x = l.appear
 function fill(lib, look, state) {
   const all = everything(), now = plain(libsOf(S.m)[lib]?.appearances?.[look]?.[state]), take = async () => { const [f] = await choosePictures(false); if (!f) return; const [id] = await addPictures([f]); if (id) { d.close(); setSlot(lib, look, state, id) } };
   if (!all.length) return choosePictures(false).then(async ([f]) => { if (!f) return; const [id] = await addPictures([f]); if (id) setSlot(lib, look, state, id) });
-  const d = dialog({ title: `Picture for “${show(state)}”`, cls: 'wide', body: html`<div class="gallery pickable">${all.slice(0, 200).map((a) => html`<button type="button" class="asset" data-act="use" data-arg="${a.id}" aria-pressed="${String(a.id === now)}"><span class="pic">${pic(a.id)}</span><span class="cut">${a.name}</span></button>`)}</div>`, foot: html`${now ? html`<span class="start">${btn('none', 'Remove the picture')}</span>` : ''}${btn('dismiss', 'Cancel', { cls: 'line' })}${btn('take', 'Upload another', { icon: 'import', cls: 'main' })}`, on: { use: (id) => { d.close(); setSlot(lib, look, state, id) }, none: () => { d.close(); setSlot(lib, look, state, null) }, take } });
+  const choices = (q) => { const found = all.filter((a) => `${a.name} ${a.id}`.toLowerCase().includes(q)).sort((a, b) => (b.id === now) - (a.id === now)); return html`<div class="gallery pickable">${found.slice(0, PAGE).map((a) => html`<button type="button" class="asset" data-act="use" data-arg="${a.id}" aria-pressed="${String(a.id === now)}"><span class="pic">${pic(a.id)}</span><span class="cut">${a.name}</span></button>`)}</div>${found.length > PAGE ? html`<p class="soft">Showing ${PAGE} of ${plural(found.length, 'image')}. Type a name to find the others.</p>` : found.length ? '' : html`<p class="soft">No image has that name.</p>`}` };
+  const d = dialog({ title: `Picture for “${show(state)}”`, cls: 'wide', body: html`${all.length > 8 ? html`<label class="search">${icon('search')}<input class="input" type="search" data-narrow aria-label="Find an image" placeholder="Find an image"></label>` : ''}<div data-found>${choices('')}</div>`, foot: html`${now ? html`<span class="start">${btn('none', 'Remove the picture')}</span>` : ''}${btn('dismiss', 'Cancel', { cls: 'line' })}${btn('take', 'Upload another', { icon: 'import', cls: 'main' })}`, on: { use: (id) => { d.close(); setSlot(lib, look, state, id) }, none: () => { d.close(); setSlot(lib, look, state, null) }, take } });
+  const find = $('[data-narrow]', d.node), found = $('[data-found]', d.node);
+  const redraw = () => patch(found, choices(find?.value.trim().toLowerCase() || '')); d.done.then(onReady(redraw)); find?.addEventListener('input', redraw); find?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('.asset', found)?.click() } });
 }
 /* The state in each file's name, longest first, so “not ready” is not taken for “ready”. */
 const byName = (states, ids) => { const out = {}, order = [...states].sort((a, b) => b.length - a.length); for (const id of ids) { const s = order.find((x) => id.includes(slug(x))); if (s) out[s] = id } return out };

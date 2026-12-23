@@ -45,48 +45,59 @@
                     <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/studio/">WorkSpec Studio</a><span aria-hidden="true">/</span><span aria-current="page">Export and sharing</span></nav>
                     <header class="article-header"><h1>Export and sharing</h1><p class="lead">Export and import portable Studio projects with sources, assets, manifests, and optional custom validation rules.</p></header>
                     
-                    <div class="article-body"><p>Studio exports a portable <code>.workspec.zip</code> archive for sharing or backup. The project folder remains the working copy.</p>
-<h2 id="export-a-portable-project">Export a portable project</h2>
+                    <div class="article-body"><p>Studio exports a portable <code>.workspec.zip</code> archive for sharing or backup. The project itself stays where it is.</p>
+<h2 id="export-a-project">Export a project</h2>
 <ol>
-<li>Open the project.</li>
-<li>Select <strong>Export WorkSpec</strong> from <strong>Model</strong> or the command palette.</li>
-<li>Enter the <strong>File name</strong>.</li>
-<li>Optionally select <strong>Include custom validation rules</strong>.</li>
+<li>Select the project name in the header.</li>
+<li>Select <strong>Export</strong>.</li>
+<li>Choose a format.</li>
 <li>Select <strong>Export</strong>.</li>
 </ol>
-<p>Studio downloads <code>NAME.workspec.zip</code> when ZIP support is available.</p>
-<p>The archive contains these entries:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Format</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Whole project, as a zip file</strong></td>
+<td>The four sources, the images, and the seed.</td>
+</tr>
+<tr>
+<td><strong>Four separate files</strong></td>
+<td>The four sources, for the CLI or a repository.</td>
+</tr>
+<tr>
+<td><strong>Starting State only, as JSON</strong></td>
+<td><code>start.workspec.json</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The zip contains these entries:</p>
 <div class="code-block"><div class="code-head"><span>Text</span><button aria-label="Copy code" class="copy-button" type="button">Copy</button></div><pre><code class="highlight language-text">start.workspec.json
 changes.workspec.js
 generator.workspec.js
 constraints.workspec.js
 workspec.manifest.json
 assets/ASSET_ID.EXTENSION</code></pre></div>
-<p>The manifest records the archive format, WorkSpec version, source filenames, Generator seed, and asset metadata.</p>
-<p>Studio removes embedded <code>assets</code> objects from exported Starting State. Asset bytes remain separate under <code>assets/</code>.</p>
-<p>If selected, custom validation adds these files:</p>
+<p>The source files are the same, byte for byte, as in the project. One exception applies to older documents that contain embedded <code>assets</code> objects: Studio removes these objects from the exported Starting State, because the images travel as files.</p>
+<p>The manifest records the archive format, project name, WorkSpec version, source filenames, Generator seed, and asset metadata.</p>
+<p>If the project has custom rules, the dialog offers to include them. They add these files:</p>
 <div class="code-block"><div class="code-head"><span>Text</span><button aria-label="Copy code" class="copy-button" type="button">Copy</button></div><pre><code class="highlight language-text">metrics-catalog-custom.json
 simulation-validator-custom.js</code></pre></div>
-<p>Without ZIP support, Studio downloads Starting State, Changes, and Generator as separate files. This fallback omits Constraints, assets, and the manifest.</p>
-<h2 id="import-a-starting-state-file">Import a Starting State file</h2>
+<h2 id="import-a-project">Import a project</h2>
 <ol>
 <li>Open <strong>Projects</strong>.</li>
-<li>Select <strong>Import WorkSpec</strong>.</li>
-<li>Choose <code>start.workspec.json</code> or another supported JSON file.</li>
-<li>Enter the new project name.</li>
-<li>Select a parent folder.</li>
+<li>Select <strong>Import</strong>, or drop the file on the page.</li>
+<li>Choose a <code>.workspec.zip</code>, <code>.zip</code>, or Starting State <code>.json</code> file.</li>
+<li>Choose where to keep the project.</li>
+<li>Select <strong>Trust and import</strong> only if you know who wrote the project.</li>
 </ol>
-<p>Studio validates the imported document before project creation. A JSON-only import creates blank executable source files.</p>
-<h2 id="import-a-project-archive">Import a project archive</h2>
-<ol>
-<li>Open <strong>Projects</strong>.</li>
-<li>Select <strong>Import WorkSpec</strong>.</li>
-<li>Choose a <code>.workspec.zip</code> or <code>.zip</code> file.</li>
-<li>Enter the new project name.</li>
-<li>Select a parent folder.</li>
-</ol>
-<p>Studio requires <code>start.workspec.json</code> in the archive. It restores the four sources, Generator seed, and files under <code>assets/</code>.</p>
-<p>Studio reconstructs imported asset IDs from asset filenames. Keep each manifest filename aligned with its asset ID.</p>
+<p>Studio asks before it stores, shows, or runs any part of the file. A zip must contain <code>start.workspec.json</code>. Studio restores the four sources, the name, the seed, and the images.</p>
+<p>A JSON file creates a project with empty JavaScript sources.</p>
+<p>Studio also imports projects that have errors, and lists the errors in <strong>Problems</strong>. It rejects a file that is not valid JSON or is not a WorkSpec document.</p>
 <h2 id="import-limits">Import limits</h2>
 <p>Studio applies these archive limits:</p>
 <div class="table-wrap"><table>
@@ -116,11 +127,10 @@ simulation-validator-custom.js</code></pre></div>
 </tbody>
 </table></div>
 <p>Studio rejects absolute paths and archive paths that contain <code>..</code>.</p>
-<h2 id="handle-custom-validation-code">Handle custom validation code</h2>
-<p>An archive can contain custom validation rules. Studio asks before replacing the current custom rules.</p>
-<p>Studio requires a second acknowledgement before it loads a custom JavaScript validator.</p>
+<h2 id="handle-custom-rule-code">Handle custom rule code</h2>
+<p>An archive can contain custom rules, which are JavaScript. Studio shows the code and asks a second time before it imports them. You can import the project without them.</p>
 <aside class="callout warning" role="note"><strong>Warning</strong>
-<p>Review all project JavaScript before import and execution. An archive can contain Changes, Generator, Constraints, and custom validation code.</p>
+<p>Review all project JavaScript before import. An archive can contain Changes, Generator, Constraints, and custom rules.</p>
 </aside>
 <p>The <a href="/docs/workspec/sources/security/">trusted-code security contract</a> owns the complete execution and isolation model.</p>
 <h2 id="choose-a-sharing-method">Choose a sharing method</h2>
@@ -133,29 +143,29 @@ simulation-validator-custom.js</code></pre></div>
 </thead>
 <tbody>
 <tr>
-<td>Continue work on the same machine</td>
-<td>Keep the project folder and its browser registry entry.</td>
+<td>Continue work on the same computer</td>
+<td>Keep the project in a folder.</td>
 </tr>
 <tr>
-<td>Move the working folder manually</td>
-<td>Copy all source files, <code>assets/</code>, and <code>.uaw/</code>.</td>
+<td>Move the working folder</td>
+<td>Copy the sources, <code>assets/</code>, and <code>.uaw/</code>.</td>
 </tr>
 <tr>
 <td>Send a portable copy</td>
 <td>Export a <code>.workspec.zip</code> archive.</td>
 </tr>
 <tr>
-<td>Share only Starting State</td>
-<td>Send <code>start.workspec.json</code>; executable sources and assets are not included.</td>
+<td>Use the CLI or a repository</td>
+<td>Export four separate files, or use the project folder.</td>
 </tr>
 </tbody>
 </table></div>
-<p>Studio has no hosted share-link workflow in the current product. Use exported files or a copied project folder.</p>
+<p>Studio has no hosted sharing. Use exported files or a copied project folder.</p>
 </div>
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#export-a-portable-project">Export a portable project</a></li><li class="toc-level-2"><a href="#import-a-starting-state-file">Import a Starting State file</a></li><li class="toc-level-2"><a href="#import-a-project-archive">Import a project archive</a></li><li class="toc-level-2"><a href="#import-limits">Import limits</a></li><li class="toc-level-2"><a href="#handle-custom-validation-code">Handle custom validation code</a></li><li class="toc-level-2"><a href="#choose-a-sharing-method">Choose a sharing method</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#export-a-project">Export a project</a></li><li class="toc-level-2"><a href="#import-a-project">Import a project</a></li><li class="toc-level-2"><a href="#import-limits">Import limits</a></li><li class="toc-level-2"><a href="#handle-custom-rule-code">Handle custom rule code</a></li><li class="toc-level-2"><a href="#choose-a-sharing-method">Choose a sharing method</a></li></ol></aside>
             </div>
         </main>
     </div>

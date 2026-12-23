@@ -376,6 +376,8 @@ button.tl-label:hover { background: var(--hover) }
 .asset img, .matrix img { max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; object-fit: contain }
 .more-row { display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s4) var(--s5) }
 .pickable { padding: 0 }
+[data-found] { margin-top: var(--s4) }
+[data-found] .soft { margin-top: var(--s4) }
 .asset .cut { font-size: var(--t-13) }
 .bigpic { display: grid; place-items: center; min-height: 10rem; padding: var(--s3); background: var(--paper) }
 .bigpic img { max-width: 100%; max-height: 20rem; object-fit: contain }
