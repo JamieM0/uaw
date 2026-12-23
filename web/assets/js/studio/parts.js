@@ -32,24 +32,33 @@ export const token = (name) => { const v = getComputedStyle(document.documentEle
    start of the bar, and poles are staggered so that no name covers another name or its pole. */
 const MAX_ROWS = 4;
 function nameBars(tasks, ax, width, o = {}) {
-  const size = rem() * .8125, X = (t) => ax.x(t) / 100 * width, out = new Map(), flags = [];
-  const free = (span, x, r) => flags.every((f) => (f.r !== r || span[1] <= f.span[0] || span[0] >= f.span[1]) && !(f.r <= r && x > f.span[0] && x < f.span[1]) && !(f.r >= r && f.x > span[0] && f.x < span[1]));
-  for (const t of [...tasks].sort((a, b) => b.start - a.start)) {
-    const x = Math.max(0, X(t.start)), w = Math.min(width, X(t.end)) - x, bare = textWidth(t.name, size), long = t.emoji ? bare + size * 1.7 : bare;
-    if (long + 18 <= w) { out.set(t, { at: 'in', text: t.emoji ? `${t.emoji} ${t.name}` : t.name }); continue }
-    if (bare + 18 <= w) { out.set(t, { at: 'in', text: t.name }); continue }
-    if (o.inside || t.start < ax.a) { out.set(t, { at: 'none' }); continue }
-    const n = bare + 14, left = x + n > width, span = left ? [x - n, x] : [x, x + n]; let r = 0; while (r < MAX_ROWS && !free(span, x, r)) r++;
-    if (r === MAX_ROWS || span[0] < 0) { out.set(t, { at: 'none' }); continue }
-    flags.push({ x, span, r }); out.set(t, { at: 'flag', text: t.name, r, left });
-  }
-  return { of: (t) => out.get(t), rows: flags.length ? Math.max(...flags.map((f) => f.r)) + 1 : 0 };
+  const place = (order) => {
+    const size = rem() * .8125, X = (t) => ax.x(t) / 100 * width, out = new Map(), flags = [];
+    const free = (span, x, r) => flags.every((f) => (f.r !== r || span[1] <= f.span[0] || span[0] >= f.span[1]) && !(f.r <= r && x > f.span[0] && x < f.span[1]) && !(f.r >= r && f.x > span[0] && f.x < span[1]));
+    for (const t of order) {
+      const x = Math.max(0, X(t.start)), w = Math.min(width, X(t.end)) - x, bare = textWidth(t.name, size), long = t.emoji ? bare + size * 1.7 : bare;
+      if (long + 18 <= w) { out.set(t, { at: 'in', text: t.emoji ? `${t.emoji} ${t.name}` : t.name }); continue }
+      if (bare + 18 <= w) { out.set(t, { at: 'in', text: t.name }); continue }
+      if (o.inside || t.start < ax.a) { out.set(t, { at: 'none' }); continue }
+      /* Right of its pole, or left of it, or across the top of it when neither side has room. */
+      const n = bare + 14, left = x + n > width, slide = left && x < n ? x + n - width : 0, span = slide ? [width - n, width] : left ? [x - n, x] : [x, x + n]; let r = 0; while (r < MAX_ROWS && !free(span, x, r)) r++;
+      if (r === MAX_ROWS || span[0] < 0) { out.set(t, { at: 'none' }); continue }
+      flags.push({ x, span, r }); out.set(t, { at: 'flag', text: t.name, r, left: left && !slide, slide });
+    }
+    return { of: (t) => out.get(t), rows: flags.length ? Math.max(...flags.map((f) => f.r)) + 1 : 0 };
+  };
+  const order = [...tasks].sort((a, b) => b.start - a.start), names = place(order);
+  /* When there is no room for every name, the picked task keeps its own first, then those under way. */
+  const rank = (t) => picked('task', t.id) ? 0 : status(t, S.t) === 'active' ? 1 : 2;
+  if (!order.some((t) => rank(t) < 2 && names.of(t).at === 'none')) return names;
+  const again = place([...order].sort((a, b) => rank(a) - rank(b)));
+  return { of: again.of, rows: Math.max(names.rows, again.rows) };
 }
 const when = (m, t) => `${label(m, t.start)} to ${m.multi && Math.floor(t.end / DAY) !== Math.floor(t.start / DAY) ? label(m, t.end) : clockAt(m.frame, t.end)}`;
 export function bar(m, t, ax, name, o = {}) {
   const left = ax.x(t.start), w = ax.x(t.end) - left, s = status(t, S.t), text = name?.at === 'in' ? html`<b>${name.text}</b>` : '';
   return html`<button type="button" class="task ${s} ${hue(t.who)}" data-key="${t.id}" data-act="select-task" data-arg="${t.id}" data-bar="${t.id}" ${attr('data-drag', o.drag && 'task')} aria-pressed="${String(picked('task', t.id))}" aria-label="${t.name}, ${t.performer}, ${when(m, t)}, ${(STATUS_WORDS[s] || s).toLowerCase()}" data-tip="${t.name}, ${when(m, t)}" style="left:${left.toFixed(4)}%;width:max(3px, calc(${w.toFixed(4)}% - 2px));top:${o.top || 0}rem;height:${o.height || BAR}rem;--done:${(progress(t, S.t) * 100).toFixed(2)}">
-    <span class="paint" aria-hidden="true"><span>${text}</span><span class="fill">${text}</span></span>${name?.at === 'flag' ? html`<span class="flagged ${name.left ? 'left' : ''}" aria-hidden="true" style="--row:${name.r}"><i></i><b>${name.text}</b></span>` : ''}${o.drag ? html`<i class="grab" data-edge="end" aria-hidden="true"></i>` : ''}</button>`;
+    <span class="paint" aria-hidden="true"><span>${text}</span><span class="fill">${text}</span></span>${name?.at === 'flag' ? html`<span class="flagged ${name.left ? 'left' : ''}" aria-hidden="true" style="--row:${name.r};--slide:${(name.slide || 0).toFixed(1)}px"><i></i><b>${name.text}</b></span>` : ''}${o.drag ? html`<i class="grab" data-edge="end" aria-hidden="true"></i>` : ''}</button>`;
 }
 export const BAR = 1.75; const LINE = 1.25, PAD = .5;
 /* One performer's work: overlapping tasks take rows of their own, each with room for its names. */

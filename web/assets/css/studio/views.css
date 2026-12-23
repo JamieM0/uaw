@@ -52,7 +52,7 @@
 /* The name on its pole. The pole stands at the start of the bar it belongs to. */
 .flagged { position: absolute; z-index: 5; bottom: 100%; left: 0; height: calc((var(--row) + 1) * 1.25rem - 1px); pointer-events: none }
 .flagged i { position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--c) }
-.flagged b { position: absolute; top: 0; left: 2px; padding: .08rem .3rem .08rem .28rem; background: var(--surface); font-weight: var(--medium) }
+.flagged b { position: absolute; top: 0; left: calc(2px - var(--slide)); padding: .08rem .3rem .08rem .28rem; background: var(--surface); font-weight: var(--medium) }
 .flagged.left b { left: auto; right: 100% }
 .done > .flagged b { color: var(--soft) }
 .grab { position: absolute; z-index: 1; inset: 0 -3px 0 auto; width: 9px; cursor: ew-resize }
