@@ -4,66 +4,11 @@
 const assert = require('assert/strict');
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
+const { pathToFileURL } = require('url');
 const { validate, runtime } = require('..');
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
 const library = JSON.parse(fs.readFileSync(path.join(repoRoot, 'web', 'assets', 'static', 'simulation-library.json'), 'utf8'));
-
-class MemoryFile {
-    constructor(name) { this.name = name; this.textValue = ''; }
-    async getFile() { return { text: async () => this.textValue }; }
-    async createWritable() {
-        return {
-            write: async (value) => { this.textValue = String(value); },
-            close: async () => {},
-            abort: async () => {}
-        };
-    }
-}
-
-class MemoryDirectory {
-    constructor(name) { this.name = name; this.directories = new Map(); this.files = new Map(); }
-    async queryPermission() { return 'granted'; }
-    async requestPermission() { return 'granted'; }
-    async getDirectoryHandle(name, options = {}) {
-        if (!this.directories.has(name)) {
-            if (!options.create) { const error = new Error(name); error.name = 'NotFoundError'; throw error; }
-            this.directories.set(name, new MemoryDirectory(name));
-        }
-        return this.directories.get(name);
-    }
-    async getFileHandle(name, options = {}) {
-        if (!this.files.has(name)) {
-            if (!options.create) { const error = new Error(name); error.name = 'NotFoundError'; throw error; }
-            this.files.set(name, new MemoryFile(name));
-        }
-        return this.files.get(name);
-    }
-}
-
-function loadProjectStore() {
-    const listeners = new Map();
-    const window = {
-        crypto: { randomUUID: (() => { let id = 0; return () => `test-project-${++id}`; })() },
-        addEventListener(name, listener) { listeners.set(name, listener); },
-        dispatchEvent() {},
-        indexedDB: null
-    };
-    const context = vm.createContext({
-        window,
-        document: { addEventListener() {} },
-        CustomEvent: class CustomEvent { constructor(name, options) { this.type = name; this.detail = options?.detail; } },
-        console,
-        setTimeout,
-        clearTimeout,
-        setInterval: () => 0,
-        clearInterval() {},
-        queueMicrotask
-    });
-    vm.runInContext(fs.readFileSync(path.join(repoRoot, 'web', 'assets', 'js', 'playground', 'playground-projects-v2.js'), 'utf8'), context);
-    return window.UAWProjectStore;
-}
 
 function forbiddenKey(value, keys, location = '') {
     if (!value || typeof value !== 'object') return null;
@@ -78,7 +23,10 @@ function forbiddenKey(value, keys, location = '') {
 
 async function run() {
     assert.ok(Array.isArray(library.simulations) && library.simulations.length > 0, 'Built-in template library is empty');
-    const store = loadProjectStore();
+    // Studio's own store, writing to a directory in memory.
+    const { ProjectStore, MemoryDirectory } = await import(pathToFileURL(path.join(repoRoot, 'web', 'assets', 'js', 'studio', 'project-store.js')));
+    let id = 0;
+    const store = new ProjectStore({ env: { crypto: { randomUUID: () => `test-project-${++id}` } } });
     const root = new MemoryDirectory('templates');
     const forbidden = new Set(['config', 'state_libraries', 'recipes', 'methods', 'interactions', 'equipment_interactions']);
     const observableOutcomes = {
@@ -120,12 +68,14 @@ async function run() {
         assert.deepEqual(constraintRun.violations, [], `${template.id} healthy model violates its Constraints`);
 
         const defineText = JSON.stringify(documentValue, null, 2);
-        const created = await store.createFromTemplate(template.name, defineText, root, template.changes, '', template.constraints);
+        const created = await store.create({ name: template.name, files: { start: defineText, changes: template.changes, generator: template.generator, constraints: template.constraints }, parent: root });
         assert.ok(created, `${template.id} could not be created`);
-        const reloaded = await store.readProjectFromDirectory(created.directoryHandle, { id: created.id, name: created.name });
-        assert.deepEqual(JSON.parse(reloaded.workSpecDraft), documentValue, `${template.id} Starting State did not reload intact`);
-        assert.equal(reloaded.changesDraft, template.changes, `${template.id} Changes did not reload intact`);
-        assert.equal(reloaded.constraintsDraft, template.constraints, `${template.id} Constraints did not reload intact`);
+        const reloaded = await store.read(created.dir, { id: created.id, name: created.name });
+        assert.deepEqual(JSON.parse(reloaded.files.start), documentValue, `${template.id} Starting State did not reload intact`);
+        assert.equal(reloaded.files.start, defineText, `${template.id} Starting State is not byte for byte the same`);
+        assert.equal(reloaded.files.changes, template.changes, `${template.id} Changes did not reload intact`);
+        assert.equal(reloaded.files.generator, template.generator || '', `${template.id} Generator did not reload intact`);
+        assert.equal(reloaded.files.constraints, template.constraints, `${template.id} Constraints did not reload intact`);
     }
     process.stdout.write(`✓ ${library.simulations.length} WorkSpec 2 Studio templates\n`);
 }
