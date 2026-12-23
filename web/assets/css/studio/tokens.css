@@ -4,8 +4,8 @@
    broke, and everything else (selection, focus, the playhead, live values) is ink. */
 
 @font-face {
-  font-family: "Clash Grotesk";
-  src: url("/assets/ClashGrotesk/WEB/fonts/ClashGrotesk-Variable.woff2") format("woff2");
+  font-family: 'Clash Grotesk';
+  src: url('/assets/ClashGrotesk/WEB/fonts/ClashGrotesk-Variable.woff2') format('woff2');
   font-weight: 200 700;
   font-display: swap;
   /* The face sits high in its line box. These centre it against icons. */
@@ -28,7 +28,7 @@
   --picked: light-dark(#e6eaf5, #2a3155);
   --segment: light-dark(#ffffff, #4a5480);
   --segment-on: light-dark(#ccd4e7, #3a4470);
-  --scrim: light-dark(rgb(18 22 45 / .4), rgb(3 5 12 / .66));
+  --scrim: light-dark(rgb(18 22 45 / 0.4), rgb(3 5 12 / 0.66));
 
   /* Text */
   --ink: light-dark(#12162d, #f1f3fc);
@@ -92,11 +92,11 @@
 
   /* Type: one family, six sizes, three weights. Strong is for the title, the current
      item and the live value, and nothing else. */
-  --sans: "Clash Grotesk", "Avenir Next", "Segoe UI", sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --t-12: .75rem;
-  --t-13: .8125rem;
-  --t-14: .875rem;
+  --sans: 'Clash Grotesk', 'Avenir Next', 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --t-12: 0.75rem;
+  --t-13: 0.8125rem;
+  --t-14: 0.875rem;
   --t-17: 1.0625rem;
   --t-24: 1.5rem;
   --t-40: 2.5rem;
@@ -105,9 +105,9 @@
   --strong: 600;
 
   /* Space: 4px steps */
-  --s1: .25rem;
-  --s2: .5rem;
-  --s3: .75rem;
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
   --s4: 1rem;
   --s5: 1.5rem;
   --s6: 2rem;
@@ -116,9 +116,9 @@
   /* Shape and depth */
   --r1: 3px;
   --r2: 6px;
-  --e1: 0 1px 2px light-dark(rgb(18 22 45 / .16), rgb(0 0 0 / .5));
-  --e2: 0 0 0 1px var(--line), 0 12px 32px -8px light-dark(rgb(18 22 45 / .28), rgb(0 0 0 / .7));
-  --e3: 0 0 0 1px var(--line), 0 32px 80px -16px light-dark(rgb(18 22 45 / .45), rgb(0 0 0 / .85));
+  --e1: 0 1px 2px light-dark(rgb(18 22 45 / 0.16), rgb(0 0 0 / 0.5));
+  --e2: 0 0 0 1px var(--line), 0 12px 32px -8px light-dark(rgb(18 22 45 / 0.28), rgb(0 0 0 / 0.7));
+  --e3: 0 0 0 1px var(--line), 0 32px 80px -16px light-dark(rgb(18 22 45 / 0.45), rgb(0 0 0 / 0.85));
 
   /* Frame. The lane column is shared by the dock, the timeline and the plan outline,
      so one playhead can run through all of them. */
@@ -131,10 +131,19 @@
   --gutter: 1.5rem;
   --control-h: 2rem;
 
-  --ease: cubic-bezier(.3, 0, .1, 1);
+  --ease: cubic-bezier(0.3, 0, 0.1, 1);
   --quick: 120ms;
   --move: 420ms;
 }
-[data-theme=light] { color-scheme: light }
-[data-theme=dark] { color-scheme: dark }
-@media (prefers-reduced-motion: reduce) { :root { --quick: 0ms; --move: 0ms } }
+[data-theme='light'] {
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --quick: 0ms;
+    --move: 0ms;
+  }
+}

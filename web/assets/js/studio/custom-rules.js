@@ -1,17 +1,25 @@
 /* Rules a project keeps in its settings, from the time before Constraints. They still run, each in
    its own worker with no network or storage, and still travel with the project. */
 export const TEMPLATES = {
-  basic: ['The project is not empty', `
+  basic: [
+    'The project is not empty',
+    `
     if (tasks.length === 0) issues.push('The project has no tasks.');
-    if (objects.length === 0) issues.push('The project has no objects.');`],
-  resource: ['Resources start above a minimum', `
+    if (objects.length === 0) issues.push('The project has no objects.');`
+  ],
+  resource: [
+    'Resources start above a minimum',
+    `
     const minimum = metric.params?.minimum ?? 0;
     objects.filter((object) => object.type === 'resource').forEach((object) => {
         const quantity = object.properties?.quantity;
         if (typeof quantity !== 'number') issues.push(\`Resource "\${object.id}" has no numeric quantity.\`);
         else if (quantity < minimum) issues.push(\`Resource "\${object.id}" starts at \${quantity}, below \${minimum}.\`);
-    });`],
-  timing: ['Every task has a duration and a start', `
+    });`
+  ],
+  timing: [
+    'Every task has a duration and a start',
+    `
     // An empty dependency list or group schedules nothing.
     const hasDependency = (value) => typeof value === 'string' ? value.length > 0
         : value && typeof value === 'object' ? Object.values(value).some(hasDependency) : false;
@@ -20,17 +28,24 @@ export const TEMPLATES = {
         if (!task.start && !hasDependency(task.depends_on) && !task.timing && !task.continues) {
             issues.push(\`Task "\${task.id}" has no start, dependency or timing.\`);
         }
-    });`],
-  dependency: ['Every dependency exists', `
+    });`
+  ],
+  dependency: [
+    'Every dependency exists',
+    `
     const taskIds = new Set(tasks.map((task) => task.id));
     const dependencyIds = (value) => typeof value === 'string' ? [value]
         : value && typeof value === 'object' ? Object.values(value).flatMap(dependencyIds) : [];
     tasks.forEach((task) => dependencyIds(task.depends_on).forEach((id) => {
         if (!taskIds.has(id)) issues.push(\`Task "\${task.id}" depends on unknown task "\${id}".\`);
-    }));`],
-  custom: ['A check you write yourself', `
+    }));`
+  ],
+  custom: [
+    'A check you write yourself',
+    `
     // Replace this line with your own check.
-    issues.push('This rule has no check yet. Write one under Rule logic.');`]
+    issues.push('This rule has no check yet. Write one under Rule logic.');`
+  ]
 };
 export function fromTemplate(functionName, template, description) {
   /* A description must not be able to close the comment it is written into. */
@@ -53,28 +68,87 @@ ${(TEMPLATES[template] || TEMPLATES.custom)[1]}
 }
 const NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 export function readRules(settings) {
-  const box = settings?.customMetrics || {}; let list = [], error = null;
-  try { list = JSON.parse(box.catalog || '[]') } catch (e) { error = `The custom rule list is not valid JSON: ${e.message}` }
-  if (!Array.isArray(list)) { list = []; error = 'The custom rule list must be a list.' }
-  const disabled = new Set(list.flatMap((x) => Array.isArray(x?.disabled_metrics) ? x.disabled_metrics : []));
-  return { rules: list.filter((x) => x?.id && x.source === 'custom').map((x) => ({ ...x, off: disabled.has(x.id) })), list, code: box.validator || '', error };
+  const box = settings?.customMetrics || {};
+  let list = [],
+    error = null;
+  try {
+    list = JSON.parse(box.catalog || '[]');
+  } catch (e) {
+    error = `The custom rule list is not valid JSON: ${e.message}`;
+  }
+  if (!Array.isArray(list)) {
+    list = [];
+    error = 'The custom rule list must be a list.';
+  }
+  const disabled = new Set(
+    list.flatMap((x) => (Array.isArray(x?.disabled_metrics) ? x.disabled_metrics : []))
+  );
+  return {
+    rules: list.filter((x) => x?.id && x.source === 'custom').map((x) => ({ ...x, off: disabled.has(x.id) })),
+    list,
+    code: box.validator || '',
+    error
+  };
 }
 /* Returns new settings, leaving every entry Studio does not know about alone. */
-export function writeRules(settings, list, code) { return { ...settings, customMetrics: { ...settings.customMetrics, catalog: JSON.stringify(list, null, 2), validator: code } } }
+export function writeRules(settings, list, code) {
+  return {
+    ...settings,
+    customMetrics: { ...settings.customMetrics, catalog: JSON.stringify(list, null, 2), validator: code }
+  };
+}
 export function setOff(list, id, off) {
-  const box = list.find((x) => Array.isArray(x?.disabled_metrics)), ids = new Set(box?.disabled_metrics || []); if (off) ids.add(id); else ids.delete(id);
-  return box ? list.map((x) => x === box ? { ...x, disabled_metrics: [...ids] } : x) : ids.size ? [...list, { disabled_metrics: [...ids] }] : list;
+  const box = list.find((x) => Array.isArray(x?.disabled_metrics)),
+    ids = new Set(box?.disabled_metrics || []);
+  if (off) ids.add(id);
+  else ids.delete(id);
+  return box
+    ? list.map((x) => (x === box ? { ...x, disabled_metrics: [...ids] } : x))
+    : ids.size
+      ? [...list, { disabled_metrics: [...ids] }]
+      : list;
 }
 /* Where one rule's function starts and ends in the shared code, or null. */
 export function findFunction(code, name) {
-  const at = NAME.test(name || '') ? code.search(new RegExp(`(?:/\\*\\*(?:(?!\\*/)[\\s\\S])*\\*/\\s*)?(?:async\\s+)?function\\s+${name.replace(/\$/g, '\\$')}\\s*\\(`)) : -1; if (at < 0) return null;
-  let i = code.indexOf('{', code.indexOf('(', code.indexOf('function', code.indexOf('*/', at) > at && code.startsWith('/**', at) ? code.indexOf('*/', at) : at))), depth = 0, quote = '';
+  const at = NAME.test(name || '')
+    ? code.search(
+        new RegExp(
+          `(?:/\\*\\*(?:(?!\\*/)[\\s\\S])*\\*/\\s*)?(?:async\\s+)?function\\s+${name.replace(/\$/g, '\\$')}\\s*\\(`
+        )
+      )
+    : -1;
+  if (at < 0) return null;
+  let i = code.indexOf(
+      '{',
+      code.indexOf(
+        '(',
+        code.indexOf(
+          'function',
+          code.indexOf('*/', at) > at && code.startsWith('/**', at) ? code.indexOf('*/', at) : at
+        )
+      )
+    ),
+    depth = 0,
+    quote = '';
   for (; i < code.length; i++) {
     const c = code[i];
-    if (quote) { if (c === '\\') i++; else if (c === quote) quote = ''; continue }
-    if (c === '/' && code[i + 1] === '/') { i = code.indexOf('\n', i); if (i < 0) break; continue }
-    if (c === '/' && code[i + 1] === '*') { i = code.indexOf('*/', i) + 1; continue }
-    if (c === "'" || c === '"' || c === '`') quote = c; else if (c === '{') depth++; else if (c === '}' && !--depth) return { start: at, end: i + 1, text: code.slice(at, i + 1) };
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = '';
+      continue;
+    }
+    if (c === '/' && code[i + 1] === '/') {
+      i = code.indexOf('\n', i);
+      if (i < 0) break;
+      continue;
+    }
+    if (c === '/' && code[i + 1] === '*') {
+      i = code.indexOf('*/', i) + 1;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') quote = c;
+    else if (c === '{') depth++;
+    else if (c === '}' && !--depth) return { start: at, end: i + 1, text: code.slice(at, i + 1) };
   }
   return null;
 }
@@ -93,22 +167,56 @@ const WORKER = `
 function runOne(simulation, metric, code, limit = 5000) {
   if (!NAME.test(metric.function || '')) return Promise.resolve({ error: 'Its function name is not valid.' });
   return new Promise((ok) => {
-    const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })), w = new Worker(url);
-    const end = (r) => { clearTimeout(timer); w.terminate(); URL.revokeObjectURL(url); ok(r) }, timer = setTimeout(() => end({ error: 'It took longer than 5 seconds, so Studio stopped it.' }), limit);
-    w.onmessage = (e) => end(e.data); w.onerror = (e) => { e.preventDefault(); end({ error: e.message || 'It could not start.' }) };
+    const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })),
+      w = new Worker(url);
+    const end = (r) => {
+        clearTimeout(timer);
+        w.terminate();
+        URL.revokeObjectURL(url);
+        ok(r);
+      },
+      timer = setTimeout(() => end({ error: 'It took longer than 5 seconds, so Studio stopped it.' }), limit);
+    w.onmessage = (e) => end(e.data);
+    w.onerror = (e) => {
+      e.preventDefault();
+      end({ error: e.message || 'It could not start.' });
+    };
     w.postMessage({ simulation, metric, code, functionName: metric.function });
   });
 }
 const SEVERITY = { error: 'error', warning: 'warning', suggestion: 'info', info: 'info' };
 /* Runs every custom rule that is on. Each result reads like any other problem. */
 export async function runRules(settings, simulation) {
-  const { rules, code, error } = readRules(settings), problems = [], passed = [];
-  const add = (rule, severity, detail) => problems.push({ metric_id: rule.id, title: rule.name || rule.id, severity, detail, instance: `/custom/${rule.id}`, scope: 'custom', provenance: { layer: 'custom', source: 'settings' }, context: {}, suggestions: [], objects: [], times: [], time: null });
+  const { rules, code, error } = readRules(settings),
+    problems = [],
+    passed = [];
+  const add = (rule, severity, detail) =>
+    problems.push({
+      metric_id: rule.id,
+      title: rule.name || rule.id,
+      severity,
+      detail,
+      instance: `/custom/${rule.id}`,
+      scope: 'custom',
+      provenance: { layer: 'custom', source: 'settings' },
+      context: {},
+      suggestions: [],
+      objects: [],
+      times: [],
+      time: null
+    });
   if (error) add({ id: 'custom.catalog', name: 'Custom rules' }, 'error', error);
-  await Promise.all(rules.filter((r) => !r.off).map(async (rule) => {
-    const r = await runOne(simulation, rule, code); if (r.error) return add(rule, 'error', `The rule “${rule.name || rule.id}” could not run. ${r.error}`);
-    const bad = (r.results || []).filter((x) => x && x.status !== 'success'); if (!bad.length) passed.push(rule.id);
-    for (const x of bad) add(rule, SEVERITY[x.status] || 'warning', String(x.message || rule.name));
-  }));
+  await Promise.all(
+    rules
+      .filter((r) => !r.off)
+      .map(async (rule) => {
+        const r = await runOne(simulation, rule, code);
+        if (r.error)
+          return add(rule, 'error', `The rule “${rule.name || rule.id}” could not run. ${r.error}`);
+        const bad = (r.results || []).filter((x) => x && x.status !== 'success');
+        if (!bad.length) passed.push(rule.id);
+        for (const x of bad) add(rule, SEVERITY[x.status] || 'warning', String(x.message || rule.name));
+      })
+  );
   return { problems, passed };
 }

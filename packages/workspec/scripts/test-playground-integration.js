@@ -243,7 +243,7 @@ async function run() {
     assert.equal((everything.match(/\.validateProject\(/g) || []).length, 1, 'Studio validation must call the project validator from one place');
     // upgrade.js runs a project that is not open yet, to prove an update changes no outcome.
     assert.deepEqual(Object.keys(sources).filter((name) => /\.runProject\(/.test(sources[name])).sort(), ['run.js', 'upgrade.js'], 'Studio must run the open project from one place');
-    assert.match(sources['source.js'], /check: \(\) => \{ commitAll\(\); recompute\(\);/, 'Manual validation does not use the automatic validation path');
+    assert.match(sources['source.js'], /check: \(\) => \{\s*commitAll\(\);\s*recompute\(\);/, 'Manual validation does not use the automatic validation path');
     assert.doesNotMatch(everything, /problems\.filter\([^\n]{0,40}metric_id\.startsWith/, 'Studio filters problems by metric prefix');
     await assertStudioRunsThePackage();
     await assertStudioEditsWorkSpec();

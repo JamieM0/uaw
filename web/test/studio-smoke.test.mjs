@@ -9,67 +9,197 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as playwright from 'playwright';
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url)), NAME = process.env.STUDIO_BROWSER || 'chromium';
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
-const ENGINE = NAME === 'chrome' ? playwright.chromium : playwright[NAME], OPTIONS = { viewport: { width: 1440, height: 900 }, ...(NAME === 'chrome' ? { channel: 'chrome' } : {}) };
+const ROOT = fileURLToPath(new URL('..', import.meta.url)),
+  NAME = process.env.STUDIO_BROWSER || 'chromium';
+const TYPES = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+  '.png': 'image/png'
+};
+const ENGINE = NAME === 'chrome' ? playwright.chromium : playwright[NAME],
+  OPTIONS = { viewport: { width: 1440, height: 900 }, ...(NAME === 'chrome' ? { channel: 'chrome' } : {}) };
 let server, url;
 before(async () => {
   server = createServer(async (q, r) => {
     const path = normalize(join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname)));
-    try { if (!path.startsWith(ROOT)) throw 0; const body = await readFile(path); r.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' }); r.end(body) } catch { r.writeHead(404); r.end() }
+    try {
+      if (!path.startsWith(ROOT)) throw 0;
+      const body = await readFile(path);
+      r.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' });
+      r.end(body);
+    } catch {
+      r.writeHead(404);
+      r.end();
+    }
   });
-  await new Promise((done) => server.listen(0, '127.0.0.1', done)); url = `http://localhost:${server.address().port}/playground.html`;
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  url = `http://localhost:${server.address().port}/playground.html`;
 });
-after(() => { server?.closeAllConnections(); server?.close() });
+after(() => {
+  server?.closeAllConnections();
+  server?.close();
+});
 
 /* A fresh visitor with a profile on disk (private windows keep nothing), and a test that fails on any error the page reports. */
-const visit = (name, run, blocked) => test(name, { timeout: 60000 }, async () => {
-  const profile = await mkdtemp(join(tmpdir(), 'studio-smoke-')), context = await ENGINE.launchPersistentContext(profile, OPTIONS), errors = [];
-  await context.route(/googletagmanager|google-analytics/, (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
-  if (blocked) await context.route(blocked, (r) => r.abort());
-  const page = await context.newPage(); page.setDefaultTimeout(10000); page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error' && !(blocked && /Failed to load resource|Cross-Origin|Blocked/.test(m.text()))) errors.push(m.text()) });
-  try { await load(page); await run(page); assert.deepEqual(errors, []) } finally { await context.close(); await rm(profile, { recursive: true, force: true }) }
-});
-const load = async (page) => { await page.goto(url); await page.waitForFunction(() => document.body.dataset.ready) };
-const files = (page) => page.evaluate(() => ({ ...WorkSpecStudio.S.project.files })), clock = (page) => page.evaluate(() => WorkSpecStudio.S.t);
-const go = (page, name) => page.locator('#head nav').getByText(name, { exact: true }).click(), saved = (page, words) => page.waitForFunction((w) => document.querySelector('.saved')?.textContent.includes(w), words);
+const visit = (name, run, blocked) =>
+  test(name, { timeout: 60000 }, async () => {
+    const profile = await mkdtemp(join(tmpdir(), 'studio-smoke-')),
+      context = await ENGINE.launchPersistentContext(profile, OPTIONS),
+      errors = [];
+    await context.route(/googletagmanager|google-analytics/, (r) =>
+      r.fulfill({ status: 200, contentType: 'text/javascript', body: '' })
+    );
+    if (blocked) await context.route(blocked, (r) => r.abort());
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => {
+      if (m.type() === 'error' && !(blocked && /Failed to load resource|Cross-Origin|Blocked/.test(m.text())))
+        errors.push(m.text());
+    });
+    try {
+      await load(page);
+      await run(page);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+      await rm(profile, { recursive: true, force: true });
+    }
+  });
+const load = async (page) => {
+  await page.goto(url);
+  await page.waitForFunction(() => document.body.dataset.ready);
+};
+const files = (page) => page.evaluate(() => ({ ...WorkSpecStudio.S.project.files })),
+  clock = (page) => page.evaluate(() => WorkSpecStudio.S.t);
+const go = (page, name) => page.locator('#head nav').getByText(name, { exact: true }).click(),
+  saved = (page, words) =>
+    page.waitForFunction((w) => document.querySelector('.saved')?.textContent.includes(w), words);
 
 visit('a first visit plays a sample in two clicks, with one playhead', async (page) => {
-  await page.locator('[data-act=open-demo]').click(); await page.locator('.playbtn').click(); const from = await clock(page);
-  await page.waitForFunction((t) => WorkSpecStudio.S.t > t + 2, from); await page.locator('.playbtn').click();
-  const [above, below] = await page.evaluate(() => ['.tl .head-line', '.strip .head-line'].map((q) => document.querySelector(q).getBoundingClientRect().left));
+  await page.locator('[data-act=open-demo]').click();
+  await page.locator('.playbtn').click();
+  const from = await clock(page);
+  await page.waitForFunction((t) => WorkSpecStudio.S.t > t + 2, from);
+  await page.locator('.playbtn').click();
+  const [above, below] = await page.evaluate(() =>
+    ['.tl .head-line', '.strip .head-line'].map((q) => document.querySelector(q).getBoundingClientRect().left)
+  );
   assert.ok(Math.abs(above - below) < 1, `The playheads are ${Math.abs(above - below)}px apart`);
 });
 
 visit('an edit breaks a constraint; its moment, and the fix, are each one click away', async (page) => {
-  await page.locator('[data-act=open-demo]').click(); const before = await files(page);
-  await page.locator('.tl .task[data-bar="run_pre_vacuum_cycle"]').click(); const duration = page.locator('#side [data-set=duration]'); await duration.fill('5m'); await duration.press('Tab');
-  await page.waitForFunction(() => /1 problem/.test(document.querySelector('.health').textContent)); assert.match((await files(page)).start, /"duration": "5m"/);
-  await page.locator('.health').click(); assert.match(await page.locator('.pdet').innerText(), /minimum_exposure/); await page.locator('.pdet [data-act=go-problem]').click();
-  assert.equal(await clock(page), 10 * 60 + 15); await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press('ControlOrMeta+z');
-  await page.waitForFunction(() => /No problems/.test(document.querySelector('.health').textContent)); assert.deepEqual(await files(page), before);
+  await page.locator('[data-act=open-demo]').click();
+  const before = await files(page);
+  await page.locator('.tl .task[data-bar="run_pre_vacuum_cycle"]').click();
+  const duration = page.locator('#side [data-set=duration]');
+  await duration.fill('5m');
+  await duration.press('Tab');
+  await page.waitForFunction(() => /1 problem/.test(document.querySelector('.health').textContent));
+  assert.match((await files(page)).start, /"duration": "5m"/);
+  await page.locator('.health').click();
+  assert.match(await page.locator('.pdet').innerText(), /minimum_exposure/);
+  await page.locator('.pdet [data-act=go-problem]').click();
+  assert.equal(await clock(page), 10 * 60 + 15);
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.waitForFunction(() => /No problems/.test(document.querySelector('.health').textContent));
+  assert.deepEqual(await files(page), before);
 });
 
 visit('work kept in the browser is there after a reload', async (page) => {
-  await page.locator('[data-act=open-demo]').click(); await go(page, 'Model'); await page.locator('[data-act=select-task][data-arg="load_steriliser"]').first().click();
-  const duration = page.locator('#side [data-set=duration]'); await duration.fill('11m'); await duration.press('Tab'); await saved(page, 'Saved in this browser');
-  const kept = await files(page); await load(page); await page.waitForSelector('#head .crumb.name'); assert.deepEqual(await files(page), kept); assert.match(kept.start, /"duration": "11m"/);
+  await page.locator('[data-act=open-demo]').click();
+  await go(page, 'Model');
+  await page.locator('[data-act=select-task][data-arg="load_steriliser"]').first().click();
+  const duration = page.locator('#side [data-set=duration]');
+  await duration.fill('11m');
+  await duration.press('Tab');
+  await saved(page, 'Saved in this browser');
+  const kept = await files(page);
+  await load(page);
+  await page.waitForSelector('#head .crumb.name');
+  assert.deepEqual(await files(page), kept);
+  assert.match(kept.start, /"duration": "11m"/);
 });
 
 visit('project text is never markup, and a file asks for trust before it runs', async (page) => {
-  const hostile = '<img src=x onerror="window.__hit=1">', doc = { simulation: { schema_version: '2.2', meta: { title: hostile, description: hostile, domain: hostile }, world: { objects: [{ id: 'a', type: 'actor', name: hostile, emoji: hostile, properties: { role: hostile, state: hostile } }], layout: { locations: [{ id: 'l', name: hostile, x: 0, y: 0, width: 4, depth: 3 }] } }, process: { tasks: [{ id: 't', name: hostile, description: hostile, actor_id: 'a', start: '08:00', duration: '30m', location: 'l' }] } } };
-  const chosen = page.waitForEvent('filechooser'); await page.locator('[data-act=import]').first().click();
-  await (await chosen).setFiles({ name: 'hostile.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) });
-  await page.waitForSelector('dialog[open], .dialog'); assert.equal(await page.evaluate(() => WorkSpecStudio.S.project?.files?.start), undefined);
-  await page.locator('.dialog [type=submit]').click(); await page.waitForSelector('#head .crumb.name');
+  const hostile = '<img src=x onerror="window.__hit=1">',
+    doc = {
+      simulation: {
+        schema_version: '2.2',
+        meta: { title: hostile, description: hostile, domain: hostile },
+        world: {
+          objects: [
+            {
+              id: 'a',
+              type: 'actor',
+              name: hostile,
+              emoji: hostile,
+              properties: { role: hostile, state: hostile }
+            }
+          ],
+          layout: { locations: [{ id: 'l', name: hostile, x: 0, y: 0, width: 4, depth: 3 }] }
+        },
+        process: {
+          tasks: [
+            {
+              id: 't',
+              name: hostile,
+              description: hostile,
+              actor_id: 'a',
+              start: '08:00',
+              duration: '30m',
+              location: 'l'
+            }
+          ]
+        }
+      }
+    };
+  const chosen = page.waitForEvent('filechooser');
+  await page.locator('[data-act=import]').first().click();
+  await (
+    await chosen
+  ).setFiles({
+    name: 'hostile.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(doc))
+  });
+  await page.waitForSelector('dialog[open], .dialog');
+  assert.equal(await page.evaluate(() => WorkSpecStudio.S.project?.files?.start), undefined);
+  await page.locator('.dialog [type=submit]').click();
+  await page.waitForSelector('#head .crumb.name');
   for (const screen of ['Model', 'Simulate', 'Assets']) {
-    await go(page, screen); for (const tab of await page.locator('.bar [role=tab]').all()) { await tab.click(); assert.equal(await page.locator('img[src="x"], [onerror]').count(), 0) }
+    await go(page, screen);
+    for (const tab of await page.locator('.bar [role=tab]').all()) {
+      await tab.click();
+      assert.equal(await page.locator('img[src="x"], [onerror]').count(), 0);
+    }
   }
   assert.equal(await page.evaluate(() => window.__hit), undefined);
 });
 
-visit('without the code editor from the network, a plain text box edits the same files', async (page) => {
-  await page.locator('[data-act=open-demo]').click(); await go(page, 'Editor'); const box = page.locator('.pane textarea').first(); await box.waitFor();
-  const text = await box.inputValue(); assert.equal(text, (await files(page)).start); await box.fill(text.replace('"simulation"', '"simulation')); await page.locator('.banner').waitFor(); assert.match(await page.locator('.banner').innerText(), /line 2/i);
-  await box.fill(text.replace('"duration": "20m"', '"duration": "21m"')); await page.waitForFunction(() => /"21m"/.test(WorkSpecStudio.S.project.files.start) && WorkSpecStudio.S.m && !WorkSpecStudio.S.stale); await saved(page, 'Saved in this browser');
-}, /unpkg\.com/);
+visit(
+  'without the code editor from the network, a plain text box edits the same files',
+  async (page) => {
+    await page.locator('[data-act=open-demo]').click();
+    await go(page, 'Editor');
+    const box = page.locator('.pane textarea').first();
+    await box.waitFor();
+    const text = await box.inputValue();
+    assert.equal(text, (await files(page)).start);
+    await box.fill(text.replace('"simulation"', '"simulation'));
+    await page.locator('.banner').waitFor();
+    assert.match(await page.locator('.banner').innerText(), /line 2/i);
+    await box.fill(text.replace('"duration": "20m"', '"duration": "21m"'));
+    await page.waitForFunction(
+      () =>
+        /"21m"/.test(WorkSpecStudio.S.project.files.start) && WorkSpecStudio.S.m && !WorkSpecStudio.S.stale
+    );
+    await saved(page, 'Saved in this browser');
+  },
+  /unpkg\.com/
+);

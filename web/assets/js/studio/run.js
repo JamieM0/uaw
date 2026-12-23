@@ -2,25 +2,97 @@
 import { parseTree, valueOf } from './source-tools.js';
 import { read } from './model.js';
 
-const RT = () => window.WorkSpecRuntime, PROJECT = () => window.WorkSpecProjectValidator, DOCUMENT = () => window.WorkSpecValidator;
+const RT = () => window.WorkSpecRuntime,
+  PROJECT = () => window.WorkSpecProjectValidator,
+  DOCUMENT = () => window.WorkSpecValidator;
 export const BLOCKING = 'temporal.scheduling.dependency_violation';
-const attempt = (f) => { try { return f() } catch (error) { console.error('WorkSpec run:', error); return null } };
-export const isValid = (start) => { try { return Boolean(DOCUMENT()?.validate(valueOf(parseTree(start)))?.ok) } catch { return false } };
+const attempt = (f) => {
+  try {
+    return f();
+  } catch (error) {
+    console.error('WorkSpec run:', error);
+    return null;
+  }
+};
+export const isValid = (start) => {
+  try {
+    return Boolean(DOCUMENT()?.validate(valueOf(parseTree(start)))?.ok);
+  } catch {
+    return false;
+  }
+};
 
 /* files: the four sources. Returns { m } or, when the Starting State cannot be read, { fault }. */
 export function resolve(files, { seed = 1 } = {}) {
-  let doc; try { doc = valueOf(parseTree(files.start)) } catch (e) { return { fault: { kind: 'syntax', line: e.line, column: e.column, offset: e.offset, message: e.message } } }
+  let doc;
+  try {
+    doc = valueOf(parseTree(files.start));
+  } catch (e) {
+    return {
+      fault: { kind: 'syntax', line: e.line, column: e.column, offset: e.offset, message: e.message }
+    };
+  }
   const sim = doc?.simulation;
-  if (!sim || typeof sim !== 'object' || Array.isArray(sim)) return { fault: { kind: 'shape', line: 1, column: 1, offset: 0, message: 'The file has no “simulation” part.' } };
-  if (!/^2\.\d+$/.test(sim.schema_version || '') && !sim.world && !sim.process) return { fault: { kind: 'version', line: 1, column: 1, offset: 0, message: 'This project is written for WorkSpec 1.' }, doc };
+  if (!sim || typeof sim !== 'object' || Array.isArray(sim))
+    return {
+      fault: { kind: 'shape', line: 1, column: 1, offset: 0, message: 'The file has no “simulation” part.' }
+    };
+  if (!/^2\.\d+$/.test(sim.schema_version || '') && !sim.world && !sim.process)
+    return {
+      fault: {
+        kind: 'version',
+        line: 1,
+        column: 1,
+        offset: 0,
+        message: 'This project is written for WorkSpec 1.'
+      },
+      doc
+    };
   const run = attempt(() => RT().runProject(doc, files.changes, files.generator, { seed }));
   let result = null;
   /* Before 2.2 a project was one document, so only the document is checked. */
-  if (sim.schema_version === '2.2') result = attempt(() => PROJECT().validateProject(doc, { changesSource: files.changes, generatorSource: files.generator, constraintsSource: files.constraints, seed, precomputedRun: () => run }));
-  else { const d = attempt(() => DOCUMENT().validate(doc)); result = { problems: [...(d?.problems || []), ...(run?.problems || [])], changesAnalysis: run?.changesAnalysis } }
-  if (!result) result = { problems: [{ metric_id: 'project.unreadable', title: 'Project could not be checked', severity: 'error', detail: 'WorkSpec could not read this project. Check that world, objects and tasks have the right shape.', instance: '/simulation', scope: 'document', provenance: { layer: 'document', source: 'start.workspec.json' }, context: {}, suggestions: [] }] };
+  if (sim.schema_version === '2.2')
+    result = attempt(() =>
+      PROJECT().validateProject(doc, {
+        changesSource: files.changes,
+        generatorSource: files.generator,
+        constraintsSource: files.constraints,
+        seed,
+        precomputedRun: () => run
+      })
+    );
+  else {
+    const d = attempt(() => DOCUMENT().validate(doc));
+    result = {
+      problems: [...(d?.problems || []), ...(run?.problems || [])],
+      changesAnalysis: run?.changesAnalysis
+    };
+  }
+  if (!result)
+    result = {
+      problems: [
+        {
+          metric_id: 'project.unreadable',
+          title: 'Project could not be checked',
+          severity: 'error',
+          detail:
+            'WorkSpec could not read this project. Check that world, objects and tasks have the right shape.',
+          instance: '/simulation',
+          scope: 'document',
+          provenance: { layer: 'document', source: 'start.workspec.json' },
+          context: {},
+          suggestions: []
+        }
+      ]
+    };
   const m = read({ doc, run, result, text: files });
   m.blocked = m.problems.find((p) => p.metric_id === BLOCKING && p.severity === 'error') || null;
   return { m };
 }
-export const analyse = (changes, taskIds) => attempt(() => RT().analyzeChanges(changes, { taskIds })) || { diagnostics: [], taskReferences: [], handlers: [], targetReferences: [] };
+export const analyse = (changes, taskIds) =>
+  attempt(() => RT().analyzeChanges(changes, { taskIds })) || {
+    diagnostics: [],
+    taskReferences: [],
+    handlers: [],
+    targetReferences: []
+  };
