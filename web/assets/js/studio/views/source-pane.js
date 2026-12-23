@@ -73,12 +73,29 @@ export function pane(position, only, narrow) {
         `pane-${position}`
       )}
       <div class="tools">
-        ${position === 0 && studio.needsCheck ? btn('check', 'Check now', { icon: 'refresh', cls: 'line' }) : ''}${narrow ? '' : only ? btn('split', '', { icon: 'split', cls: 'icon', label: 'Show two files' }) : position ? btn('split', '', { icon: 'x', cls: 'icon', label: 'Show one file' }) : ''}
+        ${
+          position === 0 && studio.needsCheck
+            ? btn('check', 'Check now', { icon: 'refresh', cls: 'line' })
+            : ''
+        }${
+          narrow
+            ? ''
+            : only
+              ? btn('split', '', { icon: 'split', cls: 'icon', label: 'Show two files' })
+              : position
+                ? btn('split', '', { icon: 'x', cls: 'icon', label: 'Show one file' })
+                : ''
+        }
       </div>
     </div>
     <div class="path">
       ${trail(id, slot)}<span class="path-end"
-        >${partPick(id)}${seed(id)}${btn('format', 'Format', { icon: 'text', arg: slot, disabled: !monaco, title: monaco ? 'Tidy the spacing of this file' : 'Format needs the full editor' })}</span
+        >${partPick(id)}${seed(id)}${btn('format', 'Format', {
+          icon: 'text',
+          arg: slot,
+          disabled: !monaco,
+          title: monaco ? 'Tidy the spacing of this file' : 'Format needs the full editor'
+        })}</span
       >
     </div>
     ${unused(id)}${code(slot, id)}
@@ -88,7 +105,16 @@ export function source() {
   const id = studio.file === 'library' ? 'start' : studio.file;
   return html`<section class="pane">
     <div class="path">
-      ${select('side-file', SOURCES.slice(0, 4), id, { label: 'File' })}${studio.fault && id === 'start' ? html`<span class="bad cut">Line ${studio.fault.line}: ${studio.fault.message}</span>` : ''}${partPick(id)}${seed(id)}${btn('dock-menu', '', { icon: 'panel', cls: 'icon', label: 'Where the source sits', menu: true })}
+      ${select('side-file', SOURCES.slice(0, 4), id, { label: 'File' })}${
+        studio.fault && id === 'start'
+          ? html`<span class="bad cut">Line ${studio.fault.line}: ${studio.fault.message}</span>`
+          : ''
+      }${partPick(id)}${seed(id)}${btn('dock-menu', '', {
+        icon: 'panel',
+        cls: 'icon',
+        label: 'Where the source sits',
+        menu: true
+      })}
     </div>
     ${unused(id)}${code('side', id)}
   </section>`;

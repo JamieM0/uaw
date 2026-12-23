@@ -63,7 +63,29 @@ export function assets() {
         'asset-tab'
       )}
       <div class="tools">
-        ${studio.assetsTab === 'images' ? html`${all.length > 8 ? html`<label class="search">${icon('search')}<input class="input" type="search" data-live="find" data-arg="assets" value="${studio.search.assets}" placeholder="Find an image" aria-label="Find an image" autocomplete="off" /></label>` : ''}${btn('upload', busy ? 'Adding…' : 'Upload images', { icon: 'upload', cls: 'line', disabled: busy > 0 })}` : btn('add-library', 'New State Library', { icon: 'plus', cls: 'line', disabled: readOnly })}
+        ${
+          studio.assetsTab === 'images'
+            ? html`${
+                all.length > 8
+                  ? html`<label class="search"
+                      >${icon('search')}<input
+                        class="input"
+                        type="search"
+                        data-live="find"
+                        data-arg="assets"
+                        value="${studio.search.assets}"
+                        placeholder="Find an image"
+                        aria-label="Find an image"
+                        autocomplete="off"
+                    /></label>`
+                  : ''
+              }${btn('upload', busy ? 'Adding…' : 'Upload images', {
+                icon: 'upload',
+                cls: 'line',
+                disabled: busy > 0
+              })}`
+            : btn('add-library', 'New State Library', { icon: 'plus', cls: 'line', disabled: readOnly })
+        }
       </div>
     </div>
     ${studio.assetsTab === 'images' ? images(model, all) : libraries(model, libs)}`;
@@ -108,9 +130,32 @@ function images(model, all) {
       ${
         found.length
           ? html`<div class="gallery">
-                ${found.slice(0, shown).map((a) => html`<button type="button" class="asset" data-key="${a.id}" data-act="pick-asset" data-arg="${a.id}" aria-pressed="${String(a.id === picked)}"><span class="pic">${pic(a.id)}</span><span class="cut" title="${a.name}">${a.name}</span></button>`)}
+                ${found
+                  .slice(0, shown)
+                  .map(
+                    (a) =>
+                      html`<button
+                        type="button"
+                        class="asset"
+                        data-key="${a.id}"
+                        data-act="pick-asset"
+                        data-arg="${a.id}"
+                        aria-pressed="${String(a.id === picked)}"
+                      >
+                        <span class="pic">${pic(a.id)}</span
+                        ><span class="cut" title="${a.name}">${a.name}</span>
+                      </button>`
+                  )}
               </div>
-              ${found.length > shown ? html`<div class="more-row">${btn('more-assets', `Show ${Math.min(PAGE, found.length - shown)} more`, { cls: 'line' })}<span class="soft">${shown} of ${found.length}</span></div>` : ''}`
+              ${
+                found.length > shown
+                  ? html`<div class="more-row">
+                      ${btn('more-assets', `Show ${Math.min(PAGE, found.length - shown)} more`, {
+                        cls: 'line'
+                      })}<span class="soft">${shown} of ${found.length}</span>
+                    </div>`
+                  : ''
+              }`
           : html`<div class="work">
               ${
                 lost.length && !query
@@ -155,7 +200,13 @@ function detail(asset, used) {
         >${btn('pick-asset', '', { icon: 'x', cls: 'icon', label: 'Close', arg: asset.id })}</span
       >
       <p>
-        ${[(asset.mimeType.split('/')[1] || 'image').replace('+xml', '').toUpperCase(), size ? bytes(size) : '', asset.updatedAt ? `added ${ago(asset.updatedAt)}` : ''].filter(Boolean).join(', ')}
+        ${[
+          (asset.mimeType.split('/')[1] || 'image').replace('+xml', '').toUpperCase(),
+          size ? bytes(size) : '',
+          asset.updatedAt ? `added ${ago(asset.updatedAt)}` : ''
+        ]
+          .filter(Boolean)
+          .join(', ')}
       </p>
     </header>
     <div class="side-body">
@@ -178,7 +229,17 @@ function detail(asset, used) {
         }
       </div>
       <div class="sec">
-        ${asset.inside ? html`<p class="soft">This image is stored inside the Starting State file.</p>` : html`<div class="acts">${btn('replace-asset', 'Replace', { icon: 'import', cls: 'line', arg: asset.id })}${btn('remove-asset', 'Delete', { icon: 'trash', cls: 'line', arg: asset.id })}</div>`}
+        ${
+          asset.inside
+            ? html`<p class="soft">This image is stored inside the Starting State file.</p>`
+            : html`<div class="acts">
+                ${btn('replace-asset', 'Replace', { icon: 'import', cls: 'line', arg: asset.id })}${btn(
+                  'remove-asset',
+                  'Delete',
+                  { icon: 'trash', cls: 'line', arg: asset.id }
+                )}
+              </div>`
+        }
       </div>
     </div>
   </aside>`;
@@ -254,16 +315,53 @@ function fill(lib, look, state) {
       .filter((a) => `${a.name} ${a.id}`.toLowerCase().includes(query))
       .sort((a, b) => (b.id === now) - (a.id === now));
     return html`<div class="gallery pickable">
-        ${found.slice(0, PAGE).map((a) => html`<button type="button" class="asset" data-act="use" data-arg="${a.id}" aria-pressed="${String(a.id === now)}"><span class="pic">${pic(a.id)}</span><span class="cut">${a.name}</span></button>`)}
+        ${found
+          .slice(0, PAGE)
+          .map(
+            (a) =>
+              html`<button
+                type="button"
+                class="asset"
+                data-act="use"
+                data-arg="${a.id}"
+                aria-pressed="${String(a.id === now)}"
+              >
+                <span class="pic">${pic(a.id)}</span><span class="cut">${a.name}</span>
+              </button>`
+          )}
       </div>
-      ${found.length > PAGE ? html`<p class="soft">Showing ${PAGE} of ${plural(found.length, 'image')}. Type a name to find the others.</p>` : found.length ? '' : html`<p class="soft">No image has that name.</p>`}`;
+      ${
+        found.length > PAGE
+          ? html`<p class="soft">
+              Showing ${PAGE} of ${plural(found.length, 'image')}. Type a name to find the others.
+            </p>`
+          : found.length
+            ? ''
+            : html`<p class="soft">No image has that name.</p>`
+      }`;
   };
   const handle = dialog({
     title: `Picture for “${show(state)}”`,
     cls: 'wide',
-    body: html`${all.length > 8 ? html`<label class="search">${icon('search')}<input class="input" type="search" data-narrow aria-label="Find an image" placeholder="Find an image" /></label>` : ''}
+    body: html`${
+        all.length > 8
+          ? html`<label class="search"
+              >${icon('search')}<input
+                class="input"
+                type="search"
+                data-narrow
+                aria-label="Find an image"
+                placeholder="Find an image"
+            /></label>`
+          : ''
+      }
       <div data-found>${choices('')}</div>`,
-    foot: html`${now ? html`<span class="start">${btn('none', 'Remove the picture')}</span>` : ''}${btn('dismiss', 'Cancel', { cls: 'line' })}${btn('take', 'Upload another', { icon: 'import', cls: 'main' })}`,
+    foot: html`${
+      now ? html`<span class="start">${btn('none', 'Remove the picture')}</span>` : ''
+    }${btn('dismiss', 'Cancel', { cls: 'line' })}${btn('take', 'Upload another', {
+      icon: 'import',
+      cls: 'main'
+    })}`,
     on: {
       use: (id) => {
         handle.close();

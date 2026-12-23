@@ -42,7 +42,11 @@ function updateVersion() {
       title: 'This one needs a person',
       body: html`<p>
         WorkSpec 2.2 keeps effects in Changes.
-        ${response.stuck.length ? `${names} ${response.stuck.length > 1 ? 'use' : 'uses'} conditions or calculated values that Studio cannot rewrite for you.` : 'This project uses features Studio cannot rewrite for you.'}
+        ${
+          response.stuck.length
+            ? `${names} ${response.stuck.length > 1 ? 'use' : 'uses'} conditions or calculated values that Studio cannot rewrite for you.`
+            : 'This project uses features Studio cannot rewrite for you.'
+        }
         It keeps working as it is, in WorkSpec ${response.to}.
       </p>`,
       foot: btn('dismiss', 'Close', { cls: 'main', focus: true })
@@ -63,16 +67,43 @@ function updateVersion() {
     body: html`<ul class="advice">
         ${response.notes.map((n) => html`<li>${n}</li>`)}
       </ul>
-      ${response.stuck.length ? html`<p>${names} ${response.stuck.length > 1 ? 'keep' : 'keeps'} effects Studio cannot rewrite, so the project stops at ${response.to}, which Studio still runs.</p>` : ''}
+      ${
+        response.stuck.length
+          ? html`<p>
+              ${names} ${response.stuck.length > 1 ? 'keep' : 'keeps'} effects Studio cannot rewrite, so the
+              project stops at ${response.to}, which Studio still runs.
+            </p>`
+          : ''
+      }
       <p class="result ${blocked ? 'bad' : ''}">
-        ${blocked ? html`${icon('problem')}The run is not the same after the update. Check the result before you keep it.` : response.same ? html`${icon('check')}Studio ran both versions. Every value at every moment is the same.` : html`${icon('info')}WorkSpec 1 has no run to compare with, so check the result.`}
+        ${
+          blocked
+            ? html`${icon('problem')}The run is not the same after the update. Check the result before you
+              keep it.`
+            : response.same
+              ? html`${icon('check')}Studio ran both versions. Every value at every moment is the same.`
+              : html`${icon('info')}WorkSpec 1 has no run to compare with, so check the result.`
+        }
       </p>
       ${group(
         'What changes',
-        html`${moved ? html`<div class="pick" role="group">${btn('which', 'Starting State', { arg: 'start', pressed: true })}${btn('which', 'Changes', { arg: 'changes', pressed: false })}</div>` : ''}
+        html`${
+            moved
+              ? html`<div class="pick" role="group">
+                  ${btn('which', 'Starting State', {
+                    arg: 'start',
+                    pressed: true
+                  })}${btn('which', 'Changes', { arg: 'changes', pressed: false })}
+                </div>`
+              : ''
+          }
           <div class="diff" data-diff></div>`
       )}`,
-    foot: html`${btn('dismiss', 'Not now', { cls: 'line' })}${btn(null, 'Update project', { cls: 'main', type: 'submit', focus: true })}`,
+    foot: html`${btn('dismiss', 'Not now', { cls: 'line' })}${btn(null, 'Update project', {
+      cls: 'main',
+      type: 'submit',
+      focus: true
+    })}`,
     on: {
       which: (id, el) => {
         for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el));

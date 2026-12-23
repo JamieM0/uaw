@@ -34,7 +34,25 @@ const logo = raw($('#mark').innerHTML);
 export function head() {
   const end = (inside) =>
     html`<div class="end">
-      ${inside}${btn('search', 'Search', { icon: 'search', cls: 'searchbtn', title: 'Search', after: html`<kbd>${commands.keyText('mod+k')}</kbd>` })}${inside ? btn('agent', '', { icon: 'agent', cls: 'icon wide', label: 'Agent', pressed: studio.sidePanel === 'agent' }) : ''}${btn('theme', '', { icon: dark() ? 'sun' : 'moon', cls: 'icon wide', label: dark() ? 'Use the light theme' : 'Use the dark theme' })}${btn('app-menu', '', { icon: 'help', cls: 'icon', label: 'Help and settings', menu: true })}
+      ${inside}${btn('search', 'Search', {
+        icon: 'search',
+        cls: 'searchbtn',
+        title: 'Search',
+        after: html`<kbd>${commands.keyText('mod+k')}</kbd>`
+      })}${
+        inside
+          ? btn('agent', '', {
+              icon: 'agent',
+              cls: 'icon wide',
+              label: 'Agent',
+              pressed: studio.sidePanel === 'agent'
+            })
+          : ''
+      }${btn('theme', '', {
+        icon: dark() ? 'sun' : 'moon',
+        cls: 'icon wide',
+        label: dark() ? 'Use the light theme' : 'Use the dark theme'
+      })}${btn('app-menu', '', { icon: 'help', cls: 'icon', label: 'Help and settings', menu: true })}
     </div>`;
   if (studio.screen === 'projects' || !studio.project)
     return html`<div>
@@ -62,9 +80,37 @@ export function head() {
       >${projects.saved()}
     </div>
     <nav class="tabs" aria-label="Workspaces">
-      ${SCREENS.map(([id, t]) => html`<button type="button" class="tab" data-act="screen" data-arg="${id}" ${id === studio.screen ? html`aria-current="page"` : ''}><span class="grow" data-text="${t}">${t}</span></button>`)}
+      ${SCREENS.map(
+        ([id, t]) =>
+          html`<button
+            type="button"
+            class="tab"
+            data-act="screen"
+            data-arg="${id}"
+            ${id === studio.screen ? html`aria-current="page"` : ''}
+          >
+            <span class="grow" data-text="${t}">${t}</span>
+          </button>`
+      )}
     </nav>
-    ${end(btn(studio.needsCheck ? 'check' : 'view-simulate', studio.fault ? 'Cannot run' : studio.needsCheck ? 'Check now' : count ? plural(count, 'problem') : 'No problems', { arg: studio.needsCheck ? null : 'problems', icon: studio.fault || (known && count) ? 'problem' : studio.needsCheck ? 'refresh' : 'check', cls: `health ${studio.fault || (known && count) ? 'broken' : 'ok'}`, title: studio.fault ? studio.fault.message : 'Show problems' }))}`;
+    ${end(
+      btn(
+        studio.needsCheck ? 'check' : 'view-simulate',
+        studio.fault
+          ? 'Cannot run'
+          : studio.needsCheck
+            ? 'Check now'
+            : count
+              ? plural(count, 'problem')
+              : 'No problems',
+        {
+          arg: studio.needsCheck ? null : 'problems',
+          icon: studio.fault || (known && count) ? 'problem' : studio.needsCheck ? 'refresh' : 'check',
+          cls: `health ${studio.fault || (known && count) ? 'broken' : 'ok'}`,
+          title: studio.fault ? studio.fault.message : 'Show problems'
+        }
+      )
+    )}`;
 }
 
 /* ---------- Dock ---------- */
@@ -119,13 +165,34 @@ export function dock() {
       <div class="clock ${model.multi ? 'long' : ''}" data-clock>${face(model)}</div>
       <span class="doing cut">${doing(model)}</span>
       <div class="steps">
-        ${btn('step', '', { icon: 'back', cls: 'icon', label: 'Previous change', arg: -1 })}${btn('step', '', { icon: 'fwd', cls: 'icon', label: 'Next change', arg: 1 })}${btn('speed', `${studio.speed}×`, { cls: 'speed', label: `Playback speed, ${studio.speed} times`, title: 'Playback speed', menu: true })}
+        ${btn('step', '', { icon: 'back', cls: 'icon', label: 'Previous change', arg: -1 })}${btn(
+          'step',
+          '',
+          { icon: 'fwd', cls: 'icon', label: 'Next change', arg: 1 }
+        )}${btn('speed', `${studio.speed}×`, {
+          cls: 'speed',
+          label: `Playback speed, ${studio.speed} times`,
+          title: 'Playback speed',
+          menu: true
+        })}
       </div>
     </div>
     <div class="strip" data-scrub="all" data-axis="${runStart},${runEnd}">
-      ${strip(model)}${part ? html`<i class="window" style="left:${timeAxis.percentAt(viewStart).toFixed(3)}%;width:${(timeAxis.percentAt(viewEnd) - timeAxis.percentAt(viewStart)).toFixed(3)}%" data-tip="The part of the run shown above. Drag to move it."></i>` : ''}
+      ${strip(model)}${
+        part
+          ? html`<i
+              class="window"
+              style="left:${timeAxis.percentAt(viewStart).toFixed(3)}%;width:${(
+                timeAxis.percentAt(viewEnd) - timeAxis.percentAt(viewStart)
+              ).toFixed(3)}%"
+              data-tip="The part of the run shown above. Drag to move it."
+            ></i>`
+          : ''
+      }
       <div class="ticks" aria-hidden="true">
-        ${ticksOf(model, timeAxis).map((t) => html`<span style="left:${timeAxis.percentAt(t)}%">${tickText(model, timeAxis, t)}</span>`)}
+        ${ticksOf(model, timeAxis).map(
+          (t) => html`<span style="left:${timeAxis.percentAt(t)}%">${tickText(model, timeAxis, t)}</span>`
+        )}
       </div>
       ${flags(model, timeAxis, openProblems())}<i class="head-line"></i
       ><button
@@ -182,7 +249,12 @@ export function bar(model) {
       `view-${studio.screen}`
     )}
     <div class="tools">
-      ${VIEW[on]?.[1]?.(model) || ''}${btn('source', 'Source', { icon: 'code', cls: 'opt', pressed: studio.sidePanel === 'source', title: `Show the source beside this, ${commands.keyText('mod+e')}` })}
+      ${VIEW[on]?.[1]?.(model) || ''}${btn('source', 'Source', {
+        icon: 'code',
+        cls: 'opt',
+        pressed: studio.sidePanel === 'source',
+        title: `Show the source beside this, ${commands.keyText('mod+e')}`
+      })}
     </div>
   </div>`;
 }
@@ -190,10 +262,20 @@ export function fault() {
   const error = studio.fault;
   if (error.kind === 'version')
     return html`<div class="work">
-      ${empty('This project needs updating', 'It is written for WorkSpec 1. Studio can convert it to WorkSpec 2.2, and shows you every change before anything is replaced.', html`${btn('update-version', 'Review the update', { cls: 'main' })}${btn('open-fault', 'Open in the editor', { cls: 'line' })}`)}
+      ${empty(
+        'This project needs updating',
+        'It is written for WorkSpec 1. Studio can convert it to WorkSpec 2.2, and shows you every change before anything is replaced.',
+        html`${btn('update-version', 'Review the update', { cls: 'main' })}${btn('open-fault', 'Open in the editor', { cls: 'line' })}`
+      )}
     </div>`;
   return html`<div class="work">
-    ${empty('The Starting State cannot be read', `Line ${error.line}: ${error.message}`, html`${btn('open-fault', `Open line ${error.line}`, { cls: 'main' })}${btn('checkpoints', 'Restore a checkpoint', { cls: 'line' })}`)}
+    ${empty(
+      'The Starting State cannot be read',
+      `Line ${error.line}: ${error.message}`,
+      html`${btn('open-fault', `Open line ${error.line}`, {
+        cls: 'main'
+      })}${btn('checkpoints', 'Restore a checkpoint', { cls: 'line' })}`
+    )}
   </div>`;
 }
 export function banners() {

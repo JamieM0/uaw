@@ -20,7 +20,16 @@ export const findBox = (view, what) =>
       aria-label="Find ${what}"
   /></label>`;
 export const tools = (model) =>
-  html`${findBox('process', 'a task')}${model.performers.length > 1 ? select('filter', [['', 'Everyone'], ...model.performers.map((performer) => [performer.id, performer.name])], studio.typeFilter.process, { arg: 'process', label: 'Show tasks for' }) : ''}${btn('add-task', 'Add task', { icon: 'plus', cls: 'line' })}`;
+  html`${findBox('process', 'a task')}${
+    model.performers.length > 1
+      ? select(
+          'filter',
+          [['', 'Everyone'], ...model.performers.map((performer) => [performer.id, performer.name])],
+          studio.typeFilter.process,
+          { arg: 'process', label: 'Show tasks for' }
+        )
+      : ''
+  }${btn('add-task', 'Add task', { icon: 'plus', cls: 'line' })}`;
 const starts = (model, task) => {
   const names = (ids) => ids.map((id) => lower(model.taskById.get(id)?.name || humanise(id)));
   if (task.all.length || task.any.length)
@@ -30,7 +39,16 @@ const starts = (model, task) => {
 export function process(model) {
   if (!model.tasks.length)
     return html`<div class="work">
-      ${empty('What happens first?', 'A task is one piece of work: who does it, when it starts and how long it takes. Tasks can wait for each other, so the schedule works itself out. Start with your own, or with a pattern and rename its tasks.', html`${btn('add-task', 'Add your first task', { icon: 'plus', cls: 'main' })}${btn('view-model', 'Add people and things', { cls: 'line', arg: 'objects' })}`, workStarts())}
+      ${empty(
+        'What happens first?',
+        'A task is one piece of work: who does it, when it starts and how long it takes. Tasks can wait for each other, so the schedule works itself out. Start with your own, or with a pattern and rename its tasks.',
+        html`${btn('add-task', 'Add your first task', { icon: 'plus', cls: 'main' })}${btn(
+          'view-model',
+          'Add people and things',
+          { cls: 'line', arg: 'objects' }
+        )}`,
+        workStarts()
+      )}
     </div>`;
   const query = studio.search.process.trim().toLowerCase();
   const list = model.tasks.filter(
@@ -43,7 +61,11 @@ export function process(model) {
   );
   if (!list.length)
     return html`<div class="work">
-      ${empty('No tasks match', query ? `Nothing here is called “${studio.search.process.trim()}”.` : 'This performer has no tasks.', btn('clear-find', 'Show all tasks', { cls: 'line', arg: 'process' }))}
+      ${empty(
+        'No tasks match',
+        query ? `Nothing here is called “${studio.search.process.trim()}”.` : 'This performer has no tasks.',
+        btn('clear-find', 'Show all tasks', { cls: 'line', arg: 'process' })
+      )}
     </div>`;
   return html`<div class="work">
     <table class="table">
@@ -85,12 +107,24 @@ export function process(model) {
                 >
               </td>
               <td>
-                ${!task.scheduled ? html`<span class="faint">${STATUS_WORDS[status(task, studio.time)]}</span>` : model.multi ? label(model, task.start) : `${clockAt(model.frame, task.start)} to ${clockAt(model.frame, task.end)}`}
+                ${
+                  !task.scheduled
+                    ? html`<span class="faint">${STATUS_WORDS[status(task, studio.time)]}</span>`
+                    : model.multi
+                      ? label(model, task.start)
+                      : `${clockAt(model.frame, task.start)} to ${clockAt(model.frame, task.end)}`
+                }
               </td>
               <td class="opt fold">${task.scheduled ? minutes(task.end - task.start) : ''}</td>
               <td class="opt slim soft" title="${starts(model, task)}">${starts(model, task)}</td>
               <td class="opt fold">
-                ${task.source ? html`<button type="button" class="link" data-act="edit-changes" data-arg="${task.id}">${task.effects ? plural(task.effects, 'effect') : 'Open'}</button>` : html`<span class="faint">None</span>`}
+                ${
+                  task.source
+                    ? html`<button type="button" class="link" data-act="edit-changes" data-arg="${task.id}">
+                        ${task.effects ? plural(task.effects, 'effect') : 'Open'}
+                      </button>`
+                    : html`<span class="faint">None</span>`
+                }
               </td>
             </tr>`
         )}

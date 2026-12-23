@@ -10,7 +10,11 @@ export const btn = (act, text, options = {}) =>
     ${attr('data-act', act)}
     ${attr('data-arg', options.arg)}
     ${attr('aria-pressed', options.pressed == null ? null : String(options.pressed))}
-    ${options.label ? html`aria-label="${options.label}" title="${options.title || options.label}"` : attr('title', options.title)}
+    ${
+      options.label
+        ? html`aria-label="${options.label}" title="${options.title || options.label}"`
+        : attr('title', options.title)
+    }
     ${attr('aria-haspopup', options.menu && 'menu')}
     ${attr('disabled', !!options.disabled)}
     ${attr('data-focus', !!options.focus)}
@@ -19,17 +23,36 @@ export const btn = (act, text, options = {}) =>
   </button>`;
 export const tabs = (name, items, on, act) =>
   html`<div class="tabs" role="tablist" aria-label="${name}">
-    ${items.map(([id, text, extra]) => html`<button type="button" class="tab" role="tab" data-act="${act}" data-arg="${id}" aria-selected="${String(id === on)}" tabindex="${id === on ? 0 : -1}"><span class="grow" data-text="${text}">${text}</span>${extra ?? ''}</button>`)}
+    ${items.map(
+      ([id, text, extra]) =>
+        html`<button
+          type="button"
+          class="tab"
+          role="tab"
+          data-act="${act}"
+          data-arg="${id}"
+          aria-selected="${String(id === on)}"
+          tabindex="${id === on ? 0 : -1}"
+        >
+          <span class="grow" data-text="${text}">${text}</span>${extra ?? ''}
+        </button>`
+    )}
   </div>`;
 export const pick = (name, items, on, act, cls = '') =>
   html`<div class="pick ${cls}" role="group" aria-label="${name}">
-    ${items.map(([id, text]) => html`<button type="button" data-act="${act}" data-arg="${id}" aria-pressed="${String(id === on)}">${text}</button>`)}
+    ${items.map(
+      ([id, text]) =>
+        html`<button type="button" data-act="${act}" data-arg="${id}" aria-pressed="${String(id === on)}">
+          ${text}
+        </button>`
+    )}
   </div>`;
 export const count = (n, bad) => (n ? html`<span class="count${bad ? ' bad' : ''}">${n}</span>` : '');
 export const field = (label, control, options = {}) =>
   html`<label class="field"
-    ><span>${label}</span
-    >${control}${options.hint ? html`<span class="hint">${options.hint}</span>` : ''}${options.error ? html`<span class="error" role="alert">${options.error}</span>` : ''}</label
+    ><span>${label}</span>${control}${options.hint ? html`<span class="hint">${options.hint}</span>` : ''}${
+      options.error ? html`<span class="error" role="alert">${options.error}</span>` : ''
+    }</label
   >`;
 export const group = (label, control, options = {}) =>
   html`<fieldset class="field">
@@ -80,7 +103,12 @@ export const select = (set, options, on, extra = {}) =>
     ${attr('aria-label', extra.label)}
     ${attr('disabled', !!extra.disabled)}
   >
-    ${options.map(([value, text]) => html`<option value="${value ?? ''}" ${attr('selected', String(value ?? '') === String(on ?? ''))}>${text}</option>`)}
+    ${options.map(
+      ([value, text]) =>
+        html`<option value="${value ?? ''}" ${attr('selected', String(value ?? '') === String(on ?? ''))}>
+          ${text}
+        </option>`
+    )}
   </select>`;
 export const check = (set, text, on, options = {}) =>
   html`<label class="check"
@@ -97,7 +125,9 @@ export const empty = (title, text, actions, starters, more = '') =>
   html`<div class="begin">
     <h2>${title}</h2>
     <p>${text}</p>
-    ${more}${starters ? html`<div class="starters">${starters}</div>` : ''}${actions ? html`<div class="acts">${actions}</div>` : ''}
+    ${more}${
+      starters ? html`<div class="starters">${starters}</div>` : ''
+    }${actions ? html`<div class="acts">${actions}</div>` : ''}
   </div>`;
 export const starter = (act, arg, picture, name, text) =>
   html`<button type="button" data-act="${act}" data-arg="${arg}">

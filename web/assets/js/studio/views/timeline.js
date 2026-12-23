@@ -30,7 +30,20 @@ export function tools(model) {
   const first = Math.floor(model.start / DAY);
   return html`${
     model.multi
-      ? html`${/day|week/.test(by) ? html`${btn('turn', '', { icon: 'back', cls: 'icon', label: `Previous ${by}`, arg: -1 })}<b class="opt">${by === 'day' ? dayName(model.frame, day) : model.frame.dated ? `Week of ${dayName(model.frame, day)}` : `Week ${Math.floor((day - first) / 7) + 1}`}</b>${btn('turn', '', { icon: 'fwd', cls: 'icon', label: `Next ${by}`, arg: 1 })}` : ''}${pick(
+      ? html`${
+            /day|week/.test(by)
+              ? html`${btn('turn', '', { icon: 'back', cls: 'icon', label: `Previous ${by}`, arg: -1 })}<b
+                    class="opt"
+                    >${
+                      by === 'day'
+                        ? dayName(model.frame, day)
+                        : model.frame.dated
+                          ? `Week of ${dayName(model.frame, day)}`
+                          : `Week ${Math.floor((day - first) / 7) + 1}`
+                    }</b
+                  >${btn('turn', '', { icon: 'fwd', cls: 'icon', label: `Next ${by}`, arg: 1 })}`
+              : ''
+          }${pick(
             'Period',
             [
               ['day', 'Day'],
@@ -42,7 +55,18 @@ export function tools(model) {
           )}<span class="rule opt"></span>`
       : ''
   }
-  ${by === 'month' && model.multi ? '' : html`<span class="zoomers acts">${btn('zoom', '', { icon: 'minus', cls: 'icon', label: 'Zoom out', arg: -1 })}${btn('zoom', '', { icon: 'plus', cls: 'icon', label: 'Zoom in', arg: 1 })}${btn('zoom', '', { icon: 'fit', cls: 'icon', label: 'Show the whole run', arg: 0 })}</span><span class="rule opt"></span>`}${btn('add-task', 'Add task', { icon: 'plus', cls: 'line' })}`;
+  ${
+    by === 'month' && model.multi
+      ? ''
+      : html`<span class="zoomers acts"
+            >${btn('zoom', '', { icon: 'minus', cls: 'icon', label: 'Zoom out', arg: -1 })}${btn('zoom', '', {
+              icon: 'plus',
+              cls: 'icon',
+              label: 'Zoom in',
+              arg: 1
+            })}${btn('zoom', '', { icon: 'fit', cls: 'icon', label: 'Show the whole run', arg: 0 })}</span
+          ><span class="rule opt"></span>`
+  }${btn('add-task', 'Add task', { icon: 'plus', cls: 'line' })}`;
 }
 /* Everyone who works, then anyone the schedule could not place. */
 const lanesOf = (model) => {
@@ -76,7 +100,16 @@ const of = ([least, more], spare) => least + more * spare;
 export function timeline(model, width, height) {
   if (!model.tasks.length)
     return html`<div class="work">
-      ${empty('Nothing to run yet', 'A task says who does something, when it starts and how long it takes. Add your own and it appears here, or start with a pattern and rename its tasks.', html`${btn('add-task', 'Add your first task', { icon: 'plus', cls: 'main' })}${btn('view-model', 'Add people and things', { cls: 'line', arg: 'objects' })}`, workStarts())}
+      ${empty(
+        'Nothing to run yet',
+        'A task says who does something, when it starts and how long it takes. Add your own and it appears here, or start with a pattern and rename its tasks.',
+        html`${btn('add-task', 'Add your first task', { icon: 'plus', cls: 'main' })}${btn(
+          'view-model',
+          'Add people and things',
+          { cls: 'line', arg: 'objects' }
+        )}`,
+        workStarts()
+      )}
     </div>`;
   if (model.multi && studio.period === 'month') return month(model);
   const trackWidth = width - token('--lane') - token('--gutter');
@@ -110,16 +143,33 @@ export function timeline(model, width, height) {
   >
     <div class="tl-in">
       <div class="tl-over tl-under" aria-hidden="true">
-        ${timeAxis.ticks.map((tick) => html`<i class="g ${model.multi && tick % DAY === 0 ? 'day' : ''}" style="left:${timeAxis.percentAt(tick)}%"></i>`)}
+        ${timeAxis.ticks.map(
+          (tick) =>
+            html`<i
+              class="g ${model.multi && tick % DAY === 0 ? 'day' : ''}"
+              style="left:${timeAxis.percentAt(tick)}%"
+            ></i>`
+        )}
       </div>
       <div class="tl-row tl-ruler">
         <div class="tl-label">
           <span
-            >${model.multi && studio.period === 'day' ? dayName(model.frame, Math.floor(from / DAY), 'long') : 'Performer'}</span
+            >${
+              model.multi && studio.period === 'day'
+                ? dayName(model.frame, Math.floor(from / DAY), 'long')
+                : 'Performer'
+            }</span
           >
         </div>
         <div class="tl-track" data-scrub="view" data-axis="${from},${to}">
-          ${ticksOf(model, timeAxis, 1.5).map((x) => html`<span class="tick" data-tick="${x}" style="left:${timeAxis.percentAt(x)}%">${tickText(model, timeAxis, x)}</span>`)}${flags(model, timeAxis, openProblems())}${seen ? html`<span class="now" data-now>${clockAt(model.frame, time)}</span>` : ''}
+          ${ticksOf(model, timeAxis, 1.5).map(
+            (x) =>
+              html`<span class="tick" data-tick="${x}" style="left:${timeAxis.percentAt(x)}%"
+                >${tickText(model, timeAxis, x)}</span
+              >`
+          )}${flags(model, timeAxis, openProblems())}${
+            seen ? html`<span class="now" data-now>${clockAt(model.frame, time)}</span>` : ''
+          }
         </div>
       </div>
       ${lanes.map(
@@ -137,7 +187,9 @@ export function timeline(model, width, height) {
                     class="tl-label"
                     data-act="select-object"
                     data-arg="${id}"
-                    data-tip="Busy ${minutes(performer.busy)}, ${Math.round((performer.busy / (model.end - model.start || 1)) * 100)}% of the run"
+                    data-tip="Busy ${minutes(performer.busy)}, ${Math.round(
+                      (performer.busy / (model.end - model.start || 1)) * 100
+                    )}% of the run"
                   >
                     ${performerMark(performer)}<span class="name"
                       ><span class="cut">${performer.name}</span
@@ -176,7 +228,9 @@ export function timeline(model, width, height) {
           series.property === 'location' ? (x) => (x ? model.place(x) : 'nowhere') : (x) => show(x);
         last = series.object;
         return html`<div
-          class="tl-row state ${same ? 'same' : ''} ${num ? 'num' : ''} ${studio.selection?.kind === 'object' && studio.selection.id === series.object ? 'sel' : ''}"
+          class="tl-row state ${same ? 'same' : ''} ${num ? 'num' : ''} ${
+            studio.selection?.kind === 'object' && studio.selection.id === series.object ? 'sel' : ''
+          }"
           data-key="track-${series.object}-${series.property}"
         >
           <button
@@ -184,7 +238,9 @@ export function timeline(model, width, height) {
             class="tl-label"
             data-act="select-object"
             data-arg="${series.object}"
-            aria-label="${model.nameOf(series.object)}, ${prop(series.property).name}: ${series.property === 'location' ? text(value) : showAs(series.property, value)}"
+            aria-label="${model.nameOf(series.object)}, ${prop(series.property).name}: ${
+              series.property === 'location' ? text(value) : showAs(series.property, value)
+            }"
           >
             <span class="name"
               >${same ? '' : html`<span class="cut">${object?.name || humanise(series.object)}</span>`}<small
@@ -277,7 +333,37 @@ function tracks() {
           placeholder="Search objects and properties"
           aria-label="Search objects and properties"
           value="${chosen}" /></label
-      >${hit.length ? html`<div class="choice scroll tall">${hit.map((series) => html`<label><input type="checkbox" data-set="track" data-arg="${series.key}" ${attr('checked', studio.tracks.includes(series.key))} /><span>${model.nameOf(series.object)}</span><span class="soft">${prop(series.property).name}</span><small>${series.points.length > 1 ? `Changes ${plural(series.points.length - 1, 'time')}` : 'Never changes'}</small></label>`)}</div>` : html`<p>${chosen ? `Nothing matches “${chosen}”.` : 'Nothing changes during this run yet. Give a task some Changes and its effects can be followed here.'}</p>`}`;
+      >${
+        hit.length
+          ? html`<div class="choice scroll tall">
+              ${hit.map(
+                (series) =>
+                  html`<label
+                    ><input
+                      type="checkbox"
+                      data-set="track"
+                      data-arg="${series.key}"
+                      ${attr('checked', studio.tracks.includes(series.key))}
+                    /><span>${model.nameOf(series.object)}</span
+                    ><span class="soft">${prop(series.property).name}</span
+                    ><small
+                      >${
+                        series.points.length > 1
+                          ? `Changes ${plural(series.points.length - 1, 'time')}`
+                          : 'Never changes'
+                      }</small
+                    ></label
+                  >`
+              )}
+            </div>`
+          : html`<p>
+              ${
+                chosen
+                  ? `Nothing matches “${chosen}”.`
+                  : 'Nothing changes during this run yet. Give a task some Changes and its effects can be followed here.'
+              }
+            </p>`
+      }`;
   };
   const handle = dialog({
     title: 'State over time',

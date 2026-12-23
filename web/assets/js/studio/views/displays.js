@@ -56,10 +56,24 @@ export const tools = (m) => {
   const d = current();
   if (!d) return btn('add-display', 'Add display', { icon: 'plus', cls: 'line', menu: true });
   const many = studio.selection?.kind === 'element';
-  return html`${btn('try-display', 'Try it', { icon: 'play', cls: 'opt', pressed: studio.tool === 'try', title: 'Press the buttons as someone would' })}${btn('snap-toggle', 'Snap', { icon: 'snap', cls: 'opt', pressed: studio.snapping, title: 'Snap to the grid and to other elements. Hold Alt to do the opposite.' })}${btn('arrange', 'Arrange', { icon: 'left_', cls: 'opt', menu: true, disabled: !many })}<span
+  return html`${btn('try-display', 'Try it', {
+      icon: 'play',
+      cls: 'opt',
+      pressed: studio.tool === 'try',
+      title: 'Press the buttons as someone would'
+    })}${btn('snap-toggle', 'Snap', {
+      icon: 'snap',
+      cls: 'opt',
+      pressed: studio.snapping,
+      title: 'Snap to the grid and to other elements. Hold Alt to do the opposite.'
+    })}${btn('arrange', 'Arrange', { icon: 'left_', cls: 'opt', menu: true, disabled: !many })}<span
       class="rule opt"
     ></span
-    >${btn('add-display', 'Add display', { icon: 'display', cls: 'opt', menu: true })}${btn('add-element', 'Add element', { icon: 'plus', cls: 'line', menu: true })}`;
+    >${btn('add-display', 'Add display', { icon: 'display', cls: 'opt', menu: true })}${btn(
+      'add-element',
+      'Add element',
+      { icon: 'plus', cls: 'line', menu: true }
+    )}`;
 };
 export function displays(model, width, height) {
   if (!model.displays.length)
@@ -158,17 +172,42 @@ export function displays(model, width, height) {
     >
       <div class="world">
         <button type="button" class="screen-name" data-act="select-display" data-arg="${display.id}">
-          ${nameOf(display)}${screen && screensOf(display).length > 1 ? html` <small>${screen.name || humanise(screen.id)}</small>` : ''}
+          ${nameOf(display)}${
+            screen && screensOf(display).length > 1
+              ? html` <small>${screen.name || humanise(screen.id)}</small>`
+              : ''
+          }
         </button>
         <div
           class="screen ${studio.selection?.kind === 'display' ? 'on' : ''}"
           style="width:${fixed(view.width * cam.scale)}px;height:${fixed(view.height * cam.scale)}px;--k:${cam.scale.toFixed(4)}"
         >
-          ${shown.filter((item) => !trying || !hidden(item)).map((item) => element(item, cam.scale, along(item), { trying }))}
+          ${shown
+            .filter((item) => !trying || !hidden(item))
+            .map((item) => element(item, cam.scale, along(item), { trying }))}
         </div>
-        ${trying ? '' : canvas.overlay(cam, studio.selection?.kind === 'element' ? studio.selection.ids || [studio.selection.id] : [])}
+        ${
+          trying
+            ? ''
+            : canvas.overlay(
+                cam,
+                studio.selection?.kind === 'element' ? studio.selection.ids || [studio.selection.id] : []
+              )
+        }
       </div>
-      ${trying ? html`<div class="hint-bar">Press a button that leads to another screen. ${btn('try-display', 'Stop trying', { cls: 'link' })}</div>` : !shown.length ? html`<div class="hint-bar">${screen ? 'This screen is empty.' : 'Nothing on it yet.'} ${btn('add-element', 'Add an element', { cls: 'link', menu: true })}</div>` : ''}${canvas.zoomer(cam)}
+      ${
+        trying
+          ? html`<div class="hint-bar">
+              Press a button that leads to another screen.
+              ${btn('try-display', 'Stop trying', { cls: 'link' })}
+            </div>`
+          : !shown.length
+            ? html`<div class="hint-bar">
+                ${screen ? 'This screen is empty.' : 'Nothing on it yet.'}
+                ${btn('add-element', 'Add an element', { cls: 'link', menu: true })}
+              </div>`
+            : ''
+      }${canvas.zoomer(cam)}
     </div>
   </div>`;
 }
@@ -181,7 +220,12 @@ function outline(model, display, screen) {
       style="--deep:${deep}"
       data-act="select-element"
       data-arg="${element.id}"
-      ${studio.selection?.kind === 'element' && (studio.selection.ids || [studio.selection.id]).includes(element.id) ? html`aria-current="true"` : ''}
+      ${
+        studio.selection?.kind === 'element' &&
+        (studio.selection.ids || [studio.selection.id]).includes(element.id)
+          ? html`aria-current="true"`
+          : ''
+      }
     >
       <span class="cut">${title(element)}</span><small>${humanise(element.type)}</small>
     </button>`;
@@ -213,7 +257,18 @@ function outline(model, display, screen) {
               ? ''
               : screensOf(other).length
                 ? html`<div class="screens">
-                      ${screensOf(other).map((s) => html`<button type="button" data-key="s-${s.id}" data-act="display-screen" data-arg="${s.id}" ${s === screen ? html`aria-current="page"` : ''}><span class="cut">${s.name || humanise(s.id)}</span></button>`)}<button
+                      ${screensOf(other).map(
+                        (s) =>
+                          html`<button
+                            type="button"
+                            data-key="s-${s.id}"
+                            data-act="display-screen"
+                            data-arg="${s.id}"
+                            ${s === screen ? html`aria-current="page"` : ''}
+                          >
+                            <span class="cut">${s.name || humanise(s.id)}</span>
+                          </button>`
+                      )}<button
                         type="button"
                         data-key="s-all"
                         data-act="display-screen"

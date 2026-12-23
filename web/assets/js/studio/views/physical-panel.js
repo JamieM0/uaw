@@ -33,19 +33,66 @@ export function panel(model, location) {
       })
     );
   const work = model.tasks.filter((task) => task.location === location.id);
-  return html`${head(html`${symbol(location.emoji) ? `${symbol(location.emoji)}\u2002` : ''}${nameOf(location)}`, `Location, ${plural(here.length, 'object')} at ${label(model, time)}`)}
+  return html`${head(
+      html`${symbol(location.emoji) ? `${symbol(location.emoji)}\u2002` : ''}${nameOf(location)}`,
+      `Location, ${plural(here.length, 'object')} at ${label(model, time)}`
+    )}
     <div class="side-body">
       <div class="sec form">
         <div class="with-start">
-          ${field('Icon', input('emoji', location.emoji || '', { max: 8, label: 'Icon, one emoji' }))}${field('Name', input('name', location.name || '', { max: 200 }))}
+          ${field('Icon', input('emoji', location.emoji || '', { max: 8, label: 'Icon, one emoji' }))}${field(
+            'Name',
+            input('name', location.name || '', { max: 200 })
+          )}
         </div>
         <div class="two">${size('x', 'From the left')}${size('y', 'From the top')}</div>
         <div class="two">${size('width', 'Width')}${size('height', 'Depth')}</div>
         <div class="two">
-          ${field('Inside', select('inside', [['', 'Nothing'], ...others.map((x) => [x.id, nameOf(x)])], location.parentId || ''))}${field('Floor', input('floor', layerOf(location) === 'ground' && !location.layer ? '' : layerOf(location), { placeholder: 'Ground', list: 'floors' }))}
+          ${field(
+            'Inside',
+            select(
+              'inside',
+              [['', 'Nothing'], ...others.map((x) => [x.id, nameOf(x)])],
+              location.parentId || ''
+            )
+          )}${field(
+            'Floor',
+            input('floor', layerOf(location) === 'ground' && !location.layer ? '' : layerOf(location), {
+              placeholder: 'Ground',
+              list: 'floors'
+            })
+          )}
         </div>
         <datalist id="floors">${floors.map((f) => html`<option value="${f}"></option>`)}</datalist>
-        ${group('Connected to', html`<div class="tokens">${linked.map((id) => html`<span class="token"><span class="cut">${model.place(id)}</span><button type="button" data-act="unjoin" data-arg="${id}" aria-label="Disconnect ${model.place(id)}">${icon('x')}</button></span>`)}${model.locations.length > 1 ? btn('join-place', linked.length ? '' : 'Connect a place', { icon: 'plus', cls: linked.length ? 'icon' : 'line', label: linked.length ? 'Connect another place' : null, menu: true }) : ''}</div>`, { hint: linked.length ? '' : 'A door or a path people use.' })}
+        ${group(
+          'Connected to',
+          html`<div class="tokens">
+            ${linked.map(
+              (id) =>
+                html`<span class="token"
+                  ><span class="cut">${model.place(id)}</span
+                  ><button
+                    type="button"
+                    data-act="unjoin"
+                    data-arg="${id}"
+                    aria-label="Disconnect ${model.place(id)}"
+                  >
+                    ${icon('x')}
+                  </button></span
+                >`
+            )}${
+              model.locations.length > 1
+                ? btn('join-place', linked.length ? '' : 'Connect a place', {
+                    icon: 'plus',
+                    cls: linked.length ? 'icon' : 'line',
+                    label: linked.length ? 'Connect another place' : null,
+                    menu: true
+                  })
+                : ''
+            }
+          </div>`,
+          { hint: linked.length ? '' : 'A door or a path people use.' }
+        )}
       </div>
       <div class="sec">
         <h3>Here at ${label(model, time)}${btn('add-object', 'Add', { cls: 'link' })}</h3>
@@ -56,8 +103,11 @@ export function panel(model, location) {
                   (object) =>
                     html`<li>
                       <button type="button" class="entry" data-act="select-object" data-arg="${object.id}">
-                        ${model.performers.some((performer) => performer.id === object.id) ? performerMark(model.performers.find((performer) => performer.id === object.id)) : glyph(object)}<span
-                          >${model.nameOf(object.id)}</span
+                        ${
+                          model.performers.some((performer) => performer.id === object.id)
+                            ? performerMark(model.performers.find((performer) => performer.id === object.id))
+                            : glyph(object)
+                        }<span>${model.nameOf(object.id)}</span
                         ><span class="t"
                           >${showAs('state', value(model, object.id, 'state', time) ?? object.properties?.state ?? '')}</span
                         >
@@ -88,7 +138,16 @@ export function panel(model, location) {
       }
       <div class="sec form">
         <div class="two">${size('depth', 'Height')}${size('elevation', 'Above the floor')}</div>
-        ${check('stairs', 'A way between floors', location.isTransition === true, { hint: 'Stairs, a lift or a ramp.' })}${location.isTransition ? field('Floors it joins', input('joins', (location.transitionLayers || []).join(', '), { placeholder: 'ground, first' })) : ''}${idField(location.id)}
+        ${check('stairs', 'A way between floors', location.isTransition === true, {
+          hint: 'Stairs, a lift or a ramp.'
+        })}${
+          location.isTransition
+            ? field(
+                'Floors it joins',
+                input('joins', (location.transitionLayers || []).join(', '), { placeholder: 'ground, first' })
+              )
+            : ''
+        }${idField(location.id)}
       </div>
     </div>`;
 }

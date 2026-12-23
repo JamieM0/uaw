@@ -202,13 +202,34 @@ export function drawing(space, cam, boxes, model, keys = new Map()) {
       const used = all.reduce((a, o) => a + (+o.properties?.size_mb || 0), 0);
       return wrap(
         html`<span class="top"
-            >${icon(storeIcon(location))}${keys.has(location.id) ? html`<i class="numeral">${keys.get(location.id)}</i>` : html`<b class="cut">${nameOf(location)}</b>`}</span
-          >${cap ? html`<span class="cap"><span>${used ? `${size(used)} of ${size(location.capacity_gb * 1000)}` : `${size(location.capacity_gb * 1000)}, empty`}</span><i style="--full:${Math.min(100, used / (location.capacity_gb * 10)).toFixed(1)}"></i></span>` : ''}`,
+            >${icon(storeIcon(location))}${
+              keys.has(location.id)
+                ? html`<i class="numeral">${keys.get(location.id)}</i>`
+                : html`<b class="cut">${nameOf(location)}</b>`
+            }</span
+          >${
+            cap
+              ? html`<span class="cap"
+                  ><span
+                    >${
+                      used
+                        ? `${size(used)} of ${size(location.capacity_gb * 1000)}`
+                        : `${size(location.capacity_gb * 1000)}, empty`
+                    }</span
+                  ><i style="--full:${Math.min(100, used / (location.capacity_gb * 10)).toFixed(1)}"></i
+                ></span>`
+              : ''
+          }`,
         html`class="store ${tall ? '' : 'low'} ${carried?.over === location.id ? 'drop' : ''}
         ${joining.from?.id === location.id ? 'from' : ''}" data-key="store-${location.id}"
         ${attr('data-box', model && location.id)} ${on('digital-location', location.id)}
         style="${canvas.placeStyle(cam, box)}"
-        ${model ? html`aria-label="${nameOf(location)}, ${wordFor(STORES, storeType(location)).toLowerCase()}, ${plural(all.length, 'item')}"` : ''}`
+        ${
+          model
+            ? html`aria-label="${nameOf(location)}, ${wordFor(STORES, storeType(location)).toLowerCase()},
+              ${plural(all.length, 'item')}"`
+            : ''
+        }`
       );
     })}
     <svg class="wires" ${model ? '' : html`aria-hidden="true"`}>
@@ -220,11 +241,23 @@ export function drawing(space, cam, boxes, model, keys = new Map()) {
           data-key="w-${connection.id}"
           class="${flow ? performerClass(flow.task.performer) : ''}"
           >${flow ? tip(`tip-${key}f${index}`, 'who-tip') : ''}<path
-            class="${connection.type === 'network' ? 'dashed' : connection.type === 'backup' ? 'dotted' : ''} ${sel ? 'on' : ''} ${flow ? 'flow' : ''}"
+            class="${
+              connection.type === 'network' ? 'dashed' : connection.type === 'backup' ? 'dotted' : ''
+            } ${sel ? 'on' : ''} ${flow ? 'flow' : ''}"
             d="${path.d}"
             marker-end="url(#tip-${key}${marker})"
             ${connection.type === 'sync' ? html`marker-start="url(#tip-${key}${marker})"` : ''}
-          />${model && !loose ? html`<path class="hit" d="${path.d}" data-act="select-connection" data-arg="${connection.id}" data-tip="${wordFor(LINKS, connection.type)}, ${nameById(model, connection.from)} to ${nameById(model, connection.to)}" />` : ''}</g
+          />${
+            model && !loose
+              ? html`<path
+                  class="hit"
+                  d="${path.d}"
+                  data-act="select-connection"
+                  data-arg="${connection.id}"
+                  data-tip="${wordFor(LINKS, connection.type)}, ${nameById(model, connection.from)} to ${nameById(model, connection.to)}"
+                />`
+              : ''
+          }</g
         >`;
       })}
     </svg>
@@ -242,6 +275,32 @@ export function drawing(space, cam, boxes, model, keys = new Map()) {
         ${attr('data-tip', model && box.w < 170 ? nameOf(item) : null)}`
       );
     })}
-    ${stores.filter((s) => s.more.length && s.tall && s.rest.y + 28 <= s.rect.y + s.rect.h).map((store) => html`<span class="rest" data-key="more-${store.location.id}" style="--x:${fixed(store.rest.x)}px;--y:${fixed(store.rest.y)}px" data-tip="${store.more.map(nameOf).join(', ')}">${store.more.length === store.all.length ? plural(store.more.length, 'item') : `and ${store.more.length} more`}</span>`)}
-    ${wires.filter((wire) => wire.flow).map(({ path: p, flow: f }) => html`<span class="carry" data-key="f-${f.id}" style="left:${fixed(p.x)}px;top:${fixed(p.y)}px" data-tip="${f.task.name}">${performerMark(f.task.performer)}</span>`)}`;
+    ${stores
+      .filter((s) => s.more.length && s.tall && s.rest.y + 28 <= s.rect.y + s.rect.h)
+      .map(
+        (store) =>
+          html`<span
+            class="rest"
+            data-key="more-${store.location.id}"
+            style="--x:${fixed(store.rest.x)}px;--y:${fixed(store.rest.y)}px"
+            data-tip="${store.more.map(nameOf).join(', ')}"
+            >${
+              store.more.length === store.all.length
+                ? plural(store.more.length, 'item')
+                : `and ${store.more.length} more`
+            }</span
+          >`
+      )}
+    ${wires
+      .filter((wire) => wire.flow)
+      .map(
+        ({ path: p, flow: f }) =>
+          html`<span
+            class="carry"
+            data-key="f-${f.id}"
+            style="left:${fixed(p.x)}px;top:${fixed(p.y)}px"
+            data-tip="${f.task.name}"
+            >${performerMark(f.task.performer)}</span
+          >`
+      )}`;
 }

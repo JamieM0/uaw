@@ -160,7 +160,16 @@ export function taskBar(model, task, timeAxis, name, options = {}) {
     style="left:${left.toFixed(4)}%;width:max(3px, calc(${length.toFixed(4)}% - 2px));top:${options.top || 0}rem;height:${options.height || BAR_HEIGHT}rem;--done:${(progress(task, studio.time) * 100).toFixed(2)}"
   >
     <span class="paint" aria-hidden="true"><span>${text}</span><span class="fill">${text}</span></span
-    >${name?.at === 'flag' ? html`<span class="flagged ${name.left ? 'left' : ''}" aria-hidden="true" style="--row:${name.row};--slide:${(name.slide || 0).toFixed(1)}px"><i></i><b>${name.text}</b></span>` : ''}${options.drag ? html`<i class="grab" data-edge="end" aria-hidden="true"></i>` : ''}
+    >${
+      name?.at === 'flag'
+        ? html`<span
+            class="flagged ${name.left ? 'left' : ''}"
+            aria-hidden="true"
+            style="--row:${name.row};--slide:${(name.slide || 0).toFixed(1)}px"
+            ><i></i><b>${name.text}</b></span
+          >`
+        : ''
+    }${options.drag ? html`<i class="grab" data-edge="end" aria-hidden="true"></i>` : ''}
   </button>`;
 }
 const BAR_HEIGHT = 1.75;
@@ -245,7 +254,9 @@ export function flags(model, timeAxis, list) {
         data-arg="${together[0].key}"
         data-t="${time}"
         style="left:${timeAxis.percentAt(time).toFixed(3)}%"
-        aria-label="${together.length > 1 ? `${together.length} problems` : 'Problem'} at ${label(model, time)}: ${together[0].message}"
+        aria-label="${
+          together.length > 1 ? `${together.length} problems` : 'Problem'
+        } at ${label(model, time)}: ${together[0].message}"
         data-tip="${label(model, time)}: ${together.length > 1 ? `${together.length} problems. ` : ''}${together[0].message}"
       >
         ${icon('problem')}
@@ -265,7 +276,18 @@ export function strip(model) {
   const order = new Map(model.performers.map((performer, index) => [performer.id, index]));
   const { h: height, off } = depth(model.performers.length || 1);
   return html`<div class="marks" aria-hidden="true">
-    ${model.timed.map((task) => html`<i class="${performerClass(task.performer)}" data-bar="${task.id}" style="left:${timeAxis.percentAt(task.start).toFixed(3)}%;width:max(2px, calc(${(timeAxis.percentAt(task.end) - timeAxis.percentAt(task.start)).toFixed(3)}% - 1px));top:${(off + (order.get(task.performerId) ?? 0) * height).toFixed(2)}%;height:calc(${height.toFixed(2)}% - 1.5px);--done:${(progress(task, studio.time) * 100).toFixed(2)}"></i>`)}
+    ${model.timed.map(
+      (task) =>
+        html`<i
+          class="${performerClass(task.performer)}"
+          data-bar="${task.id}"
+          style="left:${timeAxis.percentAt(task.start).toFixed(3)}%;width:max(2px, calc(${(
+            timeAxis.percentAt(task.end) - timeAxis.percentAt(task.start)
+          ).toFixed(3)}% - 1px));top:${(off + (order.get(task.performerId) ?? 0) * height).toFixed(
+            2
+          )}%;height:calc(${height.toFixed(2)}% - 1.5px);--done:${(progress(task, studio.time) * 100).toFixed(2)}"
+        ></i>`
+    )}
   </div>`;
 }
 export function fingerprint(summary, range) {
@@ -273,7 +295,17 @@ export function fingerprint(summary, range) {
   const [rangeStart, rangeEnd] = range || summary.range;
   const { h: height, off } = depth(summary.performers || 1);
   return html`<div class="print" aria-hidden="true">
-    ${summary.marks.filter((mark) => mark[1] > rangeStart && mark[0] < rangeEnd).map(([from, to, n, slot = n]) => html`<i class="${performerClass(slot < 0 ? null : { slot })}" style="left:${(((from - rangeStart) / (rangeEnd - rangeStart)) * 100).toFixed(2)}%;width:max(2px, calc(${(((to - from) / (rangeEnd - rangeStart)) * 100).toFixed(2)}% - 1px));top:${(off + Math.max(n, 0) * height).toFixed(2)}%;height:calc(${height.toFixed(2)}% - 1.5px)"></i>`)}
+    ${summary.marks
+      .filter((mark) => mark[1] > rangeStart && mark[0] < rangeEnd)
+      .map(
+        ([from, to, n, slot = n]) =>
+          html`<i
+            class="${performerClass(slot < 0 ? null : { slot })}"
+            style="left:${(((from - rangeStart) / (rangeEnd - rangeStart)) * 100).toFixed(
+              2
+            )}%;width:max(2px, calc(${(((to - from) / (rangeEnd - rangeStart)) * 100).toFixed(2)}% - 1px));top:${(off + Math.max(n, 0) * height).toFixed(2)}%;height:calc(${height.toFixed(2)}% - 1.5px)"
+          ></i>`
+      )}
   </div>`;
 }
 
@@ -305,8 +337,13 @@ export function plot(series, timeAxis, time) {
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       <path d="${line(timeAxis.to)}" />
       ${time > timeAxis.from ? html`<path class="past" d="${line(time)}" />` : ''}</svg
-    ><span class="lim hi">${showAs(series.property, high)}</span
-    >${high === low ? '' : html`<span class="lim lo">${showAs(series.property, low)}</span>`}${time >= timeAxis.from && time <= timeAxis.to && typeof now === 'number' ? html`<i class="pt" style="top:${yOf(now).toFixed(1)}%"></i>` : ''}
+    ><span class="lim hi">${showAs(series.property, high)}</span>${
+      high === low ? '' : html`<span class="lim lo">${showAs(series.property, low)}</span>`
+    }${
+      time >= timeAxis.from && time <= timeAxis.to && typeof now === 'number'
+        ? html`<i class="pt" style="top:${yOf(now).toFixed(1)}%"></i>`
+        : ''
+    }
   </div>`;
 }
 /* A value that cannot be read in the room it has is not shown. It is there on hover, focus and in History. */

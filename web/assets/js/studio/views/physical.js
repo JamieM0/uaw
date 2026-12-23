@@ -48,13 +48,37 @@ export function plan(model) {
 }
 export const tools = (model) => {
   const floors = layers(model);
-  return html`${floors.length > 1 ? select('layer', [['', 'Every floor'], ...floors.map((f) => [f, humanise(f)])], studio.layer, { label: 'Floor' }) : ''}${model.locations.length ? html`${btn('snap-toggle', 'Snap', { icon: 'snap', cls: 'opt', pressed: studio.snapping, title: 'Snap to the grid and to other places. Hold Alt to do the opposite.' })}<span class="rule opt"></span>` : ''}${btn('add-object', 'Add object', { icon: 'plus' })}${btn('add-location', 'Draw location', { icon: 'draw', cls: 'line', pressed: studio.tool === 'draw' })}`;
+  return html`${
+    floors.length > 1
+      ? select('layer', [['', 'Every floor'], ...floors.map((f) => [f, humanise(f)])], studio.layer, {
+          label: 'Floor'
+        })
+      : ''
+  }${
+    model.locations.length
+      ? html`${btn('snap-toggle', 'Snap', {
+            icon: 'snap',
+            cls: 'opt',
+            pressed: studio.snapping,
+            title: 'Snap to the grid and to other places. Hold Alt to do the opposite.'
+          })}<span class="rule opt"></span>`
+      : ''
+  }${btn('add-object', 'Add object', { icon: 'plus' })}${btn('add-location', 'Draw location', {
+    icon: 'draw',
+    cls: 'line',
+    pressed: studio.tool === 'draw'
+  })}`;
 };
 
 export function physical(model, width, height) {
   if (!model.locations.length && studio.tool !== 'draw')
     return html`<div class="work">
-      ${empty('Where does it happen?', 'Rooms, benches and stations go here, drawn to scale. When the project runs, you see who and what is in each one, and watch things move between them.', btn('add-location', 'Draw your own', { icon: 'draw', cls: 'line' }), placeStarts())}
+      ${empty(
+        'Where does it happen?',
+        'Rooms, benches and stations go here, drawn to scale. When the project runs, you see who and what is in each one, and watch things move between them.',
+        btn('add-location', 'Draw your own', { icon: 'draw', cls: 'line' }),
+        placeStarts()
+      )}
     </div>`;
   const time = studio.time;
   const room = canvas.split(width, height);
@@ -176,15 +200,69 @@ export function physical(model, width, height) {
                 keys.has(location.id)
                   ? html`<span class="label numeral">${keys.get(location.id)}</span>`
                   : html`<span class="label cut" style="max-width:${nameRoom(box, rooms, cam).toFixed(0)}px"
-                      >${symbol(location.emoji) ? `${symbol(location.emoji)}\u2002` : ''}${nameOf(location)}${loose.has(location.id) ? html` <small>not placed</small>` : ''}</span
+                      >${symbol(location.emoji) ? `${symbol(location.emoji)}\u2002` : ''}${nameOf(location)}${
+                        loose.has(location.id) ? html` <small>not placed</small>` : ''
+                      }</span
                     >`
-              }${jobs(box, on, cam) ? html`<span class="doings">${on.slice(0, jobs(box, on, cam)).map((task, index, a) => html`<span class="doing">${performerMark(task.performer)}<span class="cut">${index === a.length - 1 && on.length > a.length ? `${on.length - index} more tasks` : task.name}</span></span>`)}</span>` : ''}
+              }${
+                jobs(box, on, cam)
+                  ? html`<span class="doings"
+                      >${on
+                        .slice(0, jobs(box, on, cam))
+                        .map(
+                          (task, index, a) =>
+                            html`<span class="doing"
+                              >${performerMark(task.performer)}<span class="cut"
+                                >${
+                                  index === a.length - 1 && on.length > a.length
+                                    ? `${on.length - index} more tasks`
+                                    : task.name
+                                }</span
+                              ></span
+                            >`
+                        )}</span
+                    >`
+                  : ''
+              }
             </button>`
         )}
-        ${rooms.flatMap(({ location: l, box: b, work: on }) => arrange(model, inside.get(l.id), { x: b.x * cam.scale, y: b.y * cam.scale, w: b.width * cam.scale, h: b.height * cam.scale - (jobs(b, on, cam) * 1.5 + (on.length ? 0.25 : 0)) * remPixels() }, slots, time, carried))}
-        ${canvas.overlay(cam, studio.selection?.kind === 'location' ? [studio.selection.id] : [], (b) => `${num(b.width / pixels)} × ${num(b.height / pixels)} m`)}
+        ${rooms.flatMap(({ location: l, box: b, work: on }) =>
+          arrange(
+            model,
+            inside.get(l.id),
+            {
+              x: b.x * cam.scale,
+              y: b.y * cam.scale,
+              w: b.width * cam.scale,
+              h: b.height * cam.scale - (jobs(b, on, cam) * 1.5 + (on.length ? 0.25 : 0)) * remPixels()
+            },
+            slots,
+            time,
+            carried
+          )
+        )}
+        ${canvas.overlay(
+          cam,
+          studio.selection?.kind === 'location' ? [studio.selection.id] : [],
+          (b) => `${num(b.width / pixels)} × ${num(b.height / pixels)} m`
+        )}
       </div>
-      ${studio.tool === 'draw' ? html`<div class="hint-bar">Drag to draw a place, or click to drop one. ${btn('tool', 'Cancel', { cls: 'link', arg: 'select' })}</div>` : loose.size && !moving ? html`<div class="hint-bar">${loose.size === all.length ? 'These places have no size yet. Drag one to place it.' : `${plural(loose.size, 'place')} not placed yet. Drag to place.`}</div>` : ''}${scale(cam, pixels)}${canvas.zoomer(cam)}
+      ${
+        studio.tool === 'draw'
+          ? html`<div class="hint-bar">
+              Drag to draw a place, or click to drop one.
+              ${btn('tool', 'Cancel', { cls: 'link', arg: 'select' })}
+            </div>`
+          : loose.size && !moving
+            ? html`<div class="hint-bar">
+                ${
+                  loose.size === all.length
+                    ? 'These places have no size yet. Drag one to place it.'
+                    : `${plural(loose.size, 'place')} not placed yet. Drag to place.`
+                }
+              </div>`
+            : ''
+      }${scale(cam, pixels)}${canvas.zoomer(cam)}
     </div>
   </div>`;
 }
@@ -277,10 +355,13 @@ function outline(model, all, inside, slots, keys) {
         data-arg="${location.id}"
         ${picked('location', location.id) ? html`aria-current="true"` : ''}
       >
-        ${keys.has(location.id) ? html`<i class="numeral">${keys.get(location.id)}</i>` : symbol(location.emoji) ? html`<span class="glyph">${symbol(location.emoji)}</span>` : icon('location')}<span
-          class="cut"
-          >${nameOf(location)}</span
-        ></button
+        ${
+          keys.has(location.id)
+            ? html`<i class="numeral">${keys.get(location.id)}</i>`
+            : symbol(location.emoji)
+              ? html`<span class="glyph">${symbol(location.emoji)}</span>`
+              : icon('location')
+        }<span class="cut">${nameOf(location)}</span></button
       >${inside.get(location.id).map((o) => thing(o, deep))}${kids(location.id).map((x) => branch(x, deep + 1))}`;
   return html`<nav class="outline" aria-label="Locations and what is in them">
     ${kids('').map((l) => branch(l, 0))}${

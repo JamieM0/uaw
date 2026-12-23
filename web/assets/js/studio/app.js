@@ -105,7 +105,15 @@ function draw() {
     el.main,
     home
       ? projects.projects(width)
-      : html`${studio.lesson ? panels.lesson() : ''}${banners()}${!model && studio.screen !== 'editor' ? fault() : studio.screen === 'editor' ? panels.editor(width) : studio.screen === 'assets' ? panels.assets(width) : html`${bar(model)}${VIEW[on][0](model, width, height)}`}`
+      : html`${studio.lesson ? panels.lesson() : ''}${banners()}${
+          !model && studio.screen !== 'editor'
+            ? fault()
+            : studio.screen === 'editor'
+              ? panels.editor(width)
+              : studio.screen === 'assets'
+                ? panels.assets(width)
+                : html`${bar(model)}${VIEW[on][0](model, width, height)}`
+        }`
   );
   if (side) patch(el.side, inspector.side(model));
   projects.sayWhereItIsKept();

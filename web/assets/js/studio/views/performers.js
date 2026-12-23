@@ -25,7 +25,12 @@ const nameField = (label, hint) =>
   field(label, input(null, '', { name: 'person', placeholder: 'For example, Baker', max: 120 }), { hint });
 export const performerFields = (people, chosen) =>
   people.length
-    ? html`${field('Performer', select(null, [['', 'Nobody yet'], ...performerOptions(people), [NEW, 'New performer…']], chosen, { name: 'performer' }))}`
+    ? html`${field(
+        'Performer',
+        select(null, [['', 'Nobody yet'], ...performerOptions(people), [NEW, 'New performer…']], chosen, {
+          name: 'performer'
+        })
+      )}`
     : nameField('Performer', 'Who or what does it. They are added to Objects as an actor.');
 /* Asks for a name as soon as someone new is chosen. The cursor goes there only after a choice with the
    pointer, because someone who moves through the list with the keyboard may only be passing. */

@@ -89,9 +89,55 @@ export function problems(model, width) {
   return html`<div class="probs">
     <div class="plist">
       <div class="filter two">
-        ${select('problem-kind', kinds, studio.problemKind, { label: 'Which results' })}${select('problem-from', FROM, studio.problemSource, { label: 'Where they come from' })}
+        ${select('problem-kind', kinds, studio.problemKind, { label: 'Which results' })}${select(
+          'problem-from',
+          FROM,
+          studio.problemSource,
+          { label: 'Where they come from' }
+        )}
       </div>
-      ${!shown.length ? html`<p class="soft none">Nothing here with these filters. ${btn('all-problems', 'Show all problems', { cls: 'link' })}</p>` : passed ? shown.map((g) => html`<button type="button" class="pitem" data-act="open-pass" data-arg="${g.id}">${icon('check', 'fine')}<b>${g.note || humanise(g.id)}</b><span></span><small>${g.id}</small></button>`) : folded(shown, now).map((problem) => (problem.fold ? html`<button type="button" class="pitem fold" data-key="fold-${problem.fold}" data-act="unfold" data-arg="${problem.fold}">${icon('down')}<b>${problem.many} more like this</b></button>` : html`<button type="button" class="pitem" data-key="${problem.key}" data-act="problem" data-arg="${problem.key}" aria-current="${String(problem === now)}">${mark(problem)}<b>${problem.message}</b><time>${problem.time != null ? label(model, problem.time) : ''}</time><small>${sentence(WHERE[origin(problem)])}${problem.times.length > 1 ? `, ${problem.times.length} times` : ''}</small></button>`))}
+      ${
+        !shown.length
+          ? html`<p class="soft none">
+              Nothing here with these filters. ${btn('all-problems', 'Show all problems', { cls: 'link' })}
+            </p>`
+          : passed
+            ? shown.map(
+                (g) =>
+                  html`<button type="button" class="pitem" data-act="open-pass" data-arg="${g.id}">
+                    ${icon('check', 'fine')}<b>${g.note || humanise(g.id)}</b><span></span
+                    ><small>${g.id}</small>
+                  </button>`
+              )
+            : folded(shown, now).map((problem) =>
+                problem.fold
+                  ? html`<button
+                      type="button"
+                      class="pitem fold"
+                      data-key="fold-${problem.fold}"
+                      data-act="unfold"
+                      data-arg="${problem.fold}"
+                    >
+                      ${icon('down')}<b>${problem.many} more like this</b>
+                    </button>`
+                  : html`<button
+                      type="button"
+                      class="pitem"
+                      data-key="${problem.key}"
+                      data-act="problem"
+                      data-arg="${problem.key}"
+                      aria-current="${String(problem === now)}"
+                    >
+                      ${mark(problem)}<b>${problem.message}</b
+                      ><time>${problem.time != null ? label(model, problem.time) : ''}</time
+                      ><small
+                        >${sentence(WHERE[origin(problem)])}${
+                          problem.times.length > 1 ? `, ${problem.times.length} times` : ''
+                        }</small
+                      >
+                    </button>`
+              )
+      }
     </div>
     <div class="pdet">${now ? detail(model, now, width) : ''}</div>
   </div>`;
@@ -101,11 +147,21 @@ const SHOWN = 6;
 function allGood(model, good) {
   if (!model.tasks.length)
     return html`<div class="work">
-      ${empty('Nothing to check yet', 'Studio checks the project each time you change it. If something is wrong, it shows here with the moment it starts and the way to its source. Add some work, and there is something to check.', btn('add-task', 'Add your first task', { icon: 'plus', cls: 'line' }), workStarts())}
+      ${empty(
+        'Nothing to check yet',
+        'Studio checks the project each time you change it. If something is wrong, it shows here with the moment it starts and the way to its source. Add some work, and there is something to check.',
+        btn('add-task', 'Add your first task', { icon: 'plus', cls: 'line' }),
+        workStarts()
+      )}
     </div>`;
   if (!good.length)
     return html`<div class="work">
-      ${empty('Nothing is broken', 'Studio read the project and ran it. Say what must always be true, and that is tested against every moment of the run too.', '', ruleStarts())}
+      ${empty(
+        'Nothing is broken',
+        'Studio read the project and ran it. Say what must always be true, and that is tested against every moment of the run too.',
+        '',
+        ruleStarts()
+      )}
     </div>`;
   const tested = html`<ul class="tested">
     ${good.slice(0, SHOWN).map(
@@ -121,7 +177,9 @@ function allGood(model, good) {
     ${empty(
       'Nothing is broken',
       `Studio read the project, ran it from ${label(model, model.start)} to ${label(model, model.end)}, and tested ${good.length === 1 ? 'its rule' : `all ${good.length} rules`} against every moment.`,
-      html`${btn('add-rule', 'New rule', { cls: 'line', icon: 'plus' })}${good.length > SHOWN ? btn('view-simulate', `See all ${good.length} rules`, { arg: 'rules' }) : ''}`,
+      html`${btn('add-rule', 'New rule', { cls: 'line', icon: 'plus' })}${
+        good.length > SHOWN ? btn('view-simulate', `See all ${good.length} rules`, { arg: 'rules' }) : ''
+      }`,
       null,
       tested
     )}
@@ -172,10 +230,19 @@ const value = (id, value, unit = '') =>
             .map(
               ([key, shownValue]) =>
                 html`<dt>
-                    ${{ min: 'At least', max: 'At most' }[key] || (typeof shownValue === 'number' ? prop(key).name : humanise(key))}
+                    ${
+                      { min: 'At least', max: 'At most' }[key] ||
+                      (typeof shownValue === 'number' ? prop(key).name : humanise(key))
+                    }
                   </dt>
                   <dd>
-                    ${typeof shownValue !== 'number' ? show(shownValue) : OWN.test(key) ? `${showAs(id || '', shownValue)}${unit ? ` ${unit}` : ''}` : showAs(key, shownValue)}
+                    ${
+                      typeof shownValue !== 'number'
+                        ? show(shownValue)
+                        : OWN.test(key)
+                          ? `${showAs(id || '', shownValue)}${unit ? ` ${unit}` : ''}`
+                          : showAs(key, shownValue)
+                    }
                   </dd>`
             )}
         </dl>`
@@ -195,7 +262,10 @@ function whoDoesIt(model, task) {
   return html`<div class="fix">
     <h3>Who or what does it?</h3>
     <div class="choose">
-      ${select('give-performer', [['', 'Choose a performer'], ...performerOptions(people)], '', { label: `Performer for ${task.name}`, arg: task.id })}${btn('new-performer', 'New performer', { cls: 'line', icon: 'plus', arg: task.id })}
+      ${select('give-performer', [['', 'Choose a performer'], ...performerOptions(people)], '', {
+        label: `Performer for ${task.name}`,
+        arg: task.id
+      })}${btn('new-performer', 'New performer', { cls: 'line', icon: 'plus', arg: task.id })}
     </div>
   </div>`;
 }
@@ -206,7 +276,9 @@ const reports = (problem) =>
   reworded(problem)
     ? html`<h3>What WorkSpec reports</h3>
         <ul class="reports">
-          ${[problem, ...problem.also].map((report) => html`<li>${report.original} ${advice(report)}<small>${report.metric_id}</small></li>`)}
+          ${[problem, ...problem.also].map(
+            (report) => html`<li>${report.original} ${advice(report)}<small>${report.metric_id}</small></li>`
+          )}
         </ul>`
     : '';
 function detail(model, problem, width) {
@@ -229,11 +301,39 @@ function detail(model, problem, width) {
   return html`<h2>${problem.message}</h2>
     <p class="by">
       ${rule?.note && same(rule.note) !== same(problem.message) ? `${sentence(rule.note).replace(/\.$/, '')}. ` : ''}Found
-      ${WHERE[origin(problem)]}${reworded(problem) ? '' : html` by <b>${problem.metric_id}</b>`}${problem.time != null ? html`, ${problem.times.length > 1 ? 'first ' : ''}at <b>${label(model, problem.time)}</b>` : ''}.
+      ${WHERE[origin(problem)]}${reworded(problem) ? '' : html` by <b>${problem.metric_id}</b>`}${
+        problem.time != null
+          ? html`, ${problem.times.length > 1 ? 'first ' : ''}at <b>${label(model, problem.time)}</b>`
+          : ''
+      }.
     </p>
     ${nobody ? whoDoesIt(model, task) : ''}
     <div class="acts">
-      ${fix ? btn('apply-fix', `Start it at ${suggestedStart(problem)}`, { cls: 'main', arg: problem.key }) : ''}${problem.time != null ? btn('go-problem', `Go to ${label(model, moment(model, problem))}`, { cls: hasFix ? 'line' : 'main', icon: 'clock', arg: problem.key }) : ''}${btn('open-problem', problem.scope === 'custom' ? 'Open the rule' : 'Open the source', { cls: hasFix || problem.time != null ? 'line' : 'main', icon: 'code', arg: problem.key })}${task ? btn('open-task', task.name, { cls: 'line', icon: 'task', arg: task.id }) : ''}${objects.slice(0, 3).map((object) => btn('open-object', model.nameOf(object), { cls: 'line', icon: model.byId.get(object)?.type, arg: object }))}
+      ${
+        fix
+          ? btn('apply-fix', `Start it at ${suggestedStart(problem)}`, { cls: 'main', arg: problem.key })
+          : ''
+      }${
+        problem.time != null
+          ? btn('go-problem', `Go to ${label(model, moment(model, problem))}`, {
+              cls: hasFix ? 'line' : 'main',
+              icon: 'clock',
+              arg: problem.key
+            })
+          : ''
+      }${btn('open-problem', problem.scope === 'custom' ? 'Open the rule' : 'Open the source', {
+        cls: hasFix || problem.time != null ? 'line' : 'main',
+        icon: 'code',
+        arg: problem.key
+      })}${task ? btn('open-task', task.name, { cls: 'line', icon: 'task', arg: task.id }) : ''}${objects
+        .slice(0, 3)
+        .map((object) =>
+          btn('open-object', model.nameOf(object), {
+            cls: 'line',
+            icon: model.byId.get(object)?.type,
+            arg: object
+          })
+        )}
     </div>
     ${
       violation && (violation.observed !== undefined || violation.expected !== undefined)
@@ -254,7 +354,11 @@ function detail(model, problem, width) {
       at.length
         ? html`<h3>Every time it happens</h3>
             <div class="tokens">
-              ${at.slice(0, 40).map((time) => btn('go-time', label(model, time), { cls: 'line', arg: time }))}${at.length > 40 ? html`<p class="soft">and ${at.length - 40} more</p>` : ''}
+              ${at
+                .slice(0, 40)
+                .map((time) => btn('go-time', label(model, time), { cls: 'line', arg: time }))}${
+                at.length > 40 ? html`<p class="soft">and ${at.length - 40} more</p>` : ''
+              }
             </div>`
         : ''
     }
@@ -265,7 +369,16 @@ function detail(model, problem, width) {
               ${[...task.all, ...task.any].map((id) => {
                 const task = model.taskById.get(id);
                 return html`<li>
-                  ${task ? html`<button type="button" class="entry" data-act="open-task" data-arg="${id}">${ring(task, studio.time)}<span>${task.name}</span><span class="t">${task.scheduled ? `ends ${label(model, task.end)}` : 'has no time either'}</span></button>` : html`<span class="bad">${id} does not exist</span>`}
+                  ${
+                    task
+                      ? html`<button type="button" class="entry" data-act="open-task" data-arg="${id}">
+                          ${ring(task, studio.time)}<span>${task.name}</span
+                          ><span class="t"
+                            >${task.scheduled ? `ends ${label(model, task.end)}` : 'has no time either'}</span
+                          >
+                        </button>`
+                      : html`<span class="bad">${id} does not exist</span>`
+                  }
                 </li>`;
               })}
             </ul>`
@@ -310,12 +423,21 @@ function evidence(model, problem, tracks, width) {
               >
             </button>
             <div class="tl-track" data-scrub="view" data-axis="${from},${to}">
-              ${track(model, series, timeAxis, studio.time, trackWidth, series.property === 'location' ? (x) => (x ? model.place(x) : 'nowhere') : show)}
+              ${track(
+                model,
+                series,
+                timeAxis,
+                studio.time,
+                trackWidth,
+                series.property === 'location' ? (x) => (x ? model.place(x) : 'nowhere') : show
+              )}
             </div>
           </div>`
       )}
       <div class="ticks" aria-hidden="true">
-        ${ticksOf(model, timeAxis).map((t) => html`<span style="left:${timeAxis.percentAt(t)}%">${tickText(model, timeAxis, t)}</span>`)}
+        ${ticksOf(model, timeAxis).map(
+          (t) => html`<span style="left:${timeAxis.percentAt(t)}%">${tickText(model, timeAxis, t)}</span>`
+        )}
       </div>
       <div class="over" aria-hidden="true">
         ${problem.times.slice(0, 60).map((t) => html`<i style="left:${timeAxis.percentAt(t)}%"></i>`)}<i

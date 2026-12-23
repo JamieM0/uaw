@@ -228,7 +228,13 @@ function shortcuts() {
         (group) =>
           html`<section>
             <h3>${group}</h3>
-            ${LIST.filter((c) => c.group === group && c.combo).map((c) => html`<div><span>${c.text}</span><kbd>${keyText(c.combo)}</kbd></div>`)}${extra.filter((x) => x[0] === group).map(([, t, ...key]) => html`<div><span>${t}</span><kbd>${key.map(keyText).join(' ')}</kbd></div>`)}
+            ${LIST.filter((c) => c.group === group && c.combo).map(
+              (c) => html`<div><span>${c.text}</span><kbd>${keyText(c.combo)}</kbd></div>`
+            )}${extra
+              .filter((x) => x[0] === group)
+              .map(
+                ([, t, ...key]) => html`<div><span>${t}</span><kbd>${key.map(keyText).join(' ')}</kbd></div>`
+              )}
           </section>`
       )}
     </div>`,
@@ -347,7 +353,21 @@ export function search(query = '') {
       ? html`${[...new Set(shown.map((x) => x.group))].map(
           (g) =>
             html`<li class="grp" role="presentation">${g}</li>
-              ${shown.filter((x) => x.group === g).map((x) => html`<li role="option" id="found-${position}" aria-selected="${String(position === at)}" data-act="pick-found" data-arg="${position++}">${icon(x.icon || 'blank')}<span class="cut">${mark(x.text)}</span>${x.end ? html`<span class="end">${x.end}</span>` : ''}</li>`)}`
+              ${shown
+                .filter((x) => x.group === g)
+                .map(
+                  (x) =>
+                    html`<li
+                      role="option"
+                      id="found-${position}"
+                      aria-selected="${String(position === at)}"
+                      data-act="pick-found"
+                      data-arg="${position++}"
+                    >
+                      ${icon(x.icon || 'blank')}<span class="cut">${mark(x.text)}</span
+                      >${x.end ? html`<span class="end">${x.end}</span>` : ''}
+                    </li>`
+                )}`
         )}`
       : html`<li class="grp">Nothing matches “${query}”.</li>`;
     $('input', layer.node).setAttribute('aria-activedescendant', shown.length ? `found-${at}` : '');

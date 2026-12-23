@@ -80,7 +80,11 @@ function inside(element, box) {
   }
   if (kind === 'icon')
     return html`<span class="art gap"
-      >${icon({ button: 'pointer', menu: 'more', navbar: 'more', sidebar: 'panel', textbox: 'text', table: 'grid' }[type] || 'states')}</span
+      >${icon(
+        { button: 'pointer', menu: 'more', navbar: 'more', sidebar: 'panel', textbox: 'text', table: 'grid' }[
+          type
+        ] || 'states'
+      )}</span
     >`;
   if (type === 'checkbox' || type === 'radio')
     return html`<i class="tickbox ${type} ${chosen(element) ? 'on' : ''}"
@@ -107,7 +111,10 @@ function inside(element, box) {
     return html`<span class="art"
         ><svg viewBox="0 0 ${box.width} ${box.height}" preserveAspectRatio="none" aria-hidden="true">
           <path
-            d="M0 40H${box.width}${Array.from({ length: Math.max(0, Math.min(40, rows)) }, (_, i) => `M0 ${40 + (i + 1) * 34}H${box.width}`).join('')}"
+            d="M0 40H${box.width}${Array.from(
+              { length: Math.max(0, Math.min(40, rows)) },
+              (_, i) => `M0 ${40 + (i + 1) * 34}H${box.width}`
+            ).join('')}"
           /></svg></span
       >${cols ? html`<span class="cols">${cols.map((c) => html`<span>${c.trim()}</span>`)}</span>` : words}`;
   }
@@ -134,7 +141,14 @@ export function element(element, scale, box, options) {
     data-arg="${element.id}"
     style="${css}"
     aria-label="${title(element)}, ${humanise(element.type).toLowerCase()}${hidden(element) ? ', hidden' : ''}"
-    ${options.trying ? '' : html`aria-pressed="${String(studio.selection?.kind === 'element' && (studio.selection.ids || [studio.selection.id]).includes(element.id))}"`}
+    ${
+      options.trying
+        ? ''
+        : html`aria-pressed="${String(
+            studio.selection?.kind === 'element' &&
+              (studio.selection.ids || [studio.selection.id]).includes(element.id)
+          )}"`
+    }
   >
     ${inside(element, box)}
   </button>`;

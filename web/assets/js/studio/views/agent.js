@@ -60,7 +60,13 @@ export function agent() {
         ? ''
         : html`<div class="sec">
             <p>
-              ${link === 'checking' ? 'Looking for the Agent on this computer.' : link === 'unknown' ? 'The Agent runs on your own computer. Start it, then connect.' : 'The Agent did not answer. Check that it is running.'}
+              ${
+                link === 'checking'
+                  ? 'Looking for the Agent on this computer.'
+                  : link === 'unknown'
+                    ? 'The Agent runs on your own computer. Start it, then connect.'
+                    : 'The Agent did not answer. Check that it is running.'
+              }
             </p>
             ${
               link === 'checking'
@@ -85,7 +91,9 @@ export function agent() {
                 see every change it proposes before anything is replaced.
               </p>
               <div class="asks">
-                ${PROMPTS.map(([conversation], index) => btn('agent-prompt', conversation, { cls: 'line', arg: index, disabled: !on }))}
+                ${PROMPTS.map(([conversation], index) =>
+                  btn('agent-prompt', conversation, { cls: 'line', arg: index, disabled: !on })
+                )}
               </div>
             </li>`
       }${busy ? html`<li><p class="soft">Working on it</p></li>` : ''}
@@ -124,7 +132,12 @@ const line = (message, index) =>
             ? html`<details class="work-log">
                 <summary>${plural(message.activities.length, 'step')}</summary>
                 <ul>
-                  ${message.activities.map((a) => html`<li>${a.label || a.tool}${a.status === 'failed' ? ', failed' : ''}${a.detail ? html`<pre>${a.detail}</pre>` : ''}</li>`)}
+                  ${message.activities.map(
+                    (a) =>
+                      html`<li>
+                        ${a.label || a.tool}${a.status === 'failed' ? ', failed' : ''}${a.detail ? html`<pre>${a.detail}</pre>` : ''}
+                      </li>`
+                  )}
                 </ul>
               </details>`
             : ''
@@ -133,7 +146,10 @@ const line = (message, index) =>
             ? html`<div class="offer">
                 <p>${message.proposalSummary || 'It proposes changes to the Starting State.'}</p>
                 <div class="acts">
-                  ${btn('agent-review', 'Review changes', { cls: 'main', arg: index })}${btn('agent-reject', 'Dismiss', { cls: 'line', arg: index })}
+                  ${btn('agent-review', 'Review changes', {
+                    cls: 'main',
+                    arg: index
+                  })}${btn('agent-reject', 'Dismiss', { cls: 'line', arg: index })}
                 </div>
               </div>`
             : message.outcome
@@ -250,9 +266,21 @@ function review(index) {
   const handle = dialog({
     title: 'Changes from the Agent',
     cls: 'wide',
-    body: html`${errors.length ? html`<p class="result bad">${icon('problem')}Studio cannot accept this version. ${errors[0].detail}</p>` : html`<p class="result">${icon('check')}The new version passes every check of the Starting State.</p>`}
+    body: html`${
+        errors.length
+          ? html`<p class="result bad">
+              ${icon('problem')}Studio cannot accept this version. ${errors[0].detail}
+            </p>`
+          : html`<p class="result">
+              ${icon('check')}The new version passes every check of the Starting State.
+            </p>`
+      }
       <div class="diff" data-diff></div>`,
-    foot: html`${btn('dismiss', 'Not now', { cls: 'line' })}${btn(null, 'Accept changes', { cls: 'main', type: 'submit', disabled: errors.length > 0 })}`,
+    foot: html`${btn('dismiss', 'Not now', { cls: 'line' })}${btn(null, 'Accept changes', {
+      cls: 'main',
+      type: 'submit',
+      disabled: errors.length > 0
+    })}`,
     submit: async () => {
       if (errors.length || !isValid(next)) return false;
       if (studio.project.place !== 'sample') await store.checkpoint('Before Agent changes').catch(() => {});

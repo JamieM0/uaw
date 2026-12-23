@@ -27,7 +27,20 @@ import { joining, drawing } from './digital-drawing.js';
 import { joined } from './digital-panel.js';
 
 export const tools = (model) =>
-  html`${model.digital.locations.length + model.digital.objects.length > 1 ? btn('connect', 'Connect', { icon: 'connect', cls: 'opt', pressed: studio.tool === 'connect', title: 'Choose two things to join' }) : ''}${btn('add-digital', 'Add storage', { icon: 'database', cls: model.digital.locations.length ? '' : 'line', menu: true })}${model.digital.locations.length ? btn('add-item', 'Add item', { icon: 'plus', cls: 'line' }) : ''}`;
+  html`${
+    model.digital.locations.length + model.digital.objects.length > 1
+      ? btn('connect', 'Connect', {
+          icon: 'connect',
+          cls: 'opt',
+          pressed: studio.tool === 'connect',
+          title: 'Choose two things to join'
+        })
+      : ''
+  }${btn('add-digital', 'Add storage', {
+    icon: 'database',
+    cls: model.digital.locations.length ? '' : 'line',
+    menu: true
+  })}${model.digital.locations.length ? btn('add-item', 'Add item', { icon: 'plus', cls: 'line' }) : ''}`;
 export function digital(model, width, height) {
   const digitalSpace = model.digital;
   if (!digitalSpace.locations.length && !digitalSpace.objects.length)
@@ -101,9 +114,26 @@ export function digital(model, width, height) {
       style="${canvas.style(cam, 2)}"
     >
       <div class="world">
-        ${drawing(space, cam, boxes, model, keys)}${canvas.overlay(cam, studio.selection?.kind === 'digital-location' ? [studio.selection.id] : [], (b) => `${+b.width.toFixed(1)} × ${+b.height.toFixed(1)}`)}
+        ${drawing(space, cam, boxes, model, keys)}${canvas.overlay(
+          cam,
+          studio.selection?.kind === 'digital-location' ? [studio.selection.id] : [],
+          (b) => `${+b.width.toFixed(1)} × ${+b.height.toFixed(1)}`
+        )}
       </div>
-      ${studio.tool === 'connect' ? html`<div class="hint-bar">${joining.from ? `Now choose what ${nameById(model, joining.from.id)} connects to.` : 'Choose where the connection starts.'} ${btn('tool', 'Cancel', { cls: 'link', arg: 'select' })}</div>` : stray.length && !room.list ? html`<div class="hint-bar">${plural(stray.length, 'item')} not kept anywhere yet.</div>` : ''}${canvas.zoomer(cam, { unit: 16 })}
+      ${
+        studio.tool === 'connect'
+          ? html`<div class="hint-bar">
+              ${
+                joining.from
+                  ? `Now choose what ${nameById(model, joining.from.id)} connects to.`
+                  : 'Choose where the connection starts.'
+              }
+              ${btn('tool', 'Cancel', { cls: 'link', arg: 'select' })}
+            </div>`
+          : stray.length && !room.list
+            ? html`<div class="hint-bar">${plural(stray.length, 'item')} not kept anywhere yet.</div>`
+            : ''
+      }${canvas.zoomer(cam, { unit: 16 })}
     </div>
   </div>`;
 }
@@ -121,7 +151,22 @@ function outline(model, stray, keys) {
       <span class="glyph">${icon(itemIcon(object))}</span><span class="cut">${nameOf(object)}</span>
     </button>`;
   return html`<nav class="outline" aria-label="Storage, items and connections">
-    ${space.locations.map((location) => html`<button type="button" data-key="l-${location.id}" data-act="select-digital-location" data-arg="${location.id}" ${picked('digital-location', location.id) ? html`aria-current="true"` : ''}>${keys.has(location.id) ? html`<i class="numeral">${keys.get(location.id)}</i>` : icon(storeIcon(location))}<span class="cut">${nameOf(location)}</span></button>${space.objects.filter((object) => home(object) === location.id).map(item)}`)}${
+    ${space.locations.map(
+      (location) =>
+        html`<button
+            type="button"
+            data-key="l-${location.id}"
+            data-act="select-digital-location"
+            data-arg="${location.id}"
+            ${picked('digital-location', location.id) ? html`aria-current="true"` : ''}
+          >
+            ${
+              keys.has(location.id)
+                ? html`<i class="numeral">${keys.get(location.id)}</i>`
+                : icon(storeIcon(location))
+            }<span class="cut">${nameOf(location)}</span></button
+          >${space.objects.filter((object) => home(object) === location.id).map(item)}`
+    )}${
       stray.length
         ? html`<p class="nest-head">Not kept anywhere</p>
             ${stray.map(item)}`
@@ -198,7 +243,10 @@ function newItem() {
         model.digital.locations[0]?.id;
   dialog({
     title: 'New item',
-    body: html`${field('Name', input(null, '', { name: 'name', focus: true, max: 120, placeholder: 'For example, Order sheet' }))}
+    body: html`${field(
+        'Name',
+        input(null, '', { name: 'name', focus: true, max: 120, placeholder: 'For example, Order sheet' })
+      )}
       <div class="two">
         ${field(
           'Type',

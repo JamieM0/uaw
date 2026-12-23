@@ -177,7 +177,11 @@ export const zoomer = (cam, options = {}) =>
         ${btn('canvas-zoom', '', { icon: 'minus', cls: 'icon', label: 'Zoom out', arg: -1 })}<output
           aria-live="off"
           >${Math.round((cam.scale / (options.unit || 1)) * 100)}%</output
-        >${btn('canvas-zoom', '', { icon: 'plus', cls: 'icon', label: 'Zoom in', arg: 1 })}${btn('canvas-zoom', '', { icon: 'fit', cls: 'icon', label: 'Show everything', arg: 0 })}
+        >${btn('canvas-zoom', '', { icon: 'plus', cls: 'icon', label: 'Zoom in', arg: 1 })}${btn(
+          'canvas-zoom',
+          '',
+          { icon: 'fit', cls: 'icon', label: 'Show everything', arg: 0 }
+        )}
       </div>`;
 export const style = (cam, grid) =>
   `--m:${Math.max(grid * cam.scale, 8).toFixed(2)}px;--ox:${cam.x.toFixed(1)}px;--oy:${cam.y.toFixed(1)}px`;
@@ -228,15 +232,57 @@ export function overlay(cam, ids, size = (box) => `${Math.round(box.width)} × $
         data-key="on-${id}"
         style="${placeStyle(cam, box)}"
       >
-        ${one ? HANDLES.filter(([d]) => handy(d, width, height)).map(([d, x, y, c]) => html`<i class="handle ${c}" data-handle="${d}" data-id="${id}" style="left:${x}%;top:${y}%"></i>`) : ''}
+        ${
+          one
+            ? HANDLES.filter(([d]) => handy(d, width, height)).map(
+                ([d, x, y, c]) =>
+                  html`<i
+                    class="handle ${c}"
+                    data-handle="${d}"
+                    data-id="${id}"
+                    style="left:${x}%;top:${y}%"
+                  ></i>`
+              )
+            : ''
+        }
       </div>
-      ${live.has(id) && shown.length === 1 ? html`<span class="dim" style="left:${(box.x * cam.scale).toFixed(1)}px;top:${((box.y + box.height) * cam.scale + 8).toFixed(1)}px">${act?.kind === 'move' ? act.place?.(box) || `${Math.round(box.x)}, ${Math.round(box.y)}` : size(box)}</span>` : ''}`;
+      ${
+        live.has(id) && shown.length === 1
+          ? html`<span
+              class="dim"
+              style="left:${(box.x * cam.scale).toFixed(1)}px;top:${((box.y + box.height) * cam.scale + 8).toFixed(1)}px"
+              >${
+                act?.kind === 'move'
+                  ? act.place?.(box) || `${Math.round(box.x)}, ${Math.round(box.y)}`
+                  : size(box)
+              }</span
+            >`
+          : ''
+      }`;
   })}
-  ${(act?.lines || []).map((line) => html`<i class="guide" style="${line.vertical ? `left:${(line.at * cam.scale).toFixed(1)}px;top:${(line.from * cam.scale).toFixed(1)}px;height:${((line.to - line.from) * cam.scale).toFixed(1)}px;width:0` : `top:${(line.at * cam.scale).toFixed(1)}px;left:${(line.from * cam.scale).toFixed(1)}px;width:${((line.to - line.from) * cam.scale).toFixed(1)}px;height:0`}"></i>`)}
+  ${(act?.lines || []).map(
+    (line) =>
+      html`<i
+        class="guide"
+        style="${
+          line.vertical
+            ? `left:${(line.at * cam.scale).toFixed(1)}px;top:${(line.from * cam.scale).toFixed(1)}px;height:${((line.to - line.from) * cam.scale).toFixed(1)}px;width:0`
+            : `top:${(line.at * cam.scale).toFixed(1)}px;left:${(line.from * cam.scale).toFixed(1)}px;width:${((line.to - line.from) * cam.scale).toFixed(1)}px;height:0`
+        }"
+      ></i>`
+  )}
   ${
     drawn
       ? html`<div class="lasso" style="${placeStyle(cam, drawn)}"></div>
-          ${act.kind === 'draw' && drawn.width * cam.scale > 4 ? html`<span class="dim" style="left:${(drawn.x * cam.scale).toFixed(1)}px;top:${((drawn.y + drawn.height) * cam.scale + 8).toFixed(1)}px">${size(drawn)}</span>` : ''}`
+          ${
+            act.kind === 'draw' && drawn.width * cam.scale > 4
+              ? html`<span
+                  class="dim"
+                  style="left:${(drawn.x * cam.scale).toFixed(1)}px;top:${((drawn.y + drawn.height) * cam.scale + 8).toFixed(1)}px"
+                  >${size(drawn)}</span
+                >`
+              : ''
+          }`
       : ''
   }`;
 }

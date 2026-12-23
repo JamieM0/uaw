@@ -30,9 +30,22 @@ export function display(model, s) {
   return html`${head(nameOf(display), `Display, ${plural(list(display.rectangles).length, 'element')}`)}
     <div class="side-body">
       <div class="sec form">
-        ${field('Name', input('name', display.name || '', { max: 200 }))}${field('Size', select('display-size', [...SIZES, ...(SIZES.some((x) => x[0] === size) ? [] : [[size, 'Another size']])], size))}
+        ${field('Name', input('name', display.name || '', { max: 200 }))}${field(
+          'Size',
+          select(
+            'display-size',
+            [...SIZES, ...(SIZES.some((x) => x[0] === size) ? [] : [[size, 'Another size']])],
+            size
+          )
+        )}
         <div class="two">
-          ${field('Width', input('viewport', viewport.width, { arg: 'width', number: true, unit: 'px' }))}${field('Height', input('viewport', viewport.height, { arg: 'height', number: true, unit: 'px' }))}
+          ${field(
+            'Width',
+            input('viewport', viewport.width, { arg: 'width', number: true, unit: 'px' })
+          )}${field(
+            'Height',
+            input('viewport', viewport.height, { arg: 'height', number: true, unit: 'px' })
+          )}
         </div>
       </div>
       <div class="sec">
@@ -40,7 +53,21 @@ export function display(model, s) {
         ${
           all.length
             ? html`<ul class="form">
-                  ${all.map((x) => html`<li class="with-end">${input('screen-name', screenName(x), { arg: x.id, label: `Name of ${screenName(x)}` })}${btn('screen-menu', '', { icon: 'more', cls: 'icon', label: `More for ${screenName(x)}`, arg: x.id, menu: true })}</li>`)}
+                  ${all.map(
+                    (x) =>
+                      html`<li class="with-end">
+                        ${input('screen-name', screenName(x), {
+                          arg: x.id,
+                          label: `Name of ${screenName(x)}`
+                        })}${btn('screen-menu', '', {
+                          icon: 'more',
+                          cls: 'icon',
+                          label: `More for ${screenName(x)}`,
+                          arg: x.id,
+                          menu: true
+                        })}
+                      </li>`
+                  )}
                 </ul>
                 <p class="soft">
                   It opens on
@@ -85,7 +112,11 @@ export function element(model, selection) {
         <div class="sec">
           <h3>Space out</h3>
           <div class="acts">
-            ${btn('align', 'Across', { cls: 'line', arg: 'across', disabled: ids.length < 3 })}${btn('align', 'Down', { cls: 'line', arg: 'down', disabled: ids.length < 3 })}
+            ${btn('align', 'Across', { cls: 'line', arg: 'across', disabled: ids.length < 3 })}${btn(
+              'align',
+              'Down',
+              { cls: 'line', arg: 'down', disabled: ids.length < 3 }
+            )}
           </div>
         </div>
       </div>`;
@@ -118,7 +149,17 @@ export function element(model, selection) {
     <div class="side-body">
       <div class="sec form">
         <div class="two">
-          ${field('Element', select('element-type', [...TYPES.map((t) => [t, humanise(t)]), ...(TYPES.includes(element.type) ? [] : [[element.type, humanise(element.type)]])], element.type))}${field(
+          ${field(
+            'Element',
+            select(
+              'element-type',
+              [
+                ...TYPES.map((t) => [t, humanise(t)]),
+                ...(TYPES.includes(element.type) ? [] : [[element.type, humanise(element.type)]])
+              ],
+              element.type
+            )
+          )}${field(
             'Shows',
             select(
               'element-put',
@@ -134,9 +175,30 @@ export function element(model, selection) {
         </div>
         ${
           kind === 'image'
-            ? html`${field('Image', select('element-put', [['', images.length ? 'Choose an image' : 'No images yet'], ...images.map((a) => [`asset:${a.id}`, a.name || a.id]), ...(at && !images.some((a) => `asset:${a.id}` === at) ? [[at, at.replace(/^asset:/, '')]] : [])], at, { arg: 'content.value' }), { hint: images.length ? '' : 'Upload images in Assets, or type a web address below.' })}
+            ? html`${field(
+                  'Image',
+                  select(
+                    'element-put',
+                    [
+                      ['', images.length ? 'Choose an image' : 'No images yet'],
+                      ...images.map((a) => [`asset:${a.id}`, a.name || a.id]),
+                      ...(at && !images.some((a) => `asset:${a.id}` === at)
+                        ? [[at, at.replace(/^asset:/, '')]]
+                        : [])
+                    ],
+                    at,
+                    { arg: 'content.value' }
+                  ),
+                  { hint: images.length ? '' : 'Upload images in Assets, or type a web address below.' }
+                )}
                 <div class="two">
-                  ${field('Web address', input('element-put', /^https?:/.test(at) ? at : '', { arg: 'content.value', placeholder: 'https://' }))}${field(
+                  ${field(
+                    'Web address',
+                    input('element-put', /^https?:/.test(at) ? at : '', {
+                      arg: 'content.value',
+                      placeholder: 'https://'
+                    })
+                  )}${field(
                     'Fit',
                     select(
                       'element-put',
@@ -153,7 +215,22 @@ export function element(model, selection) {
                   )}
                 </div>`
             : kind === 'text'
-              ? html`${field('Text', area('element-put', at, { arg: 'content.value', rows: /list|menu|accordion|table|tabs/.test(element.type) ? 4 : 2 }), { hint: { list: 'One line for each item.', menu: 'One line for each item.', accordion: 'One line for each heading.', tabs: 'Separate the tabs with commas.', table: 'Separate the column names with | signs.' }[element.type] })}${group(
+              ? html`${field(
+                  'Text',
+                  area('element-put', at, {
+                    arg: 'content.value',
+                    rows: /list|menu|accordion|table|tabs/.test(element.type) ? 4 : 2
+                  }),
+                  {
+                    hint: {
+                      list: 'One line for each item.',
+                      menu: 'One line for each item.',
+                      accordion: 'One line for each heading.',
+                      tabs: 'Separate the tabs with commas.',
+                      table: 'Separate the column names with | signs.'
+                    }[element.type]
+                  }
+                )}${group(
                   'Text position',
                   html`<div class="pick wide" role="group" aria-label="Text position">
                     ${[
@@ -186,7 +263,16 @@ export function element(model, selection) {
         ${swatch('background', 'Fill', element, 'transparent')}${swatch('border', 'Outline', element, 'none')}${swatch('text_color', 'Text colour', element)}
       </div>
       <div class="sec form">
-        ${check('element-shown', 'Shown when the run starts', properties.visible !== false && state.visible !== false)}${check('element-flag', 'Can be pressed', properties.clickable === true, { arg: 'properties.clickable' })}${check('element-flag', 'Turned on', state.enabled !== false, { arg: 'state.enabled', hint: 'When off, it is greyed out.' })}${check('element-flag', 'Selected', state.selected === true, { arg: 'state.selected' })}
+        ${check(
+          'element-shown',
+          'Shown when the run starts',
+          properties.visible !== false && state.visible !== false
+        )}${check('element-flag', 'Can be pressed', properties.clickable === true, {
+          arg: 'properties.clickable'
+        })}${check('element-flag', 'Turned on', state.enabled !== false, {
+          arg: 'state.enabled',
+          hint: 'When off, it is greyed out.'
+        })}${check('element-flag', 'Selected', state.selected === true, { arg: 'state.selected' })}
         <div class="two">
           ${field('Value', input('element-value', state.value ?? ''))}${field(
             'Entry is',
@@ -206,25 +292,26 @@ export function element(model, selection) {
       ${
         screens.length
           ? html`<div class="sec form">
-              ${group('Appears on', html`${screens.map((x) => check('on-screen', screenName(x), on.includes(x), { arg: x.id }))}`)}${on.map(
-                (screen) => {
-                  const lead = leads.find((candidate) => candidate.from === screen.id);
-                  return field(
-                    on.length > 1 ? `Pressing it on ${screenName(screen)} opens` : 'Pressing it opens',
-                    select(
-                      'leads-to',
-                      [
-                        ['', 'Nothing'],
-                        ...screens
-                          .filter((other) => other !== screen)
-                          .map((other) => [other.id, screenName(other)])
-                      ],
-                      lead?.to || '',
-                      { arg: screen.id }
-                    )
-                  );
-                }
-              )}
+              ${group(
+                'Appears on',
+                html`${screens.map((x) => check('on-screen', screenName(x), on.includes(x), { arg: x.id }))}`
+              )}${on.map((screen) => {
+                const lead = leads.find((candidate) => candidate.from === screen.id);
+                return field(
+                  on.length > 1 ? `Pressing it on ${screenName(screen)} opens` : 'Pressing it opens',
+                  select(
+                    'leads-to',
+                    [
+                      ['', 'Nothing'],
+                      ...screens
+                        .filter((other) => other !== screen)
+                        .map((other) => [other.id, screenName(other)])
+                    ],
+                    lead?.to || '',
+                    { arg: screen.id }
+                  )
+                );
+              })}
             </div>`
           : ''
       }
@@ -233,15 +320,37 @@ export function element(model, selection) {
         ${
           list(element.interactions).length
             ? html`<ul class="list">
-                ${element.interactions.map((x, index) => html`<li class="with-end"><span>${describe(model, display, x)}</span>${btn('drop-interaction', '', { icon: 'x', cls: 'icon', label: 'Remove this interaction', arg: index })}</li>`)}
+                ${element.interactions.map(
+                  (x, index) =>
+                    html`<li class="with-end">
+                      <span>${describe(model, display, x)}</span>${btn('drop-interaction', '', {
+                        icon: 'x',
+                        cls: 'icon',
+                        label: 'Remove this interaction',
+                        arg: index
+                      })}
+                    </li>`
+                )}
               </ul>`
             : html`<p class="soft">Nothing else happens when someone uses it.</p>`
         }
       </div>
       <div class="sec form">
-        ${field('Inside', select('element-put', [['', 'The display itself'], ...holders.map((x) => [x.id, title(x)])], element.parent_id || '', { arg: 'parent_id' }), { hint: 'It moves with what it is inside.' })}
+        ${field(
+          'Inside',
+          select(
+            'element-put',
+            [['', 'The display itself'], ...holders.map((x) => [x.id, title(x)])],
+            element.parent_id || '',
+            { arg: 'parent_id' }
+          ),
+          { hint: 'It moves with what it is inside.' }
+        )}
         <div class="acts">
-          ${btn('stack', 'Bring to front', { cls: 'line', arg: 'front' })}${btn('stack', 'Send to back', { cls: 'line', arg: 'back' })}
+          ${btn('stack', 'Bring to front', {
+            cls: 'line',
+            arg: 'front'
+          })}${btn('stack', 'Send to back', { cls: 'line', arg: 'back' })}
         </div>
         ${idField(element.id)}
       </div>
@@ -277,10 +386,24 @@ function newInteraction() {
   dialog({
     title: 'New interaction',
     body: html`<div class="two">
-        ${field('When', select(null, WHEN, 'click', { name: 'trigger' }))}${field('What happens', select(null, DOES, 'navigate', { name: 'action' }))}
+        ${field('When', select(null, WHEN, 'click', { name: 'trigger' }))}${field(
+          'What happens',
+          select(null, DOES, 'navigate', { name: 'action' })
+        )}
       </div>
       <div class="two">
-        ${field('To what', select(null, [['', 'Nothing in particular'], ...targets], '', { name: 'target' }))}${field('Task it belongs to', select(null, [['', 'None'], ...model.tasks.filter((task) => !task.made).map((task) => [task.id, task.name])], '', { name: 'task' }))}
+        ${field(
+          'To what',
+          select(null, [['', 'Nothing in particular'], ...targets], '', { name: 'target' })
+        )}${field(
+          'Task it belongs to',
+          select(
+            null,
+            [['', 'None'], ...model.tasks.filter((task) => !task.made).map((task) => [task.id, task.name])],
+            '',
+            { name: 'task' }
+          )
+        )}
       </div>`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add interaction', { cls: 'main', type: 'submit' })}`,
     submit: (form) => {

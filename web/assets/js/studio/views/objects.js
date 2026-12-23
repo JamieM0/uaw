@@ -14,12 +14,26 @@ const groupName = (model, type) =>
   TYPE_GROUP[type] || model.sim.type_definitions?.[type]?.name || humanise(type);
 export const tools = (model) => {
   const types = [...new Set(model.objects.map((object) => object.type))];
-  return html`${findBox('objects', 'an object')}${types.length > 1 ? select('filter', [['', 'All types'], ...types.map((t) => [t, groupName(model, t)])], studio.typeFilter.objects, { arg: 'objects', label: 'Type' }) : ''}${btn('add-object', 'Add object', { icon: 'plus', cls: 'line' })}`;
+  return html`${findBox('objects', 'an object')}${
+    types.length > 1
+      ? select(
+          'filter',
+          [['', 'All types'], ...types.map((t) => [t, groupName(model, t)])],
+          studio.typeFilter.objects,
+          { arg: 'objects', label: 'Type' }
+        )
+      : ''
+  }${btn('add-object', 'Add object', { icon: 'plus', cls: 'line' })}`;
 };
 export function objects(model) {
   if (!model.objects.length)
     return html`<div class="work">
-      ${empty('Who and what is involved?', 'The people who do the work, the equipment they use, and the materials that go in and come out. Each keeps a state or a quantity that tasks can change.', btn('add-object', 'Add something else', { icon: 'plus', cls: 'line' }), thingStarts())}
+      ${empty(
+        'Who and what is involved?',
+        'The people who do the work, the equipment they use, and the materials that go in and come out. Each keeps a state or a quantity that tasks can change.',
+        btn('add-object', 'Add something else', { icon: 'plus', cls: 'line' }),
+        thingStarts()
+      )}
     </div>`;
   const query = studio.search.objects.trim().toLowerCase();
   const list = model.objects.filter(
@@ -33,7 +47,11 @@ export function objects(model) {
   const time = studio.time;
   if (!list.length)
     return html`<div class="work">
-      ${empty('No objects match', `Nothing here is called “${studio.search.objects.trim()}”.`, btn('clear-find', 'Show all objects', { cls: 'line', arg: 'objects' }))}
+      ${empty(
+        'No objects match',
+        `Nothing here is called “${studio.search.objects.trim()}”.`,
+        btn('clear-find', 'Show all objects', { cls: 'line', arg: 'objects' })
+      )}
     </div>`;
   const quoted = new Map(
     model.objects.map((object) => [
@@ -124,7 +142,26 @@ function newObject(type, at) {
   const types = typesOf(model.sim, studio.project.settings);
   const handle = dialog({
     title: 'New object',
-    body: html`${field('Name', input(null, '', { name: 'name', focus: true, placeholder: type === 'actor' ? 'For example, Baker' : 'For example, Oven', max: 120 }))}${group('Type', typeList(types, type || 'actor'))}${field('Location', select(null, [['', 'Nowhere in particular'], ...model.locations.map((location) => [location.id, location.name || humanise(location.id)])], at || (studio.selection?.kind === 'location' && studio.selection.id) || '', { name: 'location' }))}`,
+    body: html`${field(
+      'Name',
+      input(null, '', {
+        name: 'name',
+        focus: true,
+        placeholder: type === 'actor' ? 'For example, Baker' : 'For example, Oven',
+        max: 120
+      })
+    )}${group('Type', typeList(types, type || 'actor'))}${field(
+      'Location',
+      select(
+        null,
+        [
+          ['', 'Nowhere in particular'],
+          ...model.locations.map((location) => [location.id, location.name || humanise(location.id)])
+        ],
+        at || (studio.selection?.kind === 'location' && studio.selection.id) || '',
+        { name: 'location' }
+      )
+    )}`,
     foot: html`<span class="start">${btn('define', 'Define a type')}</span
       >${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add object', { cls: 'main', type: 'submit' })}`,
     on: { define: () => newType(handle) },
@@ -154,12 +191,23 @@ function newObject(type, at) {
 }
 const typeList = (types, on) =>
   html`<div class="choice scroll" data-types>
-    ${types.map(([id, name, hint]) => html`<label><input type="radio" name="type" value="${id}" ${id === on ? html`checked` : ''} /><span>${name}</span><small>${hint}</small></label>`)}
+    ${types.map(
+      ([id, name, hint]) =>
+        html`<label
+          ><input type="radio" name="type" value="${id}" ${id === on ? html`checked` : ''} /><span
+            >${name}</span
+          ><small>${hint}</small></label
+        >`
+    )}
   </div>`;
 function newType(parent) {
   const line = (index) =>
     html`<div class="two">
-      ${input(null, '', { name: `p${index}`, label: `Property ${index + 1}`, placeholder: 'Property, such as Temperature' })}${select(
+      ${input(null, '', {
+        name: `p${index}`,
+        label: `Property ${index + 1}`,
+        placeholder: 'Property, such as Temperature'
+      })}${select(
         null,
         [
           ['number', 'Number'],

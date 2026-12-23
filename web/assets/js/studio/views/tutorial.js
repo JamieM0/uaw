@@ -50,7 +50,15 @@ export function lesson() {
       ${done && current.success ? html`<p class="met" role="status">${icon('check')}${current.success}</p>` : ''}
     </div>
     <div class="acts">
-      ${studio.lesson.step ? btn('lesson-back', 'Back') : ''}${current.help && !done ? btn('lesson-help', current.help.text, { cls: 'line' }) : ''}${last ? btn('lesson-end', 'Finish', { cls: 'main' }) : done ? btn('lesson-next', 'Next', { cls: 'main' }) : btn('lesson-next', 'Skip this step', { cls: 'line' })}${last ? '' : btn('lesson-leave', '', { icon: 'x', cls: 'icon', label: 'Leave the tutorial' })}
+      ${studio.lesson.step ? btn('lesson-back', 'Back') : ''}${
+        current.help && !done ? btn('lesson-help', current.help.text, { cls: 'line' }) : ''
+      }${
+        last
+          ? btn('lesson-end', 'Finish', { cls: 'main' })
+          : done
+            ? btn('lesson-next', 'Next', { cls: 'main' })
+            : btn('lesson-next', 'Skip this step', { cls: 'line' })
+      }${last ? '' : btn('lesson-leave', '', { icon: 'x', cls: 'icon', label: 'Leave the tutorial' })}
     </div>
   </section>`;
 }

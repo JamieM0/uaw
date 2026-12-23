@@ -87,19 +87,27 @@ export function rules(model) {
         </tr>
       </thead>
       <tbody>
-        ${model.constraints.map((constraint) => row(constraint.id, constraint.note, result(constraint.problem), 'Constraints', 'open-rule', 'rule-menu'))}${own.rules.map(
-          (rule) =>
-            row(
-              rule.id,
-              rule.description || rule.name,
-              result(
-                studio.ownRules.problems.find((problem) => problem.metric_id === rule.id),
-                rule.off
-              ),
-              'Project settings',
-              'edit-rule',
-              'custom-menu'
-            )
+        ${model.constraints.map((constraint) =>
+          row(
+            constraint.id,
+            constraint.note,
+            result(constraint.problem),
+            'Constraints',
+            'open-rule',
+            'rule-menu'
+          )
+        )}${own.rules.map((rule) =>
+          row(
+            rule.id,
+            rule.description || rule.name,
+            result(
+              studio.ownRules.problems.find((problem) => problem.metric_id === rule.id),
+              rule.off
+            ),
+            'Project settings',
+            'edit-rule',
+            'custom-menu'
+          )
         )}
       </tbody>
     </table>
@@ -220,7 +228,18 @@ function newRule(wanted) {
     return html`${group(
       'What should hold',
       html`<div class="choice">
-        ${KINDS.map(([id, t, hint]) => html`<label><input type="radio" name="kind" value="${id}" ${draft.group === 'run' && draft.kind === id ? html`checked` : ''} ${id !== 'write' && !model.objects.length ? html`disabled` : ''} /><span>${t}</span><small>${hint}</small></label>`)}<label
+        ${KINDS.map(
+          ([id, t, hint]) =>
+            html`<label
+              ><input
+                type="radio"
+                name="kind"
+                value="${id}"
+                ${draft.group === 'run' && draft.kind === id ? html`checked` : ''}
+                ${id !== 'write' && !model.objects.length ? html`disabled` : ''}
+              /><span>${t}</span><small>${hint}</small></label
+            >`
+        )}<label
           ><input
             type="radio"
             name="kind"
@@ -256,7 +275,17 @@ function newRule(wanted) {
                     draft.object,
                     { name: 'object' }
                   )
-                )}${field('Property', select(null, list.length ? list.map((key) => [key, prop(key).name]) : [['', draft.kind === 'limit' ? 'It has no numbers' : 'It has no properties']], draft.property, { name: 'property', disabled: !list.length }))}
+                )}${field(
+                  'Property',
+                  select(
+                    null,
+                    list.length
+                      ? list.map((key) => [key, prop(key).name])
+                      : [['', draft.kind === 'limit' ? 'It has no numbers' : 'It has no properties']],
+                    draft.property,
+                    { name: 'property', disabled: !list.length }
+                  )
+                )}
               </div>
               <div class="two">
                 ${draft.kind === 'limit' ? field('Limit', select(null, LIMITS, draft.limit, { name: 'limit' })) : ''}${field(
@@ -280,7 +309,22 @@ function newRule(wanted) {
                 )}
               </div>`
     }
-    ${field('Name', input(null, draft.message || (own ? (draft.group === 'model' ? TEMPLATES[draft.template][0] : '') : draft.property && draft.value !== '' ? words(draft) : ''), { name: 'message', max: 160, placeholder: own ? 'For example, No tray is lost' : '' }), { hint: 'Shown when the rule breaks.' })}${field('When it breaks', select(null, SEVERITY, draft.severity, { name: 'severity' }))}`;
+    ${field(
+      'Name',
+      input(
+        null,
+        draft.message ||
+          (own
+            ? draft.group === 'model'
+              ? TEMPLATES[draft.template][0]
+              : ''
+            : draft.property && draft.value !== ''
+              ? words(draft)
+              : ''),
+        { name: 'message', max: 160, placeholder: own ? 'For example, No tray is lost' : '' }
+      ),
+      { hint: 'Shown when the rule breaks.' }
+    )}${field('When it breaks', select(null, SEVERITY, draft.severity, { name: 'severity' }))}`;
   };
   dialog({
     title: 'New rule',
@@ -431,10 +475,21 @@ function editCustom(id) {
     title: 'Edit rule',
     cls: 'wide',
     body: html`<div class="two">
-        ${field('Name', input(null, rule.name || '', { name: 'name', focus: true, max: 160 }))}${field('When it breaks', select(null, SEVERITY, rule.severity === 'suggestion' ? 'info' : rule.severity, { name: 'severity' }))}
+        ${field('Name', input(null, rule.name || '', { name: 'name', focus: true, max: 160 }))}${field(
+          'When it breaks',
+          select(null, SEVERITY, rule.severity === 'suggestion' ? 'info' : rule.severity, {
+            name: 'severity'
+          })
+        )}
       </div>
       ${field('Description', input(null, rule.description || '', { name: 'description' }))}
-      ${field('Rule logic', area(null, fn?.text || '', { name: 'code', mono: true, rows: 16 }), { hint: 'JavaScript. It reads this.simulation and reports with this.addResult. It runs by itself, without the network.' })}${field('Settings, as JSON', input(null, JSON.stringify(rule.params ?? {}), { name: 'params', mono: true }), { hint: 'The rule reads these as metric.params.' })}`,
+      ${field('Rule logic', area(null, fn?.text || '', { name: 'code', mono: true, rows: 16 }), {
+        hint: 'JavaScript. It reads this.simulation and reports with this.addResult. It runs by itself, without the network.'
+      })}${field(
+        'Settings, as JSON',
+        input(null, JSON.stringify(rule.params ?? {}), { name: 'params', mono: true }),
+        { hint: 'The rule reads these as metric.params.' }
+      )}`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Save rule', { cls: 'main', type: 'submit' })}`,
     submit: (data, handle) => {
       let params;

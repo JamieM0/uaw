@@ -65,11 +65,47 @@ export function taskPanel(model, task) {
       )}
       <div class="sec form">
         <div class="with-start">
-          ${field('Icon', input('emoji', raw.emoji || '', { max: 8, label: 'Icon, one emoji' }))}${field('Name', input('name', task.name, { max: 200 }))}
+          ${field(
+            'Icon',
+            input('emoji', raw.emoji || '', { max: 8, label: 'Icon, one emoji' })
+          )}${field('Name', input('name', task.name, { max: 200 }))}
         </div>
-        ${group('Performer', html`<div class="with-start tagged">${performerMark(task.performer)}${task.chosen ? html`<span class="soft">Chosen at run time. Edit the rule in the source.</span>` : html`${select('give-performer', [['', 'Nobody yet'], ...(known ? [] : [[task.performerId, `${task.performerId} (missing)`]]), ...performerOptions(people)], task.performerId, { label: 'Performer', arg: task.id })}${btn('new-performer', '', { icon: 'plus', cls: 'icon', label: 'New performer', arg: task.id })}`}</div>`)}
+        ${group(
+          'Performer',
+          html`<div class="with-start tagged">
+            ${performerMark(task.performer)}${
+              task.chosen
+                ? html`<span class="soft">Chosen at run time. Edit the rule in the source.</span>`
+                : html`${select(
+                    'give-performer',
+                    [
+                      ['', 'Nobody yet'],
+                      ...(known ? [] : [[task.performerId, `${task.performerId} (missing)`]]),
+                      ...performerOptions(people)
+                    ],
+                    task.performerId,
+                    { label: 'Performer', arg: task.id }
+                  )}${btn('new-performer', '', {
+                    icon: 'plus',
+                    cls: 'icon',
+                    label: 'New performer',
+                    arg: task.id
+                  })}`
+            }
+          </div>`
+        )}
         <div class="two">
-          ${field('Duration', input('duration', task.scheduled ? minutes(task.end - task.start) : String(raw.duration ?? ''), {}))}${field('Ends', input('ends', task.scheduled ? clockAt(model.frame, task.end) : '', { disabled: !task.scheduled }))}
+          ${field(
+            'Duration',
+            input(
+              'duration',
+              task.scheduled ? minutes(task.end - task.start) : String(raw.duration ?? ''),
+              {}
+            )
+          )}${field(
+            'Ends',
+            input('ends', task.scheduled ? clockAt(model.frame, task.end) : '', { disabled: !task.scheduled })
+          )}
         </div>
         ${group(
           'Starts',
@@ -87,7 +123,16 @@ export function taskPanel(model, task) {
             ${
               waits
                 ? html`<div class="tokens">
-                      ${task.all.map((id) => token(id))}${task.any.map((id) => token(id))}${free.length ? btn('link', '', { icon: 'plus', cls: 'icon', label: 'Wait for another task', menu: true }) : ''}
+                      ${task.all.map((id) => token(id))}${task.any.map((id) => token(id))}${
+                        free.length
+                          ? btn('link', '', {
+                              icon: 'plus',
+                              cls: 'icon',
+                              label: 'Wait for another task',
+                              menu: true
+                            })
+                          : ''
+                      }
                     </div>
                     ${
                       task.all.length + task.any.length > 1
@@ -101,20 +146,77 @@ export function taskPanel(model, task) {
                             { label: 'How many must finish' }
                           )
                         : ''
-                    }${raw.start != null ? html`<div class="with-end">${input('start', task.scheduled ? clockAt(model.frame, task.start) : '', { label: 'Not before' })}${btn('start-asap', 'As soon as it can', { cls: 'line' })}</div>` : ''}`
+                    }${
+                      raw.start != null
+                        ? html`<div class="with-end">
+                            ${input('start', task.scheduled ? clockAt(model.frame, task.start) : '', {
+                              label: 'Not before'
+                            })}${btn('start-asap', 'As soon as it can', { cls: 'line' })}
+                          </div>`
+                        : ''
+                    }`
                 : html`<div class="${model.multi || model.frame.dated ? 'two' : ''}">
-                    ${model.frame.dated ? input('date', task.scheduled ? new Date(model.frame.date(day * DAY + 720)).toISOString().slice(0, 10) : '', { type: 'date', label: 'Date' }) : model.multi ? input('day', day + 1, { label: 'Day', unit: 'day' }) : ''}${input('start', task.scheduled ? clockAt(model.frame, task.start) : '', { label: 'Start time', placeholder: '09:30' })}
+                    ${
+                      model.frame.dated
+                        ? input(
+                            'date',
+                            task.scheduled
+                              ? new Date(model.frame.date(day * DAY + 720)).toISOString().slice(0, 10)
+                              : '',
+                            { type: 'date', label: 'Date' }
+                          )
+                        : model.multi
+                          ? input('day', day + 1, { label: 'Day', unit: 'day' })
+                          : ''
+                    }${input('start', task.scheduled ? clockAt(model.frame, task.start) : '', {
+                      label: 'Start time',
+                      placeholder: '09:30'
+                    })}
                   </div>`
             }
           </div>`
         )}
         ${field('Location', select('location', [nowhere, ...model.locations.map(byName)], task.location || ''))}
-        ${group('Reserves', html`<div class="tokens">${task.reservations.map((reservation, index) => html`<span class="token"><span class="cut">${model.nameOf(reservation.resource)}${reservation.mode === 'capacity' ? `, ${reservation.amount ?? '?'}` : ''}</span><button type="button" data-act="unreserve" data-arg="${index}" aria-label="Stop reserving ${model.nameOf(reservation.resource)}">${icon('x')}</button></span>`)}${btn('reserve', task.reservations.length ? '' : 'Reserve something', { icon: 'plus', cls: task.reservations.length ? 'icon' : 'line', label: task.reservations.length ? 'Reserve something else' : null })}</div>`, { hint: task.reservations.length ? '' : 'Equipment or a place that no other task can use meanwhile.' })}
+        ${group(
+          'Reserves',
+          html`<div class="tokens">
+            ${task.reservations.map(
+              (reservation, index) =>
+                html`<span class="token"
+                  ><span class="cut"
+                    >${model.nameOf(reservation.resource)}${
+                      reservation.mode === 'capacity' ? `, ${reservation.amount ?? '?'}` : ''
+                    }</span
+                  ><button
+                    type="button"
+                    data-act="unreserve"
+                    data-arg="${index}"
+                    aria-label="Stop reserving ${model.nameOf(reservation.resource)}"
+                  >
+                    ${icon('x')}
+                  </button></span
+                >`
+            )}${btn('reserve', task.reservations.length ? '' : 'Reserve something', {
+              icon: 'plus',
+              cls: task.reservations.length ? 'icon' : 'line',
+              label: task.reservations.length ? 'Reserve something else' : null
+            })}
+          </div>`,
+          {
+            hint: task.reservations.length ? '' : 'Equipment or a place that no other task can use meanwhile.'
+          }
+        )}
         ${field('Description', area('description', raw.description || '', { rows: 3 }))}
       </div>
       <div class="sec">
         <h3>Changes${btn('edit-changes', task.source ? 'Edit' : 'Write', { cls: 'link', arg: task.id })}</h3>
-        ${task.source ? code(trim(task.source.text)) : html`<p class="soft">This task changes nothing yet. Write what is different when it starts or finishes.</p>`}
+        ${
+          task.source
+            ? code(trim(task.source.text))
+            : html`<p class="soft">
+                This task changes nothing yet. Write what is different when it starts or finishes.
+              </p>`
+        }
       </div>
       <div class="sec form">${idField(task.id)}</div>
     </div>`;

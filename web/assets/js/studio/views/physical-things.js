@@ -76,9 +76,30 @@ export function arrange(model, list, space, slots, time, carried) {
         aria-pressed="${String(picked('object', object.id))}"
         style="--x:${(held ? carried.px - r0().x : space.x + x).toFixed(1)}px;--y:${(held ? carried.py - r0().y : space.y + y).toFixed(1)}px;width:${width.toFixed(1)}px${height ? `;height:${height.toFixed(1)}px` : ''}"
         aria-label="${name}${now ? `, ${now}` : ''}"
-        ${attr('data-tip', kind === 'tiny' || kind === 'big bare' || (!state && !height) ? `${name}${now ? `, ${now}` : ''}` : null)}
+        ${attr(
+          'data-tip',
+          kind === 'tiny' || kind === 'big bare' || (!state && !height)
+            ? `${name}${now ? `, ${now}` : ''}`
+            : null
+        )}
       >
-        ${art ? html`<span class="glyph"><img src="${art}" alt="" /></span>` : performer ? performerMark(performer) : glyph(object)}${kind === 'tiny' || kind === 'big bare' ? '' : html`<span class="cut">${name}${height && now ? html`<small class="cut">${now}</small>` : ''}</span>${state && now && !height ? html`<span class="st cut ${changed ? 'changed' : ''}">${now}</span>` : ''}`}
+        ${
+          art
+            ? html`<span class="glyph"><img src="${art}" alt="" /></span>`
+            : performer
+              ? performerMark(performer)
+              : glyph(object)
+        }${
+          kind === 'tiny' || kind === 'big bare'
+            ? ''
+            : html`<span class="cut"
+                  >${name}${height && now ? html`<small class="cut">${now}</small>` : ''}</span
+                >${
+                  state && now && !height
+                    ? html`<span class="st cut ${changed ? 'changed' : ''}">${now}</span>`
+                    : ''
+                }`
+        }
       </button>`
     );
   };
@@ -136,7 +157,11 @@ export function arrange(model, list, space, slots, time, carried) {
       html`<span
         class="rest"
         data-key="rest-${space.x.toFixed(0)}-${space.y.toFixed(0)}"
-        style="--x:${(space.x + pad + (fits % across) * ROW * px).toFixed(1)}px;--y:${(space.y + top0 + (line + Math.floor(fits / across)) * row).toFixed(1)}px"
+        style="--x:${(space.x + pad + (fits % across) * ROW * px).toFixed(1)}px;--y:${(
+          space.y +
+          top0 +
+          (line + Math.floor(fits / across)) * row
+        ).toFixed(1)}px"
         data-tip="${rest.map((o) => model.nameOf(o.id)).join(', ')}"
         >+${rest.length}</span
       >`

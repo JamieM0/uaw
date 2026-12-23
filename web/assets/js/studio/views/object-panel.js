@@ -18,12 +18,32 @@ export function objectPanel(model, object) {
   const at = whereIs(model, object.id, time);
   const person = model.performers.find((performer) => performer.id === object.id);
   const kind = studio.inspect === 'start' && !own ? 'now' : studio.inspect;
-  return html`${head(html`${symbol(object.emoji) ? `${symbol(object.emoji)} ` : ''}${object.name || humanise(object.id)}`, `${humanise(object.type)}${at ? ` in ${model.place(at)}` : ''}${own ? '' : ', created during the run'}`, own)}
+  return html`${head(
+      html`${symbol(object.emoji) ? `${symbol(object.emoji)} ` : ''}${object.name || humanise(object.id)}`,
+      `${humanise(object.type)}${at ? ` in ${model.place(at)}` : ''}${own ? '' : ', created during the run'}`,
+      own
+    )}
     <div class="side-tabs">
-      ${pick('Show', [['now', `At ${model.multi ? clockAt(model.frame, time) : label(model, time)}`], ...(own ? [['start', 'Starting State']] : []), ['log', 'History']], kind, 'inspect', 'wide')}
+      ${pick(
+        'Show',
+        [
+          ['now', `At ${model.multi ? clockAt(model.frame, time) : label(model, time)}`],
+          ...(own ? [['start', 'Starting State']] : []),
+          ['log', 'History']
+        ],
+        kind,
+        'inspect',
+        'wide'
+      )}
     </div>
     <div class="side-body">
-      ${kind === 'now' ? objectNow(model, object, person) : kind === 'log' ? objectLog(model, object) : objectForm(model, object)}
+      ${
+        kind === 'now'
+          ? objectNow(model, object, person)
+          : kind === 'log'
+            ? objectLog(model, object)
+            : objectForm(model, object)
+      }
     </div>`;
 }
 function objectNow(model, object, person) {
@@ -47,7 +67,11 @@ function objectNow(model, object, person) {
             const since = series.now.time !== -Infinity && series.now.time >= model.start;
             return html`<dt>${prop(series.property).name}</dt>
               <dd class="${since ? 'live' : ''}">
-                ${series.property === 'location' ? model.place(series.now.value) : showAs(series.property, series.now.value)}${since ? html`<small>since ${label(model, series.now.time)}</small>` : ''}
+                ${
+                  series.property === 'location'
+                    ? model.place(series.now.value)
+                    : showAs(series.property, series.now.value)
+                }${since ? html`<small>since ${label(model, series.now.time)}</small>` : ''}
               </dd>`;
           })}${still.map(
           ([key, value]) =>
@@ -60,7 +84,15 @@ function objectNow(model, object, person) {
       person
         ? html`<div class="sec">
             <h3>Work<span>${minutes(person.busy)}</span></h3>
-            ${person.tasks.slice(0, 30).map((task) => html`<button type="button" class="entry" data-act="select-task" data-arg="${task.id}">${ring(task, time)}<span>${task.name}</span><span class="t">${label(model, task.start)}</span></button>`)}
+            ${person.tasks
+              .slice(0, 30)
+              .map(
+                (task) =>
+                  html`<button type="button" class="entry" data-act="select-task" data-arg="${task.id}">
+                    ${ring(task, time)}<span>${task.name}</span
+                    ><span class="t">${label(model, task.start)}</span>
+                  </button>`
+              )}
           </div>`
         : ''
     }`;
@@ -79,7 +111,12 @@ function objectLog(model, object) {
               ${icon('clock', entry.time > time ? 'faint' : '')}<span>${prop(entry.property).name}</span
               ><span class="t">${label(model, entry.time)}</span
               ><span class="d"
-                >${entry.many ? html`between <b>${showAs(entry.property, entry.lowest)}</b> and <b>${showAs(entry.property, entry.highest)}</b> until ${label(model, entry.last)}` : moved(model, entry)}</span
+                >${
+                  entry.many
+                    ? html`between <b>${showAs(entry.property, entry.lowest)}</b> and
+                        <b>${showAs(entry.property, entry.highest)}</b> until ${label(model, entry.last)}`
+                    : moved(model, entry)
+                }</span
               >
             </button>
           </li>`
@@ -153,19 +190,89 @@ function objectForm(model, object) {
   const states = lib?.states || [];
   return html`<div class="sec form">
       <div class="with-start">
-        ${field('Icon', input('emoji', raw.emoji || '', { max: 8, label: 'Icon, one emoji' }))}${field('Name', input('name', raw.name || '', { max: 200 }))}
+        ${field(
+          'Icon',
+          input('emoji', raw.emoji || '', { max: 8, label: 'Icon, one emoji' })
+        )}${field('Name', input('name', raw.name || '', { max: 200 }))}
       </div>
       <div class="two">
-        ${field('Type', select('type', [...types.map((x) => [x[0], x[1]]), ...(types.some((x) => x[0] === raw.type) ? [] : [[raw.type, `${raw.type} (unknown)`]])], raw.type))}${field('Location', select('location', [nowhere, ...model.locations.map(byName)], raw.location || ''))}
+        ${field(
+          'Type',
+          select(
+            'type',
+            [
+              ...types.map((x) => [x[0], x[1]]),
+              ...(types.some((x) => x[0] === raw.type) ? [] : [[raw.type, `${raw.type} (unknown)`]])
+            ],
+            raw.type
+          )
+        )}${field(
+          'Location',
+          select('location', [nowhere, ...model.locations.map(byName)], raw.location || '')
+        )}
       </div>
-      ${field('State when the run starts', lib ? select('prop', [...(states.includes(props.state) ? [] : [[props.state ?? '', show(props.state ?? 'Not set')]]), ...states.map((s) => [s, show(s)])], props.state, { arg: 'state' }) : input('prop', props.state ?? '', { arg: 'state' }))}
-      ${pairs(known).map((row) => html`<div class="${row.length > 1 ? 'two' : ''}">${row.map((f) => field(f[1], control(f), { hint: f[4] }))}</div>`)}
+      ${field(
+        'State when the run starts',
+        lib
+          ? select(
+              'prop',
+              [
+                ...(states.includes(props.state)
+                  ? []
+                  : [[props.state ?? '', show(props.state ?? 'Not set')]]),
+                ...states.map((s) => [s, show(s)])
+              ],
+              props.state,
+              { arg: 'state' }
+            )
+          : input('prop', props.state ?? '', { arg: 'state' })
+      )}
+      ${pairs(known).map(
+        (row) =>
+          html`<div class="${row.length > 1 ? 'two' : ''}">
+            ${row.map((f) => field(f[1], control(f), { hint: f[4] }))}
+          </div>`
+      )}
     </div>
     <div class="sec form">
-      ${extra.map(([key, value]) => group(prop(key).name, html`<div class="with-end">${input('prop', value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value), { arg: key, label: prop(key).name, unit: prop(key).unit })}${btn('drop-prop', '', { icon: 'x', cls: 'icon', label: `Remove ${prop(key).name}`, arg: key })}</div>`))}${btn('add-prop', 'Add a property', { icon: 'plus', cls: 'line' })}
+      ${extra.map(([key, value]) =>
+        group(
+          prop(key).name,
+          html`<div class="with-end">
+            ${input(
+              'prop',
+              value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value),
+              { arg: key, label: prop(key).name, unit: prop(key).unit }
+            )}${btn('drop-prop', '', { icon: 'x', cls: 'icon', label: `Remove ${prop(key).name}`, arg: key })}
+          </div>`
+        )
+      )}${btn('add-prop', 'Add a property', { icon: 'plus', cls: 'line' })}
     </div>
     <div class="sec form">
-      ${field('State Library', select('library', [['', 'None'], ...Object.keys(libs).map((key) => [key, humanise(key)])], raw.state_library || ''), { hint: Object.keys(libs).length ? 'The states this object can be in, and a picture for each.' : 'Create one in Assets to give each state a picture.' })}${lib && Object.keys(lib.appearances || {}).length ? field('Appearance', select('appearance', [['', 'None'], ...Object.keys(lib.appearances).map((key) => [key, humanise(key)])], raw.appearance || '')) : ''}${idField(raw.id)}
+      ${field(
+        'State Library',
+        select(
+          'library',
+          [['', 'None'], ...Object.keys(libs).map((key) => [key, humanise(key)])],
+          raw.state_library || ''
+        ),
+        {
+          hint: Object.keys(libs).length
+            ? 'The states this object can be in, and a picture for each.'
+            : 'Create one in Assets to give each state a picture.'
+        }
+      )}${
+        lib && Object.keys(lib.appearances || {}).length
+          ? field(
+              'Appearance',
+              select(
+                'appearance',
+                [['', 'None'], ...Object.keys(lib.appearances).map((key) => [key, humanise(key)])],
+                raw.appearance || ''
+              )
+            )
+          : ''
+      }${idField(raw.id)}
     </div>`;
 }
 const pairs = (l) => l.reduce((a, x, i) => (i % 2 ? a.at(-1).push(x) : a.push([x]), a), []);
@@ -190,7 +297,10 @@ const addProperty = () =>
   dialog({
     title: 'Add a property',
     body: html`<div class="two">
-      ${field('Name', input(null, '', { name: 'name', focus: true, placeholder: 'For example, Temperature' }))}${field('Value', input(null, '', { name: 'value' }))}
+      ${field(
+        'Name',
+        input(null, '', { name: 'name', focus: true, placeholder: 'For example, Temperature' })
+      )}${field('Value', input(null, '', { name: 'value' }))}
     </div>`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add', { cls: 'main', type: 'submit' })}`,
     submit: (data, handle) => {

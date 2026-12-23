@@ -25,13 +25,24 @@ export function newTask() {
   const at = clockAt(model.frame, Math.round((model.timed.length ? studio.time : 480) / SNAP) * SNAP);
   dialog({
     title: 'New task',
-    body: html`${field('What gets done', input(null, '', { name: 'name', focus: true, placeholder: 'For example, Load the oven', max: 120 }))}
+    body: html`${field(
+        'What gets done',
+        input(null, '', { name: 'name', focus: true, placeholder: 'For example, Load the oven', max: 120 })
+      )}
       <div class="two">
         ${performerFields(people, person)}${field('Duration', input(null, '30', { name: 'duration', unit: 'min' }))}
       </div>
       <div data-person></div>
       <div class="two">
-        ${field('Starts', select(null, [...(model.tasks.length ? [['after', 'After another task']] : []), ['at', 'At a time']], model.tasks.length ? 'after' : 'at', { name: 'starts' }))}
+        ${field(
+          'Starts',
+          select(
+            null,
+            [...(model.tasks.length ? [['after', 'After another task']] : []), ['at', 'At a time']],
+            model.tasks.length ? 'after' : 'at',
+            { name: 'starts' }
+          )
+        )}
         <div data-start>${startField(model, model.tasks.length ? 'after' : 'at', before, at)}</div>
       </div>`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add task', { cls: 'main', type: 'submit' })}`,

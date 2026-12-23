@@ -139,7 +139,10 @@ const THINGS = [
 ];
 const segments = (states, on) =>
   html`<span class="mini-states"
-    >${states.map(([word, width], index) => html`<i class="${index === on ? 'on' : ''}" style="width:${percent(width)}">${word}</i>`)}</span
+    >${states.map(
+      ([word, width], index) =>
+        html`<i class="${index === on ? 'on' : ''}" style="width:${percent(width)}">${word}</i>`
+    )}</span
   >`;
 /* A quantity as steps. Each is [label, percent from the top, percent wide]. */
 function steps(list, extra = '') {
@@ -152,7 +155,9 @@ function steps(list, extra = '') {
 const thing = ({ type, example, states, steps: levels }) =>
   html`<span class="mini card">
     <span class="mini-name"
-      >${type === 'actor' ? performerMark({ slot: 0, tag: 'B' }) : icon(type)}<b>${example}</b>${levels ? html`<small>1.5 kg</small>` : ''}</span
+      >${
+        type === 'actor' ? performerMark({ slot: 0, tag: 'B' }) : icon(type)
+      }<b>${example}</b>${levels ? html`<small>1.5 kg</small>` : ''}</span
     >${states ? segments(states, 1) : steps(levels)}
   </span>`;
 export const thingStarts = () =>

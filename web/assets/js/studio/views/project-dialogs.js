@@ -34,7 +34,11 @@ const locked = (project) =>
   dialog({
     title: `Studio needs access to “${project.name}”`,
     body: html`<p>The browser asks again after a while before a page may use a folder.</p>`,
-    foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Allow access', { cls: 'main', type: 'submit', focus: true })}`,
+    foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Allow access', {
+      cls: 'main',
+      type: 'submit',
+      focus: true
+    })}`,
     submit: () => true
   }).done.then((yes) => yes && openProject(project.id, { ask: true }));
 export const openProject = guard('This project did not open', async (id, options = {}) => {
@@ -57,7 +61,17 @@ export function newProject(from = '') {
           ><input type="radio" name="from" value="" ${from ? '' : html`checked`} /><span
             >An empty project</span
           ></label
-        >${studio.samples.map((sample) => html`<label><input type="radio" name="from" value="${sample.id}" ${from === sample.id ? html`checked` : ''} /><span>${sample.name}</span>${fingerprint(sample.summary)}<small>${sample.text}</small></label>`)}
+        >${studio.samples.map(
+          (sample) =>
+            html`<label
+              ><input
+                type="radio"
+                name="from"
+                value="${sample.id}"
+                ${from === sample.id ? html`checked` : ''}
+              /><span>${sample.name}</span>${fingerprint(sample.summary)}<small>${sample.text}</small></label
+            >`
+        )}
       </div>`
     )}${where()}`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Create project', { cls: 'main', type: 'submit' })}`,
@@ -99,7 +113,14 @@ export const exportProject = guard('The project was not exported', async (id) =>
           ><input type="radio" name="as" value="start" /><span>Starting State only, as JSON</span></label
         >
       </div>`
-    )}${rules ? check(null, 'Include custom rules', true, { name: 'rules', hint: 'The checks kept in this project’s settings.' }) : ''}`,
+    )}${
+      rules
+        ? check(null, 'Include custom rules', true, {
+            name: 'rules',
+            hint: 'The checks kept in this project’s settings.'
+          })
+        : ''
+    }`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Export', { cls: 'main', type: 'submit' })}`,
     submit: async (data) => {
       const format = data.get('as');
@@ -252,7 +273,11 @@ export const where = () =>
         ><input type="radio" name="where" value="folder" ${store.canPickFolder ? '' : html`disabled`} /><span
           >A folder on this computer</span
         ><small
-          >${store.canPickFolder ? 'The browser asks which one. Studio keeps the project there as four files.' : 'This browser cannot open folders. Chrome and Edge can.'}</small
+          >${
+            store.canPickFolder
+              ? 'The browser asks which one. Studio keeps the project there as four files.'
+              : 'This browser cannot open folders. Chrome and Edge can.'
+          }</small
         ></label
       >
     </div>`

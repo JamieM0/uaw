@@ -54,7 +54,13 @@ const links = (model, id, kind) => {
                 <button type="button" class="entry" data-act="select-connection" data-arg="${connection.id}">
                   ${icon('connect')}<span
                     >${connection.out ? 'To' : 'From'}
-                    ${nameById(model, other)}${connection.inner !== id ? html`<small>${connection.out ? 'From' : 'To'} ${nameById(model, connection.inner)}</small>` : ''}</span
+                    ${nameById(model, other)}${
+                      connection.inner !== id
+                        ? html`<small
+                            >${connection.out ? 'From' : 'To'} ${nameById(model, connection.inner)}</small
+                          >`
+                        : ''
+                    }</span
                   ><span class="t">${wordFor(LINKS, connection.type)}</span>
                 </button>
               </li>`;
@@ -80,9 +86,28 @@ export function location(model, s) {
       <div class="sec form">
         ${field('Name', input('name', location.name || '', { max: 200 }))}
         <div class="two">
-          ${field('Type', select('storage', withOwn(STORES, storeType(location)), storeType(location)))}${field('Capacity', input('number-field', location.capacity_gb ?? '', { arg: 'capacity_gb', number: true, unit: 'GB' }))}
+          ${field(
+            'Type',
+            select('storage', withOwn(STORES, storeType(location)), storeType(location))
+          )}${field(
+            'Capacity',
+            input('number-field', location.capacity_gb ?? '', {
+              arg: 'capacity_gb',
+              number: true,
+              unit: 'GB'
+            })
+          )}
         </div>
-        ${field('Runs on', select('plain-field', [['', 'Nothing in particular'], ...machines.map((o) => [o.id, o.name || humanise(o.id)])], location.physical_object_id || '', { arg: 'physical_object_id' }), { hint: 'The equipment that holds this data.' })}
+        ${field(
+          'Runs on',
+          select(
+            'plain-field',
+            [['', 'Nothing in particular'], ...machines.map((o) => [o.id, o.name || humanise(o.id)])],
+            location.physical_object_id || '',
+            { arg: 'physical_object_id' }
+          ),
+          { hint: 'The equipment that holds this data.' }
+        )}
       </div>
       <div class="sec">
         <h3>Kept here${btn('add-item', 'Add', { cls: 'link' })}</h3>
@@ -130,11 +155,52 @@ export function object(model, s) {
       <div class="sec form">
         ${field('Name', input('name', object.name || '', { max: 200 }))}
         <div class="two">
-          ${field('Type', select('plain-field', withOwn(ITEMS, object.type), object.type, { arg: 'type' }))}${field('Size', input('number-field', properties.size_mb ?? '', { arg: 'properties.size_mb', number: true, unit: 'MB' }))}
+          ${field(
+            'Type',
+            select('plain-field', withOwn(ITEMS, object.type), object.type, { arg: 'type' })
+          )}${field(
+            'Size',
+            input('number-field', properties.size_mb ?? '', {
+              arg: 'properties.size_mb',
+              number: true,
+              unit: 'MB'
+            })
+          )}
         </div>
-        ${field('Kept in', select('plain-field', [['', 'Nowhere yet'], ...model.digital.locations.map((location) => [location.id, nameOf(location)])], at || '', { arg: 'properties.location_id' }))}${field('Permission', select('plain-field', withOwn(RIGHTS, properties.permissions), properties.permissions || '', { arg: 'properties.permissions' }))}${check('encrypted', 'Encrypted', properties.encrypted === true)}
+        ${field(
+          'Kept in',
+          select(
+            'plain-field',
+            [
+              ['', 'Nowhere yet'],
+              ...model.digital.locations.map((location) => [location.id, nameOf(location)])
+            ],
+            at || '',
+            { arg: 'properties.location_id' }
+          )
+        )}${field(
+          'Permission',
+          select('plain-field', withOwn(RIGHTS, properties.permissions), properties.permissions || '', {
+            arg: 'properties.permissions'
+          })
+        )}${check('encrypted', 'Encrypted', properties.encrypted === true)}
       </div>
-      ${extra.length ? html`<div class="sec form">${extra.map(([key, value]) => field(humanise(key), input('any-field', value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value), { arg: `properties.${key}` })))}</div>` : ''}${links(model, object.id, 'digital-object')}
+      ${
+        extra.length
+          ? html`<div class="sec form">
+              ${extra.map(([key, value]) =>
+                field(
+                  humanise(key),
+                  input(
+                    'any-field',
+                    value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value),
+                    { arg: `properties.${key}` }
+                  )
+                )
+              )}
+            </div>`
+          : ''
+      }${links(model, object.id, 'digital-object')}
       <div class="sec form">${idField(object.id)}</div>
     </div>`;
 }
@@ -152,13 +218,39 @@ export function connection(model, s) {
   return html`${head('Connection', `${nameById(model, connection.from)} to ${nameById(model, connection.to)}`)}
     <div class="side-body">
       <div class="sec form">
-        ${field('From', select('plain-field', ends, connection.from, { arg: 'from' }))}${field('To', select('plain-field', ends, connection.to, { arg: 'to' }))}
+        ${field('From', select('plain-field', ends, connection.from, { arg: 'from' }))}${field(
+          'To',
+          select('plain-field', ends, connection.to, { arg: 'to' })
+        )}
         <div class="acts">${btn('turn-round', 'Swap direction', { icon: 'refresh', cls: 'line' })}</div>
         <div class="two">
-          ${field('Type', select('plain-field', withOwn(LINKS, connection.type), connection.type, { arg: 'type' }))}${field('Protocol', input('plain-field', properties.protocol || '', { arg: 'properties.protocol', placeholder: 'For example HTTPS' }))}
+          ${field(
+            'Type',
+            select('plain-field', withOwn(LINKS, connection.type), connection.type, { arg: 'type' })
+          )}${field(
+            'Protocol',
+            input('plain-field', properties.protocol || '', {
+              arg: 'properties.protocol',
+              placeholder: 'For example HTTPS'
+            })
+          )}
         </div>
         <div class="two">
-          ${field('Bandwidth', input('number-field', properties.bandwidth_mbps ?? '', { arg: 'properties.bandwidth_mbps', number: true, unit: 'Mbps' }))}${field('Latency', input('number-field', properties.latency_ms ?? '', { arg: 'properties.latency_ms', number: true, unit: 'ms' }))}
+          ${field(
+            'Bandwidth',
+            input('number-field', properties.bandwidth_mbps ?? '', {
+              arg: 'properties.bandwidth_mbps',
+              number: true,
+              unit: 'Mbps'
+            })
+          )}${field(
+            'Latency',
+            input('number-field', properties.latency_ms ?? '', {
+              arg: 'properties.latency_ms',
+              number: true,
+              unit: 'ms'
+            })
+          )}
         </div>
       </div>
       <div class="sec">
@@ -179,7 +271,12 @@ export function connection(model, s) {
                       ${performerMark(task?.performer)}<span
                         >${task?.name || humanise(flow.task_id || flow.id)}</span
                       ><span class="t">${task?.scheduled ? label(model, task.start) : ''}</span></button
-                    >${btn('drop-flow', '', { icon: 'x', cls: 'icon', label: `Stop showing data for ${task?.name || flow.id}`, arg: flow.id })}
+                    >${btn('drop-flow', '', {
+                      icon: 'x',
+                      cls: 'icon',
+                      label: `Stop showing data for ${task?.name || flow.id}`,
+                      arg: flow.id
+                    })}
                   </li>`;
                 })}
               </ul>`

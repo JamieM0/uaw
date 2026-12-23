@@ -14,7 +14,11 @@ export const head = (title, sub, more = true) =>
   html`<header class="side-head">
     <h2>${title}</h2>
     <span class="btns"
-      >${more ? btn('item-menu', '', { icon: 'more', cls: 'icon', label: 'More', menu: true }) : ''}${btn('deselect', '', { icon: 'x', cls: 'icon', label: 'Close' })}</span
+      >${more ? btn('item-menu', '', { icon: 'more', cls: 'icon', label: 'More', menu: true }) : ''}${btn(
+        'deselect',
+        '',
+        { icon: 'x', cls: 'icon', label: 'Close' }
+      )}</span
     >${sub ? html`<p>${sub}</p>` : ''}
   </header>`;
 export const idField = (id, arg = '') =>
@@ -51,9 +55,13 @@ const word = (model, change) =>
       : 'nowhere'
     : showAs(change.property, change.to);
 export const moved = (model, change) =>
-  html`${change.from === undefined ? '' : html`${change.property === 'location' ? model.place(change.from) : show(change.from)}${icon('arrow')}`}<b
-      >${word(model, change)}</b
-    >`;
+  html`${
+      change.from === undefined
+        ? ''
+        : html`${
+            change.property === 'location' ? model.place(change.from) : show(change.from)
+          }${icon('arrow')}`
+    }<b>${word(model, change)}</b>`;
 
 /* ---------- What the fields do ---------- */
 export const now = () => edits.item(studio.model.sim, studio.selection.kind, studio.selection.id);

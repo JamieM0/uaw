@@ -50,9 +50,20 @@ export function libraries(model, libs) {
                         <span class="who-line"
                           >${glyph(object)}<b class="cut">${model.nameOf(object.id)}</b></span
                         ><span class="states"
-                          >${states.slice(0, 4).map((s) => html`<span class="slot small">${icon('image')}<span class="cut">${show(s)}</span></span>`)}</span
+                          >${states
+                            .slice(0, 4)
+                            .map(
+                              (s) =>
+                                html`<span class="slot small"
+                                  >${icon('image')}<span class="cut">${show(s)}</span></span
+                                >`
+                            )}</span
                         ><small
-                          >${states.length > 4 ? `${plural(states.length, 'state')}, four shown here` : plural(states.length, 'state')}</small
+                          >${
+                            states.length > 4
+                              ? `${plural(states.length, 'state')}, four shown here`
+                              : plural(states.length, 'state')
+                          }</small
                         >
                       </button>`
                   )}
@@ -74,9 +85,18 @@ function library(model, id, l) {
     <header>
       <h2 id="lib-${id}">${humanise(id)}</h2>
       <p class="soft">
-        ${users.length ? html`Used by ${listed(users.slice(0, 3).map((o) => model.nameOf(o.id)))}${users.length > 3 ? ` and ${users.length - 3} more` : ''}` : 'Not used by any object yet'}
+        ${
+          users.length
+            ? html`Used by
+              ${listed(users.slice(0, 3).map((o) => model.nameOf(o.id)))}${users.length > 3 ? ` and ${users.length - 3} more` : ''}`
+            : 'Not used by any object yet'
+        }
       </p>
-      ${btn('library-objects', 'Objects', { icon: 'resource', cls: 'line', arg: id, menu: true })}${btn('library-menu', '', { icon: 'more', cls: 'icon', label: `More for ${humanise(id)}`, arg: id, menu: true })}
+      ${btn('library-objects', 'Objects', { icon: 'resource', cls: 'line', arg: id, menu: true })}${btn(
+        'library-menu',
+        '',
+        { icon: 'more', cls: 'icon', label: `More for ${humanise(id)}`, arg: id, menu: true }
+      )}
     </header>
     <div class="scroll">
       <table class="matrix">
@@ -87,8 +107,13 @@ function library(model, id, l) {
               (state) =>
                 html`<th scope="col">
                   <span class="state-head"
-                    ><span>${show(state)}</span
-                    >${btn('state-menu', '', { icon: 'more', cls: 'icon', label: `More for ${show(state)}`, arg: `${id}|${state}`, menu: true })}</span
+                    ><span>${show(state)}</span>${btn('state-menu', '', {
+                      icon: 'more',
+                      cls: 'icon',
+                      label: `More for ${show(state)}`,
+                      arg: `${id}|${state}`,
+                      menu: true
+                    })}</span
                   >
                 </th>`
             )}
@@ -101,8 +126,13 @@ function library(model, id, l) {
               html`<tr data-drop="${id}|${look}">
                 <th scope="row">
                   <span class="state-head"
-                    ><span>${humanise(look)}</span
-                    >${btn('look-menu', '', { icon: 'more', cls: 'icon', label: `More for ${humanise(look)}`, arg: `${id}|${look}`, menu: true })}</span
+                    ><span>${humanise(look)}</span>${btn('look-menu', '', {
+                      icon: 'more',
+                      cls: 'icon',
+                      label: `More for ${humanise(look)}`,
+                      arg: `${id}|${look}`,
+                      menu: true
+                    })}</span
                   >
                 </th>
                 ${states.map((state) => {
@@ -115,7 +145,9 @@ function library(model, id, l) {
                       data-act="fill-slot"
                       data-arg="${id}|${look}|${state}"
                       data-drop="${id}|${look}|${state}"
-                      aria-label="${humanise(look)}, ${show(state)}: ${!ref ? 'no picture' : src === null ? `missing image ${ref}` : ref}"
+                      aria-label="${humanise(look)}, ${show(state)}: ${
+                        !ref ? 'no picture' : src === null ? `missing image ${ref}` : ref
+                      }"
                       ${ref && src === null ? html`data-tip="The image “${plain(ref)}” is missing"` : ''}
                     >
                       ${ref ? pic(ref) : icon('plus')}
@@ -129,7 +161,20 @@ function library(model, id, l) {
       </table>
     </div>
     <div class="acts">
-      ${btn('add-look', looks.length ? 'Add an appearance' : 'Add pictures', { icon: 'plus', cls: looks.length ? '' : 'line', arg: id })}${looks.length ? html`<span class="soft">${filled} of ${looks.length * states.length} pictures chosen. Drop files on a row and Studio matches them to states by name.</span>` : html`<span class="soft">An appearance is one set of pictures, such as Red oven or Small oven.</span>`}
+      ${btn('add-look', looks.length ? 'Add an appearance' : 'Add pictures', {
+        icon: 'plus',
+        cls: looks.length ? '' : 'line',
+        arg: id
+      })}${
+        looks.length
+          ? html`<span class="soft"
+              >${filled} of ${looks.length * states.length} pictures chosen. Drop files on a row and Studio
+              matches them to states by name.</span
+            >`
+          : html`<span class="soft"
+              >An appearance is one set of pictures, such as Red oven or Small oven.</span
+            >`
+      }
     </div>
   </section>`;
 }
@@ -353,7 +398,26 @@ export const acts = {
     dialog({
       title: `Objects that use ${humanise(id)}`,
       body: html`<div class="choice scroll">
-          ${model.objects.filter((object) => typeof object.properties?.state === 'string' || object.state_library === id).map((object) => html`<label><input type="checkbox" name="object" value="${object.id}" ${object.state_library === id ? html`checked` : ''} /><span>${model.nameOf(object.id)}</span><span class="soft">${object.state_library && object.state_library !== id ? `uses ${humanise(object.state_library)}` : humanise(object.type)}</span></label>`)}
+          ${model.objects
+            .filter((object) => typeof object.properties?.state === 'string' || object.state_library === id)
+            .map(
+              (object) =>
+                html`<label
+                  ><input
+                    type="checkbox"
+                    name="object"
+                    value="${object.id}"
+                    ${object.state_library === id ? html`checked` : ''}
+                  /><span>${model.nameOf(object.id)}</span
+                  ><span class="soft"
+                    >${
+                      object.state_library && object.state_library !== id
+                        ? `uses ${humanise(object.state_library)}`
+                        : humanise(object.type)
+                    }</span
+                  ></label
+                >`
+            )}
         </div>
         <p>States these objects already have are added to the library.</p>`,
       foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Save', { cls: 'main', type: 'submit' })}`,

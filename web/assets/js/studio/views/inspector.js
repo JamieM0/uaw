@@ -15,7 +15,16 @@ import { running, refuse, setField, moved, now } from './panel-parts.js';
 
 const modes = () =>
   html`<div class="side-modes">
-    ${tabs('Side panel', [['inspector', 'Inspector'], ...(studio.screen === 'editor' ? [] : [['source', 'Source']]), ['agent', 'Agent']], studio.sidePanel, 'side')}${btn('side-close', '', { icon: 'x', cls: 'icon', label: 'Close the panel' })}
+    ${tabs(
+      'Side panel',
+      [
+        ['inspector', 'Inspector'],
+        ...(studio.screen === 'editor' ? [] : [['source', 'Source']]),
+        ['agent', 'Agent']
+      ],
+      studio.sidePanel,
+      'side'
+    )}${btn('side-close', '', { icon: 'x', cls: 'icon', label: 'Close the panel' })}
   </div>`;
 
 export function side(model) {
@@ -62,7 +71,11 @@ function blocked(problem) {
     <h3>Playback is blocked</h3>
     <p>${problem.message}. Fix this and the run can be played again.</p>
     <div class="acts">
-      ${start ? btn('apply-fix', `Start it at ${start}`, { cls: 'main', arg: problem.key }) : ''}${btn('problem', 'Show the problem', { cls: 'line', arg: problem.key })}
+      ${start ? btn('apply-fix', `Start it at ${start}`, { cls: 'main', arg: problem.key }) : ''}${btn(
+        'problem',
+        'Show the problem',
+        { cls: 'line', arg: problem.key }
+      )}
     </div>
   </div>`;
 }
@@ -93,7 +106,21 @@ function moment(model) {
       )}
       <div class="sec">
         <h3>Happening now</h3>
-        ${on.length ? on.map((x) => running(model, x)) : html`<p class="soft">${!model.timed.length ? 'There are no tasks yet.' : model.blocked ? 'No task is active.' : time >= model.end ? 'The run has finished.' : 'No task is active.'}</p>`}
+        ${
+          on.length
+            ? on.map((x) => running(model, x))
+            : html`<p class="soft">
+                ${
+                  !model.timed.length
+                    ? 'There are no tasks yet.'
+                    : model.blocked
+                      ? 'No task is active.'
+                      : time >= model.end
+                        ? 'The run has finished.'
+                        : 'No task is active.'
+                }
+              </p>`
+        }
       </div>
       ${
         last.length
@@ -124,7 +151,14 @@ function moment(model) {
         next.length
           ? html`<div class="sec">
               <h3>Next</h3>
-              ${next.map((task) => html`<button type="button" class="entry" data-act="go-time" data-arg="${task.start}">${performerMark(task.performer)}<span>${task.name}</span><span class="t">${label(model, task.start)}</span><span class="d">${task.performerName}</span></button>`)}
+              ${next.map(
+                (task) =>
+                  html`<button type="button" class="entry" data-act="go-time" data-arg="${task.start}">
+                    ${performerMark(task.performer)}<span>${task.name}</span
+                    ><span class="t">${label(model, task.start)}</span
+                    ><span class="d">${task.performerName}</span>
+                  </button>`
+              )}
             </div>`
           : ''
       }

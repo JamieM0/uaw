@@ -39,7 +39,11 @@ function settings() {
             'wide'
           )
         )}
-        ${row('Run while I type', 'Off, Studio waits until you select Check now.', check('auto-check', 'On', studio.autoCheck))}${row(
+        ${row(
+          'Run while I type',
+          'Off, Studio waits until you select Check now.',
+          check('auto-check', 'On', studio.autoCheck)
+        )}${row(
           'Playback speed',
           days ? 'Nights and closed days pass faster.' : '',
           select(
@@ -48,13 +52,29 @@ function settings() {
             studio.speed,
             { label: 'Playback speed' }
           )
-        )}${row('Snap to the grid', 'When you move things in Physical, Digital and Displays.', check('snap', 'On', studio.snapping))}
+        )}${row(
+          'Snap to the grid',
+          'When you move things in Physical, Digital and Displays.',
+          check('snap', 'On', studio.snapping)
+        )}
       </section>
       ${
         project
           ? html`<section>
               <h3>${project.name}</h3>
-              ${row('Seed', 'The same seed gives the Generator the same random values.', input('seed', project.seed, { number: true, label: 'Seed' }))}${row('Agent', project.settings.agentEndpoint || 'On this computer', btn('agent-address', 'Change the address', { cls: 'line' }))}${row('Older rules', 'Checks from before Constraints. They run apart from the page, without the network.', btn('view-simulate', 'Open Rules', { cls: 'line', arg: 'rules' }))}
+              ${row(
+                'Seed',
+                'The same seed gives the Generator the same random values.',
+                input('seed', project.seed, { number: true, label: 'Seed' })
+              )}${row(
+                'Agent',
+                project.settings.agentEndpoint || 'On this computer',
+                btn('agent-address', 'Change the address', { cls: 'line' })
+              )}${row(
+                'Older rules',
+                'Checks from before Constraints. They run apart from the page, without the network.',
+                btn('view-simulate', 'Open Rules', { cls: 'line', arg: 'rules' })
+              )}
             </section>`
           : ''
       }`,
@@ -74,9 +94,15 @@ function feedback() {
         What were you trying to do, and what happened? This goes to the people who make WorkSpec, with the
         address of this page. Your project is not sent.
       </p>
-      ${field('Subject', input(null, '', { name: 'subject', focus: true, max: 200 }))}${field('Message', area(null, '', { name: 'body', rows: 6 }))}
+      ${field(
+        'Subject',
+        input(null, '', { name: 'subject', focus: true, max: 200 })
+      )}${field('Message', area(null, '', { name: 'body', rows: 6 }))}
       <div class="two">
-        ${field('Your name, if you like', input(null, '', { name: 'name' }))}${field('Email, if you want a reply', input(null, '', { name: 'email', type: 'email' }))}
+        ${field('Your name, if you like', input(null, '', { name: 'name' }))}${field(
+          'Email, if you want a reply',
+          input(null, '', { name: 'email', type: 'email' })
+        )}
       </div>`,
     foot: html`<span class="start">${btn('keep-feedback', 'Download instead')}</span
       >${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Send feedback', { cls: 'main', type: 'submit' })}`,

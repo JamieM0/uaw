@@ -31,7 +31,10 @@ import {
 /* ---------- The screen ---------- */
 const starts = (main) =>
   html`<div class="acts">
-    ${btn('import', 'Import', { icon: 'import', cls: 'line' })}${btn('open-folder', 'Open folder', { icon: 'folder', cls: 'line' })}${btn('new', 'New project', { icon: 'plus', cls: main ? 'main' : 'line' })}
+    ${btn('import', 'Import', { icon: 'import', cls: 'line' })}${btn('open-folder', 'Open folder', {
+      icon: 'folder',
+      cls: 'line'
+    })}${btn('new', 'New project', { icon: 'plus', cls: main ? 'main' : 'line' })}
   </div>`;
 const sampleRow = (sample) =>
   html`<li data-key="${sample.id}">
@@ -59,7 +62,28 @@ function row(project) {
   const count = project.summary?.problems;
   const off = project.locked || project.gone;
   return html`<li data-key="${project.id}">
-    ${project.locked ? html`<button type="button" class="go off" data-act="unlock" data-arg="${project.id}" aria-label="Allow access to ${project.name}">${icon('lock')}</button>` : html`<button type="button" class="go ${project.gone ? 'off' : ''}" data-act="run-project" data-arg="${project.id}" aria-label="Run ${project.name}" ${project.gone ? html`disabled` : ''}>${icon(project.gone ? 'x' : 'play')}</button>`}
+    ${
+      project.locked
+        ? html`<button
+            type="button"
+            class="go off"
+            data-act="unlock"
+            data-arg="${project.id}"
+            aria-label="Allow access to ${project.name}"
+          >
+            ${icon('lock')}
+          </button>`
+        : html`<button
+            type="button"
+            class="go ${project.gone ? 'off' : ''}"
+            data-act="run-project"
+            data-arg="${project.id}"
+            aria-label="Run ${project.name}"
+            ${project.gone ? html`disabled` : ''}
+          >
+            ${icon(project.gone ? 'x' : 'play')}
+          </button>`
+    }
     <div class="nm">
       <button
         type="button"
@@ -75,7 +99,17 @@ function row(project) {
     ${fingerprint(project.summary)}
     <div class="st">
       <strong class="${count && !off ? 'bad' : ''}"
-        >${project.gone ? 'Not found' : project.locked ? 'Needs access' : count ? html`${icon('problem')}${plural(count, 'problem')}` : project.summary ? 'No problems' : ''}</strong
+        >${
+          project.gone
+            ? 'Not found'
+            : project.locked
+              ? 'Needs access'
+              : count
+                ? html`${icon('problem')}${plural(count, 'problem')}`
+                : project.summary
+                  ? 'No problems'
+                  : ''
+        }</strong
       >${project.updatedAt ? `Edited ${ago(project.updatedAt)}` : ''}
     </div>
     ${btn('project-menu', '', { cls: 'icon', icon: 'more', label: `More for ${project.name}`, arg: project.id, menu: true })}
@@ -110,7 +144,12 @@ const oldRows = () =>
                 </div>
                 <span></span>
                 <div class="st"></div>
-                ${btn('drop-old', '', { cls: 'icon', icon: 'trash', label: `Delete ${project.name || 'project'}`, arg: project.id })}
+                ${btn('drop-old', '', {
+                  cls: 'icon',
+                  icon: 'trash',
+                  label: `Delete ${project.name || 'project'}`,
+                  arg: project.id
+                })}
               </li>`
           )}
         </ul>`;
@@ -179,12 +218,23 @@ function hero(width) {
   return html`<section class="hero" aria-label="Sample: ${sample(DEMO).name}">
     <div class="stage" data-axis="${from},${to}">
       <div class="trace">
-        ${heat ? html`${plot(heat, timeAxis, studio.time)}<span class="reading"><b data-value="${heat.object} ${heat.property}">${showAs(heat.property, value(model, heat.object, heat.property, studio.time))}</b> in the steriliser</span>` : ''}
+        ${
+          heat
+            ? html`${plot(heat, timeAxis, studio.time)}<span class="reading"
+                  ><b data-value="${heat.object} ${heat.property}"
+                    >${showAs(heat.property, value(model, heat.object, heat.property, studio.time))}</b
+                  >
+                  in the steriliser</span
+                >`
+            : ''
+        }
       </div>
       <div class="rows" style="height:${top}rem">${rows}</div>
       <i class="head-line"></i>
       <div class="ticks" aria-hidden="true">
-        ${ticksOf(model, timeAxis).map((t) => html`<span style="left:${timeAxis.percentAt(t)}%">${tickText(model, timeAxis, t)}</span>`)}
+        ${ticksOf(model, timeAxis).map(
+          (t) => html`<span style="left:${timeAxis.percentAt(t)}%">${tickText(model, timeAxis, t)}</span>`
+        )}
       </div>
     </div>
     <footer>
@@ -259,7 +309,10 @@ const importFile = guard('This file was not imported', async (file) => {
         to work out what happens. Import it only if you know who wrote it.
       </p>
       ${where()}`,
-    foot: html`${btn('dismiss', 'Cancel', { cls: 'line', focus: true })}${btn(null, 'Trust and import', { cls: 'main', type: 'submit' })}`,
+    foot: html`${btn('dismiss', 'Cancel', { cls: 'line', focus: true })}${btn(null, 'Trust and import', {
+      cls: 'main',
+      type: 'submit'
+    })}`,
     submit: async (data) => {
       const parent = await parentFor(data);
       if (parent === undefined) return false;
@@ -316,7 +369,11 @@ export function saved() {
   const keep = btn('save-folder', 'Save to a folder', { icon: 'folder', cls: 'line keep' });
   if (state === 'lesson') return text('', 'Tutorial, nothing here is saved');
   if (state === 'failed' || state === 'locked')
-    return html`${text('problem', 'Not saved', 'bad')}${btn(state === 'locked' ? 'restore-access' : 'retry', state === 'locked' ? 'Allow access' : 'Try again', { cls: 'line keep' })}`;
+    return html`${text('problem', 'Not saved', 'bad')}${btn(
+      state === 'locked' ? 'restore-access' : 'retry',
+      state === 'locked' ? 'Allow access' : 'Try again',
+      { cls: 'line keep' }
+    )}`;
   if (project.place === 'sample') return html`${text('', 'Sample, not saved')}${keep}`;
   if (project.place === 'memory') return html`${text('problem', 'In this tab only')}${keep}`;
   const words = state === 'saving' ? 'Saving' : 'Saved';

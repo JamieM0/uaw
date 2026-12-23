@@ -174,15 +174,34 @@ export const confirm = (options) =>
     title: options.title,
     body: html`<p>${options.text}</p>
       ${options.more || ''}`,
-    foot: html`${btn('dismiss', options.no || 'Cancel', { cls: 'line', focus: options.danger !== false })}${btn(null, options.yes, { cls: options.danger === false ? 'main' : 'danger', type: 'submit', focus: options.danger === false })}`,
+    foot: html`${btn('dismiss', options.no || 'Cancel', {
+      cls: 'line',
+      focus: options.danger !== false
+    })}${btn(null, options.yes, {
+      cls: options.danger === false ? 'main' : 'danger',
+      type: 'submit',
+      focus: options.danger === false
+    })}`,
     from: options.from,
     submit: () => true
   }).done.then(Boolean);
 export const ask = (options) =>
   dialog({
     title: options.title,
-    body: html`${field(options.label, input(null, options.value, { name: 'value', focus: true, max: options.max || 200, placeholder: options.placeholder }), { hint: options.hint })}`,
-    foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, options.yes || 'Save', { cls: 'main', type: 'submit' })}`,
+    body: html`${field(
+      options.label,
+      input(null, options.value, {
+        name: 'value',
+        focus: true,
+        max: options.max || 200,
+        placeholder: options.placeholder
+      }),
+      { hint: options.hint }
+    )}`,
+    foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, options.yes || 'Save', {
+      cls: 'main',
+      type: 'submit'
+    })}`,
     from: options.from,
     submit: (data, handle) => {
       const value = String(data.get('value')).trim();
