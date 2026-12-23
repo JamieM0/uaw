@@ -1,16 +1,47 @@
 /* The main loop in a real browser: open, play, break something, see it at its moment, fix it, keep it.
-   STUDIO_BROWSER is chromium (the default), chrome, firefox or webkit. */
+   STUDIO_BROWSER is chromium, chrome, firefox or webkit. Without it, Playwright's Chromium is used, or
+   an installed Chrome when there is none. */
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as playwright from 'playwright';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const NAME = process.env.STUDIO_BROWSER || 'chromium';
+/* One plain sentence, instead of the same stack trace from every test. */
+const stop = (why) => {
+  console.error(`\nThe browser tests did not run. ${why}\n`);
+  process.exit(1);
+};
+const playwright = await import('playwright').catch(() => stop('Run "npm install" in web/ first.'));
+const { NAME, OPTIONS } = await pickBrowser();
+const ENGINE = playwright[NAME];
+async function pickBrowser() {
+  const wanted = process.env.STUDIO_BROWSER;
+  const size = { viewport: { width: 1440, height: 900 } };
+  const installed = (name) => existsSync(playwright[name].executablePath());
+  if (wanted && !['chromium', 'chrome', 'firefox', 'webkit'].includes(wanted))
+    stop(`STUDIO_BROWSER is "${wanted}". Use chromium, chrome, firefox or webkit.`);
+  if (wanted && wanted !== 'chrome') {
+    if (!installed(wanted)) stop(`Run "npx playwright install ${wanted}" in web/ first.`);
+    return { NAME: wanted, OPTIONS: size };
+  }
+  if (!wanted && installed('chromium')) return { NAME: 'chromium', OPTIONS: size };
+  try {
+    await (await playwright.chromium.launch({ channel: 'chrome' })).close();
+  } catch {
+    stop(
+      wanted
+        ? 'STUDIO_BROWSER is chrome, but Google Chrome is not installed.'
+        : 'Run "npx playwright install chromium" in web/ first, or install Google Chrome.'
+    );
+  }
+  if (!wanted) console.log('Playwright’s Chromium is not installed, so the browser tests use Google Chrome.');
+  return { NAME: 'chromium', OPTIONS: { ...size, channel: 'chrome' } };
+}
 const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -19,11 +50,6 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
   '.png': 'image/png'
-};
-const ENGINE = NAME === 'chrome' ? playwright.chromium : playwright[NAME];
-const OPTIONS = {
-  viewport: { width: 1440, height: 900 },
-  ...(NAME === 'chrome' ? { channel: 'chrome' } : {})
 };
 let server;
 let url;

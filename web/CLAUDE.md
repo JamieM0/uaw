@@ -90,7 +90,8 @@ Rules:
 - After any change to Studio's scripts or styles, run `npm run studio:version -- YYYYMMDDx` to stamp the page. `npm run studio:version -- --check` verifies it, and the tests run that check.
 
 ### Studio tests
-- `npm run test:studio` runs module tests and the main loop in a browser. It needs `npm install` and `npx playwright install chromium` once. Set `STUDIO_BROWSER` to `chrome`, `firefox`, or `webkit` for another browser.
+- `npm run test:studio` runs module tests and the main loop in a browser. Run `npm install` once first. The browser is Playwright's Chromium if you have run `npx playwright install chromium`, or your installed Google Chrome if not.
+- `STUDIO_BROWSER=chrome npm run test:studio` always uses Google Chrome. `chromium`, `firefox`, and `webkit` also work, after `npx playwright install` with the same name.
 - `packages/workspec` has tests that hold Studio to the package's behaviour. Run `npm test` there as well.
 
 ### Content Rendering
