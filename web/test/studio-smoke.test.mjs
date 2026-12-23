@@ -79,7 +79,7 @@ after(() => {
 });
 
 /* A fresh visitor with a profile on disk (private windows keep nothing), and a test that fails on any error the page reports. */
-const visit = (name, run, blocked) =>
+const visit = (name, run, blocked, held) =>
   test(name, { timeout: 60000 }, async () => {
     const profile = await mkdtemp(join(tmpdir(), 'studio-smoke-'));
     const context = await ENGINE.launchPersistentContext(profile, OPTIONS);
@@ -88,6 +88,16 @@ const visit = (name, run, blocked) =>
       r.fulfill({ status: 200, contentType: 'text/javascript', body: '' })
     );
     if (blocked) await context.route(blocked, (r) => r.abort());
+    /* held: requests that get no answer until the test says so. */
+    let release;
+    const released = new Promise((done) => {
+      release = done;
+    });
+    if (held)
+      await context.route(held, async (r) => {
+        await released;
+        await r.continue().catch(() => {});
+      });
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -97,9 +107,10 @@ const visit = (name, run, blocked) =>
     });
     try {
       await load(page);
-      await run(page);
+      await run(page, release);
       assert.deepEqual(errors, []);
     } finally {
+      release();
       await context.close();
       await rm(profile, { recursive: true, force: true });
     }
@@ -279,5 +290,31 @@ visit(
     );
     await saved(page, 'Saved in this browser');
   },
+  /unpkg\.com/
+);
+
+visit(
+  'while the code editor is slow to come, a plain one works, and hands over what was typed',
+  async (page, release) => {
+    await page.locator('[data-act=open-demo]').click();
+    await go(page, 'Editor');
+    const box = page.locator('.pane textarea').first();
+    assert.equal(await box.inputValue(), (await files(page)).start);
+    await box.evaluate((area) => {
+      const at = area.value.indexOf('"20m"') + 1;
+      area.focus();
+      area.setSelectionRange(at, at + 2);
+    });
+    await page.keyboard.type('2');
+    const top = await box.evaluate((area) => area.scrollTop);
+    assert.ok(top > 100, 'The cursor is not far enough down the file to test scrolling');
+    release();
+    await page.waitForSelector('.pane .view-line');
+    await page.keyboard.type('5');
+    await page.waitForFunction(() => /"25m"/.test(WorkSpecStudio.studio.project.files.start));
+    const after = await page.evaluate(() => window.monaco.editor.getEditors()[0].getScrollTop());
+    assert.ok(Math.abs(after - top) < 2, `The text moved from ${top} to ${after}`);
+  },
+  null,
   /unpkg\.com/
 );

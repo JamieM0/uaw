@@ -6,6 +6,7 @@ import { humanise } from '../format.js';
 import { btn, icon, pick, input, tabs, select } from '../ui.js';
 import { FILE } from '../project-files.js';
 import { SOURCES } from '../state.js';
+import { monaco } from '../monaco.js';
 
 /* ---------- The panes ---------- */
 const code = (slot, id) => html`<div class="code" data-keep data-code="${slot}" data-file="${id}"></div>`;
@@ -28,7 +29,7 @@ function trail(id, slot) {
     >${bits.map((b) => html`${icon('right')}${b}`)}`;
 }
 const partPick = (id) =>
-  studio.selection && (id === 'start' || (id === 'changes' && studio.selection.kind === 'task'))
+  monaco && studio.selection && (id === 'start' || (id === 'changes' && studio.selection.kind === 'task'))
     ? pick(
         'How much to show',
         [
@@ -77,7 +78,7 @@ export function pane(position, only, narrow) {
     </div>
     <div class="path">
       ${trail(id, slot)}<span class="path-end"
-        >${partPick(id)}${seed(id)}${btn('format', 'Format', { icon: 'text', arg: slot, title: 'Tidy the spacing of this file' })}</span
+        >${partPick(id)}${seed(id)}${btn('format', 'Format', { icon: 'text', arg: slot, disabled: !monaco, title: monaco ? 'Tidy the spacing of this file' : 'Format needs the full editor' })}</span
       >
     </div>
     ${unused(id)}${code(slot, id)}

@@ -47,10 +47,10 @@ function updateVersion() {
       </p>`,
       foot: btn('dismiss', 'Close', { cls: 'main', focus: true })
     });
-  const show = async (which) => {
+  const show = (which) => {
     const box = $('[data-diff]', handle.node);
     close();
-    close = await diff(
+    close = diff(
       box,
       which === 'start' ? laid(files.start) : files.changes,
       which === 'start' ? response.start : response.changes,

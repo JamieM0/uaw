@@ -1,16 +1,32 @@
 /* Two versions of a file side by side. */
-import { monaco, plain, load, OPTIONS } from './monaco.js';
+import { monaco, load, OPTIONS } from './monaco.js';
 import { html } from './html.js';
 
-/* ---------- Comparing two versions ---------- */
-export async function diff(box, before, after, language = 'json') {
-  if (!monaco && !plain) await load();
-  if (!box.isConnected) return () => {};
-  if (plain) {
-    box.innerHTML = html`<textarea class="input mono" readonly aria-label="The new version">
-${after}</textarea>`;
-    return () => {};
+/* Shows both texts at once, and marks what differs when the code editor is there to do it. Returns
+   what to call when the comparison closes. */
+export function diff(box, before, after, language = 'json') {
+  let close = () => {};
+  let closed = false;
+  const compare = () => {
+    if (monaco && !closed && box.isConnected) close = marked(box, before, after, language);
+  };
+  if (monaco) compare();
+  else {
+    box.innerHTML = html`<div class="two-texts">
+      <textarea class="input mono" readonly wrap="off" aria-label="The version now"></textarea>
+      <textarea class="input mono" readonly wrap="off" aria-label="The new version"></textarea>
+    </div>`;
+    const [left, right] = box.querySelectorAll('textarea');
+    left.value = before;
+    right.value = after;
+    load().then(compare);
   }
+  return () => {
+    closed = true;
+    close();
+  };
+}
+function marked(box, before, after, language) {
   box.replaceChildren();
   const original = monaco.editor.createModel(before, language);
   const modified = monaco.editor.createModel(after, language);

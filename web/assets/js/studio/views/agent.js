@@ -239,7 +239,6 @@ function review(index) {
   commitAll();
   let errors = [];
   let doc;
-  let close = () => {};
   try {
     doc = parse(next);
     errors = (globalThis.WorkSpecValidator.validate(doc)?.problems || []).filter(
@@ -264,10 +263,8 @@ function review(index) {
       return true;
     }
   });
-  diff($('[data-diff]', handle.node), studio.project.files.start, next).then((c) => {
-    close = c;
-  });
-  handle.done.then(() => close());
+  const close = diff($('[data-diff]', handle.node), studio.project.files.start, next);
+  handle.done.then(close);
 }
 const address = () =>
   dialog({

@@ -1,5 +1,5 @@
 /* The five source files as text: one Monaco model for each, shown in up to three places.
-   Monaco comes from the network. Without it, a plain text box edits the same files. */
+   Monaco comes from the network. Until it is here, or without it, a plain text box edits the same files. */
 import {
   studio,
   hooks,
@@ -15,11 +15,12 @@ import {
 import { SOURCES, savePrefs } from './state.js';
 import { parseTree, valueOf, nodeAt, findPath, thingAt, smallest } from './source-tools.js';
 import { analyse } from './run.js';
-import { html, $, $$ } from './html.js';
+import { $$ } from './html.js';
 import { toast, menu } from './layers.js';
 import { FILE } from './project-files.js';
 import { taskSource } from './code-scan.js';
-import { theme, monaco, OPTIONS, plain, load, whenLoaded } from './monaco.js';
+import { theme, monaco, OPTIONS, stage, load, whenLoaded } from './monaco.js';
+import { plainEditor, lineOf } from './plain-editor.js';
 import { correct, suggestedStart } from './corrections.js';
 
 const LANGUAGE = {
@@ -183,6 +184,7 @@ export function opened() {
   quiet = true;
   for (const id in models) models[id].setValue(textOf(id));
   quiet = false;
+  for (const slot in plains) plains[slot].file = '';
   seen = '';
   checked = null;
   wanted = null;
@@ -190,6 +192,7 @@ export function opened() {
 
 /* ---------- Editors in the page ---------- */
 const slots = {};
+const plains = {};
 let seen = '';
 let checked = null;
 let wanted = null;
@@ -230,13 +233,16 @@ export const redo = () => {
 /* What the cursor is in, shown above the code. */
 function where(slot) {
   const view = slots[slot];
-  if (!view.editor.getModel() || (view.file !== 'start' && view.file !== 'changes')) return;
   const textModel = view.editor.getModel();
-  const at = textModel.getOffsetAt(view.editor.getPosition());
+  if (textModel)
+    pointAt(slot, view.file, textModel.getValue(), textModel.getOffsetAt(view.editor.getPosition()));
+}
+function pointAt(slot, file, text, at) {
+  if (file !== 'start' && file !== 'changes') return;
   let thing = null;
-  if (view.file === 'start') {
+  if (file === 'start') {
     try {
-      thing = thingAt(parseTree(textModel.getValue()), at);
+      thing = thingAt(parseTree(text), at);
     } catch {
       /* Not readable just now. */
     }
@@ -254,10 +260,8 @@ function where(slot) {
   render();
 }
 /* Lines that belong to what is selected, or null. */
-function linesFor(id) {
+function linesFor(id, text) {
   const selection = studio.selection;
-  const textModel = models[id];
-  const text = textModel.getValue();
   if (!selection) return null;
   let from;
   let to;
@@ -278,28 +282,37 @@ function linesFor(id) {
     from = src.at;
     to = src.end;
   } else return null;
-  return [textModel.getPositionAt(from).lineNumber, textModel.getPositionAt(to).lineNumber];
+  return [lineOf(text, from), lineOf(text, to)];
 }
 const pathOf = (doc, selection) =>
   selection.kind === 'element'
     ? findPath(doc, 'display', studio.displayId, selection.id)
     : findPath(doc, selection.kind.startsWith('digital') ? 'digital' : selection.kind, selection.id);
 /* Runs after every redraw. It does nothing unless something it shows has changed. */
-export async function mount() {
+let asked = false;
+export function mount() {
   const boxes = $$('[data-code]');
   if (!boxes.length || !studio.project) return;
-  if (!monaco && !plain) {
-    await load();
-    return render();
+  if (!asked) {
+    asked = true;
+    load().then(render);
   }
   for (const box of boxes) {
     const slot = box.dataset.code;
     const id = box.dataset.file;
-    if (plain) {
-      fallback(box, id);
+    if (!monaco || plains[slot]?.composing) {
+      plain(box, slot, id);
       continue;
     }
     const view = slots[slot] || make(slot);
+    const left = plains[slot];
+    /* Read before the box leaves the page, which clears all three. */
+    if (left)
+      Object.assign(left, {
+        focused: document.activeElement === left.box,
+        top: left.box.scrollTop,
+        across: left.box.scrollLeft
+      });
     if (box.firstChild !== view.host) box.replaceChildren(view.host);
     if (view.file !== id) {
       if (view.file) (view.views ||= {})[view.file] = view.editor.saveViewState();
@@ -311,7 +324,7 @@ export async function mount() {
       if (view.views?.[id]) view.editor.restoreViewState(view.views[id]);
       view.sig = '';
     }
-    const lines = linesFor(id);
+    const lines = linesFor(id, view.editor.getModel().getValue());
     const only = lines && studio.editorScope === 'part';
     const sig = JSON.stringify([studio.selection, only, id]);
     view.marks.set(
@@ -333,6 +346,13 @@ export async function mount() {
           ].filter(Boolean)
         : []
     );
+    if (left) {
+      delete plains[slot];
+      if (left.file === id) {
+        takeOver(view.editor, left);
+        view.sig = sig;
+      }
+    }
     if (sig !== view.sig && !view.editor.hasTextFocus()) {
       if (lines)
         view.editor.revealLinesInCenterIfOutsideViewport(lines[0], Math.min(lines[1], lines[0] + 12));
@@ -348,28 +368,57 @@ export async function mount() {
   }
   markers();
 }
-function fallback(box, id) {
-  let textarea = $('textarea', box);
-  if (!textarea) {
-    box.innerHTML = html`<p class="soft plain-note">
-        The full editor could not load, so this is a plain text box. Check the connection and reload to get it
-        back.
-      </p>
-      <textarea class="input mono" spellcheck="false"></textarea>`;
-    textarea = $('textarea', box);
-    textarea.addEventListener('input', () => typed(textarea.dataset.file, () => textarea.value));
-    textarea.addEventListener('blur', commitAll);
-  }
-  if (textarea.dataset.file !== id || (!waiting.has(id) && textarea.value !== textOf(id))) {
-    textarea.dataset.file = id;
-    textarea.setAttribute('aria-label', `${nameOf(id)} source`);
-    textarea.value = textOf(id);
-  }
+/* The same file in the plain editor. */
+function plain(box, slot, id) {
+  const view = (plains[slot] ||= plainEditor({
+    typed: () => typed(view.file, () => view.box.value),
+    blur: commitAll,
+    moved: () => pointAt(slot, view.file, view.box.value, view.box.selectionStart),
+    composed: render,
+    undo,
+    redo
+  }));
+  if (box.firstChild !== view.host) box.replaceChildren(view.host);
+  if (view.file !== id) {
+    commitAll();
+    view.open(id, textOf(id), `${nameOf(id)} source`);
+    view.sig = '';
+  } else if (!waiting.has(id) && view.box.value !== textOf(id)) view.setText(textOf(id));
+  view.note(stage);
+  const lines = linesFor(id, view.box.value);
+  view.mark(lines);
+  const sig = JSON.stringify([studio.selection, id]);
+  if (sig !== view.sig && lines && document.activeElement !== view.box) view.reveal(lines[0]);
+  view.sig = sig;
   if (wanted?.file === id) {
-    textarea.setSelectionRange(wanted.at, wanted.at);
-    if (wanted.focus) textarea.focus();
+    view.box.setSelectionRange(wanted.at, wanted.at);
+    view.reveal(lineOf(view.box.value, wanted.at));
+    if (wanted.focus) view.box.focus({ preventScroll: true });
     wanted = null;
   }
+}
+/* The code editor arrived while someone was working in the plain one. It opens with their text, their
+   selection and their place in the file, and has the focus if they were typing. */
+function takeOver(editor, left) {
+  const textModel = editor.getModel();
+  const { box, file, focused } = left;
+  const entry = waiting.get(file);
+  if (entry) {
+    quiet = true;
+    textModel.setValue(box.value);
+    quiet = false;
+    entry.read = () => textModel.getValue();
+  }
+  const from = textModel.getPositionAt(box.selectionStart);
+  const to = textModel.getPositionAt(box.selectionEnd);
+  editor.setSelection(
+    box.selectionDirection === 'backward'
+      ? monaco.Selection.fromPositions(to, from)
+      : monaco.Selection.fromPositions(from, to)
+  );
+  editor.layout();
+  editor.setScrollPosition({ scrollTop: left.top, scrollLeft: left.across });
+  if (focused) editor.focus();
 }
 
 /* ---------- What is wrong, under the text it is about ---------- */
@@ -572,6 +621,7 @@ export async function format(at) {
         (slots.left?.file === studio.file || !slots.right?.host.isConnected ? 'left' : 'right')
       : 'side';
   const view = slots[slot];
+  if (!monaco) return toast('Format needs the full editor, which has not loaded.');
   if (!view?.host.isConnected) return toast('Open a source file first.');
   await view.editor.getAction('editor.action.formatDocument').run();
   commitAll();

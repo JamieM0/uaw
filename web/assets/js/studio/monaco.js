@@ -1,5 +1,6 @@
 /* The code editor itself, fetched from the network the first time it is needed, and its colours. */
 import { FILE } from './project-files.js';
+import { render } from './session.js';
 
 const MONACO_URL = 'https://unpkg.com/monaco-editor@0.44.0/min/vs';
 const SCHEMA = '/packages/workspec/v2.2.schema.json';
@@ -8,39 +9,50 @@ const TYPES = ['workspec-changes.d.ts', 'workspec-constraints.d.ts', 'workspec-g
 /* ---------- Loading Monaco ---------- */
 export let monaco = null;
 let loading = null;
-export let plain = false;
+/* What the plain editor says meanwhile: nothing at first, then 'slow', or 'failed' for good. */
+export let stage = '';
+const PATIENCE = 4000;
 /* source.js adds its commands and corrections here, so this module needs none of the editing code. */
 let onLoad = () => {};
 export const whenLoaded = (f) => {
   onLoad = f;
 };
+/* Settles when the editor is ready or cannot come. A network that says nothing leaves it waiting, so
+   nobody may keep the page empty until then. */
 export function load() {
   return (loading ||= new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    const late = setTimeout(() => reject(new Error('timeout')), 12000);
+    const late = setTimeout(() => {
+      stage = 'slow';
+      render();
+    }, PATIENCE);
     script.src = `${MONACO_URL}/loader.js`;
-    script.onerror = () => reject(new Error('blocked'));
+    const failed = (error) => {
+      clearTimeout(late);
+      reject(error);
+    };
+    script.onerror = failed;
     script.onload = () => {
       window.require.config({ paths: { vs: MONACO_URL } });
       window.require(
         ['vs/editor/editor.main'],
         () => {
           clearTimeout(late);
+          stage = '';
           resolve(window.monaco);
         },
-        reject
+        failed
       );
     };
     document.head.append(script);
   })
-    .then(async (loaded) => {
+    .then((loaded) => {
       monaco = loaded;
       onLoad();
-      await Promise.all([schema(), declarations()]).catch(() => {});
-      return loaded;
+      Promise.all([schema(), declarations()]).catch(() => {});
     })
     .catch(() => {
-      plain = true;
+      stage = 'failed';
     }));
 }
 async function schema() {
