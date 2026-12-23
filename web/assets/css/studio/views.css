@@ -102,7 +102,7 @@ button.tl-label:hover { background: var(--hover) }
 .state.same .tl-label .name small { font-size: var(--t-13); color: var(--soft) }
 .state .val { max-width: 8.4rem; text-align: right; font-weight: var(--strong) }
 .band { position: absolute; top: .55rem; bottom: .55rem; overflow: hidden; padding: 0 .4rem; border-left: 1.5px solid var(--control); background: var(--hover); color: var(--faint); font-size: var(--t-13); white-space: nowrap }
-.band:hover { background: var(--press) }
+.band:hover { background: var(--press); color: var(--soft) }
 .band.past { color: var(--soft) }
 .band.on { border-left-color: var(--ink); background: linear-gradient(90deg, var(--segment-on) calc(var(--done) * 1%), var(--hover) 0); color: var(--ink); font-weight: var(--medium) }
 .plot { position: absolute; inset: .6rem 0 }
@@ -190,6 +190,7 @@ button.tl-label:hover { background: var(--hover) }
 .outline .thing { padding-left: calc(1.75rem + var(--deep, 0) * 1rem); color: var(--soft); font-size: var(--t-13) }
 .outline .thing[aria-current=true] { color: var(--ink) }
 .outline .thing small { margin-left: auto; font-size: var(--t-12); color: var(--faint) }
+.outline .thing:is(:hover, [aria-current=true]) small { color: var(--soft) }
 .outline .nest { padding-left: calc(.5rem + var(--deep) * 1rem) }
 .outline .nest-head { padding: var(--s3) .5rem .3rem; color: var(--soft); font-size: var(--t-13) }
 .outline .screens { margin: .15rem 0 .4rem 1.1rem; padding-left: .4rem; border-left: 1px solid var(--line) }

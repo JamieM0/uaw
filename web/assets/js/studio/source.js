@@ -143,7 +143,7 @@ function fallback(box, id) {
 
 /* ---------- What is wrong, under the text it is about ---------- */
 function markers() {
-  const now = `${Object.keys(models)}|${S.fault?.offset ?? ''}|${S.project.files.changes}`; if (checked === S.m && seen === now) return; checked = S.m; seen = now; const m = S.m, E = monaco.MarkerSeverity, level = { error: E.Error, warning: E.Warning, info: E.Info };
+  if (!monaco) return; const now = `${Object.keys(models)}|${S.fault?.offset ?? ''}|${S.project.files.changes}`; if (checked === S.m && seen === now) return; checked = S.m; seen = now; const m = S.m, E = monaco.MarkerSeverity, level = { error: E.Error, warning: E.Warning, info: E.Info };
   const put = (id, list) => { if (models[id]) monaco.editor.setModelMarkers(models[id], 'workspec', list) }, span = (model, a, b) => { const p = model.getPositionAt(a), q = model.getPositionAt(Math.max(a + 1, b)); return { startLineNumber: p.lineNumber, startColumn: p.column, endLineNumber: q.lineNumber, endColumn: q.column } };
   if (!m || S.stale) return put('start', []);
   if (models.start) { let tree; try { tree = parseTree(models.start.getValue()) } catch { return put('start', []) } put('start', m.problems.filter((p) => p.instance?.startsWith('/simulation') && p.severity !== 'info').slice(0, 200).map((p) => { let n = nodeOf(tree, p.instance); if (n?.type === 'object') { const id = n.props.find((x) => x.key === 'id'); if (id) n = { start: id.start, end: id.node.end } } return n && { ...span(models.start, n.start, Math.min(n.end, n.start + 200)), message: p.detail, severity: level[p.severity] || E.Warning, source: 'WorkSpec' } }).filter(Boolean)) }

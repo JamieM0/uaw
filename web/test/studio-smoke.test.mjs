@@ -23,10 +23,11 @@ before(async () => {
 after(() => { server?.closeAllConnections(); server?.close() });
 
 /* A fresh visitor with a profile on disk (private windows keep nothing), and a test that fails on any error the page reports. */
-const visit = (name, run) => test(name, { timeout: 60000 }, async () => {
+const visit = (name, run, blocked) => test(name, { timeout: 60000 }, async () => {
   const profile = await mkdtemp(join(tmpdir(), 'studio-smoke-')), context = await ENGINE.launchPersistentContext(profile, OPTIONS), errors = [];
   await context.route(/googletagmanager|google-analytics/, (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
-  const page = await context.newPage(); page.setDefaultTimeout(10000); page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) });
+  if (blocked) await context.route(blocked, (r) => r.abort());
+  const page = await context.newPage(); page.setDefaultTimeout(10000); page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error' && !(blocked && /Failed to load resource|Cross-Origin|Blocked/.test(m.text()))) errors.push(m.text()) });
   try { await load(page); await run(page); assert.deepEqual(errors, []) } finally { await context.close(); await rm(profile, { recursive: true, force: true }) }
 });
 const load = async (page) => { await page.goto(url); await page.waitForFunction(() => document.body.dataset.ready) };
@@ -66,3 +67,9 @@ visit('project text is never markup, and a file asks for trust before it runs', 
   }
   assert.equal(await page.evaluate(() => window.__hit), undefined);
 });
+
+visit('without the code editor from the network, a plain text box edits the same files', async (page) => {
+  await page.locator('[data-act=open-demo]').click(); await go(page, 'Editor'); const box = page.locator('.pane textarea').first(); await box.waitFor();
+  const text = await box.inputValue(); assert.equal(text, (await files(page)).start); await box.fill(text.replace('"simulation"', '"simulation')); await page.locator('.banner').waitFor(); assert.match(await page.locator('.banner').innerText(), /line 2/i);
+  await box.fill(text.replace('"duration": "20m"', '"duration": "21m"')); await page.waitForFunction(() => /"21m"/.test(WorkSpecStudio.S.project.files.start) && WorkSpecStudio.S.m && !WorkSpecStudio.S.stale); await saved(page, 'Saved in this browser');
+}, /unpkg\.com/);

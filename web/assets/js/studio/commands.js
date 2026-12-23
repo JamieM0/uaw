@@ -38,7 +38,7 @@ export function shortcut(e, run) {
   e.preventDefault(); run(c); return true;
 }
 function shortcuts() {
-  const extra = [['Edit', 'Move a task on the timeline', 'alt+left', 'alt+right'], ['Edit', 'Change how long it takes', 'shift+alt+left', 'shift+alt+right'], ['Edit', 'Give it to another performer', 'alt+↑', 'alt+↓'], ['Studio', 'Close or clear', 'Esc']], groups = ['Time', 'Edit', 'Go to', 'Project', 'Studio'];
+  const extra = [['Edit', 'Move a task on the timeline', 'alt+left', 'alt+right'], ['Edit', 'Change how long it takes', 'shift+alt+left', 'shift+alt+right'], ['Edit', 'Give it to another performer', 'alt+↑', 'alt+↓'], ['Go to', 'Next part of the window', 'F6'], ['Studio', 'Close or clear', 'Esc']], groups = ['Time', 'Edit', 'Go to', 'Project', 'Studio'];
   dialog({ title: 'Keyboard shortcuts', cls: 'wide', body: html`<div class="keys">${groups.map((g) => html`<section><h3>${g}</h3>${LIST.filter((c) => c.group === g && c.combo).map((c) => html`<div><span>${c.text}</span><kbd>${keyText(c.combo)}</kbd></div>`)}${extra.filter((x) => x[0] === g).map(([, t, ...k]) => html`<div><span>${t}</span><kbd>${k.map(keyText).join(' ')}</kbd></div>`)}</section>`)}</div>`, foot: btn('dismiss', 'Close', { cls: 'main', focus: true }) });
 }
 

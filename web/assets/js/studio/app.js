@@ -147,7 +147,19 @@ panels.settings = settings.acts.settings; panels.goto = (t) => { S.screen = 'sim
 commands.onRun((c) => run(c.act, c.arg));
 
 listen(acts, sets); tips();
+/* F6 moves between the parts of the window, and out of the code editor, where Tab types. */
+const PARTS = [['#head', '[aria-current]'], ['#main', '[aria-pressed=true], [aria-current=true], .inputarea'], ['#side', 'input, select, textarea'], ['#dock', '.playbtn']];
+const CAN = 'button:not([disabled], [tabindex="-1"]), a[href], input:not([disabled]), select, textarea, [tabindex="0"]';
+function nextPart(back) {
+  const now = PARTS.findIndex(([q]) => $(q)?.contains(document.activeElement)), n = PARTS.length;
+  for (let i = 1; i <= n; i++) {
+    const [q, best] = PARTS[((now < 0 && back ? 0 : now) + (back ? -i : i) + 2 * n) % n], part = $(q), shown = (x) => x.checkVisibility(); if (!part || !shown(part)) continue;
+    const to = [...$$(best, part).filter((x) => x.matches(CAN)), ...$$(CAN, part).filter((x) => !x.closest('.bar')), ...$$(CAN, part)].find(shown); if (to) return to.focus();
+  }
+  return undefined;
+}
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'F6' && !layerOpen()) { e.preventDefault(); return nextPart(e.shiftKey) }
   if (layerKeys(e) || tabKeys(e) || timeline.keys(e) || panels.keys?.(e)) return;
   if (e.key === 'Escape' && !e.target.closest?.('.monaco-editor')) { if (e.target.matches?.('input, textarea')) return e.target.blur(); if (S.sel && S.screen !== 'projects') return select(null); return undefined }
   const split = e.target.closest?.('[data-split]'); if (split && /^Arrow/.test(e.key)) { e.preventDefault(); return resizeBy(split, /Left|Up/.test(e.key) ? -16 : 16) }
