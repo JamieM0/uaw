@@ -748,6 +748,30 @@ button.tl-label:hover {
   margin: var(--s5) 0 var(--s2);
   font-weight: var(--strong);
 }
+.fix {
+  display: grid;
+  max-width: 28rem;
+  justify-items: start;
+  gap: var(--s2);
+  margin-top: var(--s4);
+}
+.pdet .fix h3 {
+  margin: 0;
+}
+.reports {
+  max-width: 44rem;
+  list-style: none;
+}
+.reports li {
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--fine);
+  overflow-wrap: anywhere;
+}
+.reports small {
+  display: block;
+  color: var(--soft);
+  font-size: var(--t-13);
+}
 .pdet .advice {
   max-width: 44rem;
   list-style: none;

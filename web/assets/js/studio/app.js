@@ -39,7 +39,7 @@ import * as settings from './views/settings.js';
 import * as version from './views/version.js';
 import { panels } from './views/panels.js';
 import { html, patch, $, $$ } from './html.js';
-import { listen, tabKeys, tips } from './events.js';
+import { listen, rowKeys, tabKeys, tips } from './events.js';
 import { layerKeys, layerOpen, menu } from './layers.js';
 import { wide, resizeBy, dragSplit } from './split.js';
 import { el, root, head, dock, banners, fault, bar, VIEW, face, dark, system } from './shell.js';
@@ -53,6 +53,7 @@ import * as samples from './views/samples.js';
 import * as libraries from './views/libraries.js';
 import * as taskPanel from './views/task-panel.js';
 import * as objectPanel from './views/object-panel.js';
+import * as performers from './views/performers.js';
 import * as projectDialogs from './views/project-dialogs.js';
 
 function sideShown() {
@@ -69,6 +70,12 @@ function draw() {
   if (studio.screen !== 'projects' && !studio.project) studio.screen = 'projects';
   const model = studio.model;
   const home = studio.screen === 'projects';
+  /* Projects plays a sample on this clock. Back in the project, the clock returns to where it was. */
+  if (!home) {
+    if (studio.keptTime != null) studio.time = studio.keptTime;
+    studio.keptTime = null;
+    if (model) studio.time = clamp(studio.time, model.start, model.end);
+  }
   const side = sideShown();
   const dockOn = !home && studio.screen !== 'assets';
   const below = side && studio.sidePanel === 'source' && studio.dock === 'bottom';
@@ -262,6 +269,7 @@ const acts = Object.assign(
   timeline.acts,
   inspector.acts,
   taskPanel.acts,
+  performers.acts,
   objectPanel.acts,
   canvas.acts,
   source.acts,
@@ -317,6 +325,7 @@ const sets = Object.assign(
   },
   inspector.sets,
   taskPanel.sets,
+  performers.sets,
   objectPanel.sets,
   source.sets,
   physical.sets,
@@ -402,7 +411,14 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     return nextPart(event.shiftKey);
   }
-  if (layerKeys(event) || tabKeys(event) || timelineGestures.keys(event) || panels.keys?.(event)) return;
+  if (
+    layerKeys(event) ||
+    tabKeys(event) ||
+    rowKeys(event) ||
+    timelineGestures.keys(event) ||
+    panels.keys?.(event)
+  )
+    return;
   if (event.key === 'Escape' && !event.target.closest?.('.monaco-editor')) {
     if (event.target.matches?.('input, textarea')) return event.target.blur();
     if (studio.selection && studio.screen !== 'projects') return select(null);

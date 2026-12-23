@@ -1,0 +1,77 @@
+/* Choosing who does a task, and naming someone new without leaving the task. */
+import { studio, edit, render } from '../session.js';
+import { html, $, patch } from '../html.js';
+import { field, input, select } from '../ui.js';
+import { ask, toast } from '../layers.js';
+import { humanise } from '../format.js';
+import { addObject, isPerformer, item, setAt } from '../edit.js';
+
+/* The option that means "someone who is not in the list yet". It can never be an ID. */
+export const NEW = '+new';
+export const performersOf = (model) => model.objects.filter((object) => isPerformer(model.sim, object.type));
+const nameOf = (person) => person.name || humanise(person.id);
+export const performerOptions = (people) => [
+  ...people.map((person) => [person.id, nameOf(person)]),
+  [NEW, 'New performer…']
+];
+
+/* Someone with this name, or a new actor. Works on the copy that an edit is changing, so the
+   performer and the task that needs them are undone together. */
+function hire(sim, name) {
+  const wanted = name.trim().toLowerCase();
+  const known = performersOf(studio.model).find((person) => nameOf(person).toLowerCase() === wanted);
+  return known?.id || addObject(sim, { name: name.trim(), type: 'actor' }, studio.project.settings);
+}
+
+/* ---------- In the New task dialog ---------- */
+const nameField = (label, hint) =>
+  field(label, input(null, '', { name: 'person', placeholder: 'For example, Baker', max: 120 }), { hint });
+export const performerFields = (people, chosen) =>
+  people.length
+    ? html`${field('Performer', select(null, [['', 'Nobody yet'], ...performerOptions(people)], chosen, { name: 'performer' }))}`
+    : nameField('Performer', 'Who or what does it. They are added to Objects as an actor.');
+/* Asks for a name as soon as someone new is chosen. */
+export function watchPerformer(form) {
+  $('[name=performer]', form)?.addEventListener('change', (event) => {
+    const isNew = event.target.value === NEW;
+    patch(
+      $('[data-person]', form),
+      isNew ? nameField('Name of the new performer', 'They are added to Objects as an actor.') : ''
+    );
+    if (isNew) $('[name=person]', form).focus();
+  });
+}
+/* What the form says about the performer: { id }, { name } for someone new, or { error }. */
+export function performerFrom(data) {
+  const chosen = data.get('performer');
+  const name = String(data.get('person') || '').trim();
+  if (chosen && chosen !== NEW) return { id: chosen };
+  if (chosen === NEW && !name) return { error: 'Name the new performer, or choose someone else.' };
+  return name ? { name } : { id: '' };
+}
+export const performerId = (sim, who) => (who.name ? hire(sim, who.name) : who.id);
+
+/* ---------- For a task that exists ---------- */
+export const givePerformer = (taskId, id) =>
+  edit((sim) => setAt(item(sim, 'task', taskId), 'actor_id', id), { flash: true });
+async function newPerformer(taskId) {
+  const task = studio.model?.taskById.get(taskId);
+  const name = await ask({
+    title: 'New performer',
+    label: 'Name',
+    placeholder: 'For example, Baker',
+    hint: task ? `They are added to Objects as an actor, and given “${task.name}”.` : '',
+    yes: 'Add performer'
+  });
+  if (!name) return render();
+  edit((sim) => setAt(item(sim, 'task', taskId), 'actor_id', hire(sim, name)), { flash: true });
+  toast(`${name} now does “${task?.name || humanise(taskId)}”.`);
+}
+export const acts = { 'new-performer': newPerformer };
+export const sets = {
+  'give-performer': (value, el) => {
+    const taskId = el.dataset.arg;
+    if (value === NEW) return newPerformer(taskId);
+    givePerformer(taskId, value);
+  }
+};

@@ -183,6 +183,20 @@ test('a performer keeps their colour and initials when an edit changes who works
   assert.deepEqual(after.marks, before.marks);
 });
 
+test('initials come from the name, and only then from a digit', async () => {
+  const { tagFor } = await studio('format.js');
+  const taken = new Set();
+  const names = ['Sous Chef', 'Sauté Cook', 'Grill Cook', 'Garde Manger Cook', 'Prep Cook 1', 'Prep Cook 2'];
+  const tags = names.map((name) => {
+    const tag = tagFor(name, taken);
+    taken.add(tag);
+    return tag;
+  });
+  assert.deepEqual(tags, ['SC', 'SA', 'GC', 'GM', 'P1', 'P2']);
+  assert.equal(tagFor('A', new Set(['A'])), 'A2');
+  assert.equal(tagFor('', new Set()), '?');
+});
+
 test('template layout never reaches the page, and spaces between words do', async () => {
   const { html } = await studio('html.js');
   const name = 'A & B';

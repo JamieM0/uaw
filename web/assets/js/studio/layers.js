@@ -179,7 +179,7 @@ export const confirm = (options) =>
 export const ask = (options) =>
   dialog({
     title: options.title,
-    body: html`${field(options.label, input(null, options.value, { name: 'value', focus: true, max: options.max || 200 }), { hint: options.hint })}`,
+    body: html`${field(options.label, input(null, options.value, { name: 'value', focus: true, max: options.max || 200, placeholder: options.placeholder }), { hint: options.hint })}`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, options.yes || 'Save', { cls: 'main', type: 'submit' })}`,
     from: options.from,
     submit: (data, handle) => {

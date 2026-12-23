@@ -1,11 +1,11 @@
 /* The inspector for a task. */
-import { performersOf } from './task-dialog.js';
+import { performersOf, performerOptions } from './performers.js';
 import { STATUS_WORDS, status, DAY, label } from '../model.js';
 import { studio, openProblems, edit } from '../session.js';
 import * as edits from '../edit.js';
 import { clockAt, readDuration } from '../calendar.js';
 import { html } from '../html.js';
-import { head, byName, nowhere, idField, refuse, setField } from './panel-parts.js';
+import { head, byName, nowhere, idField, refuse } from './panel-parts.js';
 import { humanise, minutes, parseClock } from '../format.js';
 import { icon, field, input, group, select, pick, btn, area } from '../ui.js';
 import { performerMark, code } from '../parts.js';
@@ -67,7 +67,7 @@ export function taskPanel(model, task) {
         <div class="with-start">
           ${field('Icon', input('emoji', raw.emoji || '', { max: 8, label: 'Icon, one emoji' }))}${field('Name', input('name', task.name, { max: 200 }))}
         </div>
-        ${group('Performer', html`<div class="with-start tagged">${performerMark(task.performer)}${task.chosen ? html`<span class="soft">Chosen at run time. Edit the rule in the source.</span>` : select('performer', [['', 'Nobody yet'], ...(known ? [] : [[task.performerId, `${task.performerId} (missing)`]]), ...people.map(byName)], task.performerId, { label: 'Performer' })}</div>`)}
+        ${group('Performer', html`<div class="with-start tagged">${performerMark(task.performer)}${task.chosen ? html`<span class="soft">Chosen at run time. Edit the rule in the source.</span>` : select('give-performer', [['', 'Nobody yet'], ...(known ? [] : [[task.performerId, `${task.performerId} (missing)`]]), ...performerOptions(people)], task.performerId, { label: 'Performer', arg: task.id })}</div>`)}
         <div class="two">
           ${field('Duration', input('duration', task.scheduled ? minutes(task.end - task.start) : String(raw.duration ?? ''), {}))}${field('Ends', input('ends', task.scheduled ? clockAt(model.frame, task.end) : '', { disabled: !task.scheduled }))}
         </div>
@@ -239,7 +239,6 @@ export const acts = {
     })
 };
 export const sets = {
-  performer: (value) => setField('actor_id', value),
   duration: (value) => {
     const n = readDuration(value);
     if (!(n > 0)) return refuse('Enter a length of time, such as 30 or 1h 15m.');

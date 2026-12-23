@@ -292,7 +292,7 @@ export function search(query = '') {
         })),
         ...openProblems().map((problem) => ({
           group: 'Problems',
-          text: problem.title,
+          text: problem.message,
           icon: 'problem',
           end: problem.time != null ? label(model, problem.time) : '',
           act: 'problem',

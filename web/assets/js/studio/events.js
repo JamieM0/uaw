@@ -24,7 +24,8 @@ export function listen(acts, setters) {
       if (reopening) return;
     }
     if (top?.modal && event.target.matches?.('.scrim') && top.dismiss) return top.close();
-    if (!target || target.disabled) return;
+    if (!target) return rowClick(event);
+    if (target.disabled) return;
     const layer = stack.find((n) => n.node.contains(target));
     if (layer && !layer.modal) {
       const f = layer.on[target.dataset.act];
@@ -41,6 +42,25 @@ export function listen(acts, setters) {
     const x = event.target;
     if (x.dataset?.live) run('set', x.dataset.live, x.value, x, event);
   });
+}
+/* A whole table row does what the button in its first cell does. Links and controls in the row have
+   their own click, and text that was just selected keeps its selection. */
+function rowClick(event) {
+  const link = event.target.closest?.('.table tr')?.querySelector('.rowlink');
+  if (!link || event.target.closest('a, button, input, select, textarea, label')) return;
+  if (getSelection()?.toString()) return;
+  link.focus({ preventScroll: true });
+  link.click();
+}
+/* Up and down arrows move between the rows of a table, Home and End to its first and last row. */
+export function rowKeys(event) {
+  if (!event.target.matches?.('.rowlink') || !/^Arrow(Up|Down)$|^Home$|^End$/.test(event.key)) return false;
+  const rows = $$('.rowlink', event.target.closest('.table'));
+  const index = rows.indexOf(event.target);
+  const next = { ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: rows.length - 1 }[event.key];
+  event.preventDefault();
+  rows[clamp(next, 0, rows.length - 1)].focus();
+  return true;
 }
 /* Arrow keys move along a tab list. */
 export function tabKeys(event) {

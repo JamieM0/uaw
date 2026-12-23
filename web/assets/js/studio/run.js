@@ -1,11 +1,11 @@
 /* One run and one check for each edit, shared by every view. */
 import { parseTree, valueOf } from './source-tools.js';
-import { read } from './model.js';
+import { read, BLOCKING } from './model.js';
 
 const runtime = () => window.WorkSpecRuntime;
 const PROJECT = () => window.WorkSpecProjectValidator;
 const DOCUMENT = () => window.WorkSpecValidator;
-export const BLOCKING = 'temporal.scheduling.dependency_violation';
+export { BLOCKING };
 const attempt = (f) => {
   try {
     return f();

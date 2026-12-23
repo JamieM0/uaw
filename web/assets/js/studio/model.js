@@ -1,7 +1,9 @@
 /* Reads a resolved run into what the views draw. No WorkSpec rule is evaluated here. */
-import { humanise, hhmm, initials, sentence, symbol } from './format.js';
+import { humanise, hhmm, sentence, symbol, tagFor } from './format.js';
+import { baseType, isPerformer } from './edit.js';
 import { DAY, frame, dayName, clockAt } from './calendar.js';
 import { taskSource, constraints } from './code-scan.js';
+import { plainly } from './wording.js';
 
 export const SEPARATOR = '\u0000';
 const NONE = { points: [] };
@@ -120,7 +122,7 @@ export function read({ doc, run, result, text, limit = null }) {
   /* Lanes follow the order people first work. Colours and initials follow the order of the Starting
      State, so moving a task never gives someone a new colour. */
   const performers = [];
-  const tags = new Set();
+  const tags = new Map();
   const order = [...byId.keys()];
   const rank = (id) => order.indexOf(id) + 1 || 1e9;
   for (const task of tasks)
@@ -130,15 +132,15 @@ export function read({ doc, run, result, text, limit = null }) {
         name: nameOf(task.performerId),
         type: byId.get(task.performerId)?.type
       });
+  /* Everyone who could work gets initials, people first, so a first task changes nobody else's. */
+  const could = [...byId.values()].filter((object) => isPerformer(sim, object.type));
+  const isActor = (object) => baseType(sim, object.type) === 'actor';
+  const tag = (id) => tags.get(id) || tags.set(id, tagFor(nameOf(id), new Set(tags.values()))).get(id);
+  for (const object of [...could.filter(isActor), ...could.filter((object) => !isActor(object))])
+    tag(object.id);
   [...performers]
     .sort((a, b) => rank(a.id) - rank(b.id))
-    .forEach((performer, slot) => {
-      let tag = initials(performer.name);
-      let n = 1;
-      while (tags.has(tag)) tag = [...tag][0] + ++n;
-      tags.add(tag);
-      Object.assign(performer, { slot, tag });
-    });
+    .forEach((performer, slot) => Object.assign(performer, { slot, tag: tag(performer.id) }));
   const slots = new Map(performers.map((performer) => [performer.id, performer]));
   for (const performer of performers) {
     performer.tasks = timed.filter((task) => task.performerId === performer.id);
@@ -184,22 +186,26 @@ export function read({ doc, run, result, text, limit = null }) {
       return task ? `“${task}”` : all;
     });
   const edges = timed.flatMap((task) => [task.start, task.end]);
-  const problems = grouped(
-    (result?.problems || []).map((found) => ({
-      ...found,
-      time: minute(found.violation?.time ?? found.context?.time, off),
-      objects:
-        found.violation?.objects ||
-        found.context?.objects ||
-        (found.context?.object_id ? [found.context.object_id] : [])
-    }))
+  const problems = joined(
+    grouped(
+      (result?.problems || []).map((found) => ({
+        ...found,
+        time: minute(found.violation?.time ?? found.context?.time, off),
+        objects:
+          found.violation?.objects ||
+          found.context?.objects ||
+          (found.context?.object_id ? [found.context.object_id] : [])
+      }))
+    )
   );
   /* The package names things by ID. People know them by name. */
-  for (const problem of problems)
-    problem.message =
+  for (const problem of problems.flatMap((lead) => [lead, ...lead.also])) {
+    problem.original =
       (problem.metric_id === 'generator.execution.failed'
         ? `The Generator stopped: ${names(problem.detail)}`
         : names(problem.detail)) || sentence(problem.title);
+    problem.message = plainly(problem, { taskById, byId, nameOf }) || problem.original;
+  }
   return {
     doc,
     sim,
@@ -262,6 +268,12 @@ function taskName(id, start) {
   return match && +match[1] === Math.floor(start / DAY) + 1 ? humanise(match[2]) : humanise(id);
 }
 
+/* The package's name for the one problem that stops playback. */
+export const BLOCKING = 'temporal.scheduling.dependency_violation';
+
+/* A task that cannot start only because another one failed. */
+const KNOCK_ON = 'timing.resolution.dependency_unresolved';
+
 /* The same fault found at many times is one problem, first seen at one time. */
 function grouped(problems) {
   const out = new Map();
@@ -279,20 +291,44 @@ function grouped(problems) {
     }
     out.set(key, { ...problem, times: problem.time == null ? [] : [problem.time] });
   }
-  /* A run that stopped early explains the problems that follow from it. */
+  /* A run that stopped early explains the problems that follow from it. Then what
+     blocks playback. Tasks that only wait for a broken one come after what broke it. */
   const rank = { error: 0, warning: 1 };
-  const limits = (problem) => +problem.metric_id.startsWith('runtime.execution');
+  const weight = ({ metric_id: id }) =>
+    id.startsWith('runtime.execution') ? 3 : id === BLOCKING ? 2 : id === KNOCK_ON ? 0 : 1;
   return [...out.values()]
     .sort(
       (a, b) =>
         (rank[a.severity] ?? 2) - (rank[b.severity] ?? 2) ||
-        limits(b) - limits(a) ||
+        weight(b) - weight(a) ||
         (a.time ?? -1) - (b.time ?? -1)
     )
     .map((problem, index) => ({
       ...problem,
       key: `${problem.metric_id}|${problem.instance}|${problem.detail}`
     }));
+}
+/* WorkSpec can report one missing value in several ways. Problems about the same field of the same task
+   are one thing to fix, so the first leads and carries the others in `also`. None is dropped. */
+const FIELD = /^\/simulation\/.+\/\d+\/\w+$/;
+function joined(problems) {
+  const out = [];
+  const leads = new Map();
+  for (const problem of problems) {
+    const same =
+      problem.time == null && FIELD.test(problem.instance)
+        ? `${problem.severity}|${problem.instance}|${problem.context?.task_id || ''}`
+        : null;
+    const lead = same && leads.get(same);
+    if (lead) {
+      lead.also.push(problem);
+      continue;
+    }
+    const entry = { ...problem, also: [] };
+    out.push(entry);
+    if (same) leads.set(same, entry);
+  }
+  return out;
 }
 export const open = (m) => m.problems.filter((problem) => problem.severity !== 'info');
 

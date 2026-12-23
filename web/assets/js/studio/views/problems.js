@@ -9,7 +9,8 @@ import { readRules } from '../custom-rules.js';
 import { humanise, plural, prop, sentence, show, showAs } from '../format.js';
 import { html } from '../html.js';
 import { axis, domain } from '../time-axis.js';
-import { correct } from '../corrections.js';
+import { correct, suggestedStart } from '../corrections.js';
+import { performersOf, performerOptions } from './performers.js';
 
 const LAYER = {
   document: 'start',
@@ -152,6 +153,31 @@ const value = (id, value, unit = '') =>
       : html`<strong
           >${showAs(id || '', value)}${unit && typeof value === 'number' ? ` ${unit}` : ''}</strong
         >`;
+/* A task that nobody can do is put right here, by choosing someone or naming someone new. */
+const PERFORMER = /^task\.(reference\.invalid_actor|actor\.type)$/;
+function whoDoesIt(model, task) {
+  const people = performersOf(model);
+  if (!people.length)
+    return html`<div class="fix">
+      <h3>Who or what does it?</h3>
+      <p>This project has no performers yet. Name the first one and “${task.name}” is given to them.</p>
+      ${btn('new-performer', 'Add a performer', { cls: 'main', icon: 'plus', arg: task.id })}
+    </div>`;
+  return html`<div class="fix">
+    <h3>Who or what does it?</h3>
+    ${select('give-performer', [['', 'Choose a performer'], ...performerOptions(people)], '', { label: `Performer for ${task.name}`, arg: task.id })}
+  </div>`;
+}
+/* Every report behind this entry, as WorkSpec worded it. */
+const advice = (problem) => (problem.suggestions || []).filter((text) => typeof text === 'string').join(' ');
+const reworded = (problem) => problem.also.length > 0 || problem.message !== problem.original;
+const reports = (problem) =>
+  reworded(problem)
+    ? html`<h3>What WorkSpec reports</h3>
+        <ul class="reports">
+          ${[problem, ...problem.also].map((report) => html`<li>${report.original} ${advice(report)}<small>${report.metric_id}</small></li>`)}
+        </ul>`
+    : '';
 function detail(model, problem, width) {
   const violation = problem.violation;
   const fix = correct(problem);
@@ -159,22 +185,24 @@ function detail(model, problem, width) {
   const task = model.taskById.get(problem.context?.task_id);
   const at = problem.times.length > 1 ? moments(model, problem) : [];
   const unit = violation?.property === 'quantity' ? model.byId.get(objects[0])?.properties?.unit : '';
-  const tidy = (problem.suggestions || []).filter((s) => typeof s === 'string');
+  /* Its advice is repeated beside its own wording when Studio leads with something plainer. */
+  const tidy = reworded(problem) ? [] : (problem.suggestions || []).filter((s) => typeof s === 'string');
   const id = violation?.property || problem.context?.property;
   const tracks = objects
     .map((objectId) => model.series.get(`${objectId}${SEPARATOR}${id}`))
     .filter(Boolean)
     .slice(0, 6);
   const rule = model.constraints.find((constraint) => constraint.id === problem.metric_id);
+  const nobody = task && !task.made && PERFORMER.test(problem.metric_id);
+  const hasFix = fix || nobody;
   return html`<h2>${problem.message}</h2>
     <p class="by">
       ${rule?.note && same(rule.note) !== same(problem.message) ? `${sentence(rule.note).replace(/\.$/, '')}. ` : ''}Found
-      ${WHERE[origin(problem)]} by
-      <b>${problem.metric_id}</b
-      >${problem.time != null ? html`, ${problem.times.length > 1 ? 'first ' : ''}at <b>${label(model, problem.time)}</b>` : ''}.
+      ${WHERE[origin(problem)]}${reworded(problem) ? '' : html` by <b>${problem.metric_id}</b>`}${problem.time != null ? html`, ${problem.times.length > 1 ? 'first ' : ''}at <b>${label(model, problem.time)}</b>` : ''}.
     </p>
+    ${nobody ? whoDoesIt(model, task) : ''}
     <div class="acts">
-      ${fix ? btn('apply-fix', `Start it at ${typeof problem.context.suggested_start === 'string' ? problem.context.suggested_start : problem.context.suggested_start.time}`, { cls: 'main', arg: problem.key }) : ''}${problem.time != null ? btn('go-problem', `Go to ${label(model, moment(model, problem))}`, { cls: fix ? 'line' : 'main', icon: 'clock', arg: problem.key }) : ''}${btn('open-problem', problem.scope === 'custom' ? 'Open the rule' : 'Open the source', { cls: fix || problem.time != null ? 'line' : 'main', icon: 'code', arg: problem.key })}${task ? btn('open-task', task.name, { cls: 'line', icon: 'task', arg: task.id }) : ''}${objects.slice(0, 3).map((object) => btn('open-object', model.nameOf(object), { cls: 'line', icon: model.byId.get(object)?.type, arg: object }))}
+      ${fix ? btn('apply-fix', `Start it at ${suggestedStart(problem)}`, { cls: 'main', arg: problem.key }) : ''}${problem.time != null ? btn('go-problem', `Go to ${label(model, moment(model, problem))}`, { cls: hasFix ? 'line' : 'main', icon: 'clock', arg: problem.key }) : ''}${btn('open-problem', problem.scope === 'custom' ? 'Open the rule' : 'Open the source', { cls: hasFix || problem.time != null ? 'line' : 'main', icon: 'code', arg: problem.key })}${task ? btn('open-task', task.name, { cls: 'line', icon: 'task', arg: task.id }) : ''}${objects.slice(0, 3).map((object) => btn('open-object', model.nameOf(object), { cls: 'line', icon: model.byId.get(object)?.type, arg: object }))}
     </div>
     ${
       violation && (violation.observed !== undefined || violation.expected !== undefined)
@@ -229,7 +257,8 @@ function detail(model, problem, width) {
               ${tidy.map((s) => html`<li>${s}</li>`)}
             </ul>`
         : ''
-    }`;
+    }
+    ${reports(problem)}`;
 }
 /* The values the rule read, on the same clock as everything else. */
 function evidence(model, problem, tracks, width) {

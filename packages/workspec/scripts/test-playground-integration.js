@@ -154,7 +154,19 @@ async function assertStudioRunsThePackage() {
 
     // Nothing the package reports is filtered out or renamed.
     const direct = globalThis.WorkSpecProjectValidator.validateProject(JSON.parse(files.start), { changesSource: files.changes, generatorSource: '', constraintsSource: files.constraints, seed: 1 });
-    assert.deepEqual(model.problems.map((p) => p.metric_id).sort(), direct.problems.map((p) => p.metric_id).sort(), 'Studio does not show every problem the package reports');
+    const everyReport = (found) => found.flatMap((p) => [p, ...p.also]).map((p) => p.metric_id).sort();
+    assert.deepEqual(everyReport(model.problems), direct.problems.map((p) => p.metric_id).sort(), 'Studio does not show every problem the package reports');
+
+    // Several reports about one missing value make one entry, which keeps every report behind it.
+    const nobody = JSON.parse(files.start);
+    delete nobody.simulation.process.tasks[0].actor_id;
+    const missing = resolve({ ...files, start: JSON.stringify(nobody) }).model;
+    const reported = globalThis.WorkSpecProjectValidator.validateProject(nobody, { changesSource: files.changes, generatorSource: '', constraintsSource: files.constraints, seed: 1 }).problems;
+    assert.deepEqual(everyReport(missing.problems), reported.map((p) => p.metric_id).sort(), 'Grouping problems lost one the package reports');
+    const entries = missing.problems.filter((p) => p.instance === '/simulation/process/tasks/0/actor_id');
+    assert.equal(entries.length, 1, 'One missing performer is shown as more than one problem');
+    assert.match(entries[0].message, /has no performer$/, 'A missing performer is not said in plain words');
+    for (const report of [entries[0], ...entries[0].also]) assert.ok(reported.some((p) => p.detail === report.detail), 'Studio changed the wording the package reports');
 
     // A violation carries the moment and the objects that Studio jumps to.
     const violation = model.problems.find((p) => p.metric_id === 'parts.never_negative');

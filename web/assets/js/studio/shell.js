@@ -85,15 +85,15 @@ export function dock() {
     return html`<div class="transport">
         <button type="button" class="playbtn" disabled aria-label="Play">${icon('play')}</button>
       </div>
-      <div class="blocked">
+      <div class="halted">
         <p class="soft">There is nothing to play until the Starting State can be read.</p>
       </div>`;
   if (model.blocked)
     return html`<div class="transport">
         <button type="button" class="playbtn" disabled aria-label="Play">${icon('play')}</button
-        ><span class="soft off">Playback is off</span>
+        ><span class="soft off">Playback is blocked</span>
       </div>
-      <div class="blocked" role="status">
+      <div class="halted" role="status">
         ${icon('problem')}
         <p class="cut" title="${model.blocked.message}">${model.blocked.message}</p>
         ${btn('problem', 'Show the problem', { cls: 'line', arg: model.blocked.key })}

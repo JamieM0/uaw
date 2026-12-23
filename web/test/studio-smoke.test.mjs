@@ -3,7 +3,6 @@
    an installed Chrome when there is none. */
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -22,23 +21,28 @@ const ENGINE = playwright[NAME];
 async function pickBrowser() {
   const wanted = process.env.STUDIO_BROWSER;
   const size = { viewport: { width: 1440, height: 900 } };
-  const installed = (name) => existsSync(playwright[name].executablePath());
+  /* Starting it is the only sure test: a machine can have just the headless part of a browser. */
+  const starts = async (name, options) => {
+    try {
+      await (await playwright[name].launch(options)).close();
+      return true;
+    } catch {
+      return false;
+    }
+  };
   if (wanted && !['chromium', 'chrome', 'firefox', 'webkit'].includes(wanted))
     stop(`STUDIO_BROWSER is "${wanted}". Use chromium, chrome, firefox or webkit.`);
   if (wanted && wanted !== 'chrome') {
-    if (!installed(wanted)) stop(`Run "npx playwright install ${wanted}" in web/ first.`);
+    if (!(await starts(wanted))) stop(`Run "npx playwright install ${wanted}" in web/ first.`);
     return { NAME: wanted, OPTIONS: size };
   }
-  if (!wanted && installed('chromium')) return { NAME: 'chromium', OPTIONS: size };
-  try {
-    await (await playwright.chromium.launch({ channel: 'chrome' })).close();
-  } catch {
+  if (!wanted && (await starts('chromium'))) return { NAME: 'chromium', OPTIONS: size };
+  if (!(await starts('chromium', { channel: 'chrome' })))
     stop(
       wanted
         ? 'STUDIO_BROWSER is chrome, but Google Chrome is not installed.'
         : 'Run "npx playwright install chromium" in web/ first, or install Google Chrome.'
     );
-  }
   if (!wanted) console.log('Playwright’s Chromium is not installed, so the browser tests use Google Chrome.');
   return { NAME: 'chromium', OPTIONS: { ...size, channel: 'chrome' } };
 }
@@ -139,6 +143,48 @@ visit('an edit breaks a constraint; its moment, and the fix, are each one click 
   await page.keyboard.press('ControlOrMeta+z');
   await page.waitForFunction(() => /No problems/.test(document.querySelector('.health').textContent));
   assert.deepEqual(await files(page), before);
+});
+
+visit('a first task can name its performer, and one undo removes both', async (page) => {
+  await page.locator('[data-act=new]').first().click();
+  await page.locator('.dialog input').first().fill('Tea');
+  await page.locator('.dialog [type=submit]').click();
+  await page.waitForSelector('#head .crumb.name');
+  const before = await files(page);
+  await page.locator('[data-act=add-task]').first().click();
+  await page.locator('.dialog [name=name]').fill('Boil water');
+  await page.locator('.dialog [name=person]').fill('Ann');
+  await page.locator('.dialog [type=submit]').click();
+  await page.waitForSelector('.table .rowlink');
+  assert.match(await page.locator('.health').innerText(), /No problems/);
+  assert.match((await files(page)).start, /"actor_id": "ann"/);
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.deepEqual(await files(page), before);
+
+  /* Without a performer it is one problem in plain words, put right where it is shown. */
+  await page.locator('[data-act=add-task]').first().click();
+  await page.locator('.dialog [name=name]').fill('Boil water');
+  await page.locator('.dialog [type=submit]').click();
+  await page.locator('.health').getByText('1 problem').click();
+  assert.match(await page.locator('.pdet h2').innerText(), /has no performer/);
+  assert.match(await page.locator('.reports').innerText(), /task\.actor\.type/);
+  await page.locator('.fix [data-act=new-performer]').click();
+  await page.locator('.dialog input').fill('Ann');
+  await page.locator('.dialog [type=submit]').click();
+  await page.waitForFunction(() => /No problems/.test(document.querySelector('.health').textContent));
+});
+
+visit('a click anywhere on a row opens its inspector, and a link in the row still works', async (page) => {
+  await page.locator('[data-act=open-demo]').click();
+  await go(page, 'Model');
+  await page.locator('.table tbody tr').nth(2).locator('td').nth(2).click();
+  assert.equal(await page.evaluate(() => WorkSpecStudio.studio.selection.id), 'ultrasonic_cleaning');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => WorkSpecStudio.studio.selection.id), 'rinse_and_dry');
+  await page.locator('.table [data-act=edit-changes]').first().click();
+  assert.equal(await page.evaluate(() => WorkSpecStudio.studio.sidePanel), 'source');
 });
 
 visit('work kept in the browser is there after a reload', async (page) => {

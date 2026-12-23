@@ -19,3 +19,9 @@ export function correct(problem) {
   task.start = value;
   return rewrite(studio.project.files.start, doc);
 }
+/* The suggested start in words: "09:30", or "09:30 on day 2". */
+export function suggestedStart(problem) {
+  const value = problem.context.suggested_start;
+  if (typeof value === 'string') return value;
+  return value?.time ? `${value.time} on day ${value.day}` : JSON.stringify(value);
+}

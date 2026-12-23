@@ -67,6 +67,8 @@ function checkOwnRules() {
       problems: outcome.problems.map((problem) => ({
         ...problem,
         message: problem.detail,
+        original: problem.detail,
+        also: [],
         key: `${problem.metric_id}|${problem.detail}`
       }))
     };
@@ -233,9 +235,6 @@ export function goTo(screen, view) {
     saveLayout();
     studio.keptTime = studio.time;
     studio.time = 516;
-  } else if (screen !== 'projects' && from === 'projects' && studio.keptTime != null) {
-    studio.time = studio.keptTime;
-    studio.keptTime = null;
   }
   studio.tool = 'select';
   studio.screen = screen;

@@ -10,6 +10,7 @@ import { html } from '../html.js';
 import { menu, toast } from '../layers.js';
 import { taskPanel } from './task-panel.js';
 import { objectPanel } from './object-panel.js';
+import { correct, suggestedStart } from '../corrections.js';
 import { running, refuse, setField, moved, now } from './panel-parts.js';
 
 const modes = () =>
@@ -54,6 +55,17 @@ function inspector(model) {
     }[selection.kind] || (() => panels[selection.kind]?.(model, selection));
   return task() || moment(model);
 }
+/* Why the clock cannot run, and the way out. */
+function blocked(problem) {
+  const start = correct(problem) && suggestedStart(problem);
+  return html`<div class="sec halt">
+    <h3>Playback is blocked</h3>
+    <p>${problem.message}. Fix this and the run can be played again.</p>
+    <div class="acts">
+      ${start ? btn('apply-fix', `Start it at ${start}`, { cls: 'main', arg: problem.key }) : ''}${btn('problem', 'Show the problem', { cls: 'line', arg: problem.key })}
+    </div>
+  </div>`;
+}
 function moment(model) {
   const time = studio.time;
   const on = model.timed.filter((task) => status(task, time) === 'active');
@@ -70,7 +82,7 @@ function moment(model) {
       <h2>At <span data-moment>${label(model, time)}</span></h2>
     </header>
     <div class="side-body">
-      ${broke.map(
+      ${model.blocked ? blocked(model.blocked) : ''}${broke.map(
         (problem) =>
           html`<div class="sec">
             <button type="button" class="entry bad" data-act="problem" data-arg="${problem.key}">
@@ -81,7 +93,7 @@ function moment(model) {
       )}
       <div class="sec">
         <h3>Happening now</h3>
-        ${on.length ? on.map((x) => running(model, x)) : html`<p class="soft">${!model.timed.length ? 'There are no tasks yet.' : time >= model.end ? 'The run has finished.' : 'No task is active.'}</p>`}
+        ${on.length ? on.map((x) => running(model, x)) : html`<p class="soft">${!model.timed.length ? 'There are no tasks yet.' : model.blocked ? 'No task is active.' : time >= model.end ? 'The run has finished.' : 'No task is active.'}</p>`}
       </div>
       ${
         last.length

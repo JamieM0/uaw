@@ -5,10 +5,11 @@ import { SNAP } from './timeline-gestures.js';
 import { dialog } from '../layers.js';
 import { html, $, patch } from '../html.js';
 import { field, input, select, btn } from '../ui.js';
-import { humanise, parseClock } from '../format.js';
-import { addTask, isPerformer } from '../edit.js';
+import { parseClock } from '../format.js';
+import { addTask } from '../edit.js';
 import { DAY } from '../model.js';
 import { setTime } from '../clock.js';
+import { performersOf, performerFields, performerFrom, performerId, watchPerformer } from './performers.js';
 
 export function newTask() {
   const model = studio.model;
@@ -26,23 +27,31 @@ export function newTask() {
     title: 'New task',
     body: html`${field('What gets done', input(null, '', { name: 'name', focus: true, placeholder: 'For example, Load the oven', max: 120 }))}
       <div class="two">
-        ${field('Performer', select(null, [['', 'Nobody yet'], ...people.map((p) => [p.id, p.name || humanise(p.id)])], person, { name: 'performer' }), { hint: people.length ? '' : 'Add an actor in Objects to have someone to choose.' })}${field('Duration', input(null, '30', { name: 'duration', unit: 'min' }))}
+        ${performerFields(people, person)}${field('Duration', input(null, '30', { name: 'duration', unit: 'min' }))}
       </div>
+      <div data-person></div>
       <div class="two">
         ${field('Starts', select(null, [...(model.tasks.length ? [['after', 'After another task']] : []), ['at', 'At a time']], model.tasks.length ? 'after' : 'at', { name: 'starts' }))}
         <div data-start>${startField(model, model.tasks.length ? 'after' : 'at', before, at)}</div>
       </div>`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add task', { cls: 'main', type: 'submit' })}`,
-    ready: (d) =>
+    ready: (d) => {
+      watchPerformer(d.form);
       $('[name=starts]', d.form).addEventListener('change', (event) =>
         patch($('[data-start]', d.form), startField(model, event.target.value, before, at))
-      ),
+      );
+    },
     submit: (data, handle) => {
       const name = String(data.get('name')).trim();
       const length = readDuration(data.get('duration'));
+      const who = performerFrom(data);
       const clock = data.get('at') == null ? null : parseClock(data.get('at'));
       if (!name) {
         handle.error('Say what gets done.');
+        return false;
+      }
+      if (who.error) {
+        handle.error(who.error);
         return false;
       }
       if (!(length > 0)) {
@@ -60,7 +69,7 @@ export function newTask() {
             model.frame,
             {
               name,
-              performer: data.get('performer'),
+              performer: performerId(sim, who),
               duration: length,
               ...(data.get('starts') === 'after'
                 ? { after: [data.get('after')] }
@@ -91,6 +100,3 @@ const startField = (model, how, before, at) =>
         )
       )
     : field('Time', input(null, at, { name: 'at', placeholder: '09:30' }));
-
-/* ---------- Adding a task ---------- */
-export const performersOf = (model) => model.objects.filter((object) => isPerformer(model.sim, object.type));

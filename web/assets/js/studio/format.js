@@ -133,6 +133,28 @@ export function ago(when, now = Date.now()) {
   });
 }
 
-/* An icon someone chose. Anything that is not a short symbol is left out rather than drawn over its neighbours. */
+/* Two letters for a name that no name in `taken` has. The first letter stays and the second comes from
+   the name: another word, then the letters of the first word, then of the last. Only then a digit. */
+export function tagFor(name, taken) {
+  const words = (
+    String(name)
+      .toUpperCase()
+      .match(/[\p{L}\p{N}]+/gu) || ['?']
+  ).map((word) => [...word]);
+  const first = words[0][0];
+  const others = words
+    .slice(1)
+    .map((word) => word[0])
+    .reverse();
+  const letters = [...words[0].slice(1), ...words.at(-1).slice(1)];
+  const tags = [initials(name), ...[...others, ...letters].map((letter) => first + letter)];
+  const free = tags.find((tag) => !taken.has(tag));
+  if (free) return free;
+  let n = 2;
+  while (taken.has(first + n)) n++;
+  return first + n;
+}
+
+/* An icon someone chose.Anything that is not a short symbol is left out rather than drawn over its neighbours. */
 export const symbol = (value) =>
   typeof value === 'string' && value.length <= 12 && !/[\w<>&]/.test(value) ? value.trim() : '';

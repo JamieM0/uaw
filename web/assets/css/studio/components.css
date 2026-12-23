@@ -416,6 +416,16 @@ textarea.input {
 .table tbody tr:hover td {
   background: var(--hover);
 }
+.table tr:has(.rowlink) {
+  cursor: pointer;
+}
+.table .rowlink:focus-visible {
+  outline: none;
+}
+.table tr:has(.rowlink:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
 .table tr[aria-selected='true'] td {
   background: var(--picked);
 }

@@ -286,6 +286,16 @@
   color: var(--soft);
   font-size: var(--t-13);
 }
+/* Why the clock cannot run */
+.halt {
+  background: var(--bad-wash);
+}
+.halt h3 {
+  color: var(--bad);
+}
+.halt .acts {
+  margin-top: var(--s3);
+}
 .list > li + li {
   border-top: 1px solid var(--fine);
 }
@@ -513,17 +523,17 @@ button.entry:hover {
 .window:active {
   cursor: grabbing;
 }
-.blocked {
+.halted {
   display: flex;
   align-items: center;
   gap: var(--s3);
   min-width: 0;
   padding: 0 var(--s4);
 }
-.blocked > .i {
+.halted > .i {
   color: var(--bad);
 }
-.blocked p {
+.halted p {
   flex: 1;
   min-width: 0;
   line-height: 1.3;

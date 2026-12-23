@@ -20,7 +20,7 @@ import { toast, menu } from './layers.js';
 import { FILE } from './project-files.js';
 import { taskSource } from './code-scan.js';
 import { theme, monaco, OPTIONS, plain, load, whenLoaded } from './monaco.js';
-import { correct } from './corrections.js';
+import { correct, suggestedStart } from './corrections.js';
 
 const LANGUAGE = {
   start: 'json',
@@ -49,7 +49,7 @@ function setup() {
           const from = model.getPositionAt(change.start);
           const to = model.getPositionAt(change.end);
           return {
-            title: `Start it at ${show(problem.context.suggested_start)}, when it can start`,
+            title: `Start it at ${suggestedStart(problem)}, when it can start`,
             kind: 'quickfix',
             isPreferred: true,
             diagnostics: [],
@@ -70,12 +70,6 @@ function setup() {
   });
 }
 whenLoaded(setup);
-const show = (value) =>
-  typeof value === 'string'
-    ? value
-    : value?.time
-      ? `${value.time} on day ${value.day}`
-      : JSON.stringify(value);
 const corrections = () =>
   studio.model.problems.map((problem) => ({ problem, text: correct(problem) })).filter((x) => x.text);
 
@@ -412,6 +406,7 @@ function markers() {
     put(
       'start',
       model.problems
+        .flatMap((problem) => [problem, ...problem.also])
         .filter((problem) => problem.instance?.startsWith('/simulation') && problem.severity !== 'info')
         .slice(0, 200)
         .map((problem) => {

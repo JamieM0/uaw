@@ -20,7 +20,7 @@ import { html, attr } from '../html.js';
 import { dialog } from '../layers.js';
 import { axis, isNumber } from '../time-axis.js';
 import { month } from './month.js';
-import { newTask, performersOf } from './task-dialog.js';
+import { newTask } from './task-dialog.js';
 
 const HEAD = 2.25;
 export function tools(model) {
@@ -285,4 +285,4 @@ export const acts = {
     period('day');
   }
 };
-export { newTask, performersOf };
+export { newTask };
