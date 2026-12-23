@@ -1,6 +1,7 @@
 /* Import and export. A zip holds the four source files byte for byte, the images and a manifest. */
-import { FILE, extension } from './project-store.js';
 import { parseTree, valueOf, rewrite } from './source-tools.js';
+import { FILE } from './project-files.js';
+import { extension } from './directories.js';
 
 const MB = 1048576;
 const LIMIT = { file: 10 * MB, entries: 1000, entry: 25 * MB, total: 50 * MB };

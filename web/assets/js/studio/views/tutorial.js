@@ -1,9 +1,11 @@
 /* The tutorial: a real project on loan. The person's own work is set aside and given back at the end. */
-import { html, raw, btn, icon, confirm, toast } from '../ui.js';
+import { btn, icon } from '../ui.js';
 import { studio, store, enter, change, recompute, render, refreshRows, openProblems } from '../session.js';
 import { play, setTime } from '../clock.js';
 import { value } from '../model.js';
 import { commitAll, openAt } from '../source.js';
+import { html, raw } from '../html.js';
+import { confirm, toast } from '../layers.js';
 
 const CONTENT = '/assets/static/tutorial-content.json';
 let steps = null;

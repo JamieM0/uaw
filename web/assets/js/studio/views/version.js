@@ -1,9 +1,11 @@
 /* Moving an older project to WorkSpec 2.2, after showing exactly what changes. */
-import { html, btn, dialog, group, icon, toast, $ } from '../ui.js';
+import { btn, group, icon } from '../ui.js';
 import { studio, store, change, recompute, render } from '../session.js';
-import { diff } from '../source.js';
 import { upgrade } from '../upgrade.js';
 import { humanise, listed } from '../format.js';
+import { html, $ } from '../html.js';
+import { dialog, toast } from '../layers.js';
+import { diff } from '../source-diff.js';
 
 /* A file kept on one line is laid out first, or everything would look changed. */
 const laid = (text) => {

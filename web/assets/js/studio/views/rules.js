@@ -1,29 +1,17 @@
 /* Rules: everything the project is tested against, with its result, and a way to write a new one
    without knowing the language. A rule about the run becomes a Constraint. Older checks of the
    Starting State live in the project's settings and still run. */
-import {
-  html,
-  btn,
-  icon,
-  dialog,
-  confirm,
-  field,
-  group,
-  input,
-  area,
-  select,
-  menu,
-  empty,
-  toast,
-  $
-} from '../ui.js';
+import { btn, icon, field, group, input, area, select, empty } from '../ui.js';
 import { studio, change, configure, recompute, render } from '../session.js';
-import { SEPARATOR, isNumber, label } from '../model.js';
+import { SEPARATOR, label } from '../model.js';
 import { openAt } from '../source.js';
 import { open as showProblem } from './problems.js';
 import { TEMPLATES, fromTemplate, findFunction, readRules, setOff, writeRules } from '../custom-rules.js';
-import { FILE } from '../project-store.js';
 import { humanise, prop, show, slug, unique, sentence } from '../format.js';
+import { html, $ } from '../html.js';
+import { dialog, confirm, menu, toast } from '../layers.js';
+import { isNumber } from '../time-axis.js';
+import { FILE } from '../project-files.js';
 
 const SEVERITY = [
   ['error', 'Error'],
@@ -465,10 +453,10 @@ function editCustom(id) {
     }
   });
 }
-function customMenu(id, event) {
+function customMenu(id, el) {
   const { list, code, rules: all } = readRules(studio.project.settings);
   const rule = all.find((r) => r.id === id);
-  menu(event, [
+  menu(el, [
     { text: 'Edit', icon: 'code', run: () => editCustom(id) },
     {
       text: rule.off ? 'Turn on' : 'Turn off',
@@ -508,9 +496,9 @@ export const acts = {
   'edit-rule': editCustom,
   'custom-menu': customMenu,
   'open-file': (file) => openAt(file, 0, { editor: true }),
-  'rule-menu': (id, event) => {
+  'rule-menu': (id, el) => {
     const constraint = at(id);
-    menu(event, [
+    menu(el, [
       {
         text: `Open in ${FILE.constraints}`,
         icon: 'code',

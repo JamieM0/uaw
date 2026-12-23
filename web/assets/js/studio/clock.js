@@ -2,7 +2,8 @@
 import { studio } from './state.js';
 import { hooks, render } from './session.js';
 import { clamp } from './format.js';
-import { beatAt, dayRange, domain, DAY } from './model.js';
+import { beatAt, DAY } from './model.js';
+import { dayRange, domain } from './time-axis.js';
 
 const RATE = 5;
 const LONG_RATE = 12; /* Minutes of the run per second, and the extra speed for runs of many days. */

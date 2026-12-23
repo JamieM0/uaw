@@ -2,205 +2,35 @@
    a folder on the computer, a folder in the browser's private storage, or, if neither can be written,
    memory in this tab. All three answer to the same small directory interface, so one set of code
    reads, writes, copies and restores them. Nothing here touches the page. */
+import {
+  wait,
+  aborted,
+  write,
+  subdir,
+  readJson,
+  readText,
+  missing,
+  freshDirectory,
+  MemoryDirectory,
+  copyDirectory,
+  refused,
+  toBlob,
+  extension
+} from './directories.js';
+import { META_DIR, PARTS, FILE, blank, complete, CHECKPOINTS } from './project-files.js';
+import { findOldProjects, bringForward, dropOldProject } from './old-projects.js';
 
 const DATABASE = 'uaw-playground-v2';
 const DB_VERSION = 4;
 const REGISTRY = 'project-registry';
-const OLD_PROJECTS = 'projects';
-const OLD_ASSETS = 'assets';
-export const FILE = {
-  start: 'start.workspec.json',
-  changes: 'changes.workspec.js',
-  generator: 'generator.workspec.js',
-  constraints: 'constraints.workspec.js'
-};
-const PARTS = Object.keys(FILE);
-const META_DIR = '.uaw';
 const META = 'project.json';
 const LAST_VALID = 'last-valid-start.workspec.json';
-const CHECKPOINTS = 'checkpoints';
 const ASSET_DIR = 'assets';
 const ASSET_META = 'assets.json';
 const KEPT_CHECKPOINTS = 20;
 const SAVE_DELAY = 700;
 const TRUSTED = 'uaw:trusted-projects';
 const LAST = 'uaw:last-project';
-const OLD_DOCUMENT = 'uaw-json-editor-content';
-const OLD_LIST = 'uaw-v2-projects';
-const OLD_SHARE = 'uaw-save-code-v1:';
-const OLD_CATALOG = 'uaw-metrics-catalog-custom';
-const OLD_VALIDATOR = 'uaw-metrics-validator-custom';
-const OLD_TYPES = 'uaw-custom-object-types';
-const OLD_ASSET_LIST = 'uaw-v2-assets:';
-
-export const blank = {
-  start: (title = 'Untitled process') =>
-    JSON.stringify(
-      {
-        $schema: 'https://universalautomation.wiki/workspec/v2.2.schema.json',
-        simulation: {
-          schema_version: '2.2',
-          meta: { title, description: 'Describe what this process should accomplish.', domain: 'General' },
-          world: { objects: [], layout: { locations: [] } },
-          process: { tasks: [] }
-        }
-      },
-      null,
-      2
-    ),
-  changes: () =>
-    '// WorkSpec 2 Changes\n// Register task behaviour with WorkSpec.task(...).\n// set, change, move, create and remove are available inside handlers.\n',
-  /* Empty on purpose: a Generator that holds only comments still runs for every minute of the project. */
-  generator: () => '',
-  constraints: () =>
-    '// WorkSpec 2 Constraints\n// Rules inspect the resolved simulation with ctx.state(), ctx.stateAt(), ctx.get(), ctx.getAt(), and ctx.times().\n'
-};
-const complete = (files = {}) => Object.fromEntries(PARTS.map((key) => [key, files[key] ?? blank[key]()]));
-const missing = (event) => event?.name === 'NotFoundError';
-const aborted = (event) => event?.name === 'AbortError';
-const refused = (event) => event?.name === 'NotAllowedError' || event?.name === 'SecurityError';
-const wait = (request) =>
-  new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-
-/* ---------- A directory in memory ---------- */
-const gone = (name) => Object.assign(new Error(`${name} does not exist.`), { name: 'NotFoundError' });
-class MemoryFile {
-  constructor(name) {
-    this.kind = 'file';
-    this.name = name;
-    this.parts = [];
-  }
-  async getFile() {
-    return new Blob(this.parts);
-  }
-  async createWritable() {
-    let next = [];
-    return {
-      write: async (value) => {
-        next.push(value);
-      },
-      close: async () => {
-        this.parts = next;
-      },
-      abort: async () => {}
-    };
-  }
-}
-export class MemoryDirectory {
-  constructor(name) {
-    this.kind = 'directory';
-    this.name = name;
-    this.children = new Map();
-  }
-  async #get(name, kind, make, create) {
-    const had = this.children.get(name);
-    if (had?.kind === kind) return had;
-    if (!create || had) throw gone(name);
-    const made = make();
-    this.children.set(name, made);
-    return made;
-  }
-  getDirectoryHandle(name, options = {}) {
-    return this.#get(name, 'directory', () => new MemoryDirectory(name), options.create);
-  }
-  getFileHandle(name, options = {}) {
-    return this.#get(name, 'file', () => new MemoryFile(name), options.create);
-  }
-  async removeEntry(name) {
-    if (!this.children.delete(name)) throw gone(name);
-  }
-  async *values() {
-    yield* this.children.values();
-  }
-}
-
-/* ---------- Files ---------- */
-const readText = async (dir, name) => {
-  try {
-    return await (await (await dir.getFileHandle(name)).getFile()).text();
-  } catch (error) {
-    if (missing(error)) return null;
-    throw error;
-  }
-};
-async function readJson(dir, name, fallback) {
-  const text = await readText(dir, name);
-  if (text === null) return fallback;
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    throw new Error(`${name} is not valid JSON: ${error.message}`);
-  }
-}
-async function write(dir, name, data) {
-  const writer = await (await dir.getFileHandle(name, { create: true })).createWritable();
-  try {
-    await writer.write(data);
-    await writer.close();
-  } catch (error) {
-    await writer.abort?.().catch(() => {});
-    throw error;
-  }
-}
-const subdir = async (dir, name) => {
-  try {
-    return await dir.getDirectoryHandle(name);
-  } catch (error) {
-    if (missing(error)) return null;
-    throw error;
-  }
-};
-async function copyDirectory(from, to) {
-  for await (const x of from.values()) {
-    if (x.kind === 'directory') await copyDirectory(x, await to.getDirectoryHandle(x.name, { create: true }));
-    else await write(to, x.name, await x.getFile());
-  }
-}
-const safeName = (name) =>
-  String(name || '')
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-')
-    .replace(/[. ]+$/g, '')
-    .trim()
-    .slice(0, 80) || 'Untitled project';
-async function freshDirectory(parent, name) {
-  const base = safeName(name);
-  for (let n = 1; ; n++) {
-    const at = n === 1 ? base : `${base} (${n})`;
-    let free = true;
-    for (const get of ['getDirectoryHandle', 'getFileHandle']) {
-      try {
-        await parent[get](at);
-        free = false;
-      } catch (error) {
-        if (!missing(error)) free = false;
-      }
-    }
-    if (free) return parent.getDirectoryHandle(at, { create: true });
-  }
-}
-const EXTENSION = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/gif': 'gif',
-  'image/webp': 'webp',
-  'image/svg+xml': 'svg',
-  'audio/mpeg': 'mp3',
-  'audio/wav': 'wav',
-  'video/mp4': 'mp4',
-  'application/pdf': 'pdf'
-};
-export const extension = (type) => EXTENSION[type] || 'bin';
-function toBlob(data) {
-  if (data instanceof Blob) return data;
-  const match = String(data || '').match(/^data:([^;,]+)?(;base64)?,(.*)$/s);
-  if (!match) return new Blob([data || '']);
-  const s = match[2] ? atob(match[3]) : decodeURIComponent(match[3]);
-  const out = match[2] ? Uint8Array.from(s, (c) => c.charCodeAt(0)) : s;
-  return new Blob([out], { type: match[1] || 'application/octet-stream' });
-}
 
 /* place: 'folder' (on the computer), 'browser' (private storage), 'memory' (this tab), 'sample' (not kept yet). */
 export class ProjectStore {
@@ -933,170 +763,15 @@ export class ProjectStore {
     return held.project;
   }
 
-  /* ---------- Projects from earlier versions of Studio ---------- */
-  async #oldStore(name) {
-    await this.ready;
-    return this.db?.objectStoreNames.contains(name)
-      ? wait(this.db.transaction(name, 'readonly').objectStore(name).getAll())
-      : [];
+  /* ---------- Projects from earlier versions of Studio: see old-projects.js ---------- */
+  findOld() {
+    return findOldProjects(this);
   }
-  async findOld() {
-    const known = new Set((await this.records()).map((r) => r.id));
-    const found = (await this.#oldStore(OLD_PROJECTS))
-      .filter((p) => p?.workSpecDraft || p?.lastValidWorkSpec)
-      .map((p) => ({ ...p, from: 'database' }));
-    const event = this.env.localStorage;
-    try {
-      const settings = {};
-      const catalog = event.getItem(OLD_CATALOG);
-      const validator = event.getItem(OLD_VALIDATOR);
-      if (catalog || validator) settings.customMetrics = { catalog, validator };
-      try {
-        const types = JSON.parse(event.getItem(OLD_TYPES) || '[]');
-        if (Array.isArray(types) && types.length) settings.customObjectTypes = types;
-      } catch {
-        /* Left where it is. */
-      }
-      const list = JSON.parse(event.getItem(OLD_LIST) || '[]');
-      if (Array.isArray(list))
-        found.push(
-          ...list.map((project) => ({
-            ...project,
-            settings: { ...settings, ...(project.settings || {}) },
-            from: 'list'
-          }))
-        );
-      const draft = event.getItem(OLD_DOCUMENT);
-      if (draft)
-        found.push({
-          id: 'legacy-editor-draft',
-          name: 'Recovered editor draft',
-          workSpecDraft: draft,
-          settings,
-          from: 'draft'
-        });
-      for (let i = 0; i < event.length; i++) {
-        const key = event.key(i);
-        if (!key?.startsWith(OLD_SHARE)) continue;
-        try {
-          const value = JSON.parse(event.getItem(key));
-          if (value?.payload)
-            found.push({
-              id: `legacy-share-${key.slice(OLD_SHARE.length)}`,
-              name: 'Recovered browser snapshot',
-              workSpecDraft: JSON.stringify(value.payload, null, 2),
-              settings,
-              from: 'share',
-              key
-            });
-        } catch {
-          /* Left for manual recovery. */
-        }
-      }
-    } catch {
-      /* No storage, or nothing readable in it. */
-    }
-    const seen = new Set();
-    this.old = found.filter((p) => {
-      const print = `${p.id || ''}:${p.workSpecDraft || p.lastValidWorkSpec || ''}`;
-      return !known.has(p.id) && !seen.has(print) && seen.add(print);
-    });
-    return this.old;
-  }
-  async #dropOld(event) {
-    const storage = this.env.localStorage;
-    if (event.from === 'database' && this.db) {
-      const stores = [OLD_PROJECTS, OLD_ASSETS].filter((s) => this.db.objectStoreNames.contains(s));
-      await new Promise((resolve, reject) => {
-        const transaction = this.db.transaction(stores, 'readwrite');
-        transaction.objectStore(OLD_PROJECTS).delete(event.id);
-        if (stores.includes(OLD_ASSETS)) {
-          const request = transaction
-            .objectStore(OLD_ASSETS)
-            .index('projectId')
-            .openCursor(this.env.IDBKeyRange.only(event.id));
-          request.onsuccess = () => {
-            if (request.result) {
-              request.result.delete();
-              request.result.continue();
-            }
-          };
-        }
-        transaction.oncomplete = resolve;
-        transaction.onerror = () => reject(transaction.error);
-      });
-    }
-    if (event.from === 'list') {
-      storage.removeItem(OLD_ASSET_LIST + event.id);
-      try {
-        const rest = JSON.parse(storage.getItem(OLD_LIST) || '[]').filter((x) => x?.id !== event.id);
-        if (rest.length) storage.setItem(OLD_LIST, JSON.stringify(rest));
-        else storage.removeItem(OLD_LIST);
-      } catch {
-        /* Left for manual recovery. */
-      }
-    }
-    if (event.from === 'draft') storage.removeItem(OLD_DOCUMENT);
-    if (event.from === 'share') storage.removeItem(event.key);
-    this.old = this.old.filter((x) => x !== event);
-    if (!this.old.length) for (const key of [OLD_CATALOG, OLD_VALIDATOR, OLD_TYPES]) storage.removeItem(key);
+  bringForward(id, parent) {
+    return bringForward(this, id, parent);
   }
   async removeOld(id) {
-    const p = this.old.find((x) => x.id === id);
-    if (p) await this.#dropOld(p);
-  }
-  /* The old copy is deleted only after the new one is written. */
-  async bringForward(id, parent) {
-    const old = this.old.find((x) => x.id === id);
-    if (!old) return null;
-    let assets = [];
-    if (old.from === 'database')
-      assets = (await this.#oldStore(OLD_ASSETS)).filter((a) => a.projectId === old.id);
-    else if (old.from === 'list')
-      try {
-        assets = JSON.parse(this.env.localStorage.getItem(OLD_ASSET_LIST + old.id) || '[]');
-      } catch {
-        /* No images. */
-      }
-    const checkpoints = (Array.isArray(old.checkpoints) ? old.checkpoints : []).filter(
-      (c) => c.id && c.workSpec
-    );
-    const project = await this.create({
-      name: old.name,
-      files: {
-        start: old.workSpecDraft || old.lastValidWorkSpec,
-        changes: old.changesDraft,
-        generator: old.generatorDraft,
-        constraints: old.constraintsDraft
-      },
-      seed: Number.isInteger(old.seed) ? old.seed : 1,
-      settings: old.settings || {},
-      assets,
-      parent,
-      open: false,
-      extra: {
-        ...(old.id ? { id: old.id } : {}),
-        description: old.description || '',
-        ...(old.createdAt ? { createdAt: old.createdAt } : {}),
-        agentThreadId: old.agentThreadId || null,
-        checkpoints
-      }
-    });
-    if (checkpoints.length) {
-      const dir = await (
-        await project.dir.getDirectoryHandle(META_DIR, { create: true })
-      ).getDirectoryHandle(CHECKPOINTS, { create: true });
-      for (const checkpoint of checkpoints)
-        for (const [part, was] of [
-          ['start', 'workSpec'],
-          ['changes', 'changes'],
-          ['generator', 'generator'],
-          ['constraints', 'constraints']
-        ])
-          if (typeof checkpoint[was] === 'string')
-            await write(dir, `${checkpoint.id}.${FILE[part]}`, checkpoint[was]);
-    }
-    await this.#dropOld(old);
-    return project;
+    const old = this.old.find((project) => project.id === id);
+    if (old) await dropOldProject(this, old);
   }
 }

@@ -1,6 +1,7 @@
 /* Reads a resolved run into what the views draw. No WorkSpec rule is evaluated here. */
 import { humanise, hhmm, initials, sentence, symbol } from './format.js';
 import { DAY, frame, dayName, clockAt } from './calendar.js';
+import { taskSource, constraints } from './code-scan.js';
 
 export const SEPARATOR = '\u0000';
 const NONE = { points: [] };
@@ -295,71 +296,6 @@ function grouped(problems) {
 }
 export const open = (m) => m.problems.filter((problem) => problem.severity !== 'info');
 
-/* The constraint functions as written: id, the comment above, and where to find it. */
-export function constraints(source, problems = []) {
-  const out = [];
-  const re =
-    /^[ \t]*(?:WorkSpec\.constraint\(\s*)?(['"])([\w.:-]+)\1\s*[:,]\s*(?:async\s*)?(?:\(|function\b|[A-Za-z_$][\w$]*\s*=>)/gm;
-  for (const match of String(source || '').matchAll(re)) {
-    const before = source.slice(0, match.index).split('\n').slice(0, -1);
-    const notes = [];
-    while (before.length && /^\s*\/\//.test(before.at(-1)))
-      notes.unshift(before.pop().replace(/^\s*\/\/\s?/, ''));
-    out.push({
-      id: match[2],
-      note: notes
-        .join(' ')
-        .replace(/^Intent:\s*/, '')
-        .trim(),
-      at: match.index + match[0].indexOf(match[1]),
-      problem: problems.find((problem) => problem.metric_id === match[2])
-    });
-  }
-  return out;
-}
-/* The handler for one task, as text and a line number. */
-export function taskSource(changes, refs, id) {
-  const r = refs.find((x) => x.taskId === id);
-  if (!r || !changes) return null;
-  const start = Math.max(0, changes.lastIndexOf('WorkSpec.', r.offset));
-  const open = changes.indexOf('(', start);
-  let i = open;
-  let depth = 0;
-  let quote = '';
-  for (; i < changes.length && open >= 0; i++) {
-    const char = changes[i];
-    if (quote) {
-      if (char === '\\') i++;
-      else if (char === quote) quote = '';
-      continue;
-    }
-    if (char === '/' && changes[i + 1] === '/') {
-      i = changes.indexOf('\n', i);
-      if (i < 0) i = changes.length;
-      continue;
-    }
-    if (char === '/' && changes[i + 1] === '*') {
-      i = changes.indexOf('*/', i) + 1;
-      if (!i) i = changes.length;
-      continue;
-    }
-    if (char === "'" || char === '"' || char === '`') quote = char;
-    else if (char === '(') depth++;
-    else if (char === ')' && !--depth) {
-      if (/^\s*\.\s*on(?:Start|Complete)\s*\(/.test(changes.slice(i + 1))) continue;
-      i++;
-      break;
-    }
-  }
-  if (changes[i] === ';') i++;
-  return {
-    text: changes.slice(start, i).trim(),
-    at: start,
-    end: i,
-    line: changes.slice(0, start).split('\n').length
-  };
-}
-
 /* ---------- Reading a moment ---------- */
 export const valueAt = (series, time) => {
   const points = series.points;
@@ -434,77 +370,4 @@ export const label = (model, time) =>
   model.multi
     ? `${dayName(model.frame, Math.floor((time + 1e-6) / DAY))}, ${clockAt(model.frame, time)}`
     : clockAt(model.frame, time);
-
-/* ---------- Axes ----------
-   One axis serves the dock, the timeline and every track, so one playhead can cross them all. */
-export function axis(from, to, width) {
-  const span = to - from || 1;
-  const step =
-    [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080].find(
-      (s) => (s / span) * width >= (s >= DAY ? 44 : 60)
-    ) || 10080;
-  const ticks = [];
-  for (let t = Math.ceil(from / step - 1e-9) * step; t <= to; t += step) ticks.push(t);
-  return { from, to, step, ticks, percentAt: (t) => ((t - from) / span) * 100 };
-}
-export function domain(model) {
-  if (model.multi)
-    return [
-      Math.floor(model.start / DAY) * DAY,
-      Math.max(Math.ceil(model.end / DAY), Math.floor(model.start / DAY) + 1) * DAY
-    ];
-  const span = model.end - model.start || 60;
-  const pad = Math.min(span * 0.012, 12);
-  const roundTo = span > 480 ? 10 : 5;
-  return [
-    Math.floor((model.start - pad) / roundTo) * roundTo,
-    Math.ceil((model.start + span + pad) / roundTo) * roundTo
-  ];
-}
-/* One day or one week. Every day shows the same hours, so days can be compared. */
-export function dayRange(model, day, period = 'day') {
-  const first = Math.floor(model.start / DAY);
-  if (period === 'week') {
-    const width = first + Math.floor((day - first) / 7) * 7;
-    return [width * DAY, (width + 7) * DAY];
-  }
-  if (period !== 'day') return domain(model);
-  const [low, high] = model.hours;
-  return [day * DAY + low, day * DAY + high];
-}
-/* Overlapping tasks go to the first row with room. */
-export function pack(tasks) {
-  const ends = [];
-  const rows = tasks.map((task) => {
-    let row = ends.findIndex((end) => end <= task.start + 1e-9);
-    if (row < 0) row = ends.length;
-    ends[row] = task.end;
-    return row;
-  });
-  return { rows, count: ends.length || 1 };
-}
-/* The most telling values to show first: the ones that change, names before numbers. */
-export function defaultTracks(model, max = 6) {
-  const who = new Set(model.performers.map((performer) => performer.id));
-  const number = (series) => typeof series.points.at(-1).value === 'number';
-  const live = [...model.series.values()].filter(
-    (series) =>
-      series.points.length > 1 &&
-      series.points.some((point) => point.time >= model.start) &&
-      !(who.has(series.object) && series.property === 'state')
-  );
-  const score = (series) =>
-    (number(series) ? (series.points.length > 8 ? 60 : 4) : 10) +
-    Math.min(series.points.length, 12) +
-    (series.property === 'state' ? 14 : 0) -
-    (/pressure/.test(series.property) ? 50 : 0);
-  const top = live.sort((a, b) => score(b) - score(a)).slice(0, max);
-  const order = [...new Set(top.map((s) => s.object))];
-  return top
-    .sort((a, b) => order.indexOf(a.object) - order.indexOf(b.object) || number(a) - number(b))
-    .map((event) => event.key);
-}
-export const isNumber = (series) =>
-  series.points.some((point) => typeof point.value === 'number') &&
-  series.points.every((point) => typeof point.value === 'number' || point.value == null);
 export { hhmm, DAY };

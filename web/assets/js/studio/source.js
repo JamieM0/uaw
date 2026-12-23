@@ -1,6 +1,5 @@
 /* The five source files as text: one Monaco model for each, shown in up to three places.
    Monaco comes from the network. Without it, a plain text box edits the same files. */
-import { html, btn, icon, input, select, pick, tabs, toast, menu, $, $$ } from './ui.js';
 import {
   studio,
   hooks,
@@ -14,16 +13,15 @@ import {
   redo as redoEdit
 } from './session.js';
 import { SOURCES, savePrefs } from './state.js';
-import { FILE } from './project-store.js';
-import { parseTree, valueOf, rewrite, nodeAt, findPath, thingAt, smallest } from './source-tools.js';
-import { analyse, BLOCKING } from './run.js';
-import { taskSource } from './model.js';
-import { item } from './edit.js';
-import { humanise } from './format.js';
+import { parseTree, valueOf, nodeAt, findPath, thingAt, smallest } from './source-tools.js';
+import { analyse } from './run.js';
+import { html, $, $$ } from './html.js';
+import { toast, menu } from './layers.js';
+import { FILE } from './project-files.js';
+import { taskSource } from './code-scan.js';
+import { theme, monaco, OPTIONS, plain, load, whenLoaded } from './monaco.js';
+import { correct } from './corrections.js';
 
-const MONACO_URL = 'https://unpkg.com/monaco-editor@0.44.0/min/vs';
-const SCHEMA = '/packages/workspec/v2.2.schema.json';
-const TYPES = ['workspec-changes.d.ts', 'workspec-constraints.d.ts', 'workspec-generator.d.ts'];
 const LANGUAGE = {
   start: 'json',
   library: 'json',
@@ -38,166 +36,6 @@ export const textOf = (id) =>
   id === 'library'
     ? (studio.project.settings.constraintLibrary ?? studio.project.settings.customMetrics?.catalog ?? '[]')
     : studio.project.files[id];
-
-/* ---------- Loading Monaco ---------- */
-let monaco = null;
-let loading = null;
-let plain = false;
-function load() {
-  return (loading ||= new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    const late = setTimeout(() => reject(new Error('timeout')), 12000);
-    script.src = `${MONACO_URL}/loader.js`;
-    script.onerror = () => reject(new Error('blocked'));
-    script.onload = () => {
-      window.require.config({ paths: { vs: MONACO_URL } });
-      window.require(
-        ['vs/editor/editor.main'],
-        () => {
-          clearTimeout(late);
-          resolve(window.monaco);
-        },
-        reject
-      );
-    };
-    document.head.append(script);
-  })
-    .then(async (loaded) => {
-      monaco = loaded;
-      setup();
-      await Promise.all([schema(), declarations()]).catch(() => {});
-      return loaded;
-    })
-    .catch(() => {
-      plain = true;
-    }));
-}
-async function schema() {
-  const { $schema: _, ...schema } = await (await fetch(SCHEMA)).json();
-  /* The schema gives completion and descriptions. The package's own checks decide what is wrong. */
-  monaco.languages.json.jsonDefaults.setDiagnosticsOptions({
-    validate: true,
-    allowComments: true,
-    comments: 'ignore',
-    schemaValidation: 'ignore',
-    schemaRequest: 'ignore',
-    schemas: [
-      {
-        uri: 'https://universalautomation.wiki/workspec/v2.2.schema.json',
-        fileMatch: [`*/${FILE.start}`],
-        schema
-      }
-    ]
-  });
-}
-const declarations = () =>
-  Promise.all(
-    TYPES.map(async (name) =>
-      monaco.languages.typescript.javascriptDefaults.addExtraLib(
-        await (await fetch(`/packages/workspec/${name}`)).text(),
-        name
-      )
-    )
-  );
-
-/* Monaco draws its own colours, so the tokens are handed to it as hex. */
-function colour(name) {
-  const probe = document.createElement('i');
-  probe.style.color = `var(--${name})`;
-  document.body.append(probe);
-  const c = getComputedStyle(probe).color;
-  probe.remove();
-  const [r, g, b] = c.match(/[\d.]+/g).map(Number);
-  return [r, g, b].map((value) => Math.round(value).toString(16).padStart(2, '0')).join('');
-}
-export function theme() {
-  if (!monaco) return;
-  const hexOf = colour;
-  const dark = matchMedia('(prefers-color-scheme: dark)');
-  const isDark = document.documentElement.dataset.theme
-    ? document.documentElement.dataset.theme === 'dark'
-    : dark.matches;
-  const hex = (n, a = '') => `#${hexOf(n)}${a}`;
-  monaco.editor.defineTheme('studio', {
-    base: isDark ? 'vs-dark' : 'vs',
-    inherit: true,
-    rules: [
-      { token: '', foreground: hexOf('ink') },
-      { token: 'string.key.json', foreground: hexOf('code-key') },
-      { token: 'string', foreground: hexOf('code-string') },
-      { token: 'string.value.json', foreground: hexOf('code-string') },
-      { token: 'number', foreground: hexOf('code-number') },
-      { token: 'keyword', foreground: hexOf('code-word') },
-      { token: 'keyword.json', foreground: hexOf('code-number') },
-      { token: 'comment', foreground: hexOf('code-comment') },
-      { token: 'delimiter', foreground: hexOf('soft') }
-    ],
-    colors: {
-      'editor.background': hex('surface'),
-      'editor.foreground': hex('ink'),
-      'editorLineNumber.foreground': hex('faint'),
-      'editorLineNumber.activeForeground': hex('ink'),
-      'editor.lineHighlightBackground': hex('hover'),
-      'editor.lineHighlightBorder': hex('surface', '00'),
-      'editor.selectionBackground': hex('segment-on'),
-      'editor.inactiveSelectionBackground': hex('press'),
-      'editorCursor.foreground': hex('ink'),
-      'editorIndentGuide.background1': hex('fine'),
-      'editorIndentGuide.activeBackground1': hex('line'),
-      'editorIndentGuide.background': hex('fine'),
-      'editorIndentGuide.activeBackground': hex('line'),
-      'editorGutter.background': hex('surface'),
-      'editorOverviewRuler.border': hex('surface', '00'),
-      'scrollbarSlider.background': hex('line', '99'),
-      'scrollbarSlider.hoverBackground': hex('control', '99'),
-      'scrollbarSlider.activeBackground': hex('control'),
-      'scrollbar.shadow': hex('surface', '00'),
-      'editorError.foreground': hex('bad'),
-      'editorWarning.foreground': hex('warn'),
-      'editorWidget.background': hex('raised'),
-      'editorWidget.border': hex('line'),
-      'editorHoverWidget.background': hex('raised'),
-      'editorHoverWidget.border': hex('line'),
-      'editorSuggestWidget.background': hex('raised'),
-      'editorSuggestWidget.border': hex('line'),
-      'editorSuggestWidget.selectedBackground': hex('picked'),
-      'editorSuggestWidget.selectedForeground': hex('ink'),
-      'editorSuggestWidget.highlightForeground': hex('ink'),
-      'editorSuggestWidget.focusHighlightForeground': hex('ink'),
-      'list.hoverBackground': hex('hover'),
-      focusBorder: hex('ink'),
-      'input.background': hex('surface'),
-      'input.border': hex('control'),
-      'diffEditor.insertedLineBackground': hex('code-added', 'cc'),
-      'diffEditor.removedLineBackground': hex('code-removed', 'cc'),
-      'diffEditor.insertedTextBackground': hex('code-added'),
-      'diffEditor.removedTextBackground': hex('code-removed'),
-      'diffEditor.border': hex('line'),
-      ...Object.fromEntries(
-        [1, 2, 3, 4, 5, 6].map((n) => [`editorBracketHighlight.foreground${n}`, hex('soft')])
-      )
-    }
-  });
-  monaco.editor.setTheme('studio');
-}
-const OPTIONS = {
-  automaticLayout: true,
-  minimap: { enabled: false },
-  fontSize: 13,
-  lineHeight: 21,
-  fontFamily: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
-  scrollBeyondLastLine: false,
-  padding: { top: 6, bottom: 24 },
-  lineNumbersMinChars: 4,
-  bracketPairColorization: { enabled: false },
-  overviewRulerLanes: 0,
-  stickyScroll: { enabled: false },
-  scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, alwaysConsumeMouseWheel: false },
-  fixedOverflowWidgets: true,
-  wordBasedSuggestions: false,
-  tabSize: 2,
-  renderLineHighlight: 'line'
-};
 
 function setup() {
   theme();
@@ -231,27 +69,13 @@ function setup() {
     }
   });
 }
+whenLoaded(setup);
 const show = (value) =>
   typeof value === 'string'
     ? value
     : value?.time
       ? `${value.time} on day ${value.day}`
       : JSON.stringify(value);
-/* The package suggests when a task that starts too early could start. */
-export function correct(problem) {
-  const value = problem?.context?.suggested_start;
-  if (value === undefined || problem.metric_id !== BLOCKING) return null;
-  let doc;
-  try {
-    doc = valueOf(parseTree(studio.project.files.start));
-  } catch {
-    return null;
-  }
-  const task = item(doc.simulation, 'task', problem.context.task_id);
-  if (!task) return null;
-  task.start = value;
-  return rewrite(studio.project.files.start, doc);
-}
 const corrections = () =>
   studio.model.problems.map((problem) => ({ problem, text: correct(problem) })).filter((x) => x.text);
 
@@ -375,7 +199,7 @@ const slots = {};
 let seen = '';
 let checked = null;
 let wanted = null;
-let cursor = null;
+export let cursor = null;
 function make(slot) {
   const host = document.createElement('div');
   host.className = 'code-host';
@@ -759,130 +583,6 @@ export async function format(at) {
   toast(`Formatted ${nameOf(view.file)}.`);
 }
 
-/* ---------- Comparing two versions ---------- */
-export async function diff(box, before, after, language = 'json') {
-  if (!monaco && !plain) await load();
-  if (!box.isConnected) return () => {};
-  if (plain) {
-    box.innerHTML = html`<textarea class="input mono" readonly aria-label="The new version">
-${after}</textarea>`;
-    return () => {};
-  }
-  box.replaceChildren();
-  const original = monaco.editor.createModel(before, language);
-  const modified = monaco.editor.createModel(after, language);
-  const editor = monaco.editor.createDiffEditor(box, {
-    ...OPTIONS,
-    readOnly: true,
-    originalEditable: false,
-    renderSideBySide: box.clientWidth > 760,
-    hideUnchangedRegions: { enabled: true, contextLineCount: 3, minimumLineCount: 6 },
-    renderOverviewRuler: false
-  });
-  editor.setModel({ original, modified });
-  return () => {
-    editor.dispose();
-    original.dispose();
-    modified.dispose();
-  };
-}
-
-/* ---------- The panes ---------- */
-const code = (slot, id) => html`<div class="code" data-keep data-code="${slot}" data-file="${id}"></div>`;
-function trail(id, slot) {
-  const bits = [];
-  if (studio.fault && id === 'start')
-    return html`<span class="bad cut">Line ${studio.fault.line}: ${studio.fault.message}</span>`;
-  if (cursor?.slot === slot) {
-    const model = studio.model;
-    const name =
-      {
-        task: () => model.taskById.get(cursor.id)?.name,
-        object: () => model.nameOf(cursor.id),
-        location: () => model.place(cursor.id),
-        display: () => model.displays.find((display) => display.id === cursor.id)?.name
-      }[cursor.kind]?.() || humanise(cursor.id);
-    bits.push(btn('show-thing', name, { cls: 'link here', title: 'Show it in the model' }));
-  }
-  return html`<span class="cut">${FILE[id] || 'Kept in this project’s settings'}</span
-    >${bits.map((b) => html`${icon('right')}${b}`)}`;
-}
-const partPick = (id) =>
-  studio.selection && (id === 'start' || (id === 'changes' && studio.selection.kind === 'task'))
-    ? pick(
-        'How much to show',
-        [
-          ['whole', 'Whole file'],
-          ['part', 'This part']
-        ],
-        studio.editorScope,
-        'scope',
-        'small'
-      )
-    : '';
-const seed = (id) =>
-  id === 'generator'
-    ? html`<label class="seed"
-        ><span data-tip="The same seed gives the same random values each time.">Seed</span
-        >${input('seed', studio.project.seed, { number: true, label: 'Seed for random values' })}</label
-      >`
-    : '';
-/* An empty Generator is normal, so say what the file is for. */
-const EXAMPLE = `// Runs as time passes, for things that no task causes.
-WorkSpec.onStart(({ set, state }) => {
-    // Runs once, before the first task.
-});
-
-WorkSpec.onUpdate(({ time, change, random, state }) => {
-    // Runs for every minute of the project.
-});
-`;
-const unused = (id) =>
-  id === 'generator' && !studio.project.files.generator.trim()
-    ? html`<p class="plain-note">
-        This file is optional. Use it for things that change as time passes without a task, such as a room
-        that cools or customers who arrive.
-        ${btn('start-generator', 'Start from an example', { cls: 'link' })}
-      </p>`
-    : '';
-export function pane(position, only, narrow) {
-  const id = studio.panes[position];
-  const slot = position ? 'right' : 'left';
-  const bad = (f) => (f === 'start' && studio.fault ? '!' : '');
-  return html`<section class="pane" aria-label="${nameOf(id)}">
-    <div class="bar">
-      ${tabs(
-        position ? 'Right pane' : 'Left pane',
-        SOURCES.map(([id, title]) => [
-          id,
-          title,
-          bad(id) ? html`<span class="count bad" aria-label="cannot be read">!</span>` : ''
-        ]),
-        id,
-        `pane-${position}`
-      )}
-      <div class="tools">
-        ${position === 0 && studio.needsCheck ? btn('check', 'Check now', { icon: 'refresh', cls: 'line' }) : ''}${narrow ? '' : only ? btn('split', '', { icon: 'split', cls: 'icon', label: 'Show two files' }) : position ? btn('split', '', { icon: 'x', cls: 'icon', label: 'Show one file' }) : ''}
-      </div>
-    </div>
-    <div class="path">
-      ${trail(id, slot)}<span class="path-end"
-        >${partPick(id)}${seed(id)}${btn('format', 'Format', { icon: 'text', arg: slot, title: 'Tidy the spacing of this file' })}</span
-      >
-    </div>
-    ${unused(id)}${code(slot, id)}
-  </section>`;
-}
-export function source() {
-  const id = studio.file === 'library' ? 'start' : studio.file;
-  return html`<section class="pane">
-    <div class="path">
-      ${select('side-file', SOURCES.slice(0, 4), id, { label: 'File' })}${studio.fault && id === 'start' ? html`<span class="bad cut">Line ${studio.fault.line}: ${studio.fault.message}</span>` : ''}${partPick(id)}${seed(id)}${btn('dock-menu', '', { icon: 'panel', cls: 'icon', label: 'Where the source sits', menu: true })}
-    </div>
-    ${unused(id)}${code('side', id)}
-  </section>`;
-}
-
 /* The check an edit makes, for when automatic checking is off. */
 export function checkNow() {
   commitAll();
@@ -907,9 +607,9 @@ export const acts = {
     const c = cursor;
     if (c && studio.model) choose(c.kind, c.id);
   },
-  'dock-menu': (_, event) =>
+  'dock-menu': (_, el) =>
     menu(
-      event,
+      el,
       [
         ['right', 'On the right'],
         ['left', 'On the left'],
@@ -960,3 +660,13 @@ export const sets = {
     configure({ seed: count });
   }
 };
+/* An empty Generator is normal, so say what the file is for. */
+export const EXAMPLE = `// Runs as time passes, for things that no task causes.
+WorkSpec.onStart(({ set, state }) => {
+    // Runs once, before the first task.
+});
+
+WorkSpec.onUpdate(({ time, change, random, state }) => {
+    // Runs for every minute of the project.
+});
+`;

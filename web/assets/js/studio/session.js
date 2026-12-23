@@ -4,10 +4,10 @@ import { studio, history, layoutOf, saveLayout } from './state.js';
 import { ProjectStore } from './project-store.js';
 import { parseTree, valueOf, rewrite } from './source-tools.js';
 import { resolve, isValid } from './run.js';
-import { defaultTracks, domain, dayRange } from './model.js';
 import { readRules, runRules } from './custom-rules.js';
 import { clamp } from './format.js';
-import { toast } from './ui.js';
+import { defaultTracks, domain, dayRange } from './time-axis.js';
+import { toast } from './layers.js';
 
 /* Filled in by app.js and source.js, so this module needs neither. */
 export const hooks = { render() {}, place() {}, text() {}, trust: async () => false, entered() {} };

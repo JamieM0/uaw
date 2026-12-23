@@ -1,246 +1,44 @@
 /* Displays: the screens people read and press, drawn as they would see them. */
-import { html, btn, icon, attr, menu, toast, ask } from '../ui.js';
+import { btn, icon } from '../ui.js';
 import { studio, edit, render, select as choose } from '../session.js';
-import { remPixels, token } from '../parts.js';
-import { picture } from '../pictures.js';
+import { token } from '../parts.js';
 import * as canvas from '../canvas.js';
 import * as edits from '../edit.js';
-import { humanise, plural, unique } from '../format.js';
+import { humanise, unique } from '../format.js';
 import { focusName } from './digital.js';
+import { html } from '../html.js';
+import { menu, toast, ask } from '../layers.js';
+import {
+  list,
+  viewOf,
+  boundsOf,
+  nameOf,
+  fixed,
+  hidden,
+  element,
+  title,
+  current,
+  screenOf,
+  screensOf
+} from './display-drawing.js';
+import { STARTS, still } from './display-starts.js';
+import {
+  place,
+  onDisplay,
+  copyThese,
+  clip,
+  put,
+  stack,
+  removeElements,
+  chosenIds,
+  ALIGN,
+  align
+} from './display-arrange.js';
 
-const list = (value) => (Array.isArray(value) ? value : []);
-const fixed = (value) => value.toFixed(1);
-export const nameOf = (d) => d.name || humanise(d.id);
-export const viewOf = (d) => ({ width: +d.viewport?.width || 1280, height: +d.viewport?.height || 800 });
-export const textOf = (element) => String(element.content?.value ?? '');
-export const title = (element) =>
-  textOf(element).startsWith('asset:') || !textOf(element).trim()
-    ? humanise(element.type)
-    : textOf(element).split('\n')[0];
-export const boundsOf = (element) => ({
-  x: +element.bounds?.x || 0,
-  y: +element.bounds?.y || 0,
-  width: +element.bounds?.width || 100,
-  height: +element.bounds?.height || 40
-});
-export const screensOf = (d) => list(d.navigation?.screens);
-export const current = () =>
-  studio.model?.displays.find((d) => d.id === studio.displayId) || studio.model?.displays[0];
-/* '' is the screen the display opens on. '*' is every element at once. */
-const screenOf = (display) => {
-  const all = screensOf(display);
-  return studio.displayScreen === '*' || !all.length
-    ? null
-    : all.find((s) => s.id === studio.displayScreen) ||
-        all.find((s) => s.id === display.navigation.initial_screen) ||
-        all[0];
-};
 const shownOn = (display, screen) =>
   list(display.rectangles)
     .filter((element) => element?.id && (!screen || list(screen.elements).includes(element.id)))
     .sort((a, b) => (a.z_index || 0) - (b.z_index || 0));
-const hidden = (element) => element.properties?.visible === false || element.state?.visible === false;
-
-/* ---------- One element ----------
-   Drawn plainly from its type, then in the colours the project gives it. */
-const colour = (value) =>
-  typeof value === 'string' &&
-  /^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl)a?\([\d\s.,%/]+\))$/i.test(value.trim()) &&
-  value !== 'none'
-    ? value.trim()
-    : null;
-const LOOK = {
-  button: 'edge round center',
-  textbox: 'edge round entry',
-  label: '',
-  panel: 'edge part tall',
-  menu: 'edge round tall rows',
-  dialog: 'edge round tall titled',
-  dropdown: 'edge round',
-  checkbox: 'bare',
-  radio: 'bare',
-  slider: 'bare',
-  progressbar: 'part round center',
-  image: '',
-  table: 'edge tall',
-  tabs: 'under',
-  accordion: 'edge tall rows',
-  tooltip: 'act round center',
-  modal: 'edge round tall titled',
-  window: 'edge round tall titled',
-  navbar: 'part',
-  sidebar: 'part tall',
-  card: 'edge round tall',
-  list: 'edge tall rows'
-};
-const amount = (element) => {
-  const value = parseFloat(element.state?.value ?? textOf(element));
-  return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
-};
-const chosen = (element) =>
-  element.state?.selected === true ||
-  element.state?.value === true ||
-  element.state?.value === 'true' ||
-  element.state?.value === 'checked';
-function inside(element, box) {
-  const text = textOf(element);
-  const type = element.type;
-  const words = text ? html`<span>${text}</span>` : '';
-  const kind = element.content?.type;
-  if (kind === 'image' || type === 'image') {
-    const src = /^(https?:|data:image\/)/i.test(text) ? text : picture(text);
-    const fit =
-      { center: 'none', none: 'none', contain: 'contain', cover: 'cover', stretch: 'fill' }[
-        element.properties?.layout
-      ] || 'contain';
-    return src
-      ? html`<img src="${src}" alt="" draggable="false" style="object-fit:${fit}" />`
-      : html`<span class="art gap">${icon('image')}</span>`;
-  }
-  if (kind === 'icon')
-    return html`<span class="art gap"
-      >${icon({ button: 'pointer', menu: 'more', navbar: 'more', sidebar: 'panel', textbox: 'text', table: 'grid' }[type] || 'states')}</span
-    >`;
-  if (type === 'checkbox' || type === 'radio')
-    return html`<i class="tickbox ${type} ${chosen(element) ? 'on' : ''}"
-        >${chosen(element) && type === 'checkbox' ? icon('check') : ''}</i
-      >${words}`;
-  if (type === 'slider') return html`<i class="rail" style="--at:${amount(element)}"></i>`;
-  if (type === 'progressbar') return html`<i class="filled" style="--at:${amount(element)}"></i>${words}`;
-  if (type === 'dropdown') return html`${words || html`<span></span>`}${icon('down')}`;
-  if (type === 'tabs')
-    return html`${text
-      .split(/[|,\n]/)
-      .filter((x) => x.trim())
-      .map((x, index) => html`<span class="tab-part ${index ? '' : 'on'}">${x.trim()}</span>`)}`;
-  if (/rows/.test(LOOK[type]) && text.includes('\n'))
-    return html`<span class="stack"
-      >${text
-        .split('\n')
-        .filter((x) => x.trim())
-        .map((x) => html`<span>${x}</span>`)}</span
-    >`;
-  if (type === 'table') {
-    const cols = text.split('\n')[0].includes('|') ? text.split('\n')[0].split('|') : null;
-    const rows = Math.floor((box.height - 40) / 34);
-    return html`<span class="art"
-        ><svg viewBox="0 0 ${box.width} ${box.height}" preserveAspectRatio="none" aria-hidden="true">
-          <path
-            d="M0 40H${box.width}${Array.from({ length: Math.max(0, Math.min(40, rows)) }, (_, i) => `M0 ${40 + (i + 1) * 34}H${box.width}`).join('')}"
-          /></svg></span
-      >${cols ? html`<span class="cols">${cols.map((c) => html`<span>${c.trim()}</span>`)}</span>` : words}`;
-  }
-  return type === 'textbox' && element.state?.value
-    ? html`<span>${String(element.state.value)}</span>`
-    : words;
-}
-function element(element, scale, box, options) {
-  const properties = element.properties || {};
-  const state = element.state || {};
-  const background = colour(properties.background);
-  const line = colour(properties.border);
-  const ink = colour(properties.text_color);
-  const clear = properties.background === 'transparent';
-  const cls = `el ${LOOK[element.type] ?? 'edge'} ${{ center: 'center', right: 'right', left: 'left' }[element.content?.alignment] || ''} ${hidden(element) ? 'away' : ''} ${state.enabled === false ? 'off' : ''} ${state.selected ? 'chosen' : ''} ${state.validation_state === 'invalid' ? 'wrong' : state.validation_state === 'warning' ? 'unsure' : ''}`;
-  const css = `left:${fixed(box.x * scale)}px;top:${fixed(box.y * scale)}px;width:${fixed(box.width * scale)}px;height:${fixed(box.height * scale)}px${clear ? ';background:none' : background ? (element.type === 'progressbar' ? `;--fill:${background}` : `;background:${background}`) : ''}${properties.border === 'none' ? ';box-shadow:none' : line ? `;box-shadow:inset 0 0 0 1px ${line}` : ''}${ink ? `;color:${ink}` : ''}`;
-  if (!options) return html`<span class="${cls}" style="${css}">${inside(element, box)}</span>`;
-  return html`<button
-    type="button"
-    class="${cls}"
-    data-key="el-${element.id}"
-    ${attr('data-box', !options.trying && element.id)}
-    data-act="select-element"
-    data-arg="${element.id}"
-    style="${css}"
-    aria-label="${title(element)}, ${humanise(element.type).toLowerCase()}${hidden(element) ? ', hidden' : ''}"
-    ${options.trying ? '' : html`aria-pressed="${String(studio.selection?.kind === 'element' && (studio.selection.ids || [studio.selection.id]).includes(element.id))}"`}
-  >
-    ${inside(element, box)}
-  </button>`;
-}
-
-/* ---------- Starting points ---------- */
-const shape = (type, x, y, width, height, value = '', options = {}) => ({
-  id: options.id || `${type}_${x}_${y}`,
-  type,
-  bounds: { x, y, width, height },
-  z_index: options.depth || 1,
-  parent_id: null,
-  content: { type: 'text', value, alignment: options.align || (type === 'button' ? 'center' : 'left') },
-  properties: { visible: true, clickable: type === 'button', ...options.look },
-  state: {
-    enabled: true,
-    selected: false,
-    visible: true,
-    value: options.value ?? null,
-    validation_state: 'valid',
-    loading: false
-  },
-  interactions: [],
-  animations: []
-});
-const STARTS = [
-  [
-    'blank',
-    'Blank screen',
-    'Draw it yourself, one element at a time.',
-    { name: 'Display', width: 1280, height: 800, rectangles: [] }
-  ],
-  [
-    'status',
-    'Status board',
-    'What is running now, for people to read from across the room.',
-    {
-      name: 'Status board',
-      width: 1280,
-      height: 800,
-      rectangles: [
-        shape('navbar', 0, 0, 1280, 88, 'Status board', {
-          id: 'title_bar',
-          look: { background: '#12162d', border: 'none', text_color: '#ffffff' }
-        }),
-        shape('card', 40, 128, 580, 260, 'Now', { id: 'now_card' }),
-        shape('card', 660, 128, 580, 260, 'Next', { id: 'next_card' }),
-        shape('progressbar', 72, 312, 516, 36, '', {
-          id: 'progress',
-          depth: 2,
-          value: 60,
-          look: { background: '#5a6485', text_color: '#12162d' }
-        }),
-        shape('table', 40, 428, 1200, 332, 'Job | Station | Ready', { id: 'job_table' })
-      ]
-    }
-  ],
-  [
-    'control',
-    'Control panel',
-    'Buttons and readings beside a machine.',
-    {
-      name: 'Control panel',
-      width: 800,
-      height: 500,
-      rectangles: [
-        shape('label', 40, 32, 480, 44, 'Machine 1', { id: 'machine_name' }),
-        shape('card', 40, 96, 340, 190, 'Temperature', { id: 'temperature_card' }),
-        shape('card', 420, 96, 340, 190, 'Pressure', { id: 'pressure_card' }),
-        shape('slider', 40, 326, 720, 32, '', { id: 'speed', value: 40 }),
-        shape('button', 40, 400, 340, 64, 'Start', {
-          id: 'start_button',
-          look: { background: '#12162d', border: 'none', text_color: '#ffffff' }
-        }),
-        shape('button', 420, 400, 340, 64, 'Stop', { id: 'stop_button' })
-      ]
-    }
-  ]
-];
-function still(display) {
-  const scale = (Math.min(208 / display.width, 128 / display.height) / 16) * remPixels();
-  return html`<span
-    class="screen"
-    style="position:relative;width:${fixed(display.width * scale)}px;height:${fixed(display.height * scale)}px;--k:${(scale * 2.6).toFixed(3)}"
-    >${display.rectangles.map((item) => element(item, scale, boundsOf(item)))}</span
-  >`;
-}
 
 /* ---------- The view ---------- */
 const COMMON = ['button', 'label', 'textbox', 'image', 'panel', 'card', 'table', 'progressbar'];
@@ -433,98 +231,6 @@ function outline(model, display, screen) {
     )}
   </nav>`;
 }
-
-/* ---------- Editing ---------- */
-export function place(display, moves) {
-  const byId = new Map(display.rectangles.map((element) => [element.id, element]));
-  const moving = new Set(moves.map(([id]) => id));
-  for (const [id, box] of moves) {
-    const element = byId.get(id);
-    const was = boundsOf(element);
-    const dx = box.x - was.x;
-    const dy = box.y - was.y;
-    element.bounds = { ...element.bounds, x: box.x, y: box.y, width: box.width, height: box.height };
-    if (box.width === was.width && box.height === was.height) carry(display, id, dx, dy, moving);
-  }
-}
-function carry(display, id, dx, dy, skip) {
-  for (const element of display.rectangles)
-    if (element.parent_id === id && !skip.has(element.id)) {
-      skip.add(element.id);
-      element.bounds = { ...element.bounds, x: boundsOf(element).x + dx, y: boundsOf(element).y + dy };
-      carry(display, element.id, dx, dy, skip);
-    }
-}
-export const onDisplay = (f, options) => {
-  const id = studio.displayId;
-  return edit((sim) => f(edits.item(sim, 'display', id), sim), { flash: true, ...options });
-};
-export const chosenIds = () =>
-  studio.selection?.kind === 'element' ? studio.selection.ids || [studio.selection.id] : [];
-let clip = null;
-const copyThese = () => {
-  const display = current();
-  const ids = new Set(chosenIds());
-  clip = structuredClone(display.rectangles.filter((element) => ids.has(element.id)));
-  return clip;
-};
-function put(items, step = 16) {
-  if (!items?.length) return;
-  const screen = screenOf(current());
-  const made = onDisplay((display) => {
-    const viewport = viewOf(display);
-    const taken = display.rectangles.map((element) => element.id);
-    const names = new Map();
-    const top = Math.max(0, ...display.rectangles.map((element) => element.z_index || 0));
-    for (const element of items) {
-      const id = unique(`${element.id.replace(/_copy(_\d+)?$/, '')}_copy`, taken);
-      taken.push(id);
-      names.set(element.id, id);
-    }
-    items.forEach((element, index) => {
-      const copy = structuredClone(element);
-      const box = boundsOf(element);
-      copy.id = names.get(element.id);
-      copy.parent_id =
-        names.get(element.parent_id) ??
-        (display.rectangles.some((other) => other.id === element.parent_id) ? element.parent_id : null);
-      copy.z_index = top + 1 + index;
-      copy.bounds = {
-        ...box,
-        x: Math.max(0, Math.min(viewport.width - box.width, box.x + step)),
-        y: Math.max(0, Math.min(viewport.height - box.height, box.y + step))
-      };
-      display.rectangles.push(copy);
-      if (screen) {
-        const s = display.navigation.screens.find((other) => other.id === screen.id);
-        (Array.isArray(s.elements) ? s.elements : (s.elements = [])).push(copy.id);
-      }
-    });
-    return [...names.values()];
-  });
-  if (made) choose('element', made[0], { ids: made });
-}
-export const duplicateElements = () => {
-  const keep = clip;
-  put(copyThese());
-  clip = keep;
-};
-export function removeElements() {
-  const ids = chosenIds();
-  const undo = undoIt;
-  if (!ids.length) return;
-  const name =
-    ids.length > 1
-      ? plural(ids.length, 'element')
-      : title(current().rectangles.find((element) => element.id === ids[0]));
-  studio.selection = null;
-  onDisplay((d) => edits.removeElements(d, ids));
-  toast(`Deleted ${name}.`, { text: 'Undo', run: undo });
-}
-let undoIt = () => {};
-export const onUndo = (f) => {
-  undoIt = f;
-};
 function addOne(type) {
   studio.tool = 'select';
   const screen = screenOf(current());
@@ -545,72 +251,6 @@ function addOne(type) {
   });
   if (id) choose('element', id);
 }
-/* Lines up a group with itself, or one element with the screen. */
-export function align(how) {
-  const ids = chosenIds();
-  const display = current();
-  if (!ids.length) return;
-  const items = ids.map((id) => [id, boundsOf(display.rectangles.find((element) => element.id === id))]);
-  const area =
-    items.length > 1 ? canvas.boundsOf(items.map((i) => i[1])) : { x: 0, y: 0, ...viewOf(display) };
-  const changes = {
-    left: () => ({ x: area.x }),
-    center: (b) => ({ x: area.x + (area.width - b.width) / 2 }),
-    right: (b) => ({ x: area.x + area.width - b.width }),
-    top: () => ({ y: area.y }),
-    middle: (b) => ({ y: area.y + (area.height - b.height) / 2 }),
-    bottom: (b) => ({ y: area.y + area.height - b.height })
-  }[how];
-  if (changes)
-    return onDisplay((x) =>
-      place(
-        x,
-        items.map(([id, box]) => {
-          const to = changes(box);
-          for (const key in to) to[key] = Math.round(to[key]);
-          return [id, { ...box, ...to }];
-        })
-      )
-    );
-  const [position, size] = how === 'across' ? ['x', 'width'] : ['y', 'height'];
-  const order = [...items].sort((a, b) => a[1][position] - b[1][position]);
-  const free = area[size] - order.reduce((a, i) => a + i[1][size], 0);
-  const gap = free / (order.length - 1);
-  let at = area[position];
-  onDisplay((x) =>
-    place(
-      x,
-      order.map(([id, b]) => {
-        const to = [id, { ...b, [position]: Math.round(at) }];
-        at += b[size] + gap;
-        return to;
-      })
-    )
-  );
-}
-export const stack = (front) => {
-  const ids = new Set(chosenIds());
-  onDisplay((display) => {
-    const all = [...display.rectangles].sort((a, b) => (a.z_index || 0) - (b.z_index || 0));
-    const mine = all.filter((element) => ids.has(element.id));
-    const rest = all.filter((element) => !ids.has(element.id));
-    (front ? [...rest, ...mine] : [...mine, ...rest]).forEach((element, index) => {
-      element.z_index = index + 1;
-    });
-  });
-};
-const ALIGN = [
-  ['left', 'Align left', 'left_'],
-  ['center', 'Centre across', 'center_'],
-  ['right', 'Align right', 'right_'],
-  ['top', 'Align top', 'top_'],
-  ['middle', 'Centre down', 'middle_'],
-  ['bottom', 'Align bottom', 'bottom_']
-];
-export const aligner = () =>
-  html`<div class="aligner" role="group" aria-label="Line up">
-    ${ALIGN.map(([id, text, ic]) => btn('align', '', { icon: ic, cls: 'icon', label: text, arg: id }))}
-  </div>`;
 export const elementMenu = () => [
   { text: 'Copy', icon: 'copy', key: '⌘C', run: copyThese },
   { text: 'Paste', icon: 'blank', key: '⌘V', disabled: !clip, run: () => put(clip) },
@@ -731,18 +371,18 @@ export const acts = {
       focusName();
     }
   },
-  'add-display': (_, event) => {
+  'add-display': (_, el) => {
     studio.screen = 'model';
     studio.view.model = 'displays';
     menu(
-      beside(event),
+      beside(el),
       STARTS.map(([id, text]) => ({ text, icon: 'display', run: () => acts['start-display'](id) })),
       { label: 'Start from' }
     );
   },
-  'add-element': (_, event) =>
+  'add-element': (_, el) =>
     menu(
-      beside(event),
+      beside(el),
       [
         ...COMMON.map((t) => ({ text: humanise(t), icon: ICON[t], run: () => addOne(t) })),
         '-',
@@ -754,9 +394,9 @@ export const acts = {
       ],
       { label: 'Type of element' }
     ),
-  arrange: (_, event) =>
+  arrange: (_, el) =>
     menu(
-      event,
+      el,
       [
         ...ALIGN.map(([id, text, ic]) => ({ text, icon: ic, run: () => align(id) })),
         ...(chosenIds().length > 2

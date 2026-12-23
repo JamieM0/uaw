@@ -1,7 +1,7 @@
 /* Editor: two source files side by side, with the clock underneath. */
-import { html } from '../ui.js';
 import { studio } from '../session.js';
-import { pane } from '../source.js';
+import { html } from '../html.js';
+import { pane } from './source-pane.js';
 
 export function editor(width) {
   const narrow = width < 760;

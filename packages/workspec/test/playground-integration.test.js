@@ -191,12 +191,12 @@ test('A project that nobody edited is written back byte for byte', async () => {
 });
 
 const RAW_ALLOWED = [
-    'icons.js: `<svg class="i', "app.js: $('#mark').innerHTML", 'ui.js: name) : html`', "ui.js: '<hr>'",
-    'ui.js: name)}=', 'tutorial.js: current.instructions)', 'digital.js: `<${tag} `)', 'digital.js: `</${tag}>`)'
+    'icons.js: `<svg class="i', "shell.js: $('#mark').innerHTML", 'html.js: name) : html`', "layers.js: '<hr>'",
+    'html.js: name)}=', 'tutorial.js: current.instructions)', 'digital-drawing.js: `<${tag} `)', 'digital-drawing.js: `</${tag}>`)'
 ];
 
 test('Studio escapes every value it puts in markup, and is safe inside attributes', async () => {
-    const { html, esc, attr } = await studioModule('ui.js');
+    const { html, esc, attr } = await studioModule('html.js');
     assert.equal(esc(0), '0');
     assert.equal(esc(null), '');
     assert.equal(esc('a" onerror=\'x\'<b>'), 'a&quot; onerror=&#39;x&#39;&lt;b&gt;');
@@ -237,7 +237,8 @@ test('New rule templates cover every dialog option and report real problems', as
 });
 
 test('Restoring a checkpoint keeps what it replaces', async () => {
-    const { ProjectStore, MemoryDirectory } = await studioModule('project-store.js');
+    const { ProjectStore } = await studioModule('project-store.js');
+    const { MemoryDirectory } = await studioModule('directories.js');
     let id = 0;
     const store = new ProjectStore({ env: { crypto: { randomUUID: () => `id-${++id}` } } });
     const first = JSON.stringify(baseDoc(), null, 2);
@@ -249,11 +250,12 @@ test('Restoring a checkpoint keeps what it replaces', async () => {
     assert.equal(files.start, first);
     const kept = store.current.checkpoints.find((entry) => entry.label === 'Before checkpoint restore');
     assert.match((await store.readCheckpoint(kept.id)).start, /Actor B/);
-    assert.match(readText(path.join(studioPath, 'views', 'projects.js')), /store\.restoreCheckpoint\(/);
+    assert.match(readText(path.join(studioPath, 'views', 'project-dialogs.js')), /store\.restoreCheckpoint\(/);
 });
 
 test('Nothing in a project is trusted until the person says so', async () => {
-    const { ProjectStore, MemoryDirectory } = await studioModule('project-store.js');
+    const { ProjectStore } = await studioModule('project-store.js');
+    const { MemoryDirectory } = await studioModule('directories.js');
     let id = 0;
     const asked = [];
     const store = new ProjectStore({ env: { crypto: { randomUUID: () => `id-${++id}` } }, trust: async (project) => { asked.push(project); return false; } });

@@ -1,21 +1,12 @@
 /* Drawings of time shared by several views: bars, named lanes, the overview strip, state tracks. */
-import { html, attr, icon } from './ui.js';
+import { icon } from './ui.js';
 import { typeIcon } from './icons.js';
 import { studio } from './state.js';
-import {
-  DAY,
-  STATUS_WORDS,
-  axis,
-  domain,
-  label,
-  pack,
-  progress,
-  status,
-  valueAt,
-  isNumber
-} from './model.js';
+import { DAY, STATUS_WORDS, label, progress, status, valueAt } from './model.js';
 import { clockAt, dayName } from './calendar.js';
 import { show, showAs, symbol } from './format.js';
+import { html, attr } from './html.js';
+import { axis, domain, pack, isNumber } from './time-axis.js';
 
 /* ---------- Performer marks ----------
    Eight validated hues, then the same eight woven. Initials are the third cue. */

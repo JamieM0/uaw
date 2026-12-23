@@ -1,6 +1,6 @@
-import { raw } from './ui.js';
-
 /* One icon set: 16px grid, 1.5px stroke, square joins to match the 3px corners. */
+import { raw } from './html.js';
+
 const PATHS = {
   blank: '',
   play: '<path d="M4.5 2.8v10.4L13 8z" fill="currentColor" stroke-linejoin="round"/>',

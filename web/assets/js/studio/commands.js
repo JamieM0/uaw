@@ -1,10 +1,12 @@
 /* Every command once. The search box, the shortcuts, the menus and the list of shortcuts all read this. */
-import { html, icon, btn, dialog, sheet, $, closeAll } from './ui.js';
+import { icon, btn } from './ui.js';
 import { studio, history, undo, redo, openProblems } from './session.js';
 import { VIEWS, SCREENS } from './state.js';
 import { play, step, setTime, zoom, fit, pause, showing } from './clock.js';
 import { label, DAY } from './model.js';
 import { humanise, parseClock } from './format.js';
+import { html, $ } from './html.js';
+import { dialog, sheet, closeAll } from './layers.js';
 
 const mac = /Mac|iP/.test(globalThis.navigator?.platform || '');
 const KEYS = {

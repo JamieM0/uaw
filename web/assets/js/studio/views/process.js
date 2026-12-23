@@ -1,10 +1,11 @@
 /* Process: every task in the order it happens. */
-import { html, btn, icon, select, empty } from '../ui.js';
+import { btn, icon, select, empty } from '../ui.js';
 import { studio } from '../session.js';
 import { label, status, STATUS_WORDS } from '../model.js';
 import { picked, ring, performerMark } from '../parts.js';
 import { humanise, listed, lower, minutes, plural } from '../format.js';
 import { clockAt } from '../calendar.js';
+import { html } from '../html.js';
 
 export const findBox = (view, what) =>
   html`<label class="search"

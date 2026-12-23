@@ -24,7 +24,9 @@ function forbiddenKey(value, keys, location = '') {
 async function run() {
     assert.ok(Array.isArray(library.simulations) && library.simulations.length > 0, 'Built-in template library is empty');
     // Studio's own store, writing to a directory in memory.
-    const { ProjectStore, MemoryDirectory } = await import(pathToFileURL(path.join(repoRoot, 'web', 'assets', 'js', 'studio', 'project-store.js')));
+    const studioModule = (name) => import(pathToFileURL(path.join(repoRoot, 'web', 'assets', 'js', 'studio', name)));
+    const { ProjectStore } = await studioModule('project-store.js');
+    const { MemoryDirectory } = await studioModule('directories.js');
     let id = 0;
     const store = new ProjectStore({ env: { crypto: { randomUUID: () => `test-project-${++id}` } } });
     const root = new MemoryDirectory('templates');

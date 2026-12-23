@@ -1,9 +1,10 @@
 /* One canvas for Physical, Digital and Displays: pan, zoom, select, move, resize, draw and nudge.
    A view describes its boxes in its own units. While something is dragged its box is held here, and
    the project changes once, when the pointer is released. */
-import { html, btn, $ } from './ui.js';
+import { btn } from './ui.js';
 import { studio, render } from './session.js';
 import { clamp } from './format.js';
+import { html, $ } from './html.js';
 
 const cams = new Map();
 let cfg = null;

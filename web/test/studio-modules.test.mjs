@@ -184,7 +184,7 @@ test('a performer keeps their colour and initials when an edit changes who works
 });
 
 test('template layout never reaches the page, and spaces between words do', async () => {
-  const { html } = await studio('ui.js');
+  const { html } = await studio('html.js');
   const name = 'A & B';
   const on = true;
   assert.equal(

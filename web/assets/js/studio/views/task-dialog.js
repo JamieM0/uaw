@@ -1,0 +1,96 @@
+/* The New task dialog. */
+import { studio, edit, select as choose } from '../session.js';
+import { clockAt, readDuration } from '../calendar.js';
+import { SNAP } from './timeline-gestures.js';
+import { dialog } from '../layers.js';
+import { html, $, patch } from '../html.js';
+import { field, input, select, btn } from '../ui.js';
+import { humanise, parseClock } from '../format.js';
+import { addTask, isPerformer } from '../edit.js';
+import { DAY } from '../model.js';
+import { setTime } from '../clock.js';
+
+export function newTask() {
+  const model = studio.model;
+  if (!model) return;
+  const people = performersOf(model);
+  const from = studio.selection?.kind === 'task' ? model.taskById.get(studio.selection.id) : null;
+  const person =
+    from?.performerId ||
+    (studio.selection?.kind === 'object' && people.some((p) => p.id === studio.selection.id)
+      ? studio.selection.id
+      : people[0]?.id);
+  const before = from || model.timed.at(-1);
+  const at = clockAt(model.frame, Math.round((model.timed.length ? studio.time : 480) / SNAP) * SNAP);
+  dialog({
+    title: 'New task',
+    body: html`${field('What gets done', input(null, '', { name: 'name', focus: true, placeholder: 'For example, Load the oven', max: 120 }))}
+      <div class="two">
+        ${field('Performer', select(null, [['', 'Nobody yet'], ...people.map((p) => [p.id, p.name || humanise(p.id)])], person, { name: 'performer' }), { hint: people.length ? '' : 'Add an actor in Objects to have someone to choose.' })}${field('Duration', input(null, '30', { name: 'duration', unit: 'min' }))}
+      </div>
+      <div class="two">
+        ${field('Starts', select(null, [...(model.tasks.length ? [['after', 'After another task']] : []), ['at', 'At a time']], model.tasks.length ? 'after' : 'at', { name: 'starts' }))}
+        <div data-start>${startField(model, model.tasks.length ? 'after' : 'at', before, at)}</div>
+      </div>`,
+    foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add task', { cls: 'main', type: 'submit' })}`,
+    ready: (d) =>
+      $('[name=starts]', d.form).addEventListener('change', (event) =>
+        patch($('[data-start]', d.form), startField(model, event.target.value, before, at))
+      ),
+    submit: (data, handle) => {
+      const name = String(data.get('name')).trim();
+      const length = readDuration(data.get('duration'));
+      const clock = data.get('at') == null ? null : parseClock(data.get('at'));
+      if (!name) {
+        handle.error('Say what gets done.');
+        return false;
+      }
+      if (!(length > 0)) {
+        handle.error('Enter how long it takes, such as 30 or 1h 15m.');
+        return false;
+      }
+      if (data.get('starts') === 'at' && clock == null) {
+        handle.error('Enter a time, such as 09:30.');
+        return false;
+      }
+      const id = edit(
+        (sim) =>
+          addTask(
+            sim,
+            model.frame,
+            {
+              name,
+              performer: data.get('performer'),
+              duration: length,
+              ...(data.get('starts') === 'after'
+                ? { after: [data.get('after')] }
+                : { start: (model.multi ? Math.floor(studio.time / DAY) * DAY : 0) + clock })
+            },
+            data.get('after') || from?.id
+          ),
+        { flash: true }
+      );
+      if (id) {
+        const task = studio.model.taskById.get(id);
+        choose('task', id);
+        if (task?.scheduled && studio.screen === 'simulate') setTime(task.start, { force: true });
+      }
+      return true;
+    }
+  });
+}
+const startField = (model, how, before, at) =>
+  how === 'after'
+    ? field(
+        'Which task',
+        select(
+          null,
+          model.tasks.map((task) => [task.id, task.name]),
+          before?.id,
+          { name: 'after' }
+        )
+      )
+    : field('Time', input(null, at, { name: 'at', placeholder: '09:30' }));
+
+/* ---------- Adding a task ---------- */
+export const performersOf = (model) => model.objects.filter((object) => isPerformer(model.sim, object.type));

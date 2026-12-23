@@ -124,9 +124,9 @@ export function parseTree(text) {
 export function valueOf(node) {
   if (node.type === 'object') {
     const object = {};
-    for (const event of node.props)
-      Object.defineProperty(object, event.key, {
-        value: valueOf(event.node),
+    for (const member of node.props)
+      Object.defineProperty(object, member.key, {
+        value: valueOf(member.node),
         enumerable: true,
         configurable: true,
         writable: true
@@ -174,7 +174,7 @@ export function rewrite(text, next) {
       const had = new Map(node.props.map((event) => [event.key, event]));
       return members(
         node,
-        node.props.map((event) => ({ start: event.start, end: event.node.end, key: event.key })),
+        node.props.map((element) => ({ start: element.start, end: element.node.end, key: element.key })),
         Object.keys(value)
           .filter((key) => value[key] !== undefined)
           .map((key) => ({

@@ -1,12 +1,15 @@
 /* Problems: what is wrong, when it starts, the values that show it, and the way to its source. */
-import { html, btn, icon, select, empty } from '../ui.js';
+import { btn, icon, select, empty } from '../ui.js';
 import { studio, change, problems as all, recompute, render, select as choose } from '../session.js';
 import { pause, setTime } from '../clock.js';
-import { SEPARATOR, axis, domain, label } from '../model.js';
+import { SEPARATOR, label } from '../model.js';
 import { ring, ticksOf, tickText, track, token } from '../parts.js';
-import { correct, openProblem } from '../source.js';
+import { openProblem } from '../source.js';
 import { readRules } from '../custom-rules.js';
 import { humanise, plural, prop, sentence, show, showAs } from '../format.js';
+import { html } from '../html.js';
+import { axis, domain } from '../time-axis.js';
+import { correct } from '../corrections.js';
 
 const LAYER = {
   document: 'start',

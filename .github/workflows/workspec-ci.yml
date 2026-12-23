@@ -82,6 +82,10 @@ jobs:
         working-directory: web
         run: npm ci && npx playwright install --with-deps chromium
 
+      - name: Check Studio's formatting
+        working-directory: web
+        run: npm run format:check
+
       - name: Test Studio
         working-directory: web
         run: npm run test:studio

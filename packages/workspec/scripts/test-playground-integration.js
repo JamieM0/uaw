@@ -246,14 +246,14 @@ async function run() {
     const everything = Object.values(sources).join('\n');
     const { SCREENS, VIEWS, SOURCES } = await studioModule('state.js');
     assert.deepEqual(SCREENS.map(([, name]) => name), ['Model', 'Editor', 'Simulate', 'Assets'], 'Studio is missing a workspace');
-    assert.match(sources['app.js'], /btn\('screen', 'Projects'/, 'Studio is missing the Projects workspace');
+    assert.match(sources['shell.js'], /btn\('screen', 'Projects'/, 'Studio is missing the Projects workspace');
     assert.deepEqual(VIEWS.model, [['process', 'Process'], ['objects', 'Objects'], ['physical', 'Physical'], ['digital', 'Digital'], ['displays', 'Displays']], 'Model is missing a view');
-    assert.match(sources['app.js'], /'Model views'/, 'Visual views are not grouped under Model');
-    const { FILE } = await studioModule('project-store.js');
+    assert.match(sources['shell.js'], /'Model views'/, 'Visual views are not grouped under Model');
+    const { FILE } = await studioModule('project-files.js');
     assert.deepEqual(Object.values(FILE).sort(), ['changes.workspec.js', 'constraints.workspec.js', 'generator.workspec.js', 'start.workspec.json'], 'Project persistence is missing a file');
     assert.deepEqual(SOURCES.map(([, name]) => name), ['Starting State', 'Changes', 'Generator', 'Constraints', 'Constraint Library'], 'Editor is missing a source');
     declarationNames.forEach((name) => {
-        assert.match(sources['source.js'], new RegExp(name.replace(/\.d\.ts$/, '').replace(/\./g, '\\.')), `Studio is not loading ${name}`);
+        assert.match(sources['monaco.js'], new RegExp(name.replace(/\.d\.ts$/, '').replace(/\./g, '\\.')), `Studio is not loading ${name}`);
         assertMirrored(
             path.join(repoRoot, 'packages', 'workspec', name),
             path.join(repoRoot, 'web', 'packages', 'workspec', name)
@@ -274,7 +274,7 @@ async function run() {
 
     assert.match(sources['source.js'], /registerCodeActionProvider/, 'Starting State corrections are not exposed as code actions');
     assert.match(sources['views/process.js'], /data-act="edit-changes"/, 'Process view does not expose Changes handler references');
-    assert.match(sources['views/inspector.js'], /edit-changes/, 'Inspector does not expose Changes references');
+    assert.match(sources['views/task-panel.js'], /edit-changes/, 'Inspector does not expose Changes references');
     assert.match(sources['app.js'], /run\('tutorial'\)/, 'Studio does not expose the guided tutorial');
     // Authored JavaScript runs in the package runtime. The one exception is a custom rule, which
     // runs in a worker that has lost the network and storage first.
@@ -284,7 +284,7 @@ async function run() {
     const worker = sources['custom-rules.js'].match(/const WORKER = `([\s\S]*?)`;/)[1];
     assert.doesNotMatch(sources['custom-rules.js'].replace(worker, ''), /new Function|\beval\s*\(/, 'Custom rules run outside their worker');
     for (const name of ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'importScripts', 'indexedDB', 'caches']) assert.ok(worker.indexOf(`'${name}'`) >= 0 && worker.indexOf(`'${name}'`) < worker.indexOf('new Function'), `A custom rule can reach ${name}`);
-    for (const name of ['views/process.js', 'views/inspector.js']) assert.doesNotMatch(sources[name], /\binteractions?\b/, `${name} offers legacy task interactions`);
+    for (const name of ['views/process.js', 'views/inspector.js', 'views/task-panel.js', 'views/object-panel.js', 'views/panel-parts.js']) assert.doesNotMatch(sources[name], /\binteractions?\b/, `${name} offers legacy task interactions`);
 
     const tutorial = JSON.parse(readText(tutorialContentPath));
     assert.equal(tutorial.steps.length, 8, 'The first-run tutorial should remain a short progressive path');

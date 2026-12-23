@@ -1,11 +1,14 @@
 /* The Agent: a conversation about the open project with Codex, through a small program on this computer.
    It never edits. It proposes a new Starting State, which is checked and shown as a diff first. */
-import { html, btn, icon, dialog, field, input, toast, $ } from '../ui.js';
+import { btn, icon, field, input } from '../ui.js';
 import { studio, store, change, recompute, render, undo } from '../session.js';
 import { isValid } from '../run.js';
 import { parse } from '../source-tools.js';
-import { commitAll, diff } from '../source.js';
+import { commitAll } from '../source.js';
 import { plural } from '../format.js';
+import { html, $ } from '../html.js';
+import { dialog, toast } from '../layers.js';
+import { diff } from '../source-diff.js';
 
 const ENDPOINT = 'http://127.0.0.1:4317';
 const PROMPTS = [

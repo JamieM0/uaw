@@ -1,11 +1,13 @@
 /* Objects: people, equipment, materials and everything else the work touches. */
-import { html, btn, icon, select, empty, dialog, field, group, input, patch, $ } from '../ui.js';
+import { btn, icon, select, empty, field, group, input } from '../ui.js';
 import { studio, edit, select as choose } from '../session.js';
 import { label, value, whereIs } from '../model.js';
 import { glyph, picked, performerMark } from '../parts.js';
 import { TYPE_GROUP, TYPES, addObject, defineType, typesOf } from '../edit.js';
 import { humanise, plural, show } from '../format.js';
 import { findBox } from './process.js';
+import { html, patch, $ } from '../html.js';
+import { dialog } from '../layers.js';
 
 const groupName = (model, type) =>
   TYPE_GROUP[type] || model.sim.type_definitions?.[type]?.name || humanise(type);

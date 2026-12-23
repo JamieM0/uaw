@@ -88,6 +88,9 @@ export const studio = {
   displayId: null,
   displayScreen: '',
 
+  /* Assets: images or libraries. */
+  assetsTab: 'images',
+
   /* The Projects screen. */
   projectRows: [],
   oldProjects: [],

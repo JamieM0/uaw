@@ -1,24 +1,15 @@
 /* The side panels for a display and for the elements on it. */
-import { html, btn, area, select, field, group, input, check, toast, menu, dialog } from '../ui.js';
+import { btn, area, select, field, group, input, check } from '../ui.js';
 import { studio, render } from '../session.js';
 import * as edits from '../edit.js';
 import { humanise, plural } from '../format.js';
-import { head, idField, setField, typed } from './inspector.js';
-import {
-  TYPES,
-  aligner,
-  boundsOf,
-  chosenIds,
-  current,
-  elementMenu,
-  nameOf,
-  onDisplay,
-  place,
-  screensOf,
-  title,
-  textOf,
-  viewOf
-} from './displays.js';
+import { TYPES, elementMenu } from './displays.js';
+import { html } from '../html.js';
+import { toast, menu, dialog } from '../layers.js';
+import { head, idField, setField } from './panel-parts.js';
+import { typed } from './object-panel.js';
+import { aligner, chosenIds, onDisplay, place } from './display-arrange.js';
+import { current, screensOf, boundsOf, nameOf, title, textOf, viewOf } from './display-drawing.js';
 
 const SIZES = [
   ['390x844', 'Phone'],
@@ -324,11 +315,11 @@ const screenAct = (id, change) =>
     change(nav, i, display);
   });
 export const acts = {
-  'screen-menu': (id, event) => {
+  'screen-menu': (id, el) => {
     const display = current();
     const all = screensOf(display);
     const index = all.findIndex((s) => s.id === id);
-    menu(event, [
+    menu(el, [
       {
         text: 'Show it',
         icon: 'eye',

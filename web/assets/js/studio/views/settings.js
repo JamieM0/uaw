@@ -1,7 +1,10 @@
 /* Settings, for Studio and for the open project, and the feedback form. */
-import { html, btn, dialog, field, input, area, pick, select, check, toast, download } from '../ui.js';
+import { btn, field, input, area, pick, select, check } from '../ui.js';
 import { studio, recompute, render } from '../session.js';
 import { SPEEDS, savePrefs } from '../state.js';
+import { html } from '../html.js';
+import { dialog, toast } from '../layers.js';
+import { download } from '../events.js';
 
 const FEEDBACK = 'https://4hmwnax7r1.execute-api.us-east-1.amazonaws.com/default/uaw-feedback-handler';
 let theme = () => {};

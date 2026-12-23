@@ -1,86 +1,32 @@
 /* Projects: the first run, the list, and everything done to a project as a whole. */
-import {
-  html,
-  btn,
-  icon,
-  dialog,
-  confirm,
-  ask,
-  menu,
-  toast,
-  download,
-  field,
-  group,
-  input,
-  check,
-  closeAll
-} from '../ui.js';
-import { studio, store, enter, goTo, render, refreshRows, change, recompute, summaryOf } from '../session.js';
+import { btn, icon } from '../ui.js';
+import { studio, store, enter, render, refreshRows } from '../session.js';
 import { savePrefs } from '../state.js';
 import { play } from '../clock.js';
-import { resolve } from '../run.js';
-import { blank } from '../project-store.js';
-import { readImport, exportZip, exportParts } from '../transfer.js';
+import { readImport } from '../transfer.js';
 import { plural, ago, showAs } from '../format.js';
-import { axis, domain, label, status, value, SEPARATOR } from '../model.js';
+import { label, status, value, SEPARATOR } from '../model.js';
 import { fingerprint, lane, plot, clockFace, tickText, ticksOf } from '../parts.js';
 import { panels } from './panels.js';
-
-const DEMO = 'steam_sterilisation';
-const ORDER = [
-  'breadmaking',
-  DEMO,
-  'restaurant_kitchen',
-  'coffee-shop-multiperiod',
-  'ecommerce_order',
-  'electronics_assembly',
-  'pharmaceutical_production'
-];
-const LIBRARY = '/assets/static/simulation-library.json';
-
-/* ---------- Samples ---------- */
-export async function loadSamples() {
-  const list = (await (await fetch(LIBRARY)).json()).simulations || [];
-  studio.samples = [...list]
-    .sort((a, b) => ((ORDER.indexOf(a.id) + 99) % 99) - ((ORDER.indexOf(b.id) + 99) % 99))
-    .map((sample) => ({
-      id: sample.id,
-      name: sample.name,
-      text: sample.description,
-      domain: sample.domain,
-      files: {
-        start: JSON.stringify({ simulation: sample.simulation }, null, 2),
-        ...(sample.changes ? { changes: sample.changes } : {}),
-        ...(sample.generator ? { generator: sample.generator } : {}),
-        ...(sample.constraints ? { constraints: sample.constraints } : {})
-      }
-    }));
-}
-export const sample = (id) => studio.samples.find((sample) => sample.id === id);
-const runSample = (project) =>
-  resolve({ changes: '', generator: '', constraints: '', ...project.files }).model;
-export function readyDemo() {
-  if (!studio.demo && sample(DEMO)) {
-    studio.demo = runSample(sample(DEMO));
-    studio.time = 516;
-  }
-}
-/* Each sample's fingerprint comes from running it. One at a time, so the page stays responsive. */
-export async function drawSamples() {
-  for (const sample of studio.samples)
-    if (!sample.summary) {
-      await new Promise((ok) => setTimeout(ok));
-      const model = sample.id === DEMO ? studio.demo : runSample(sample);
-      sample.summary = model && {
-        ...summaryOf(model),
-        problems: 0,
-        label: model.multi
-          ? plural(Math.ceil(model.end / 1440), 'day')
-          : `${label(model, model.start)} to ${label(model, model.end)}`
-      };
-      if (studio.screen === 'projects') render();
-    }
-}
+import { html } from '../html.js';
+import { dialog, confirm, menu, toast } from '../layers.js';
+import { axis, domain } from '../time-axis.js';
+import { DEMO, sample } from './samples.js';
+import {
+  where,
+  parentFor,
+  keepSafe,
+  newProject,
+  exportProject,
+  save,
+  rename,
+  duplicate,
+  remove,
+  checkpoint,
+  checkpoints,
+  guard,
+  openProject
+} from './project-dialogs.js';
 
 /* ---------- The screen ---------- */
 const starts = (main) =>
@@ -276,103 +222,10 @@ export const trust = ({ name, folder, copy }) =>
         </p>`
       : ''
   });
-
-/* ---------- Opening and creating ---------- */
-const failed = (title) => (error) => {
-  if (error?.name === 'AbortError') return;
-  dialog({
-    title,
-    body: html`<p>${error.message || String(error)}</p>`,
-    foot: btn('dismiss', 'Close', { cls: 'main', focus: true })
-  });
-};
-const guard =
-  (title, body) =>
-  async (...a) => {
-    try {
-      return await body(...a);
-    } catch (error) {
-      failed(title)(error);
-      return undefined;
-    }
-  };
-const locked = (project) =>
-  dialog({
-    title: `Studio needs access to “${project.name}”`,
-    body: html`<p>The browser asks again after a while before a page may use a folder.</p>`,
-    foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Allow access', { cls: 'main', type: 'submit', focus: true })}`,
-    submit: () => true
-  }).done.then((yes) => yes && openProject(project.id, { ask: true }));
-export const openProject = guard('This project did not open', async (id, options = {}) => {
-  const project = await store.open(id, { ask: options.ask !== false });
-  if (project?.locked) return options.quiet ? null : locked(project);
-  if (!project) return null;
-  enter(project, options);
-  if (options.run) play(true);
-  return project;
-});
 export const openSample = guard('This sample did not open', async (id, options = {}) => {
   enter(await store.openSample(sample(id)), options);
   if (options.run) play(true);
 });
-const where = () =>
-  group(
-    'Keep it in',
-    html`<div class="choice">
-      <label
-        ><input type="radio" name="where" value="browser" checked /><span>This browser</span
-        ><small
-          >Works straight away. Clearing this site’s data deletes it. You can save it to a folder at any
-          time.</small
-        ></label
-      ><label
-        ><input type="radio" name="where" value="folder" ${store.canPickFolder ? '' : html`disabled`} /><span
-          >A folder on this computer</span
-        ><small
-          >${store.canPickFolder ? 'The browser asks which one. Studio keeps the project there as four files.' : 'This browser cannot open folders. Chrome and Edge can.'}</small
-        ></label
-      >
-    </div>`
-  );
-async function parentFor(data) {
-  if (data.get('where') !== 'folder') return null;
-  const d = await store.pickFolder('uaw-new-project');
-  return d || undefined;
-}
-const keepSafe = (project) => {
-  if (project.place === 'browser') store.persist();
-};
-function newProject(from = '') {
-  dialog({
-    title: 'New project',
-    body: html`${field('Name', input(null, 'Untitled project', { name: 'name', focus: true, max: 120 }))}
-    ${group(
-      'Start from',
-      html`<div class="choice scroll">
-        <label
-          ><input type="radio" name="from" value="" ${from ? '' : html`checked`} /><span
-            >An empty project</span
-          ></label
-        >${studio.samples.map((sample) => html`<label><input type="radio" name="from" value="${sample.id}" ${from === sample.id ? html`checked` : ''} /><span>${sample.name}</span>${fingerprint(sample.summary)}<small>${sample.text}</small></label>`)}
-      </div>`
-    )}${where()}`,
-    foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Create project', { cls: 'main', type: 'submit' })}`,
-    submit: async (data) => {
-      const name = String(data.get('name')).trim() || 'Untitled project';
-      const project = sample(data.get('from'));
-      const parent = await parentFor(data);
-      if (parent === undefined) return false;
-      const p = await store.create({
-        name,
-        files: project ? project.files : { start: blank.start(name) },
-        parent
-      });
-      keepSafe(p);
-      enter(p, { fresh: true });
-      return true;
-    }
-  });
-}
 const openFolder = guard('This folder did not open', async () => {
   const project = await store.openFolder();
   if (!project) return;
@@ -439,167 +292,6 @@ const importFile = guard('This file was not imported', async (file) => {
     }
   });
 });
-
-/* ---------- One project ---------- */
-const entry = (id) =>
-  studio.project?.id === id && studio.screen !== 'projects'
-    ? studio.project
-    : studio.projectRows.find((row) => row.id === id) || studio.project;
-const rename = guard('The name was not changed', async (id) => {
-  const project = entry(id);
-  const name = await ask({
-    title: 'Rename project',
-    label: 'Name',
-    value: project.name,
-    yes: 'Rename',
-    max: 120
-  });
-  if (!name || name === project.name) return;
-  await store.rename(project.id, name);
-  await refreshRows();
-});
-const duplicate = guard('The project was not duplicated', async (id) => {
-  const project = entry(id);
-  if (project.place === 'sample') {
-    await store.save();
-    return toast('Studio now keeps your own copy of this sample.');
-  }
-  const copy = await store.duplicate(project.id);
-  if (!copy) return;
-  keepSafe(copy);
-  await refreshRows();
-  toast(`Created “${copy.name}” in this browser.`, { text: 'Open it', run: () => openProject(copy.id) });
-});
-const remove = guard('The project was not removed', async (id) => {
-  const project = entry(id);
-  const folder = project.place === 'folder';
-  const yes = await confirm(
-    folder
-      ? {
-          title: `Remove “${project.name}” from the list?`,
-          text: 'The folder and its files stay on this computer. You can open it again at any time.',
-          yes: 'Remove from list'
-        }
-      : {
-          title: `Delete “${project.name}”?`,
-          text: 'It lives only in this browser, so this deletes its files, images and checkpoints. Export it first if you might want it back.',
-          yes: 'Delete project'
-        }
-  );
-  if (!yes) return;
-  const open = studio.project?.id === project.id;
-  await store.remove(project.id);
-  if (open) studio.project = null;
-  if (open) goTo('projects');
-  await refreshRows();
-  toast(folder ? 'Removed from the list.' : 'Deleted.');
-});
-const save = guard('The project was not saved to a folder', async () => {
-  if (!store.canPickFolder)
-    return dialog({
-      title: 'This browser cannot save to a folder',
-      body: html`<p>
-        Chrome and Edge can. Here, export the project as a zip file to keep a copy outside the browser.
-      </p>`,
-      foot: html`${btn('dismiss', 'Close', { cls: 'line' })}${btn(null, 'Export', { cls: 'main', type: 'submit' })}`,
-      submit: () => {
-        setTimeout(exportProject);
-        return true;
-      }
-    });
-  const project = await store.saveToFolder();
-  if (!project) return;
-  toast(`Saved in the folder “${project.dir.name}”. Studio saves there as you work.`);
-  render();
-});
-const exportProject = guard('The project was not exported', async (id) => {
-  const project = !id || studio.project?.id === id ? studio.project : await store.peek(id);
-  if (!project) return;
-  const rules = Boolean(
-    project.settings?.customMetrics?.catalog || project.settings?.customMetrics?.validator
-  );
-  dialog({
-    title: `Export “${project.name}”`,
-    body: html`${group(
-      'Format',
-      html`<div class="choice">
-        <label
-          ><input type="radio" name="as" value="zip" checked data-focus /><span
-            >Whole project, as a zip file</span
-          ><small>The four files, the images and the seed. Studio can import it again.</small></label
-        ><label
-          ><input type="radio" name="as" value="files" /><span>Four separate files</span
-          ><small>For the workspec command line, or a repository.</small></label
-        ><label
-          ><input type="radio" name="as" value="start" /><span>Starting State only, as JSON</span></label
-        >
-      </div>`
-    )}${rules ? check(null, 'Include custom rules', true, { name: 'rules', hint: 'The checks kept in this project’s settings.' }) : ''}`,
-    foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Export', { cls: 'main', type: 'submit' })}`,
-    submit: async (data) => {
-      const format = data.get('as');
-      if (format === 'zip') {
-        const { name, blob } = await exportZip(project, store, { rules: data.has('rules') });
-        download(blob, name);
-      } else
-        for (const f of exportParts(project).slice(0, format === 'start' ? 1 : 4)) {
-          download(f.text, f.name, f.name.endsWith('json') ? 'application/json' : 'text/javascript');
-          await new Promise((ok) => setTimeout(ok, 150));
-        }
-      toast('Exported.');
-      return true;
-    }
-  });
-});
-
-/* ---------- Checkpoints ---------- */
-const checkpoint = guard('The checkpoint was not saved', async () => {
-  const name = await ask({
-    title: 'Save a checkpoint',
-    label: 'What is this version?',
-    value: `Before changes, ${new Date().toLocaleDateString([], { day: 'numeric', month: 'long' })}`,
-    yes: 'Save checkpoint',
-    hint: 'A checkpoint keeps all four files as they are now. Studio keeps the last 20.'
-  });
-  if (!name) return;
-  await store.checkpoint(name);
-  toast('Checkpoint saved.');
-  render();
-});
-function checkpoints() {
-  const list = [...studio.project.checkpoints].reverse();
-  dialog({
-    title: 'Checkpoints',
-    body: list.length
-      ? html`<ul class="list">
-          ${list.map(
-            (checkpoint) =>
-              html`<li class="entry">
-                ${icon('disk')}<span><b>${checkpoint.label}</b></span
-                >${btn('restore', 'Restore', { cls: 'line', arg: checkpoint.id })}<span class="d"
-                  >${ago(checkpoint.createdAt)}</span
-                >
-              </li>`
-          )}
-        </ul>`
-      : html`<p>
-          There are none yet. A checkpoint keeps all four files as they are, so you can try something and come
-          back.
-        </p>`,
-    foot: html`${btn('dismiss', 'Close', { cls: 'line' })}`,
-    on: {
-      restore: guard('The checkpoint was not restored', async (id) => {
-        const files = await store.restoreCheckpoint(id);
-        if (!files) return;
-        change(files);
-        recompute();
-        closeAll();
-        render();
-        toast('Restored. The version you had is kept as a checkpoint.');
-      })
-    }
-  });
-}
 /* ---------- What the saved state says ---------- */
 export function saved() {
   const { state } = store.status;
@@ -725,9 +417,9 @@ export const acts = {
       await refreshRows();
     }
   }),
-  'name-menu': (_, event) => {
+  'name-menu': (_, el) => {
     const sample = studio.project.place === 'sample';
-    menu(event, [
+    menu(el, [
       { text: 'Rename', icon: 'text', run: () => rename(studio.project.id) },
       { text: 'Duplicate', icon: 'copy', run: () => duplicate(studio.project.id) },
       studio.project.place !== 'folder' && { text: 'Save to a folder', icon: 'folder', run: save },
@@ -745,10 +437,10 @@ export const acts = {
       }
     ]);
   },
-  'project-menu': (id, event) => {
+  'project-menu': (id, el) => {
     const project = studio.projectRows.find((row) => row.id === id);
     const off = project.gone || project.locked;
-    menu(event, [
+    menu(el, [
       project.locked && { text: 'Allow access', icon: 'lock', run: () => openProject(id, { ask: true }) },
       { text: 'Open', icon: 'open', disabled: project.gone, run: () => openProject(id) },
       { text: 'Rename', icon: 'text', disabled: off, run: () => rename(id) },

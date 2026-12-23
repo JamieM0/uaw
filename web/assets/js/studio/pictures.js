@@ -1,6 +1,9 @@
 /* The images in a project, as addresses the page can draw. Each file is read once, when first needed. */
 import { studio, store, render } from './session.js';
 import { embeddedAssets } from './transfer.js';
+import { html } from './html.js';
+import { icon } from './ui.js';
+import { slug } from './format.js';
 
 const urls = new Map();
 const waiting = new Set();
@@ -65,3 +68,33 @@ export function artFor(object, state) {
     globalThis.WorkSpecStateVisuals?.resolveStateVisualAssetId(studio.model.doc, object, state);
   return id ? picture(id) : null;
 }
+export const everything = () => {
+  const own = studio.assets.filter((asset) => asset.mimeType.startsWith('image/'));
+  const have = new Set(own.map((a) => a.id));
+  return [
+    ...own,
+    ...(studio.model
+      ? embeddedAssets(studio.model.doc)
+          .filter((a) => !have.has(a.id))
+          .map((a) => ({ id: a.id, name: a.name || a.id, mimeType: a.mimeType || '', inside: true }))
+      : [])
+  ];
+};
+export const pic = (ref) => {
+  const src = picture(ref);
+  return src
+    ? html`<img src="${src}" alt="" loading="lazy" draggable="false" />`
+    : src === ''
+      ? html`<span class="sr">Loading</span>`
+      : icon('problem');
+};
+/* The state in each file's name, longest first, so “not ready” is not taken for “ready”. */
+export const byName = (states, ids) => {
+  const out = {};
+  const order = [...states].sort((a, b) => b.length - a.length);
+  for (const id of ids) {
+    const s = order.find((x) => id.includes(slug(x)));
+    if (s) out[s] = id;
+  }
+  return out;
+};
