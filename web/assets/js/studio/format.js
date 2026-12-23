@@ -26,7 +26,7 @@ export function prop(id) {
   const m = String(id).match(/^(.{2,})_([a-z]+)$/);
   return m && UNITS[m[2]] ? { name: humanise(m[1]), unit: UNITS[m[2]] } : { name: humanise(id), unit: '' };
 }
-export const show = (v) => v === undefined ? 'not set' : v === null ? 'none' : typeof v === 'boolean' ? (v ? 'yes' : 'no') : typeof v === 'number' ? String(round(v)) : typeof v === 'object' ? JSON.stringify(v) : v === '' ? 'empty' : String(v).replace(/_/g, ' ');
+export const show = (v) => v === undefined ? 'not set' : v === null ? 'none' : typeof v === 'boolean' ? (v ? 'yes' : 'no') : typeof v === 'number' ? String(round(v)) : Array.isArray(v) && v.every((x) => x === null || typeof x !== 'object') ? (v.length ? v.map(show).join(', ') : 'none') : typeof v === 'object' ? JSON.stringify(v) : v === '' ? 'empty' : String(v).replace(/_/g, ' ');
 export const showAs = (id, v) => typeof v === 'number' && prop(id).unit ? `${show(v)} ${prop(id).unit}`.replace(' %', '%') : show(v);
 export const initials = (name) => { const w = String(name).trim().split(/\s+/).filter(Boolean); return (w.length > 1 ? [...w[0]][0] + [...w.at(-1)][0] : [...(w[0] || '?')].slice(0, 2).join('')).toUpperCase() };
 export const slug = (text) => { const s = String(text).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 200); return !s ? '' : /^[a-z]/.test(s) ? s : 'x_' + s };

@@ -113,7 +113,7 @@ function place() {
   for (const n of $$('[data-clock]')) { const f = face(m).s; if (n.innerHTML !== f) n.innerHTML = f }
   for (const n of $$('[data-moment]')) n.textContent = label(m, t);
   for (const n of $$('[data-now]')) { n.textContent = clockAt(m.frame, t); const at = n.offsetLeft, half = n.offsetWidth / 2 + 6; for (const k of $$('.tick', n.parentElement)) k.style.visibility = Math.abs(k.offsetLeft - at) < half + k.offsetWidth / 2 ? 'hidden' : '' }
-  for (const n of $$('.strip .ticks span')) { const row = n.parentElement, now = +row.parentElement.style.getPropertyValue('--now'); n.style.visibility = Math.abs(parseFloat(n.style.left) - now) / 100 * row.clientWidth < n.offsetWidth / 2 + 3 ? 'hidden' : '' }
+  for (const n of $$('.strip .ticks span')) { const row = n.parentElement, now = +row.parentElement.style.getPropertyValue('--now'); const at = parseFloat(n.style.left) / 100 * row.clientWidth, half = n.offsetWidth / 2; n.style.visibility = at < half + 4 || Math.abs(at - now / 100 * row.clientWidth) < half + 3 ? 'hidden' : '' }
   for (const n of $$('.flag')) n.classList.toggle('here', Math.abs(+n.dataset.t - t) < .5);
   const heat = $('[data-value]'); if (heat) { const [object, property] = heat.dataset.value.split(' '), v = value(m, object, property, t); if (v != null) heat.textContent = showAs(property, v) }
   const line = $('[data-dayline]'); if (line) line.style.left = 'calc(var(--now) * 1%)';

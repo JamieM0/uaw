@@ -164,7 +164,7 @@ button.tl-label:hover { background: var(--hover) }
 .evidence .ticks { position: absolute; inset: auto var(--gutter) 0 var(--lane); height: 1.5rem }
 .evidence .ticks span { position: absolute; translate: -50% 0; font-size: var(--t-12); color: var(--faint) }
 .evidence .over { position: absolute; z-index: 4; inset: 0 var(--gutter) 1.6rem var(--lane); pointer-events: none }
-.evidence .over i { position: absolute; top: 0; bottom: 0; border-left: 1.5px dashed var(--bad) }
+.evidence .over i:not(.head-line) { position: absolute; top: 0; bottom: 0; border-left: 1.5px dashed var(--bad) }
 .result { display: inline-flex; align-items: center; gap: .4rem }
 .result.bad { color: var(--bad) }
 .result.off { color: var(--faint) }

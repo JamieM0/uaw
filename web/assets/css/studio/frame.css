@@ -9,7 +9,7 @@
 #app.before #side { border-left: 0; border-right: 1px solid var(--line) }
 
 /* Header */
-#head { grid-area: head; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: var(--s4); padding: 0 var(--s3) 0 var(--s4); border-bottom: 1px solid var(--line); background: var(--surface) }
+#head { grid-area: head; display: grid; grid-template-columns: minmax(0, 1.5fr) auto minmax(max-content, 1fr); align-items: stretch; gap: var(--s4); padding: 0 var(--s3) 0 var(--s4); border-bottom: 1px solid var(--line); background: var(--surface) }
 #head > div { display: flex; align-items: center; min-width: 0 }
 #head .end { justify-content: flex-end; gap: 2px }
 #head nav { height: 100% }
