@@ -6,7 +6,7 @@ import { SEPARATOR, label } from '../model.js';
 import { ring, ticksOf, tickText, track, token } from '../parts.js';
 import { openProblem } from '../source.js';
 import { readRules } from '../custom-rules.js';
-import { humanise, plural, prop, sentence, show, showAs } from '../format.js';
+import { humanise, prop, sentence, show, showAs } from '../format.js';
 import { html } from '../html.js';
 import { axis, domain } from '../time-axis.js';
 import { correct, suggestedStart } from '../corrections.js';
@@ -112,7 +112,7 @@ function allGood(model, good) {
       (rule) =>
         html`<li>
           <button type="button" data-act="open-pass" data-arg="${rule.id}">
-            ${icon('check')}<b>${rule.note || humanise(rule.id)}</b><small>Holds</small>
+            ${icon('check')}<b>${sentence(rule.note) || humanise(rule.id)}</b><small>Holds</small>
           </button>
         </li>`
     )}

@@ -642,6 +642,9 @@ button.entry:hover {
 .bar[data-tight~='1'] .search {
   width: 8rem;
 }
+.bar[data-tight~='1'] .search .input {
+  padding-inline: 1.7rem 0.25rem;
+}
 .bar[data-tight~='1'] select.input {
   max-width: 7.5rem;
 }

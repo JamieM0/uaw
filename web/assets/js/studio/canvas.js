@@ -94,6 +94,12 @@ const settle = () => {
   if (glide) Object.assign(glide.cam, glide.to);
   glide = null;
 };
+/* A press or a wheel turn takes hold of the drawing where it is, so what is under the pointer stays there.
+   A view that fits itself carries on to its place afterwards. */
+const hold = () => {
+  if (glide) glide.cam.smooth = true;
+  glide = null;
+};
 /* What is selected stays in sight, with some of what is around it. When everything was in sight before
    a panel opened, everything stays in sight. Returns whether the view had to change for a selection. */
 function reveal(resized) {
@@ -283,7 +289,7 @@ export function pointer(event) {
   const floor = event.target.closest?.('.floor');
   if (!floor || !cfg || event.target.closest('.zoom, .hint-bar, .empty')) return false;
   if (event.button === 2) return true;
-  settle();
+  hold();
   const point = spot(event);
   const handle = event.target.closest('[data-handle]');
   const box = event.target.closest('[data-box]');
@@ -315,9 +321,6 @@ export function pointer(event) {
     };
   else act = { kind: 'pan', from: point, x: cfg.cam.x, y: cfg.cam.y, bare: !box && !thing };
   act.floor = floor;
-  if (act.kind !== 'pan' || !act.bare) {
-    /* The click that follows does the selecting. */
-  }
   if (handle || act.kind === 'draw' || act.kind === 'lasso') event.preventDefault();
   floor.focus({ preventScroll: true });
   const done = (value) => {
@@ -482,7 +485,7 @@ function finish(event) {
 export function wheel(event) {
   if (!event.target.closest?.('.floor') || !cfg) return false;
   event.preventDefault();
-  settle();
+  hold();
   const p = spot(event);
   const camera = cfg.cam;
   if (event.ctrlKey || event.metaKey)

@@ -1,7 +1,6 @@
 /* Displays: the screens people read and press, drawn as they would see them. */
 import { btn, empty, icon, starter } from '../ui.js';
 import { studio, edit, render, select as choose } from '../session.js';
-import { token } from '../parts.js';
 import * as canvas from '../canvas.js';
 import * as edits from '../edit.js';
 import { humanise, unique } from '../format.js';

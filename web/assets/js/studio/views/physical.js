@@ -2,7 +2,7 @@
 import { btn, icon, select, empty } from '../ui.js';
 import { studio, edit, render, select as choose } from '../session.js';
 import { exists, label, ppu, status, whereIs, progress } from '../model.js';
-import { glyph, performerClass, picked, performerMark, token, remPixels } from '../parts.js';
+import { glyph, performerClass, picked, performerMark, remPixels } from '../parts.js';
 import * as canvas from '../canvas.js';
 import * as edits from '../edit.js';
 import { humanise, plural, symbol } from '../format.js';

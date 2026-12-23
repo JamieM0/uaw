@@ -45,9 +45,9 @@ export function rules(model) {
           : html`<span class="result">${icon('check')}Holds</span>`;
   const row = (id, note, res, file, act, more) =>
     html`<tr data-key="${id}">
-      <td title="${note}">
+      <td class="whole">
         <button type="button" class="rowlink" data-act="${act}" data-arg="${id}">
-          <span class="cut">${sentence(note) || humanise(id)}</span>
+          ${sentence(note) || humanise(id)}
         </button>
       </td>
       <td class="opt soft"><code>${id}</code></td>

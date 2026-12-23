@@ -925,6 +925,11 @@ button.tl-label:hover {
 .table td.tight {
   padding: 0;
 }
+/* What the row is about is read in full, on as many lines as it needs. */
+.table td.whole {
+  padding-block: var(--s2);
+  white-space: normal;
+}
 
 /* ---------- Canvas: Physical, Digital and Displays ---------- */
 .canvas {
@@ -2604,6 +2609,26 @@ tr.over .slot {
   }
   .table .c-rule {
     width: auto;
+  }
+  .table .c-result {
+    width: 8rem;
+  }
+  .table .c-when {
+    width: 8.25rem;
+  }
+  /* The initials stand for the performer, and the name is still there for a screen reader. */
+  .table .c-perf {
+    width: 3.25rem;
+  }
+  .table .brief {
+    position: relative;
+    padding-inline: 0;
+  }
+  .table .brief .cut {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
   }
   .tl-label {
     grid-template-columns: minmax(0, 1fr);

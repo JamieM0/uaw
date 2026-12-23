@@ -2,7 +2,7 @@
 import { btn, empty, icon, select, field, input, starter } from '../ui.js';
 import { studio, edit, render, select as choose } from '../session.js';
 import { label } from '../model.js';
-import { picked, token } from '../parts.js';
+import { picked } from '../parts.js';
 import * as canvas from '../canvas.js';
 import * as edits from '../edit.js';
 import { plural, unique } from '../format.js';

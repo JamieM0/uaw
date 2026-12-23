@@ -53,7 +53,7 @@ export function process(model) {
       <colgroup>
         <col />
         <col class="c-perf" />
-        <col class="c-when opt" />
+        <col class="c-when" />
         <col class="c-short opt fold" />
         <col class="c-mid opt slim" />
         <col class="c-short opt fold" />
@@ -61,8 +61,8 @@ export function process(model) {
       <thead>
         <tr>
           <th scope="col">Task</th>
-          <th scope="col">Performer</th>
-          <th scope="col" class="opt">When</th>
+          <th scope="col" class="brief"><span class="cut">Performer</span></th>
+          <th scope="col">When</th>
           <th scope="col" class="opt fold">Duration</th>
           <th scope="col" class="opt slim">Starts</th>
           <th scope="col" class="opt fold">Changes</th>
@@ -79,12 +79,12 @@ export function process(model) {
                   >
                 </button>
               </td>
-              <td title="${task.performerName}">
+              <td class="brief" title="${task.performerName}">
                 <span class="pair"
                   >${performerMark(task.performer)}<span class="cut">${task.performerName}</span></span
                 >
               </td>
-              <td class="opt">
+              <td>
                 ${!task.scheduled ? html`<span class="faint">${STATUS_WORDS[status(task, studio.time)]}</span>` : model.multi ? label(model, task.start) : `${clockAt(model.frame, task.start)} to ${clockAt(model.frame, task.end)}`}
               </td>
               <td class="opt fold">${task.scheduled ? minutes(task.end - task.start) : ''}</td>
