@@ -155,7 +155,7 @@ export function taskBar(model, task, timeAxis, name, options = {}) {
     ${attr('data-drag', options.drag && 'task')}
     aria-pressed="${String(picked('task', task.id))}"
     aria-label="${task.name}, ${task.performerName}, ${when(model, task)}, ${(STATUS_WORDS[state] || state).toLowerCase()}"
-    data-tip="${task.name}, ${when(model, task)}"
+    data-tip="${name?.at === 'none' ? `${task.name}, ` : ''}${when(model, task)}"
     style="left:${left.toFixed(4)}%;width:max(3px, calc(${length.toFixed(4)}% - 2px));top:${options.top || 0}rem;height:${options.height || BAR_HEIGHT}rem;--done:${(progress(task, studio.time) * 100).toFixed(2)}"
   >
     <span class="paint" aria-hidden="true"><span>${text}</span><span class="fill">${text}</span></span
@@ -310,9 +310,9 @@ function bands(model, series, timeAxis, time, width, text = show) {
       ${attr('data-band', on && `${start},${end}`)}
       style="--done:${on ? (((time - start) / (end - start)) * 100).toFixed(1) : 0};left:${x.toFixed(3)}%;width:max(2px, calc(${length.toFixed(3)}% - 1px))"
       aria-label="${tip}"
-      data-tip="${tip}"
+      ${attr('data-tip', !fits && tip)}
     >
-      ${fits ? words : ''}
+      ${!fits ? '' : on ? html`<span>${words}</span><span class="fill" aria-hidden="true">${words}</span>` : words}
     </button>`;
   });
 }

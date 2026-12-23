@@ -280,7 +280,6 @@ export function enter(project, options = {}) {
     editorScope: 'whole',
     layer: '',
     lesson: options.lesson || null,
-    notice: null,
     keptTime: null,
     tool: 'select',
     view: { model: 'process', simulate: 'timeline' },

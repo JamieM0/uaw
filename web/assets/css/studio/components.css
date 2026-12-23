@@ -615,6 +615,12 @@ textarea.input {
   color: var(--faint);
   background: none;
 }
+.menu-note {
+  max-width: 20rem;
+  padding: 0.5rem 0.5rem 0.6rem;
+  color: var(--soft);
+  text-wrap: pretty;
+}
 .menu .i {
   color: var(--soft);
 }
@@ -883,48 +889,34 @@ textarea.input {
   color: var(--bad);
 }
 
+/* One place for every message: over the time labels of the dock, clear of the work, the clock and
+   every control. Centred on the strip, which ends where the panel beside it begins. */
 #toast {
+  --beside: 0px;
   position: fixed;
   z-index: 60;
-  left: 50%;
-  bottom: calc(var(--dock) + var(--s4));
+  left: calc((100vw + var(--lane) - var(--beside)) / 2);
+  bottom: 0.35rem;
   translate: -50% 0;
   display: flex;
   align-items: center;
   gap: var(--s4);
-  max-width: calc(100vw - 2rem);
-  padding: 0.6rem 1rem;
+  width: max-content;
+  min-height: 2.25rem;
+  max-width: calc(100vw - var(--lane) - var(--beside) - 1rem);
+  padding: 0.3rem 1rem;
   border-radius: var(--r1);
   background: var(--ink);
   color: var(--on-ink);
 }
-#notice {
-  position: fixed;
-  z-index: 12;
-  left: calc(var(--lane) + var(--s4));
-  bottom: calc(var(--dock) + var(--s4));
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  width: min(38rem, calc(100vw - var(--lane) - 2rem));
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--r2);
-  background: var(--raised);
-  box-shadow: var(--e2);
+#app:not(.no-side, .below, .before) ~ #toast {
+  --beside: var(--side);
 }
-#notice p {
-  flex: 1;
-  text-wrap: pretty;
-}
-#notice:not(:empty) ~ #toast {
-  bottom: calc(var(--dock) + var(--s4) + 6.5rem);
-}
-#toast:empty,
-#notice:empty {
+#toast:empty {
   display: none;
 }
 #toast button {
+  flex: none;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }

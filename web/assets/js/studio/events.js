@@ -81,11 +81,38 @@ export function tabKeys(event) {
   $(`[role=tab][data-act="${act}"][data-arg="${CSS.escape(arg)}"]`)?.focus();
   return true;
 }
-/* One tooltip for anything with data-tip, on hover and on keyboard focus. */
+/* ---------- Tooltips ---------- */
+/* Words a tooltip must not cover: names on bars, state values, and the names beside the lanes. */
+const WORDS = '.task .paint b, .flagged b, .band, .tl-label .name, .plot .lim, .tl-ruler .tick, .now';
+const GAP = 6;
+/* The nearest place above or below that covers neither the thing itself nor any words. */
+function clearOf(target, tip) {
+  const box = target.getBoundingClientRect();
+  const width = tip.offsetWidth;
+  const height = tip.offsetHeight;
+  const middle = (Math.max(box.left, 0) + Math.min(box.right, innerWidth)) / 2;
+  const left = clamp(middle - width / 2, 8, Math.max(8, innerWidth - width - 8));
+  const above = box.top - height - GAP;
+  const below = box.bottom + GAP;
+  const fits = (top) => top >= 8 && top + height <= innerHeight - 8;
+  const plain = { left, top: fits(above) ? above : below };
+  const timeline = target.closest('.tl-in');
+  if (!timeline) return plain;
+  const words = $$(WORDS, timeline)
+    .map((word) => word.getBoundingClientRect())
+    .filter((word) => word.width && word.right > left - 4 && word.left < left + width + 4);
+  const clear = (top) => fits(top) && words.every((word) => word.bottom <= top || word.top >= top + height);
+  for (let step = 0; step < 300; step += 4)
+    for (const top of [above - step, below + step]) if (clear(top)) return { left, top };
+  return plain;
+}
+/* One tooltip for anything with data-tip, on hover and on keyboard focus. A press, a key, an edit or a
+   scroll puts it away, and after a press it stays away until the pointer has been somewhere else. */
 export function tips() {
   const tip = $('#tip');
   let from;
   let wait;
+  let pressed;
   const hide = () => {
     clearTimeout(wait);
     from = null;
@@ -95,19 +122,19 @@ export function tips() {
     from = target;
     tip.textContent = target.dataset.tip;
     tip.hidden = false;
-    const box = target.getBoundingClientRect();
-    const left = Math.max(box.left, 0);
-    const right = Math.min(box.right, innerWidth);
-    const width = tip.offsetWidth;
-    const height = tip.offsetHeight;
-    tip.style.left = `${clamp((left + right) / 2 - width / 2, 8, Math.max(8, innerWidth - width - 8))}px`;
-    tip.style.top = `${box.top - height - 8 < 8 ? box.bottom + 8 : box.top - height - 8}px`;
+    const { left, top } = clearOf(target, tip);
+    tip.style.left = `${left}px`;
+    tip.style.top = `${top}px`;
   };
+  /* A redraw can replace what is under the pointer, so what was pressed is known by its action. */
+  const idOf = (target) => target && `${target.dataset.act} ${target.dataset.arg}`;
   document.addEventListener('pointerover', (event) => {
     if (event.pointerType === 'touch' || event.buttons) return hide();
     const target = event.target.closest?.('[data-tip]');
     if (target === from) return;
     hide();
+    if (pressed && idOf(target) === pressed) return;
+    pressed = null;
     if (target) {
       from = target;
       wait = setTimeout(() => target.isConnected && showFor(target), 280);
@@ -115,13 +142,20 @@ export function tips() {
   });
   document.addEventListener('focusin', (event) => {
     const target = event.target.closest?.('[data-tip]');
-    if (target?.matches(':focus-visible')) {
-      clearTimeout(wait);
-      showFor(target);
-    } else hide();
+    if (!target?.matches(':focus-visible') || pressed) return hide();
+    clearTimeout(wait);
+    showFor(target);
   });
-  for (const key of ['pointerdown', 'keydown', 'wheel'])
-    document.addEventListener(key, hide, { passive: true });
+  document.addEventListener('pointerdown', (event) => {
+    pressed = idOf(event.target.closest?.('[data-tip]'));
+    hide();
+  });
+  document.addEventListener('keydown', () => {
+    pressed = null;
+    hide();
+  });
+  for (const name of ['focusout', 'input', 'change', 'wheel', 'blur'])
+    addEventListener(name, hide, { passive: true, capture: true });
 }
 export function download(data, name, type = 'application/octet-stream') {
   const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));

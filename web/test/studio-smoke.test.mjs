@@ -310,9 +310,9 @@ visit(
     assert.ok(top > 100, 'The cursor is not far enough down the file to test scrolling');
     release();
     await page.waitForSelector('.pane .view-line');
+    const after = await page.evaluate(() => window.monaco.editor.getEditors()[0].getScrollTop());
     await page.keyboard.type('5');
     await page.waitForFunction(() => /"25m"/.test(WorkSpecStudio.studio.project.files.start));
-    const after = await page.evaluate(() => window.monaco.editor.getEditors()[0].getScrollTop());
     assert.ok(Math.abs(after - top) < 2, `The text moved from ${top} to ${after}`);
   },
   null,

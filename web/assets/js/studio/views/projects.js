@@ -9,7 +9,7 @@ import { label, status, value, SEPARATOR } from '../model.js';
 import { fingerprint, lane, plot, clockFace, tickText, ticksOf } from '../parts.js';
 import { panels } from './panels.js';
 import { html } from '../html.js';
-import { dialog, confirm, menu, toast } from '../layers.js';
+import { dialog, confirm, layerOpen, menu, toast } from '../layers.js';
 import { axis, domain } from '../time-axis.js';
 import { DEMO, sample } from './samples.js';
 import {
@@ -297,35 +297,64 @@ export function saved() {
   const { state } = store.status;
   const project = studio.project;
   if (!project) return '';
-  const text = (i, time, cls = '') =>
-    html`<span class="saved ${cls}" role="status" title="${time}"
-      >${i ? icon(i) : ''}<span class="cut">${time}</span></span
+  const text = (name, words, cls = '') =>
+    html`<span class="saved ${cls}" role="status"
+      >${name ? icon(name) : ''}<span class="cut">${words}</span></span
     >`;
+  const kept = (name, words, title) =>
+    html`<button
+      type="button"
+      class="saved"
+      data-act="place-menu"
+      aria-haspopup="menu"
+      aria-label="${title}"
+      title="${title}"
+    >
+      ${icon(name)}<span class="cut" role="status">${words}</span>
+    </button>`;
   const keep = btn('save-folder', 'Save to a folder', { icon: 'folder', cls: 'line keep' });
   if (state === 'lesson') return text('', 'Tutorial, nothing here is saved');
   if (state === 'failed' || state === 'locked')
     return html`${text('problem', 'Not saved', 'bad')}${btn(state === 'locked' ? 'restore-access' : 'retry', state === 'locked' ? 'Allow access' : 'Try again', { cls: 'line keep' })}`;
-  if (state === 'saving') return text(project.place === 'folder' ? 'folder' : 'browser', 'Saving');
   if (project.place === 'sample') return html`${text('', 'Sample, not saved')}${keep}`;
   if (project.place === 'memory') return html`${text('problem', 'In this tab only')}${keep}`;
+  const words = state === 'saving' ? 'Saving' : 'Saved';
   return project.place === 'browser'
-    ? html`${text('browser', 'Saved in this browser')}`
-    : text('folder', `Saved in ${project.dir.name}`);
+    ? kept('browser', state === 'saving' ? 'Saving' : 'Saved in this browser', 'Kept in this browser')
+    : kept('folder', words, `Kept in the folder “${project.dir.name}”`);
 }
-/* Said once, and over the work rather than above it, so nothing moves while someone is dragging. */
-export const notice = () =>
-  studio.project?.place === 'browser' &&
-  !studio.noticed &&
-  !studio.lesson &&
-  studio.screen !== 'projects' &&
-  store.status.state !== 'failed'
-    ? html`${icon('browser')}
-        <p>
-          Studio now keeps this project in this browser. Clearing the site’s data deletes it, so save it to a
-          folder to keep it for good.
-        </p>
-        ${btn('noticed', 'Got it')}${btn('save-folder', 'Save to a folder', { cls: 'line' })}`
-    : '';
+/* What the place means, and the ways to somewhere safer. */
+function placeMenu(_, el) {
+  const { place, dir } = studio.project;
+  menu(
+    el,
+    [
+      {
+        note:
+          place === 'folder'
+            ? `Every change is saved in the folder “${dir.name}” on this computer.`
+            : 'Every change is saved in this browser, on this computer. Clearing the site’s data deletes the project.'
+      },
+      place !== 'folder' && { text: 'Save to a folder', icon: 'folder', run: save },
+      { text: 'Export', icon: 'export', run: () => exportProject() },
+      { text: 'Save a checkpoint', icon: 'disk', key: '⌘S', run: checkpoint }
+    ],
+    { label: 'Where this project is kept' }
+  );
+}
+/* Said once, the first time Studio keeps a project in the browser. The header says it from then on. */
+export function sayWhereItIsKept() {
+  if (studio.project?.place !== 'browser' || studio.noticed || studio.lesson || studio.screen === 'projects')
+    return;
+  if (store.status.state !== 'saved' || layerOpen()) return;
+  studio.noticed = true;
+  savePrefs();
+  toast('Saved in this browser. Clearing the site’s data deletes it.', {
+    text: 'Save to a folder',
+    run: save,
+    long: true
+  });
+}
 export function banners() {
   const { state, error } = store.status;
   const project = studio.project;
@@ -394,11 +423,7 @@ export const acts = {
   'restore-access': guard('Studio still has no access', async () => {
     if (await store.restoreAccess()) toast('Saved.');
   }),
-  noticed: () => {
-    studio.noticed = true;
-    savePrefs();
-    render();
-  },
+  'place-menu': placeMenu,
   'bring-old': guard('The project was not moved', async (id) => {
     const p = await store.bringForward(id);
     await refreshRows();

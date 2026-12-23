@@ -48,7 +48,7 @@ export const closeAll = () => {
   for (const l of [...stack].reverse()) l.close();
 };
 
-/* items: [text, icon, act, arg, shortcut] | '-' | {text, icon, run, key, disabled} */
+/* items: '-' | {note} | {text, icon, run, key, checked, disabled} */
 export function menu(anchor, items, options = {}) {
   closeMenus();
   const runs = [];
@@ -56,16 +56,18 @@ export function menu(anchor, items, options = {}) {
   const row = (item) =>
     item === '-'
       ? raw('<hr>')
-      : html`<button
-          type="button"
-          role="${item.checked == null ? 'menuitem' : 'menuitemradio'}"
-          ${attr('aria-checked', item.checked == null ? null : String(item.checked))}
-          data-act="run"
-          data-arg="${runs.push(item.run) - 1}"
-          ${attr('disabled', !!item.disabled)}
-        >
-          ${icon(item.checked ? 'check' : item.icon || 'blank')}<span>${item.text}</span>${item.key ? html`<kbd>${item.key}</kbd>` : ''}
-        </button>`;
+      : item.note
+        ? html`<p class="menu-note">${item.note}</p>`
+        : html`<button
+            type="button"
+            role="${item.checked == null ? 'menuitem' : 'menuitemradio'}"
+            ${attr('aria-checked', item.checked == null ? null : String(item.checked))}
+            data-act="run"
+            data-arg="${runs.push(item.run) - 1}"
+            ${attr('disabled', !!item.disabled)}
+          >
+            ${icon(item.checked ? 'check' : item.icon || 'blank')}<span>${item.text}</span>${item.key ? html`<kbd>${item.key}</kbd>` : ''}
+          </button>`;
   const at =
     anchor instanceof Element
       ? anchor.getBoundingClientRect()
@@ -209,7 +211,7 @@ export function toast(text, action) {
     () => {
       node.textContent = '';
     },
-    action ? 7000 : 3600
+    action?.long ? 12000 : action ? 7000 : 3600
   );
 }
 /* Keys that belong to an open layer. Returns true when it used the event. */

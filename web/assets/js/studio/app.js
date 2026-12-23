@@ -107,7 +107,7 @@ function draw() {
       : html`${studio.lesson ? panels.lesson() : ''}${banners()}${!model && studio.screen !== 'editor' ? fault() : studio.screen === 'editor' ? panels.editor(width) : studio.screen === 'assets' ? panels.assets(width) : html`${bar(model)}${VIEW[on][0](model, width, height)}`}`
   );
   if (side) patch(el.side, inspector.side(model));
-  patch(el.notice, projects.notice());
+  projects.sayWhereItIsKept();
   $$('.bar').forEach(fitBar);
   drew();
   place();

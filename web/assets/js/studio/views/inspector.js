@@ -124,7 +124,7 @@ function moment(model) {
         next.length
           ? html`<div class="sec">
               <h3>Next</h3>
-              ${next.map((task) => html`<button type="button" class="entry" data-act="go-time" data-arg="${task.start}" data-tip="Go to ${label(model, task.start)}">${performerMark(task.performer)}<span>${task.name}</span><span class="t">${label(model, task.start)}</span><span class="d">${task.performerName}</span></button>`)}
+              ${next.map((task) => html`<button type="button" class="entry" data-act="go-time" data-arg="${task.start}">${performerMark(task.performer)}<span>${task.name}</span><span class="t">${label(model, task.start)}</span><span class="d">${task.performerName}</span></button>`)}
             </div>`
           : ''
       }

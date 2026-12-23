@@ -107,8 +107,15 @@
   font-size: var(--t-13);
   white-space: nowrap;
 }
-.saved .cut {
-  max-width: 14rem;
+button.saved {
+  height: 2rem;
+  margin-left: 0;
+  padding: 0 0.5rem;
+  border-radius: var(--r1);
+}
+button.saved:hover {
+  background: var(--hover);
+  color: var(--ink);
 }
 .saved .i {
   width: 0.875rem;
@@ -796,17 +803,9 @@ button.entry:hover {
   .clock.long {
     font-size: var(--t-13);
   }
-  #toast,
-  #notice {
+  #app ~ #toast {
+    left: 50%;
     bottom: calc(var(--dock) + var(--bar) + var(--s3));
-  }
-  #notice {
-    left: var(--s3);
-    right: var(--s3);
-    flex-wrap: wrap;
-    width: auto;
-  }
-  #notice p {
-    flex-basis: 80%;
+    max-width: calc(100vw - 2rem);
   }
 }

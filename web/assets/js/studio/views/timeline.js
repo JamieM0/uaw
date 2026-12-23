@@ -111,7 +111,7 @@ export function timeline(model, width) {
                     class="tl-label"
                     data-act="select-object"
                     data-arg="${id}"
-                    data-tip="${performer.name}: busy ${minutes(performer.busy)}, ${Math.round((performer.busy / (model.end - model.start || 1)) * 100)}% of the run"
+                    data-tip="Busy ${minutes(performer.busy)}, ${Math.round((performer.busy / (model.end - model.start || 1)) * 100)}% of the run"
                   >
                     ${performerMark(performer)}<span class="name"
                       ><span class="cut">${performer.name}</span

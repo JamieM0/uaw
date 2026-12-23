@@ -25,8 +25,7 @@ export const el = {
   head: $('#head'),
   main: $('#main'),
   side: $('#side'),
-  dock: $('#dock'),
-  notice: $('#notice')
+  dock: $('#dock')
 };
 export const root = document.documentElement;
 
