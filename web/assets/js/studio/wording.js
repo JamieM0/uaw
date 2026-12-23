@@ -55,7 +55,7 @@ export function plainly(problem, model) {
         waitsFor: late.map((other) => `“${other.name}”`),
         thing: (id) => nameOf(id),
         exists: (id) => byId.has(id),
-        idle: !model.tasks.length
+        idle: !taskById.size
       }
     ) || ''
   );
