@@ -11,6 +11,7 @@ import { html } from '../html.js';
 import { axis, domain } from '../time-axis.js';
 import { correct, suggestedStart } from '../corrections.js';
 import { performersOf, performerOptions } from './performers.js';
+import { ruleStarts, workStarts } from './starting-points.js';
 
 const LAYER = {
   document: 'start',
@@ -84,10 +85,7 @@ export function problems(model, width) {
           (studio.problemSource === 'all' || origin(problem) === studio.problemSource)
       );
   const now = passed ? null : shown.find((event) => event.key === studio.problemKey) || shown[0];
-  if (!list.length && !passed)
-    return html`<div class="work">
-      ${empty('Nothing is broken', model.constraints.length ? `Studio read the project, ran it, and tested ${plural(model.constraints.length, 'constraint')} against every moment of it.` : 'Studio read the project and ran it. Add a rule and it is tested against every moment of the run.', html`${btn('add-rule', 'New rule', { cls: 'main', icon: 'plus' })}${model.constraints.length ? btn('view-simulate', 'See what was tested', { cls: 'line', arg: 'rules' }) : ''}`)}
-    </div>`;
+  if (!list.length && !passed) return allGood(model, good);
   return html`<div class="probs">
     <div class="plist">
       <div class="filter two">
@@ -96,6 +94,37 @@ export function problems(model, width) {
       ${!shown.length ? html`<p class="soft none">Nothing here with these filters. ${btn('all-problems', 'Show all problems', { cls: 'link' })}</p>` : passed ? shown.map((g) => html`<button type="button" class="pitem" data-act="open-pass" data-arg="${g.id}">${icon('check', 'fine')}<b>${g.note || humanise(g.id)}</b><span></span><small>${g.id}</small></button>`) : folded(shown, now).map((problem) => (problem.fold ? html`<button type="button" class="pitem fold" data-key="fold-${problem.fold}" data-act="unfold" data-arg="${problem.fold}">${icon('down')}<b>${problem.many} more like this</b></button>` : html`<button type="button" class="pitem" data-key="${problem.key}" data-act="problem" data-arg="${problem.key}" aria-current="${String(problem === now)}">${mark(problem)}<b>${problem.message}</b><time>${problem.time != null ? label(model, problem.time) : ''}</time><small>${sentence(WHERE[origin(problem)])}${problem.times.length > 1 ? `, ${problem.times.length} times` : ''}</small></button>`))}
     </div>
     <div class="pdet">${now ? detail(model, now, width) : ''}</div>
+  </div>`;
+}
+/* Nothing is wrong: what was tested, or a first rule when there is nothing to test yet. */
+const SHOWN = 6;
+function allGood(model, good) {
+  if (!model.tasks.length)
+    return html`<div class="work">
+      ${empty('Nothing to check yet', 'Studio checks the project each time you change it. If something is wrong, it shows here with the moment it starts and the way to its source. Add some work, and there is something to check.', btn('add-task', 'Add your first task', { icon: 'plus', cls: 'line' }), workStarts())}
+    </div>`;
+  if (!good.length)
+    return html`<div class="work">
+      ${empty('Nothing is broken', 'Studio read the project and ran it. Say what must always be true, and that is tested against every moment of the run too.', '', ruleStarts())}
+    </div>`;
+  const tested = html`<ul class="tested">
+    ${good.slice(0, SHOWN).map(
+      (rule) =>
+        html`<li>
+          <button type="button" data-act="open-pass" data-arg="${rule.id}">
+            ${icon('check')}<b>${rule.note || humanise(rule.id)}</b><small>Holds</small>
+          </button>
+        </li>`
+    )}
+  </ul>`;
+  return html`<div class="work">
+    ${empty(
+      'Nothing is broken',
+      `Studio read the project, ran it from ${label(model, model.start)} to ${label(model, model.end)}, and tested ${good.length === 1 ? 'its rule' : `all ${good.length} rules`} against every moment.`,
+      html`${btn('add-rule', 'New rule', { cls: 'line', icon: 'plus' })}${good.length > SHOWN ? btn('view-simulate', `See all ${good.length} rules`, { arg: 'rules' }) : ''}`,
+      null,
+      tested
+    )}
   </div>`;
 }
 /* One cause often stops many tasks. The first few say so, and the rest stay folded away. */

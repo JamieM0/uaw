@@ -92,10 +92,15 @@ export const check = (set, text, on, options = {}) =>
       ${attr('checked', !!on)}
     /><span>${text}${options.hint ? html`<small>${options.hint}</small>` : ''}</span></label
   >`;
-export const empty = (title, text, actions) =>
-  html`<div class="empty">
+/* One empty state everywhere: what belongs here, first steps drawn as they will look, then buttons. */
+export const empty = (title, text, actions, starters, more = '') =>
+  html`<div class="begin">
     <h2>${title}</h2>
     <p>${text}</p>
-    ${actions ? html`<div class="acts">${actions}</div>` : ''}
+    ${more}${starters ? html`<div class="starters">${starters}</div>` : ''}${actions ? html`<div class="acts">${actions}</div>` : ''}
   </div>`;
+export const starter = (act, arg, picture, name, text) =>
+  html`<button type="button" data-act="${act}" data-arg="${arg}">
+    <span class="pic" aria-hidden="true">${picture}</span><b>${name}</b><small>${text}</small>
+  </button>`;
 export { icon };

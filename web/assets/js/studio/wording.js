@@ -34,6 +34,9 @@ const PLAIN = {
     context.resource && context.capacity !== undefined
       ? `${thing(context.resource)} is needed for more than its capacity of ${context.capacity}`
       : '',
+  /* With no tasks there are no moments to test, and WorkSpec reports that as a failure of the rule. */
+  'constraint.execution.failed': (_, { idle }) =>
+    idle ? 'Rules cannot be tested yet, because there are no tasks to run' : '',
   'reservation.exclusive.conflict': ({ context }, { thing }) =>
     context.resource ? `${thing(context.resource)} is needed by two tasks at once` : ''
 };
@@ -51,7 +54,8 @@ export function plainly(problem, model) {
         task: task && `“${task.name}”`,
         waitsFor: late.map((other) => `“${other.name}”`),
         thing: (id) => nameOf(id),
-        exists: (id) => byId.has(id)
+        exists: (id) => byId.has(id),
+        idle: !model.tasks.length
       }
     ) || ''
   );

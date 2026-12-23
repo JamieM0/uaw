@@ -1661,9 +1661,42 @@ button.tl-label:hover {
 }
 .starters {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17.25rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(17.25rem, 100%), 1fr));
   gap: var(--s5);
   margin-top: var(--s5);
+}
+/* Three across, or a list with each drawing beside its words. Never two and one alone. */
+.work:has(> .begin) {
+  container-type: inline-size;
+}
+@container (max-width: 56rem) {
+  .begin .starters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s4);
+  }
+  .begin .starters button {
+    grid-template-columns: 17.25rem minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: var(--s5);
+  }
+  .begin .starters .pic {
+    grid-area: 1 / 1 / 5 / 2;
+    height: 9.5rem;
+  }
+  .begin .starters b {
+    grid-area: 2 / 2;
+  }
+  .begin .starters small {
+    grid-area: 3 / 2;
+  }
+}
+@container (max-width: 34rem) {
+  .begin .starters button {
+    grid-template: auto / minmax(0, 1fr);
+  }
+  .begin .starters :is(.pic, b, small) {
+    grid-area: auto;
+  }
 }
 .starters button {
   display: grid;
@@ -1705,15 +1738,163 @@ button.tl-label:hover {
   margin-top: var(--s5);
 }
 .begin h2 {
+  max-width: 38rem;
   font-size: var(--t-24);
   font-weight: var(--strong);
   letter-spacing: -0.012em;
+  line-height: 1.15;
+  text-wrap: balance;
 }
 .begin > p {
   max-width: 38rem;
   margin-top: var(--s2);
   color: var(--soft);
   text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+/* What was tested, when nothing is wrong. */
+.tested {
+  margin-top: var(--s5);
+  border-top: 1px solid var(--line);
+}
+.tested button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--s3);
+  width: 100%;
+  padding: 0.7rem var(--s2);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.tested button:hover {
+  background: var(--hover);
+}
+.tested b {
+  font-weight: var(--regular);
+}
+.tested small {
+  color: var(--soft);
+  font-size: var(--t-13);
+}
+
+/* ---------- Small drawings in the starting points ----------
+   The same marks as the real views, at rest: performer hues, state bands, a value as steps. */
+.mini {
+  display: grid;
+  align-content: center;
+  gap: var(--s2);
+  width: calc(100% - var(--s5));
+  font-size: var(--t-13);
+  font-style: normal;
+}
+.mini i {
+  font-style: normal;
+}
+.mini-lane {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s2);
+}
+.mini-track {
+  position: relative;
+  height: 1.75rem;
+}
+.mini-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: solid var(--paper);
+  border-width: 0 2px 0 0;
+  border-radius: var(--r1);
+  background: var(--c);
+  color: var(--on);
+  font-weight: var(--medium);
+  white-space: nowrap;
+}
+.mini.card {
+  gap: var(--s3);
+  width: 12.5rem;
+  padding: var(--s3);
+  border: 1px solid var(--control);
+  border-radius: var(--r1);
+  background: var(--surface);
+}
+.mini-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.starters .mini-name small {
+  margin-left: auto;
+  font-weight: var(--medium);
+  color: var(--ink);
+}
+.mini-states {
+  display: flex;
+  gap: 1px;
+}
+.mini-states i {
+  padding: 0.25rem 0.35rem;
+  border-left: 1.5px solid var(--control);
+  background: var(--hover);
+  color: var(--soft);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.mini-states .on {
+  border-left-color: var(--ink);
+  background: var(--segment-on);
+  color: var(--ink);
+}
+.mini-plot,
+.mini-over {
+  position: relative;
+  display: block;
+}
+.mini-plot {
+  height: 3rem;
+}
+.mini-plot > svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mini-plot > svg path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.mini-limit {
+  position: absolute;
+  inset: 0 0 auto;
+  border-top: 1.5px dashed var(--soft);
+}
+.mini-broke {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--bad);
+}
+.mini-plan {
+  position: relative;
+  width: 14.5rem;
+  max-width: calc(100% - var(--s5));
+}
+.mini-plan i {
+  position: absolute;
+  padding: 0.15rem 0.3rem;
+  border: 1.5px solid var(--control);
+  background: var(--surface);
+  font-size: var(--t-12);
+  font-style: normal;
+  line-height: 1.25;
 }
 
 /* ---------- Editor ---------- */
@@ -1857,7 +2038,7 @@ button.tl-label:hover {
   height: 100%;
   resize: none;
 }
-.code .empty {
+.code .begin {
   padding-top: var(--s5);
 }
 .plain-under .hit,

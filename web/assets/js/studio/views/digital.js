@@ -1,5 +1,5 @@
 /* Digital: where data is kept, what is in each place, and what moves between them. */
-import { btn, icon, select, field, input } from '../ui.js';
+import { btn, empty, icon, select, field, input, starter } from '../ui.js';
 import { studio, edit, render, select as choose } from '../session.js';
 import { label } from '../model.js';
 import { picked, token } from '../parts.js';
@@ -32,19 +32,12 @@ export function digital(model, width, height) {
   const digitalSpace = model.digital;
   if (!digitalSpace.locations.length && !digitalSpace.objects.length)
     return html`<div class="work">
-      <div class="begin">
-        <h2>Where is the data?</h2>
-        <p>
-          Databases, shared drives and services belong here, with the files and records they hold. Tasks can
-          then send data between them, and you see it move as the project runs.
-        </p>
-        <div class="starters">
-          ${STARTS.map(([id, name, text, space]) => html`<button type="button" data-act="start-digital" data-arg="${id}"><span class="pic">${still(space)}</span><b>${name}</b><small>${text}</small></button>`)}
-        </div>
-        <div class="acts">
-          ${btn('add-digital', 'Start with empty storage', { icon: 'plus', cls: 'line', menu: true })}
-        </div>
-      </div>
+      ${empty(
+        'Where is the data?',
+        'Databases, shared drives and services belong here, with the files and records they hold. Tasks can then send data between them, and you see it move as the project runs.',
+        btn('add-digital', 'Start with empty storage', { icon: 'plus', cls: 'line', menu: true }),
+        STARTS.map(([id, name, text, space]) => starter('start-digital', id, still(space), name, text))
+      )}
     </div>`;
   const lane = width > 800 ? token('--lane') : 0;
   const space = spaceOf(model);

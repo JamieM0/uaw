@@ -6,6 +6,7 @@ import { picked, ring, performerMark } from '../parts.js';
 import { humanise, listed, lower, minutes, plural } from '../format.js';
 import { clockAt } from '../calendar.js';
 import { html } from '../html.js';
+import { workStarts } from './starting-points.js';
 
 export const findBox = (view, what) =>
   html`<label class="search"
@@ -29,7 +30,7 @@ const starts = (model, task) => {
 export function process(model) {
   if (!model.tasks.length)
     return html`<div class="work">
-      ${empty('What happens first?', 'A task is one piece of work: who does it, when it starts and how long it takes. Tasks can wait for each other, so the schedule works itself out.', html`${btn('add-task', 'Add task', { icon: 'plus', cls: 'main' })}${btn('view-model', 'Add people and things', { cls: 'line', arg: 'objects' })}`)}
+      ${empty('What happens first?', 'A task is one piece of work: who does it, when it starts and how long it takes. Tasks can wait for each other, so the schedule works itself out. Start with your own, or with a pattern and rename its tasks.', html`${btn('add-task', 'Add your first task', { icon: 'plus', cls: 'main' })}${btn('view-model', 'Add people and things', { cls: 'line', arg: 'objects' })}`, workStarts())}
     </div>`;
   const query = studio.search.process.trim().toLowerCase();
   const list = model.tasks.filter(

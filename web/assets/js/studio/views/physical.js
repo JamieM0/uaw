@@ -1,7 +1,7 @@
 /* Physical: the places, drawn to scale, with everything in them at the current moment. */
 import { btn, icon, select, empty } from '../ui.js';
 import { studio, edit, render, select as choose } from '../session.js';
-import { exists, label, status, whereIs, progress } from '../model.js';
+import { exists, label, ppu, status, whereIs, progress } from '../model.js';
 import { glyph, performerClass, picked, performerMark, token, remPixels } from '../parts.js';
 import * as canvas from '../canvas.js';
 import * as edits from '../edit.js';
@@ -9,9 +9,8 @@ import { humanise, plural, symbol } from '../format.js';
 import { html, attr } from '../html.js';
 import { toast } from '../layers.js';
 import { arrange } from './physical-things.js';
+import { placeStarts } from './starting-points.js';
 
-const PPU = 20;
-export const ppu = (model) => model.sim.world?.layout?.meta?.pixels_per_unit || PPU;
 export const nameOf = (l) => l.name || humanise(l.id);
 export const sized = (l) => l.shape && l.shape.width > 0 && l.shape.height > 0;
 export const layerOf = (l) => l.layer || 'ground';
@@ -55,7 +54,7 @@ export const tools = (model) => {
 export function physical(model, width, height) {
   if (!model.locations.length && studio.tool !== 'draw')
     return html`<div class="work">
-      ${empty('Where does it happen?', 'Draw the rooms, benches or stations. When the project runs, you see who and what is in each one, and watch things move between them.', html`${btn('add-location', 'Draw location', { icon: 'draw', cls: 'main' })}`)}
+      ${empty('Where does it happen?', 'Rooms, benches and stations go here, drawn to scale. When the project runs, you see who and what is in each one, and watch things move between them.', btn('add-location', 'Draw your own', { icon: 'draw', cls: 'line' }), placeStarts())}
     </div>`;
   const time = studio.time;
   const lane = width > 800 ? token('--lane') : 0;

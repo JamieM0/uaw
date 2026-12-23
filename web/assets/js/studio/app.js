@@ -54,6 +54,7 @@ import * as libraries from './views/libraries.js';
 import * as taskPanel from './views/task-panel.js';
 import * as objectPanel from './views/object-panel.js';
 import * as performers from './views/performers.js';
+import * as startingPoints from './views/starting-points.js';
 import * as projectDialogs from './views/project-dialogs.js';
 
 function sideShown() {
@@ -270,6 +271,7 @@ const acts = Object.assign(
   inspector.acts,
   taskPanel.acts,
   performers.acts,
+  startingPoints.acts,
   objectPanel.acts,
   canvas.acts,
   source.acts,

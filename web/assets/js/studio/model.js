@@ -333,6 +333,8 @@ function joined(problems) {
 export const open = (m) => m.problems.filter((problem) => problem.severity !== 'info');
 
 /* ---------- Reading a moment ---------- */
+/* A plan is kept in pixels. This many make a metre. */
+export const ppu = (model) => model.sim.world?.layout?.meta?.pixels_per_unit || 20;
 export const valueAt = (series, time) => {
   const points = series.points;
   let low = 0;

@@ -12,6 +12,7 @@ import { html, $ } from '../html.js';
 import { dialog, confirm, menu, toast } from '../layers.js';
 import { isNumber } from '../time-axis.js';
 import { FILE } from '../project-files.js';
+import { ruleStarts, workStarts } from './starting-points.js';
 
 const SEVERITY = [
   ['error', 'Error'],
@@ -23,7 +24,12 @@ export function rules(model) {
   const own = readRules(studio.project.settings);
   if (!model.constraints.length && !own.rules.length)
     return html`<div class="work">
-      ${empty('What must always be true?', 'A rule is tested against every moment of the run. “Flour never runs out” or “the oven is clean by the end” are rules. When one breaks, Studio shows you the minute it happened.', html`${btn('add-rule', 'New rule', { icon: 'plus', cls: 'main' })}${btn('open-file', 'Write one in Constraints', { cls: 'line', arg: 'constraints' })}`)}
+      ${empty(
+        'What must always be true?',
+        `A rule is tested against every moment of the run. When one breaks, Studio shows you the minute it happened and what caused it.${model.tasks.length ? '' : ' First, add some work, so that there is a run to test.'}`,
+        btn('open-file', 'Write one in Constraints', { icon: 'code', cls: 'line', arg: 'constraints' }),
+        model.tasks.length ? ruleStarts() : workStarts()
+      )}
     </div>`;
   const result = (event, off) =>
     off
@@ -173,16 +179,19 @@ function insertConstraint(source, id, note, body) {
   const text = `${was ? '\n\n' : ''}${comment}\nWorkSpec.constraint(${quoted(id)}, ${body.replace(/\n {2}/g, '\n')});\n`;
   return { text: was + text, at: was.length + text.indexOf('(ctx)') };
 }
-function newRule() {
+function newRule(wanted) {
   const model = studio.model;
   if (!model) return;
+  const kind = KINDS.some(([id]) => id === wanted) ? wanted : 'limit';
   const first =
     model.byId.get(
       studio.selection?.kind === 'object' ? studio.selection.id : studio.tracks[0]?.split(SEPARATOR)[0]
-    ) || model.objects[0];
+    ) ||
+    (kind === 'limit' && model.objects.find((object) => propertiesOf(object.id, true).length)) ||
+    model.objects[0];
   const draft = {
     group: 'run',
-    kind: model.objects.length ? 'limit' : 'write',
+    kind: model.objects.length ? kind : 'write',
     object: first?.id,
     property: '',
     limit: 'min',
@@ -200,8 +209,7 @@ function newRule() {
     }
     if (draft.value === '' && draft.property) {
       const value = valuesOf(draft.object, draft.property);
-      draft.value =
-        draft.kind === 'limit' ? 0 : draft.kind === 'end' ? (value.at(-1) ?? '') : (value[0] ?? '');
+      draft.value = draft.kind === 'limit' ? 0 : draft.kind === 'end' ? (value.at(-1) ?? '') : '';
     }
   };
   const body = () => {
@@ -253,9 +261,10 @@ function newRule() {
               <div class="two">
                 ${draft.kind === 'limit' ? field('Limit', select(null, LIMITS, draft.limit, { name: 'limit' })) : ''}${field(
                   draft.kind === 'limit' ? 'Amount' : draft.kind === 'end' ? 'Must be' : 'Must never be',
-                  draft.kind === 'limit' || !known.length || known.length > 12
+                  draft.kind !== 'end' || !known.length || known.length > 12
                     ? input(null, draft.value, {
                         name: 'value',
+                        placeholder: draft.kind === 'never' ? 'For example, faulty' : '',
                         number: draft.kind === 'limit',
                         unit:
                           draft.kind === 'limit'
@@ -271,7 +280,7 @@ function newRule() {
                 )}
               </div>`
     }
-    ${field('Name', input(null, draft.message || (own ? (draft.group === 'model' ? TEMPLATES[draft.template][0] : '') : draft.property ? words(draft) : ''), { name: 'message', max: 160, placeholder: own ? 'For example, No tray is lost' : '' }), { hint: 'Shown when the rule breaks.' })}${field('When it breaks', select(null, SEVERITY, draft.severity, { name: 'severity' }))}`;
+    ${field('Name', input(null, draft.message || (own ? (draft.group === 'model' ? TEMPLATES[draft.template][0] : '') : draft.property && draft.value !== '' ? words(draft) : ''), { name: 'message', max: 160, placeholder: own ? 'For example, No tray is lost' : '' }), { hint: 'Shown when the rule breaks.' })}${field('When it breaks', select(null, SEVERITY, draft.severity, { name: 'severity' }))}`;
   };
   dialog({
     title: 'New rule',
@@ -300,18 +309,8 @@ function newRule() {
         $(`[name="${was}"]${was === 'kind' ? ':checked' : ''}`, handle.form)?.focus();
       }),
     submit: (data, handle) => {
-      const message = String(data.get('message') || '')
-        .trim()
-        .replace(/\.$/, '');
-      if (!message) {
-        handle.error('Give the rule a name, so people know what broke.');
-        return false;
-      }
-      if (draft.group === 'model') {
-        addCustom(message, data.get('severity'), data.get('template'));
-        return true;
-      }
-      if (draft.kind !== 'write') {
+      const tests = draft.group === 'run' && draft.kind !== 'write';
+      if (tests) {
         draft.value = cast(data.get('value') ?? '');
         if (!draft.property) {
           handle.error('Choose an object that has something to test.');
@@ -322,9 +321,21 @@ function newRule() {
           return false;
         }
         if (draft.value === '') {
-          handle.error('Say what the value must be.');
+          handle.error(`Say what the value must ${draft.kind === 'never' ? 'never ' : ''}be.`);
           return false;
         }
+      }
+      const message =
+        String(data.get('message') || '')
+          .trim()
+          .replace(/\.$/, '') || (tests ? words(draft) : '');
+      if (!message) {
+        handle.error('Give the rule a name, so people know what broke.');
+        return false;
+      }
+      if (draft.group === 'model') {
+        addCustom(message, data.get('severity'), data.get('template'));
+        return true;
       }
       const id = unique(
         draft.kind === 'write'
@@ -351,7 +362,12 @@ function newRule() {
       studio.view.simulate = 'rules';
       render();
       const found = studio.model?.constraints.find((x) => x.id === id);
-      toast(found?.problem ? 'Added. It breaks in this run.' : 'Added. It holds for the whole run.', {
+      const said = !studio.model?.tasks.length
+        ? 'Added. It is tested as soon as there is a task to run.'
+        : found?.problem
+          ? 'Added. It breaks in this run.'
+          : 'Added. It holds for the whole run.';
+      toast(said, {
         text: 'See the code',
         run: () => openAt('constraints', found?.at ?? at, { editor: true })
       });

@@ -8,6 +8,7 @@ import { humanise, plural, show } from '../format.js';
 import { findBox } from './process.js';
 import { html, patch, $ } from '../html.js';
 import { dialog } from '../layers.js';
+import { thingStarts } from './starting-points.js';
 
 const groupName = (model, type) =>
   TYPE_GROUP[type] || model.sim.type_definitions?.[type]?.name || humanise(type);
@@ -18,7 +19,7 @@ export const tools = (model) => {
 export function objects(model) {
   if (!model.objects.length)
     return html`<div class="work">
-      ${empty('Who and what is involved?', 'Add the people who do the work, the equipment they use, and the materials that go in and come out. Each keeps a state that tasks can change.', html`${btn('add-object', 'Add a person', { icon: 'actor', cls: 'main', arg: 'actor' })}${btn('add-object', 'Add equipment', { icon: 'equipment', cls: 'line', arg: 'equipment' })}${btn('add-object', 'Add a resource', { icon: 'resource', cls: 'line', arg: 'resource' })}`)}
+      ${empty('Who and what is involved?', 'The people who do the work, the equipment they use, and the materials that go in and come out. Each keeps a state or a quantity that tasks can change.', btn('add-object', 'Add something else', { icon: 'plus', cls: 'line' }), thingStarts())}
     </div>`;
   const query = studio.search.objects.trim().toLowerCase();
   const list = model.objects.filter(

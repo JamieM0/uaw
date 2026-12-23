@@ -21,6 +21,7 @@ import { dialog } from '../layers.js';
 import { axis, isNumber } from '../time-axis.js';
 import { month } from './month.js';
 import { newTask } from './task-dialog.js';
+import { workStarts } from './starting-points.js';
 
 const HEAD = 2.25;
 export function tools(model) {
@@ -57,7 +58,7 @@ const lanesOf = (model) => {
 export function timeline(model, width) {
   if (!model.tasks.length)
     return html`<div class="work">
-      ${empty('Nothing to run yet', 'A task says who does something, when it starts and how long it takes. Add the first one and it appears here.', html`${btn('add-task', 'Add task', { icon: 'plus', cls: 'main' })}${btn('view-model', 'Add people and things first', { cls: 'line', arg: 'objects' })}`)}
+      ${empty('Nothing to run yet', 'A task says who does something, when it starts and how long it takes. Add your own and it appears here, or start with a pattern and rename its tasks.', html`${btn('add-task', 'Add your first task', { icon: 'plus', cls: 'main' })}${btn('view-model', 'Add people and things', { cls: 'line', arg: 'objects' })}`, workStarts())}
     </div>`;
   if (model.multi && studio.period === 'month') return month(model);
   const trackWidth = width - token('--lane') - token('--gutter');

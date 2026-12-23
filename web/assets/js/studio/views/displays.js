@@ -1,5 +1,5 @@
 /* Displays: the screens people read and press, drawn as they would see them. */
-import { btn, icon } from '../ui.js';
+import { btn, empty, icon, starter } from '../ui.js';
 import { studio, edit, render, select as choose } from '../session.js';
 import { token } from '../parts.js';
 import * as canvas from '../canvas.js';
@@ -65,16 +65,12 @@ export const tools = (m) => {
 export function displays(model, width, height) {
   if (!model.displays.length)
     return html`<div class="work">
-      <div class="begin">
-        <h2>What do people see on screen?</h2>
-        <p>
-          Lay out the screens your work depends on: the board everyone checks, the panel beside a machine, the
-          page a customer uses. Press the buttons to check how it moves from one screen to the next.
-        </p>
-        <div class="starters">
-          ${STARTS.map(([id, name, text, d]) => html`<button type="button" data-act="start-display" data-arg="${id}"><span class="pic">${still(d)}</span><b>${name}</b><small>${text}</small></button>`)}
-        </div>
-      </div>
+      ${empty(
+        'What do people see on screen?',
+        'Lay out the screens your work depends on: the board everyone checks, the panel beside a machine, the page a customer uses. Press the buttons to check how it moves from one screen to the next.',
+        null,
+        STARTS.map(([id, name, text, d]) => starter('start-display', id, still(d), name, text))
+      )}
     </div>`;
   const display = current();
   const view = viewOf(display);

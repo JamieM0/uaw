@@ -1,7 +1,7 @@
 /* The inspector for a location. */
-import { ppu, layers, nameOf, layerOf, plan, sized, setShape } from './physical.js';
+import { layers, nameOf, layerOf, plan, sized, setShape } from './physical.js';
 import { studio, edit, render } from '../session.js';
-import { exists, whereIs, label, value } from '../model.js';
+import { exists, whereIs, label, value, ppu } from '../model.js';
 import { field, input, select, group, icon, btn, check } from '../ui.js';
 import { html } from '../html.js';
 import { head, idField } from './panel-parts.js';
