@@ -181,6 +181,10 @@ button.saved:hover {
   margin-left: auto;
   white-space: nowrap;
 }
+/* A box needs more air than a word. A focus ring needs 4px of its own. */
+.bar .tools > :is(.search, select, .pick, .line, [aria-pressed='true']) {
+  margin-inline: var(--s1);
+}
 .bar .btn {
   height: 1.875rem;
 }
@@ -776,7 +780,7 @@ button.entry:hover {
     position: fixed;
     z-index: 20;
     inset: auto 0 calc(var(--bar) + var(--dock));
-    max-height: 58dvh;
+    max-height: 50dvh;
     border: 0;
     border-top: 1px solid var(--control);
   }
@@ -794,6 +798,15 @@ button.entry:hover {
     padding-left: var(--s3);
   }
   .transport .steps {
+    display: none;
+  }
+  /* The left side says that playback is blocked, and the button leads to the reason. */
+  .halted {
+    justify-content: center;
+    padding: 0 var(--s2);
+  }
+  .halted > .i,
+  .halted p {
     display: none;
   }
   .transport .playbtn {

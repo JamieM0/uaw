@@ -48,7 +48,7 @@ function layout(space, cam, boxes) {
     const { rect, location } = store;
     const cap = location.capacity_gb > 0 && rect.h > 118 ? 32 : 8;
     const tall = rect.h > 44;
-    const rows = Math.max(0, Math.floor((rect.h - (tall ? HEAD * px : 0) - cap) / (ROW * px)));
+    const rows = tall ? Math.max(0, Math.floor((rect.h - HEAD * px - cap) / (ROW * px))) : 0;
     const fits = store.all.length <= rows ? store.all.length : Math.max(0, rows - 1);
     store.cap = cap > 8;
     store.tall = tall;
@@ -139,7 +139,7 @@ const tip = (id, cls) =>
     ><path d="M0 .8 6.5 4 0 7.2z"
   /></marker>`;
 /* m is left out when this is a picture of a starting point rather than the project. */
-export function drawing(space, cam, boxes, model) {
+export function drawing(space, cam, boxes, model, keys = new Map()) {
   const { stores, items, at } = layout(space, cam, boxes);
   const time = studio.time;
   const live = model
@@ -201,7 +201,8 @@ export function drawing(space, cam, boxes, model) {
   return html`${stores.map(({ location, box, rect, all, cap, tall }) => {
       const used = all.reduce((a, o) => a + (+o.properties?.size_mb || 0), 0);
       return wrap(
-        html`<span class="top">${icon(storeIcon(location))}<b class="cut">${nameOf(location)}</b></span
+        html`<span class="top"
+            >${icon(storeIcon(location))}${keys.has(location.id) ? html`<i class="numeral">${keys.get(location.id)}</i>` : html`<b class="cut">${nameOf(location)}</b>`}</span
           >${cap ? html`<span class="cap"><span>${used ? `${size(used)} of ${size(location.capacity_gb * 1000)}` : `${size(location.capacity_gb * 1000)}, empty`}</span><i style="--full:${Math.min(100, used / (location.capacity_gb * 10)).toFixed(1)}"></i></span>` : ''}`,
         html`class="store ${tall ? '' : 'low'} ${carried?.over === location.id ? 'drop' : ''}
         ${joining.from?.id === location.id ? 'from' : ''}" data-key="store-${location.id}"

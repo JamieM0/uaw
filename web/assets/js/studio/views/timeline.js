@@ -5,8 +5,8 @@ import { range, zoom, fit, period, turn } from '../clock.js';
 import { DAY, valueAt } from '../model.js';
 import { clockAt, dayName } from '../calendar.js';
 import {
-  BAR_HEIGHT,
-  lane,
+  barHeight,
+  planLane,
   performerMark,
   flags,
   track,
@@ -55,7 +55,25 @@ const lanesOf = (model) => {
   return loose.length ? [...out, { performer: null, id: '', tasks: loose }] : out;
 };
 
-export function timeline(model, width) {
+/* The height of a track, and how much of a tall screen it may take as well, in rem. */
+const TRACK = [2.75, 1.25];
+const CHART = [4, 5];
+const charted = (series) => isNumber(series) && series.points.length > 6;
+/* How far everything can grow, from 0 to 1, so that the timeline fills the screen it is on. */
+function spareRoom(lanes, tracks, lost, height) {
+  const total = (spare) =>
+    HEAD +
+    TRACK[0] +
+    (lost ? 3 : 0) +
+    lanes.reduce((sum, row) => sum + row.plan.height(spare), 0) +
+    tracks.reduce((sum, series) => sum + of(charted(series) ? CHART : TRACK, spare), 0);
+  const borders = (lanes.length + tracks.length + 3) / remPixels();
+  const left = height / remPixels() - total(0) - borders - 1;
+  return clamp(left / (total(1) - total(0)), 0, 1);
+}
+const of = ([least, more], spare) => least + more * spare;
+
+export function timeline(model, width, height) {
   if (!model.tasks.length)
     return html`<div class="work">
       ${empty('Nothing to run yet', 'A task says who does something, when it starts and how long it takes. Add your own and it appears here, or start with a pattern and rename its tasks.', html`${btn('add-task', 'Add your first task', { icon: 'plus', cls: 'main' })}${btn('view-model', 'Add people and things', { cls: 'line', arg: 'objects' })}`, workStarts())}
@@ -66,10 +84,10 @@ export function timeline(model, width) {
   const timeAxis = axis(from, to, trackWidth);
   const time = studio.time;
   const seen = time >= from && time <= to;
-  const lanes = lanesOf(model)
+  const rows = lanesOf(model)
     .map((row) => ({
       ...row,
-      ...lane(
+      plan: planLane(
         model,
         row.tasks.filter((task) => task.end > from && task.start < to),
         timeAxis,
@@ -77,12 +95,19 @@ export function timeline(model, width) {
         { drag: true }
       )
     }))
-    .filter((l) => l.bars.length || !model.multi || studio.selection?.id === l.id);
+    .filter((l) => !l.plan.empty || !model.multi || studio.selection?.id === l.id);
   const tracks = studio.tracks.map((key) => model.series.get(key)).filter(Boolean);
   const lost = model.tasks.filter((task) => !task.scheduled);
+  const spare = spareRoom(rows, tracks, lost.length, height);
+  const lanes = rows.map((row) => ({ ...row, ...row.plan.draw(spare) }));
   const sel = studio.selection?.kind === 'task' && model.taskById.get(studio.selection.id);
   let last;
-  return html`<div class="tl" id="tl" data-axis="${from},${to}">
+  return html`<div
+    class="tl"
+    id="tl"
+    data-axis="${from},${to}"
+    style="--track:${of(TRACK, spare).toFixed(3)}rem;--chart:${of(CHART, spare).toFixed(3)}rem"
+  >
     <div class="tl-in">
       <div class="tl-over tl-under" aria-hidden="true">
         ${timeAxis.ticks.map((tick) => html`<i class="g ${model.multi && tick % DAY === 0 ? 'day' : ''}" style="left:${timeAxis.percentAt(tick)}%"></i>`)}
@@ -146,7 +171,7 @@ export function timeline(model, width) {
         const same = last === series.object;
         const object = model.byId.get(series.object);
         const value = valueAt(series, time)?.value;
-        const num = isNumber(series) && series.points.length > 6;
+        const num = charted(series);
         const text =
           series.property === 'location' ? (x) => (x ? model.place(x) : 'nowhere') : (x) => show(x);
         last = series.object;
@@ -182,13 +207,13 @@ export function timeline(model, width) {
           .slice(0, 40)
           .map(
             (problem) => html`<i class="broke" style="left:${timeAxis.percentAt(problem.time)}%"></i>`
-          )}${sel ? links(model, sel, lanes, timeAxis, trackWidth) : ''}${seen ? html`<i class="head-line"></i>` : ''}
+          )}${sel ? links(model, sel, lanes, timeAxis, trackWidth, spare) : ''}${seen ? html`<i class="head-line"></i>` : ''}
       </div>
     </div>
   </div>`;
 }
 /* The selected task's dependencies, drawn from the end of one bar to the start of the next. */
-function links(model, sel, lanes, timeAxis, trackWidth) {
+function links(model, sel, lanes, timeAxis, trackWidth, spare) {
   const px = remPixels();
   const at = new Map();
   let top = HEAD * px;
@@ -197,7 +222,7 @@ function links(model, sel, lanes, timeAxis, trackWidth) {
     top += l.height * px;
   }
   const xOf = (t) => (timeAxis.percentAt(t) / 100) * trackWidth;
-  const barHeight = BAR_HEIGHT * px;
+  const thick = barHeight(spare) * px;
   const pairs = [
     ...[...sel.all, ...sel.any].map((id) => [model.taskById.get(id), sel]),
     ...model.timed
@@ -220,8 +245,8 @@ function links(model, sel, lanes, timeAxis, trackWidth) {
         const down = toY > fromY;
         const fromX = Math.max(xOf(earlier.start) + 4, xOf(earlier.end) - 6);
         const toX = xOf(later.start) + 7;
-        const from = down ? fromY + barHeight : fromY;
-        const to = down ? toY : toY + barHeight;
+        const from = down ? fromY + thick : fromY;
+        const to = down ? toY : toY + thick;
         const mid = down ? from + 7 : from - 7;
         const s = down ? 1 : -1;
         return html`<path

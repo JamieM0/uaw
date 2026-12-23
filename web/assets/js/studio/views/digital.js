@@ -39,15 +39,15 @@ export function digital(model, width, height) {
         STARTS.map(([id, name, text, space]) => starter('start-digital', id, still(space), name, text))
       )}
     </div>`;
-  const lane = width > 800 ? token('--lane') : 0;
+  const room = canvas.split(width, height);
   const space = spaceOf(model);
   const boxes = new Map(digitalSpace.locations.map((location) => [location.id, unitsOf(location)]));
   const stray = digitalSpace.objects.filter((object) => !boxes.has(home(object)));
   const cam = canvas.stage(
     'digital',
     boxes.size ? canvas.boundsOf(boxes.values()) : { x: 0, y: 0, width: 40, height: 24 },
-    width - lane,
-    height,
+    room.width,
+    room.height,
     {
       boxes,
       grid: 1,
@@ -86,8 +86,13 @@ export function digital(model, width, height) {
     }
   );
   if (studio.tool !== 'connect') joining.from = null;
-  return html`<div class="canvas">
-    ${lane ? outline(model, stray) : ''}
+  /* The icon and the edges of a box take 40px beside its name. */
+  const keys = room.stacked ? canvas.numbered(space.digital_locations, boxes, cam, nameOf, 40) : new Map();
+  return html`<div
+    class="canvas ${room.stacked ? 'stacked' : ''}"
+    ${room.stacked ? html`style="--drawing:${room.height}px"` : ''}
+  >
+    ${room.list ? outline(model, stray, keys) : ''}
     <div
       class="floor ${studio.tool === 'connect' ? 'drawing' : ''}"
       tabindex="0"
@@ -96,13 +101,13 @@ export function digital(model, width, height) {
       style="${canvas.style(cam, 2)}"
     >
       <div class="world">
-        ${drawing(space, cam, boxes, model)}${canvas.overlay(cam, studio.selection?.kind === 'digital-location' ? [studio.selection.id] : [], (b) => `${+b.width.toFixed(1)} × ${+b.height.toFixed(1)}`)}
+        ${drawing(space, cam, boxes, model, keys)}${canvas.overlay(cam, studio.selection?.kind === 'digital-location' ? [studio.selection.id] : [], (b) => `${+b.width.toFixed(1)} × ${+b.height.toFixed(1)}`)}
       </div>
-      ${studio.tool === 'connect' ? html`<div class="hint-bar">${joining.from ? `Now choose what ${nameById(model, joining.from.id)} connects to.` : 'Choose where the connection starts.'} ${btn('tool', 'Cancel', { cls: 'link', arg: 'select' })}</div>` : stray.length && !lane ? html`<div class="hint-bar">${plural(stray.length, 'item')} not kept anywhere yet.</div>` : ''}${canvas.zoomer(cam, { unit: 16 })}
+      ${studio.tool === 'connect' ? html`<div class="hint-bar">${joining.from ? `Now choose what ${nameById(model, joining.from.id)} connects to.` : 'Choose where the connection starts.'} ${btn('tool', 'Cancel', { cls: 'link', arg: 'select' })}</div>` : stray.length && !room.list ? html`<div class="hint-bar">${plural(stray.length, 'item')} not kept anywhere yet.</div>` : ''}${canvas.zoomer(cam, { unit: 16 })}
     </div>
   </div>`;
 }
-function outline(model, stray) {
+function outline(model, stray, keys) {
   const space = model.digital;
   const item = (object) =>
     html`<button
@@ -116,7 +121,7 @@ function outline(model, stray) {
       <span class="glyph">${icon(itemIcon(object))}</span><span class="cut">${nameOf(object)}</span>
     </button>`;
   return html`<nav class="outline" aria-label="Storage, items and connections">
-    ${space.locations.map((location) => html`<button type="button" data-key="l-${location.id}" data-act="select-digital-location" data-arg="${location.id}" ${picked('digital-location', location.id) ? html`aria-current="true"` : ''}>${icon(storeIcon(location))}<span class="cut">${nameOf(location)}</span></button>${space.objects.filter((object) => home(object) === location.id).map(item)}`)}${
+    ${space.locations.map((location) => html`<button type="button" data-key="l-${location.id}" data-act="select-digital-location" data-arg="${location.id}" ${picked('digital-location', location.id) ? html`aria-current="true"` : ''}>${keys.has(location.id) ? html`<i class="numeral">${keys.get(location.id)}</i>` : icon(storeIcon(location))}<span class="cut">${nameOf(location)}</span></button>${space.objects.filter((object) => home(object) === location.id).map(item)}`)}${
       stray.length
         ? html`<p class="nest-head">Not kept anywhere</p>
             ${stray.map(item)}`

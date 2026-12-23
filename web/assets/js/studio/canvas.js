@@ -4,6 +4,7 @@
 import { btn } from './ui.js';
 import { studio, render } from './session.js';
 import { clamp } from './format.js';
+import { remPixels, textWidth, token } from './parts.js';
 import { html, $ } from './html.js';
 
 const cams = new Map();
@@ -15,6 +16,7 @@ export const live = new Map();
 export const here = () => Boolean(cfg && $('.floor') && studio.screen === 'model');
 export const forget = () => {
   cams.clear();
+  glide = null;
   live.clear();
   act = null;
   cfg = null;
@@ -24,46 +26,129 @@ const redraw = () => {
   frame = requestAnimationFrame(render);
 };
 
-/* o: { boxes: Map, grid, least: [w, h], commit(list), resize, lasso, draw(box), pick(ids), carry, max, min, pad } */
+/* How a view shares its room between the drawing and the list of what is in it. A narrow, tall room, such
+   as a phone, has the drawing on top and the list below, and the drawing stays clear of an open panel. */
+export function split(width, height) {
+  const stacked = width <= 800 && height > width * 0.9;
+  if (!stacked) {
+    const lane = width > 800 ? token('--lane') : 0;
+    return { lane, stacked, list: lane > 0, width: width - lane, height };
+  }
+  const covered = studio.selection && innerWidth <= 860 ? innerHeight * 0.5 : 0;
+  const share = Math.max(200, height * 0.42);
+  return {
+    lane: 0,
+    stacked,
+    list: true,
+    width,
+    height: Math.round(covered ? Math.min(share, Math.max(150, height - covered)) : share)
+  };
+}
+/* In a small drawing a name that does not fit gives way to a number, and the list has the same number. */
+export function numbered(items, boxes, cam, nameOf, spare = 0) {
+  const size = remPixels() * 0.8125;
+  const short = items.some(
+    (one) => textWidth(nameOf(one), size) + spare > boxes.get(one.id).width * cam.scale
+  );
+  return new Map(short ? items.map((one, index) => [one.id, index + 1]) : []);
+}
+
+/* options: { boxes: Map, grid, least: [w, h], commit(list), resize, lasso, draw(box), pick(ids), carry, max, min, pad } */
 export function stage(key, bounds, width, height, options) {
+  const known = cams.has(key);
   const cam = cams.get(key) || { auto: true, scale: 1, x: 0, y: 0 };
   cams.set(key, cam);
   cfg = { key, bounds, w: width, h: height, cam, ...options };
-  if (cam.auto && !act) fit();
-  else if (!act) reveal(width);
+  if (act) return cam;
+  const was = { scale: cam.scale, x: cam.x, y: cam.y };
+  const resized = cam.w !== width || cam.h !== height;
+  const jump = Math.abs((cam.w || width) - width) > 80 || Math.abs((cam.h || height) - height) > 80;
+  if (glide?.cam === cam && !resized) return step();
+  glide = null;
+  const chosen = reveal(resized);
+  if (cam.auto) fit();
   cam.w = width;
+  cam.h = height;
+  const moved = Math.abs(cam.x - was.x) + Math.abs(cam.y - was.y) > 2 || cam.scale !== was.scale;
+  if (known && moved && (jump || chosen || cam.smooth) && !still.matches) {
+    glide = { cam, from: was, to: { scale: cam.scale, x: cam.x, y: cam.y }, began: performance.now() };
+    step();
+  }
+  cam.smooth = false;
   return cam;
 }
-/* Something just selected, or the panel opening over it, must not leave it out of sight. */
-function reveal(wanted) {
-  const { cam, h: height, boxes } = cfg;
+/* A change of view the person did not make by hand is shown as a short move, so they keep their place. */
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const GLIDE = 220;
+let glide = null;
+function step() {
+  const { cam, from, to, began } = glide;
+  const part = clamp((performance.now() - began) / GLIDE, 0, 1);
+  const eased = 1 - (1 - part) ** 3;
+  for (const key of ['scale', 'x', 'y']) cam[key] = from[key] + (to[key] - from[key]) * eased;
+  if (part < 1) redraw();
+  else glide = null;
+  return cam;
+}
+const settle = () => {
+  if (glide) Object.assign(glide.cam, glide.to);
+  glide = null;
+};
+/* What is selected stays in sight, with some of what is around it. When everything was in sight before
+   a panel opened, everything stays in sight. Returns whether the view had to change for a selection. */
+function reveal(resized) {
+  const { cam, w: width, h: height, boxes, bounds } = cfg;
   const id = studio.selection?.ids ? null : studio.selection?.id;
   const box = boxes.get(id) || cfg.all?.get(id);
-  if (cam.sel === id && cam.w === wanted) return;
+  const picked = cam.sel !== id;
   cam.sel = id;
-  if (!box) return;
-  const left = box.x * cam.scale + cam.x;
-  const top = box.y * cam.scale + cam.y;
-  const boxWidth = box.width * cam.scale;
-  const boxHeight = box.height * cam.scale;
-  const margin = 24;
-  if (left < margin || boxWidth > wanted - 2 * margin) cam.x += margin - left;
-  else if (left + boxWidth > wanted - margin) cam.x += wanted - margin - left - boxWidth;
-  if (top < margin || boxHeight > height - 2 * margin) cam.y += margin - top;
-  else if (top + boxHeight > height - margin) cam.y += height - margin - top - boxHeight;
+  if (cam.auto || !cam.w || (!picked && !resized)) return false;
+  const seen = (area, margin, w, h) =>
+    area.x * cam.scale + cam.x >= margin &&
+    area.y * cam.scale + cam.y >= margin &&
+    (area.x + area.width) * cam.scale + cam.x <= w - margin &&
+    (area.y + area.height) * cam.scale + cam.y <= h - margin;
+  if (resized && seen(bounds, 0, cam.w, cam.h)) {
+    if (!seen(bounds, 24, width, height)) fit(cam.scale);
+    return false;
+  }
+  if (!box) return false;
+  const around = Math.min(96, width * 0.12, height * 0.12);
+  if (seen(box, around, width, height)) return false;
+  cam.scale = Math.min(
+    cam.scale,
+    (width - 2 * around) / (box.width || 1),
+    (height - 2 * around) / (box.height || 1)
+  );
+  const into = (offset, start, size, room) => {
+    const from = start * cam.scale + offset;
+    if (from < around) return offset + around - from;
+    const to = from + size * cam.scale;
+    return to > room - around ? offset + room - around - to : offset;
+  };
+  cam.x = into(cam.x, box.x, box.width, width);
+  cam.y = into(cam.y, box.y, box.height, height);
+  return picked;
 }
-function fit() {
+/* Below this height a drawing shows no buttons over itself. */
+const SHORT = 200;
+function fit(most = Infinity) {
   const { bounds, w: width, h: height, cam, pad = [40, 40, 56, 40], max = 3, min = 0.05 } = cfg;
-  const [top, right, bottom, left] = pad;
-  cam.scale = clamp(
-    Math.min((width - left - right) / (bounds.width || 1), (height - top - bottom) / (bounds.height || 1)),
-    min,
-    max
+  /* A small drawing keeps a narrow edge, and room below for its zoom buttons when it is tall enough. */
+  const [top, right, bottom, left] = width < 560 ? [36, 20, height < SHORT ? 16 : 56, 20] : pad;
+  cam.scale = Math.min(
+    most,
+    clamp(
+      Math.min((width - left - right) / (bounds.width || 1), (height - top - bottom) / (bounds.height || 1)),
+      min,
+      max
+    )
   );
   cam.x = left + (width - left - right - bounds.width * cam.scale) / 2 - bounds.x * cam.scale;
   cam.y = top + (height - top - bottom - bounds.height * cam.scale) / 2 - bounds.y * cam.scale;
 }
 function zoomTo(scale, aroundX = cfg.w / 2, aroundY = cfg.h / 2) {
+  settle();
   const camera = cfg.cam;
   const next = clamp(scale, cfg.min ? cfg.min / 4 : 0.05, (cfg.max || 3) * 3);
   const r = next / camera.scale;
@@ -76,15 +161,18 @@ function zoomTo(scale, aroundX = cfg.w / 2, aroundY = cfg.h / 2) {
 export const zoomBy = (f) => zoomTo(cfg.cam.scale * f);
 export const fitAll = () => {
   cfg.cam.auto = true;
+  cfg.cam.smooth = true;
   render();
 };
 export const zoomer = (cam, options = {}) =>
-  html`<div class="zoom">
-    ${btn('canvas-zoom', '', { icon: 'minus', cls: 'icon', label: 'Zoom out', arg: -1 })}<output
-      aria-live="off"
-      >${Math.round((cam.scale / (options.unit || 1)) * 100)}%</output
-    >${btn('canvas-zoom', '', { icon: 'plus', cls: 'icon', label: 'Zoom in', arg: 1 })}${btn('canvas-zoom', '', { icon: 'fit', cls: 'icon', label: 'Show everything', arg: 0 })}
-  </div>`;
+  cfg.h < SHORT
+    ? ''
+    : html`<div class="zoom">
+        ${btn('canvas-zoom', '', { icon: 'minus', cls: 'icon', label: 'Zoom out', arg: -1 })}<output
+          aria-live="off"
+          >${Math.round((cam.scale / (options.unit || 1)) * 100)}%</output
+        >${btn('canvas-zoom', '', { icon: 'plus', cls: 'icon', label: 'Zoom in', arg: 1 })}${btn('canvas-zoom', '', { icon: 'fit', cls: 'icon', label: 'Show everything', arg: 0 })}
+      </div>`;
 export const style = (cam, grid) =>
   `--m:${Math.max(grid * cam.scale, 8).toFixed(2)}px;--ox:${cam.x.toFixed(1)}px;--oy:${cam.y.toFixed(1)}px`;
 export const placeStyle = (cam, box) =>
@@ -115,6 +203,12 @@ const HANDLES = [
   ['sw', 0, 100, 'nesw'],
   ['w', 0, 50, 'ew']
 ];
+/* The middle handles need a long enough side, and a box deep enough that they do not cover all of it. */
+const handy = (direction, width, height) => {
+  if (direction.length > 1) return true;
+  const [side, depth] = /[ns]/.test(direction) ? [width, height] : [height, width];
+  return side > 44 && depth > 28;
+};
 export function overlay(cam, ids, size = (box) => `${Math.round(box.width)} × ${Math.round(box.height)}`) {
   const shown = ids.filter((id) => cfg.boxes.has(id));
   const one = shown.length === 1 && cfg.resize !== false;
@@ -128,7 +222,7 @@ export function overlay(cam, ids, size = (box) => `${Math.round(box.width)} × $
         data-key="on-${id}"
         style="${placeStyle(cam, box)}"
       >
-        ${one ? HANDLES.filter(([d]) => d.length > 1 || (/[ns]/.test(d) ? width : height) > 44).map(([d, x, y, c]) => html`<i class="handle ${c}" data-handle="${d}" data-id="${id}" style="left:${x}%;top:${y}%"></i>`) : ''}
+        ${one ? HANDLES.filter(([d]) => handy(d, width, height)).map(([d, x, y, c]) => html`<i class="handle ${c}" data-handle="${d}" data-id="${id}" style="left:${x}%;top:${y}%"></i>`) : ''}
       </div>
       ${live.has(id) && shown.length === 1 ? html`<span class="dim" style="left:${(box.x * cam.scale).toFixed(1)}px;top:${((box.y + box.height) * cam.scale + 8).toFixed(1)}px">${act?.kind === 'move' ? act.place?.(box) || `${Math.round(box.x)}, ${Math.round(box.y)}` : size(box)}</span>` : ''}`;
   })}
@@ -189,6 +283,7 @@ export function pointer(event) {
   const floor = event.target.closest?.('.floor');
   if (!floor || !cfg || event.target.closest('.zoom, .hint-bar, .empty')) return false;
   if (event.button === 2) return true;
+  settle();
   const point = spot(event);
   const handle = event.target.closest('[data-handle]');
   const box = event.target.closest('[data-box]');
@@ -352,7 +447,10 @@ function finish(event) {
   if (!action.moved) {
     if (action.bare || action.kind === 'lasso') {
       if (studio.selection) cfg.pick([]);
-    } else if (action.kind === 'draw') cfg.draw(null, spot(event));
+    } else if (action.kind === 'draw') {
+      cfg.cam.auto = false;
+      cfg.draw(null, spot(event));
+    }
     return;
   }
   /* A drag ends in a click on whatever is under it. That click must not select. */
@@ -384,6 +482,7 @@ function finish(event) {
 export function wheel(event) {
   if (!event.target.closest?.('.floor') || !cfg) return false;
   event.preventDefault();
+  settle();
   const p = spot(event);
   const camera = cfg.cam;
   if (event.ctrlKey || event.metaKey)

@@ -3,9 +3,19 @@
 ::after {
   box-sizing: border-box;
 }
+/* Whatever is scrolled into sight keeps room for its focus ring. */
+* {
+  scroll-padding: 0.5rem;
+}
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+/* A large, distant screen gets larger type, rows and controls. Everything is in rem, so all of it follows. */
+@media (min-width: 2200px) and (min-height: 1100px) {
+  html {
+    font-size: 112.5%;
+  }
 }
 body {
   margin: 0;
@@ -107,6 +117,21 @@ textarea {
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+/* Things that fill their container to its edge have their ring inside. */
+:is(
+  .mark,
+  .skip,
+  .addrow,
+  .band,
+  .month .cell,
+  .outline button,
+  .tested button,
+  .table td.tight .btn,
+  .library th .btn,
+  .library .state-head .btn
+):focus-visible {
+  outline-offset: -2px;
 }
 :focus:not(:focus-visible) {
   outline: none;

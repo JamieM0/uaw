@@ -57,17 +57,15 @@ export function physical(model, width, height) {
       ${empty('Where does it happen?', 'Rooms, benches and stations go here, drawn to scale. When the project runs, you see who and what is in each one, and watch things move between them.', btn('add-location', 'Draw your own', { icon: 'draw', cls: 'line' }), placeStarts())}
     </div>`;
   const time = studio.time;
-  const lane = width > 800 ? token('--lane') : 0;
-  const planWidth = width - lane;
-  const planHeight = height;
+  const room = canvas.split(width, height);
   const { all, boxes, loose } = plan(model);
   const pixels = ppu(model);
   const moving = canvas.live.size > 0;
   const cam = canvas.stage(
     'physical',
     boxes.size ? canvas.boundsOf(boxes.values()) : { x: 0, y: 0, width: pixels * 30, height: pixels * 18 },
-    planWidth,
-    planHeight,
+    room.width,
+    room.height,
     {
       boxes,
       grid: pixels / 2,
@@ -136,8 +134,14 @@ export function physical(model, width, height) {
     work: busy.get(l.id)
   }));
   const carried = canvas.carrying();
-  return html`<div class="canvas">
-    ${lane ? outline(model, all, inside, slots) : ''}
+  const keys = room.stacked
+    ? canvas.numbered(all, boxes, cam, (l) => (loose.has(l.id) ? `${nameOf(l)}  not placed` : nameOf(l)))
+    : new Map();
+  return html`<div
+    class="canvas ${room.stacked ? 'stacked' : ''}"
+    ${room.stacked ? html`style="--drawing:${room.height}px"` : ''}
+  >
+    ${room.list ? outline(model, all, inside, slots, keys) : ''}
     <div
       class="floor ${studio.tool === 'draw' ? 'drawing' : ''}"
       tabindex="0"
@@ -168,9 +172,13 @@ export function physical(model, width, height) {
                   : 'empty'
               }${on.length ? `. ${on.map((x) => x.name).join(', ')}` : ''}"
             >
-              <span class="label cut"
-                >${symbol(location.emoji) ? `${symbol(location.emoji)}\u2002` : ''}${nameOf(location)}${loose.has(location.id) ? html` <small>not placed</small>` : ''}</span
-              >${jobs(box, on, cam) ? html`<span class="doings">${on.slice(0, jobs(box, on, cam)).map((task, index, a) => html`<span class="doing">${performerMark(task.performer)}<span class="cut">${index === a.length - 1 && on.length > a.length ? `${on.length - index} more tasks` : task.name}</span></span>`)}</span>` : ''}
+              ${
+                keys.has(location.id)
+                  ? html`<span class="label numeral">${keys.get(location.id)}</span>`
+                  : html`<span class="label cut"
+                      >${symbol(location.emoji) ? `${symbol(location.emoji)}\u2002` : ''}${nameOf(location)}${loose.has(location.id) ? html` <small>not placed</small>` : ''}</span
+                    >`
+              }${jobs(box, on, cam) ? html`<span class="doings">${on.slice(0, jobs(box, on, cam)).map((task, index, a) => html`<span class="doing">${performerMark(task.performer)}<span class="cut">${index === a.length - 1 && on.length > a.length ? `${on.length - index} more tasks` : task.name}</span></span>`)}</span>` : ''}
             </button>`
         )}
         ${rooms.flatMap(({ location: l, box: b, work: on }) => arrange(model, inside.get(l.id), { x: b.x * cam.scale, y: b.y * cam.scale, w: b.width * cam.scale, h: b.height * cam.scale - (jobs(b, on, cam) * 1.5 + (on.length ? 0.25 : 0)) * remPixels() }, slots, time, carried))}
@@ -218,7 +226,7 @@ function links(rooms, cam) {
   return out.length ? html`<svg class="wires" aria-hidden="true">${out}</svg>` : '';
 }
 
-function outline(model, all, inside, slots) {
+function outline(model, all, inside, slots, keys) {
   const kids = (id) =>
     all.filter(
       (l) => (l.parentId || '') === id || (!id && l.parentId && !all.some((x) => x.id === l.parentId))
@@ -254,7 +262,7 @@ function outline(model, all, inside, slots) {
         data-arg="${location.id}"
         ${picked('location', location.id) ? html`aria-current="true"` : ''}
       >
-        ${symbol(location.emoji) ? html`<span class="glyph">${symbol(location.emoji)}</span>` : icon('location')}<span
+        ${keys.has(location.id) ? html`<i class="numeral">${keys.get(location.id)}</i>` : symbol(location.emoji) ? html`<span class="glyph">${symbol(location.emoji)}</span>` : icon('location')}<span
           class="cut"
           >${nameOf(location)}</span
         ></button

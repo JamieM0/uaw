@@ -147,7 +147,7 @@ export function taskBar(model, task, timeAxis, name, options = {}) {
   const text = name?.at === 'in' ? html`<b>${name.text}</b>` : '';
   return html`<button
     type="button"
-    class="task ${state} ${performerClass(task.performer)}"
+    class="task ${state} ${performerClass(task.performer)}${left < 0.2 ? ' edge' : ''}"
     data-key="${task.id}"
     data-act="select-task"
     data-arg="${task.id}"
@@ -162,27 +162,52 @@ export function taskBar(model, task, timeAxis, name, options = {}) {
     >${name?.at === 'flag' ? html`<span class="flagged ${name.left ? 'left' : ''}" aria-hidden="true" style="--row:${name.row};--slide:${(name.slide || 0).toFixed(1)}px"><i></i><b>${name.text}</b></span>` : ''}${options.drag ? html`<i class="grab" data-edge="end" aria-hidden="true"></i>` : ''}
   </button>`;
 }
-export const BAR_HEIGHT = 1.75;
+const BAR_HEIGHT = 1.75;
 const LINE = 1.25;
 const PAD = 0.5;
-/* One performer's work: overlapping tasks take rows of their own, each with room for its names. */
-export function lane(model, tasks, timeAxis, width, options = {}) {
+/* One performer's work: overlapping tasks take rows of their own, each with room for its names.
+   spare is from 0 to 1. With 1, a tall screen gives every bar and gap its full height. */
+export const barHeight = (spare = 0) => BAR_HEIGHT + spare;
+const gap = (spare) => PAD + spare * 0.4;
+export function planLane(model, tasks, timeAxis, width, options = {}) {
   const { rows, count } = pack(tasks);
-  const bars = [];
-  const at = new Map();
-  let top = PAD;
-  for (let row = 0; row < count; row++) {
+  const lines = Array.from({ length: count }, (_, row) => {
     const mine = tasks.filter((_, index) => rows[index] === row);
-    const names = nameBars(mine, timeAxis, width, { inside: options.inside || timeAxis.step >= 360 });
-    top += names.rows * LINE;
-    for (const task of mine) {
-      bars.push(taskBar(model, task, timeAxis, names.of(task), { top, drag: options.drag }));
-      at.set(task.id, top);
+    return {
+      mine,
+      names: nameBars(mine, timeAxis, width, { inside: options.inside || timeAxis.step >= 360 })
+    };
+  });
+  const height = (spare) =>
+    Math.max(
+      lines.reduce((sum, { names }) => sum + names.rows * LINE + barHeight(spare) + 0.25, 0) -
+        0.25 +
+        2 * gap(spare),
+      2.75
+    );
+  const draw = (spare = 0) => {
+    const bars = [];
+    const at = new Map();
+    let top = gap(spare);
+    for (const { mine, names } of lines) {
+      top += names.rows * LINE;
+      for (const task of mine) {
+        bars.push(
+          taskBar(model, task, timeAxis, names.of(task), {
+            top,
+            drag: options.drag,
+            height: barHeight(spare)
+          })
+        );
+        at.set(task.id, top);
+      }
+      top += barHeight(spare) + 0.25;
     }
-    top += BAR_HEIGHT + (row < count - 1 ? 0.25 : PAD);
-  }
-  return { bars, at, height: Math.max(top, 2.75) };
+    return { bars, at, height: height(spare) };
+  };
+  return { empty: !tasks.length, height, draw };
 }
+export const lane = (...given) => planLane(...given).draw();
 export const ticksOf = (m, timeAxis, edge = 1) =>
   timeAxis.ticks.filter(
     (tick) => timeAxis.percentAt(tick) > edge && timeAxis.percentAt(tick) < 100 - edge / 2

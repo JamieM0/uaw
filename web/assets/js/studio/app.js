@@ -99,7 +99,7 @@ function draw() {
   el.main.classList.toggle('home-ground', home);
   if (dockOn) patch(el.dock, dock());
   const width = el.main.clientWidth;
-  const height = el.main.clientHeight - 44;
+  const height = el.main.clientHeight - above;
   const on = studio.view[studio.screen];
   patch(
     el.main,
@@ -109,10 +109,35 @@ function draw() {
   );
   if (side) patch(el.side, inspector.side(model));
   projects.sayWhereItIsKept();
+  followSelection();
   $$('.bar').forEach(fitBar);
+  if (measured()) return draw();
   drew();
   place();
   panels.after?.();
+}
+/* What was just selected, perhaps from elsewhere, is brought into sight in the list or table beside it. */
+let followed;
+function followSelection() {
+  const now = `${studio.screen} ${studio.selection?.kind} ${studio.selection?.id}`;
+  if (now === followed) return;
+  followed = now;
+  if (studio.selection)
+    $('.outline [aria-current="true"], .table tr[aria-selected="true"]', el.main)?.scrollIntoView({
+      block: 'nearest'
+    });
+}
+/* What stands above a view: its toolbar, and at times a banner or a lesson. A view that fills its room is
+   drawn for the height that was left last time, and once more when that turns out to have changed. */
+let above = 44;
+let again = false;
+function measured() {
+  const view = $('.canvas, .tl', el.main);
+  const now = view ? el.main.clientHeight - view.clientHeight : above;
+  const changed = !again && Math.abs(now - above) > 1;
+  if (changed) above = now;
+  again = changed;
+  return changed;
 }
 /* A bar gives up its least important parts, one at a time, until none of its tabs is covered. */
 const fits = new Map();
@@ -125,6 +150,14 @@ function fitBar(bar) {
     bar.dataset.tight = '';
     while (level < 7 && (row.scrollWidth > row.clientWidth + 1 || bar.scrollWidth > bar.clientWidth + 1))
       bar.dataset.tight += ` ${++level}`;
+    /* On a row of their own the tools may have room for their words again. */
+    if (level === 7)
+      for (const roomy of [' 1 4 5 6 7', ' 1 2 4 5 6 7']) {
+        const tight = bar.dataset.tight;
+        bar.dataset.tight = roomy;
+        if (bar.scrollWidth <= bar.clientWidth + 1) break;
+        bar.dataset.tight = tight;
+      }
     fits.set(key, bar.dataset.tight);
   }
   bar.dataset.tight = fits.get(key);

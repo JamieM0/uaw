@@ -76,7 +76,7 @@ export function displays(model, width, height) {
   const view = viewOf(display);
   const screen = screenOf(display);
   const shown = shownOn(display, screen);
-  const lane = width > 800 ? token('--lane') : 0;
+  const room = canvas.split(width, height);
   const trying = studio.tool === 'try';
   const boxes = new Map(shown.map((element) => [element.id, boundsOf(element)]));
   const byId = new Map(list(display.rectangles).map((element) => [element.id, element]));
@@ -102,7 +102,7 @@ export function displays(model, width, height) {
       height: boxHeight
     };
   };
-  const cam = canvas.stage(`display-${display.id}`, { x: 0, y: 0, ...view }, width - lane, height, {
+  const cam = canvas.stage(`display-${display.id}`, { x: 0, y: 0, ...view }, room.width, room.height, {
     boxes: trying ? new Map() : boxes,
     grid: 8,
     fine: 1,
@@ -145,8 +145,11 @@ export function displays(model, width, height) {
     }
     return box;
   };
-  return html`<div class="canvas">
-    ${lane ? outline(model, display, screen) : ''}
+  return html`<div
+    class="canvas ${room.stacked ? 'stacked' : ''}"
+    ${room.stacked ? html`style="--drawing:${room.height}px"` : ''}
+  >
+    ${room.list ? outline(model, display, screen) : ''}
     <div
       class="floor plain"
       tabindex="0"

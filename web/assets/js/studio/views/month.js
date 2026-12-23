@@ -40,7 +40,7 @@ export function month(model) {
           return html`<i
             class="${performerClass(task.performer)}"
             data-bar="${task.id}"
-            style="left:${left.toFixed(2)}%;width:max(3px, ${(((task.end - task.start) / (hours[1] - hours[0])) * 100).toFixed(2)}%);top:${((order.get(task.performerId) ?? 0) * barHeight).toFixed(2)}%;height:calc(${barHeight.toFixed(2)}% - 2px);--done:${studio.time >= task.end ? 100 : studio.time <= task.start ? 0 : ((studio.time - task.start) / (task.end - task.start)) * 100}"
+            style="left:${left.toFixed(2)}%;width:max(3px, ${(((task.end - task.start) / (hours[1] - hours[0])) * 100).toFixed(2)}%);top:calc(min(${barHeight.toFixed(2)}%, 3rem) * ${order.get(task.performerId) ?? 0});height:calc(min(${barHeight.toFixed(2)}%, 3rem) - 2px);--done:${studio.time >= task.end ? 100 : studio.time <= task.start ? 0 : ((studio.time - task.start) / (task.end - task.start)) * 100}"
           ></i>`;
         })}${on ? html`<i class="day-line" data-dayline></i>` : ''}</span
       ><small
