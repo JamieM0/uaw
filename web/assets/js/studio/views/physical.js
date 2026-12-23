@@ -9,21 +9,21 @@ import * as E from '../edit.js';
 import { humanise, plural, show, showAs, symbol } from '../format.js';
 import { head, idField } from './inspector.js';
 
-const PPU = 20,
-  ROW = 28;
+const PPU = 20;
+const ROW = 28;
 const ppu = (m) => m.sim.world?.layout?.meta?.pixels_per_unit || PPU;
-const nameOf = (l) => l.name || humanise(l.id),
-  sized = (l) => l.shape && l.shape.width > 0 && l.shape.height > 0;
+const nameOf = (l) => l.name || humanise(l.id);
+const sized = (l) => l.shape && l.shape.width > 0 && l.shape.height > 0;
 const layerOf = (l) => l.layer || 'ground';
 const layers = (m) => [...new Set(m.locations.map(layerOf))];
 const boxOf = (s) => ({ x: +s.x || 0, y: +s.y || 0, width: +s.width, height: +s.height });
 
 /* Every location gets a box. One without a shape is laid out in a row, dashed, until someone places it. */
 function plan(m) {
-  const all = m.locations.filter((l) => !S.layer || layerOf(l) === S.layer),
-    boxes = new Map(),
-    loose = new Set(),
-    u = ppu(m);
+  const all = m.locations.filter((l) => !S.layer || layerOf(l) === S.layer);
+  const boxes = new Map();
+  const loose = new Set();
+  const u = ppu(m);
   for (const l of all) if (sized(l)) boxes.set(l.id, boxOf(l.shape));
   const rest = all
     .filter((l) => !sized(l))
@@ -31,11 +31,11 @@ function plan(m) {
       (a, b) => (a.position?.y ?? 0) - (b.position?.y ?? 0) || (a.position?.x ?? 0) - (b.position?.x ?? 0)
     );
   if (!rest.length) return { all, boxes, loose };
-  const base = boxes.size ? canvas.boundsOf(boxes.values()) : { x: 0, y: 0, width: 0, height: 0 },
-    top = boxes.size ? base.y + base.height + u * 3 : 0,
-    cols = Math.max(2, Math.ceil(Math.sqrt(rest.length * 1.4))),
-    w = u * 11,
-    h = u * 7;
+  const base = boxes.size ? canvas.boundsOf(boxes.values()) : { x: 0, y: 0, width: 0, height: 0 };
+  const top = boxes.size ? base.y + base.height + u * 3 : 0;
+  const cols = Math.max(2, Math.ceil(Math.sqrt(rest.length * 1.4)));
+  const w = u * 11;
+  const h = u * 7;
   rest.forEach((l, i) => {
     boxes.set(l.id, {
       x: base.x + (i % cols) * (w + u * 1.5),
@@ -57,13 +57,13 @@ export function physical(m, width, height) {
     return html`<div class="work">
       ${empty('Where does it happen?', 'Draw the rooms, benches or stations. When the project runs, you see who and what is in each one, and watch things move between them.', html`${btn('add-location', 'Draw location', { icon: 'draw', cls: 'main' })}`)}
     </div>`;
-  const t = S.t,
-    lane = width > 800 ? token('--lane') : 0,
-    W = width - lane,
-    H = height,
-    { all, boxes, loose } = plan(m),
-    u = ppu(m),
-    moving = canvas.live.size > 0;
+  const t = S.t;
+  const lane = width > 800 ? token('--lane') : 0;
+  const W = width - lane;
+  const H = height;
+  const { all, boxes, loose } = plan(m);
+  const u = ppu(m);
+  const moving = canvas.live.size > 0;
   const cam = canvas.stage(
     'physical',
     boxes.size ? canvas.boundsOf(boxes.values()) : { x: 0, y: 0, width: u * 30, height: u * 18 },
@@ -88,12 +88,15 @@ export function physical(m, width, height) {
         ),
       draw: (b, p) => {
         S.tool = 'select';
-        const w = u * 6,
-          h = u * 4,
-          box = b || { x: Math.round(p.x / u) * u, y: Math.round(p.y / u) * u, width: w, height: h },
-          id = edit((sim) => E.addLocation(sim, { name: `Location ${m.locations.length + 1}`, shape: box }), {
+        const w = u * 6;
+        const h = u * 4;
+        const box = b || { x: Math.round(p.x / u) * u, y: Math.round(p.y / u) * u, width: w, height: h };
+        const id = edit(
+          (sim) => E.addLocation(sim, { name: `Location ${m.locations.length + 1}`, shape: box }),
+          {
             flash: true
-          });
+          }
+        );
         if (id) choose('location', id);
         requestAnimationFrame(() => {
           const n = document.querySelector('#side [data-set="name"]');
@@ -117,11 +120,11 @@ export function physical(m, width, height) {
     if (inside.has(at)) inside.get(at).push(o);
   }
   const busy = new Map(
-      all.map((l) => [l.id, m.timed.filter((x) => x.location === l.id && status(x, t) === 'active')])
-    ),
-    slots = new Map(m.performers.map((p) => [p.id, p]));
-  const rooms = all.map((l) => ({ l, b: canvas.boxOf(l.id, boxes.get(l.id)), on: busy.get(l.id) })),
-    carried = canvas.carrying();
+    all.map((l) => [l.id, m.timed.filter((x) => x.location === l.id && status(x, t) === 'active')])
+  );
+  const slots = new Map(m.performers.map((p) => [p.id, p]));
+  const rooms = all.map((l) => ({ l, b: canvas.boxOf(l.id, boxes.get(l.id)), on: busy.get(l.id) }));
+  const carried = canvas.carrying();
   return html`<div class="canvas">
     ${lane ? outline(m, all, inside, slots) : ''}
     <div
@@ -181,17 +184,17 @@ function scale(cam, u) {
   return html`<div class="scale" style="width:${(m * u * cam.k).toFixed(0)}px"><span>${m} m</span></div>`;
 }
 function links(rooms, cam) {
-  const at = new Map(rooms.map((r) => [r.l.id, r.b])),
-    mid = (b) => [(b.x + b.width / 2) * cam.k, (b.y + b.height / 2) * cam.k],
-    seen = new Set(),
-    out = [];
+  const at = new Map(rooms.map((r) => [r.l.id, r.b]));
+  const mid = (b) => [(b.x + b.width / 2) * cam.k, (b.y + b.height / 2) * cam.k];
+  const seen = new Set();
+  const out = [];
   for (const { l, b } of rooms)
     for (const id of Array.isArray(l.connectedLocations) ? l.connectedLocations : []) {
       const k = [l.id, id].sort().join('|');
       if (!at.has(id) || seen.has(k)) continue;
       seen.add(k);
-      const [x1, y1] = mid(b),
-        [x2, y2] = mid(at.get(id));
+      const [x1, y1] = mid(b);
+      const [x2, y2] = mid(at.get(id));
       out.push(
         html`<path
           class="${picked('location', l.id) || picked('location', id) ? 'on' : ''}"
@@ -206,57 +209,57 @@ function links(rooms, cam) {
    Pictures from State Libraries come first and largest. The rest get a name each while there is a line for it, then a mark. */
 function arrange(m, list, r, slots, t, carried) {
   if (!list.length || r.w < 30 || r.h < 26) return [];
-  const px = rem() / 16,
-    look = new Map(list.map((o) => [o.id, artFor(o, value(m, o.id, 'state', t) ?? o.properties?.state)])),
-    rank = (o) =>
-      look.get(o.id)
-        ? -1
-        : slots.has(o.id)
-          ? 0
-          : o.state_library
-            ? 1
-            : value(m, o.id, 'quantity', t) === 0
-              ? 3
-              : 2,
-    sorted = [...list].sort((a, b) => rank(a) - rank(b)),
-    pad = 6,
-    W = r.w - pad * 2,
-    H0 = r.h - pad * 2,
-    arty = sorted.filter((o) => look.get(o.id)),
-    side = Math.min(76 * px, H0 - (list.length > 1 ? 30 * px : 0)),
-    text = Math.max(0, ...arty.map((o) => textWidth(m.nameOf(o.id), 13 * px))) + 20 * px,
-    cell = W >= side + 84 * px ? Math.min(side + text, W) : side + 6,
-    big = side >= 40 * px ? arty.slice(0, Math.floor(W / Math.min(cell, W))) : [],
-    top = big.length ? side + 6 * px : 0,
-    H = H0 - top,
-    order = sorted.filter((o) => !big.includes(o)),
-    tight = Math.ceil(order.length) * ROW * px > H,
-    row = (tight ? 24 : ROW) * px;
+  const px = rem() / 16;
+  const look = new Map(list.map((o) => [o.id, artFor(o, value(m, o.id, 'state', t) ?? o.properties?.state)]));
+  const rank = (o) =>
+    look.get(o.id)
+      ? -1
+      : slots.has(o.id)
+        ? 0
+        : o.state_library
+          ? 1
+          : value(m, o.id, 'quantity', t) === 0
+            ? 3
+            : 2;
+  const sorted = [...list].sort((a, b) => rank(a) - rank(b));
+  const pad = 6;
+  const W = r.w - pad * 2;
+  const H0 = r.h - pad * 2;
+  const arty = sorted.filter((o) => look.get(o.id));
+  const side = Math.min(76 * px, H0 - (list.length > 1 ? 30 * px : 0));
+  const text = Math.max(0, ...arty.map((o) => textWidth(m.nameOf(o.id), 13 * px))) + 20 * px;
+  const cell = W >= side + 84 * px ? Math.min(side + text, W) : side + 6;
+  const big = side >= 40 * px ? arty.slice(0, Math.floor(W / Math.min(cell, W))) : [];
+  const top = big.length ? side + 6 * px : 0;
+  const H = H0 - top;
+  const order = sorted.filter((o) => !big.includes(o));
+  const tight = Math.ceil(order.length) * ROW * px > H;
+  const row = (tight ? 24 : ROW) * px;
   const words = (o) => {
-      const n = value(m, o.id, 'quantity', t) ?? o.properties?.quantity,
-        s = value(m, o.id, 'state', t) ?? o.properties?.state;
-      return typeof n === 'number'
-        ? `${show(n)}${o.properties?.unit ? ` ${o.properties.unit}` : ''}`
-        : s === undefined
-          ? ''
-          : show(s);
-    },
-    long = Math.max(0, ...order.map((o) => textWidth(m.nameOf(o.id), 13 * px))) + 44 * px;
-  const cols = Math.max(1, Math.floor(W / Math.max(long, 118 * px))),
-    lines = Math.max(0, Math.floor(H / row)),
-    named = W >= 96 * px && Math.ceil(order.length / cols) <= lines,
-    cw = W / cols,
-    state = cw >= long + 62 * px,
-    out = [];
+    const n = value(m, o.id, 'quantity', t) ?? o.properties?.quantity;
+    const s = value(m, o.id, 'state', t) ?? o.properties?.state;
+    return typeof n === 'number'
+      ? `${show(n)}${o.properties?.unit ? ` ${o.properties.unit}` : ''}`
+      : s === undefined
+        ? ''
+        : show(s);
+  };
+  const long = Math.max(0, ...order.map((o) => textWidth(m.nameOf(o.id), 13 * px))) + 44 * px;
+  const cols = Math.max(1, Math.floor(W / Math.max(long, 118 * px)));
+  const lines = Math.max(0, Math.floor(H / row));
+  const named = W >= 96 * px && Math.ceil(order.length / cols) <= lines;
+  const cw = W / cols;
+  const state = cw >= long + 62 * px;
+  const out = [];
   const put = (o, x, y, w, kind, h) => {
-    const st = words(o),
-      art = look.get(o.id),
-      p = slots.get(o.id),
-      n = m.nameOf(o.id),
-      first = m.series.get(`${o.id}\u0000state`)?.points[0]?.v,
-      changed =
-        m.run && st && value(m, o.id, 'state', t) !== undefined && value(m, o.id, 'state', t) !== first,
-      held = carried?.id === o.id;
+    const st = words(o);
+    const art = look.get(o.id);
+    const p = slots.get(o.id);
+    const n = m.nameOf(o.id);
+    const first = m.series.get(`${o.id}\u0000state`)?.points[0]?.v;
+    const changed =
+      m.run && st && value(m, o.id, 'state', t) !== undefined && value(m, o.id, 'state', t) !== first;
+    const held = carried?.id === o.id;
     out.push(
       html`<button
         type="button"
@@ -284,20 +287,20 @@ function arrange(m, list, r, slots, t, carried) {
     return out;
   }
   /* Too many for a line each: name the first ones and mark the rest on the last line. */
-  const across = Math.max(1, Math.floor(W / (ROW * px))),
-    top0 = pad + top;
-  let i = 0,
-    line = 0;
+  const across = Math.max(1, Math.floor(W / (ROW * px)));
+  const top0 = pad + top;
+  let i = 0;
+  let line = 0;
   if (W >= 96 * px)
     while (line < lines - 1 && order.length - i > 0) {
       for (let c = 0; c < cols && i < order.length; c++)
         put(order[i++], pad + c * cw, top0 + line * row, cw - (cols > 1 ? 6 : 0), '');
       line++;
     }
-  const left = order.slice(i),
-    down = Math.max(1, lines - line),
-    room = across * down,
-    fits = left.length <= room ? left.length : Math.max(0, room - 1);
+  const left = order.slice(i);
+  const down = Math.max(1, lines - line);
+  const room = across * down;
+  const fits = left.length <= room ? left.length : Math.max(0, room - 1);
   left
     .slice(0, fits)
     .forEach((o, k) =>
@@ -327,13 +330,13 @@ const r0 = () => {
 
 function outline(m, all, inside, slots) {
   const kids = (id) =>
-      all.filter(
-        (l) => (l.parentId || '') === id || (!id && l.parentId && !all.some((x) => x.id === l.parentId))
-      ),
-    t = S.t,
-    nowhere = [...m.objects, ...m.made].filter(
-      (o) => exists(m, o.id, t) && !all.some((l) => l.id === whereIs(m, o.id, t)) && !S.layer
+    all.filter(
+      (l) => (l.parentId || '') === id || (!id && l.parentId && !all.some((x) => x.id === l.parentId))
     );
+  const t = S.t;
+  const nowhere = [...m.objects, ...m.made].filter(
+    (o) => exists(m, o.id, t) && !all.some((l) => l.id === whereIs(m, o.id, t)) && !S.layer
+  );
   const thing = (o, deep) =>
     html`<button
       type="button"
@@ -374,17 +377,17 @@ function outline(m, all, inside, slots) {
 /* ---------- The panel for a location ---------- */
 export function panel(m, l) {
   if (!l) return null;
-  const u = ppu(m),
-    s = l.shape || {},
-    t = S.t,
-    here = [...m.objects, ...m.made].filter((o) => exists(m, o.id, t) && whereIs(m, o.id, t) === l.id),
-    deep = kin(m, l.id),
-    others = m.locations.filter((x) => !deep.has(x.id)),
-    linked = Array.isArray(l.connectedLocations) ? l.connectedLocations : [],
-    floors = layers(m),
-    size = (k, text) =>
-      field(text, input('shape', s[k] == null ? '' : num2(s[k] / u), { arg: k, number: true, unit: 'm' })),
-    work = m.tasks.filter((x) => x.location === l.id);
+  const u = ppu(m);
+  const s = l.shape || {};
+  const t = S.t;
+  const here = [...m.objects, ...m.made].filter((o) => exists(m, o.id, t) && whereIs(m, o.id, t) === l.id);
+  const deep = kin(m, l.id);
+  const others = m.locations.filter((x) => !deep.has(x.id));
+  const linked = Array.isArray(l.connectedLocations) ? l.connectedLocations : [];
+  const floors = layers(m);
+  const size = (k, text) =>
+    field(text, input('shape', s[k] == null ? '' : num2(s[k] / u), { arg: k, number: true, unit: 'm' }));
+  const work = m.tasks.filter((x) => x.location === l.id);
   return html`${head(html`${symbol(l.emoji) ? `${symbol(l.emoji)}\u2002` : ''}${nameOf(l)}`, `Location, ${plural(here.length, 'object')} at ${label(m, t)}`)}
     <div class="side-body">
       <div class="sec form">
@@ -458,16 +461,16 @@ const kin = (m, id) => {
   }
   return out;
 };
-const on = (f) => edit((sim) => f(E.item(sim, 'location', S.sel.id), sim), { flash: true }),
-  both = (sim, a, b, f) => {
-    for (const [x, y] of [
-      [a, b],
-      [b, a]
-    ]) {
-      const l = E.item(sim, 'location', x);
-      if (l) f(l, y);
-    }
-  };
+const on = (f) => edit((sim) => f(E.item(sim, 'location', S.sel.id), sim), { flash: true });
+const both = (sim, a, b, f) => {
+  for (const [x, y] of [
+    [a, b],
+    [b, a]
+  ]) {
+    const l = E.item(sim, 'location', x);
+    if (l) f(l, y);
+  }
+};
 export const acts = {
   'add-location': () => {
     S.screen = 'model';
@@ -478,9 +481,9 @@ export const acts = {
     document.querySelector('.floor')?.focus({ preventScroll: true });
   },
   'join-place': (_, e) => {
-    const m = S.m,
-      id = S.sel.id,
-      have = m.locations.find((l) => l.id === id).connectedLocations || [];
+    const m = S.m;
+    const id = S.sel.id;
+    const have = m.locations.find((l) => l.id === id).connectedLocations || [];
     menu(
       e,
       m.locations
@@ -527,11 +530,11 @@ export const sets = {
       E.put(l, 'transitionLayers', list.length ? list : undefined);
     }),
   shape: (v, el) => {
-    const k = el.dataset.arg,
-      m = S.m,
-      u = ppu(m),
-      n = Number(v),
-      box = plan(m).boxes.get(S.sel.id);
+    const k = el.dataset.arg;
+    const m = S.m;
+    const u = ppu(m);
+    const n = Number(v);
+    const box = plan(m).boxes.get(S.sel.id);
     if ((v.trim() !== '' && !Number.isFinite(n)) || (/width|height/.test(k) && !(n > 0))) {
       toast(/width|height/.test(k) ? 'Enter a size above 0, in metres.' : 'Enter a number, in metres.');
       return render();

@@ -7,24 +7,24 @@ import { embeddedAssets } from '../transfer.js';
 import * as E from '../edit.js';
 import { ago, bytes, humanise, listed, plural, show, slug, unique } from '../format.js';
 
-const PAGE = 60,
-  MOST = 25 * 1048576;
-let tab = 'images',
-  shown = PAGE,
-  picked = '',
-  busy = 0,
-  sizes = new Map();
+const PAGE = 60;
+const MOST = 25 * 1048576;
+let tab = 'images';
+let shown = PAGE;
+let picked = '';
+let busy = 0;
+let sizes = new Map();
 export const reset = () => {
   shown = PAGE;
   picked = '';
   sizes = new Map();
 };
-const libsOf = (m) => (m ? E.librariesOf(m.sim) : {}),
-  looksOf = (l) => Object.entries(l?.appearances || {}),
-  plain = (ref) => String(ref || '').replace(/^asset:/, '');
+const libsOf = (m) => (m ? E.librariesOf(m.sim) : {});
+const looksOf = (l) => Object.entries(l?.appearances || {});
+const plain = (ref) => String(ref || '').replace(/^asset:/, '');
 const everything = () => {
-  const own = S.assets.filter((a) => a.mimeType.startsWith('image/')),
-    have = new Set(own.map((a) => a.id));
+  const own = S.assets.filter((a) => a.mimeType.startsWith('image/'));
+  const have = new Set(own.map((a) => a.id));
   return [
     ...own,
     ...(S.m
@@ -71,10 +71,10 @@ const pic = (ref) => {
 };
 
 export function assets() {
-  const m = S.m,
-    all = everything(),
-    libs = Object.entries(libsOf(m)),
-    readOnly = !m;
+  const m = S.m;
+  const all = everything();
+  const libs = Object.entries(libsOf(m));
+  const readOnly = !m;
   return html`<div class="bar">
       ${tabs(
         'Assets views',
@@ -92,9 +92,9 @@ export function assets() {
     ${tab === 'images' ? images(m, all) : libraries(m, libs)}`;
 }
 function images(m, all) {
-  const used = uses(m),
-    have = new Set(all.map((a) => a.id)),
-    lost = [...new Map(used.filter((u) => !have.has(u.id)).map((u) => [u.id, u])).values()];
+  const used = uses(m);
+  const have = new Set(all.map((a) => a.id));
+  const lost = [...new Map(used.filter((u) => !have.has(u.id)).map((u) => [u.id, u])).values()];
   if (!all.length && !lost.length)
     return html`<div class="assets solo" data-drop="images">
       <div class="begin">
@@ -109,9 +109,9 @@ function images(m, all) {
         </button>
       </div>
     </div>`;
-  const q = S.find.assets.trim().toLowerCase(),
-    found = all.filter((a) => !q || `${a.name} ${a.id}`.toLowerCase().includes(q)),
-    on = all.find((a) => a.id === picked);
+  const q = S.find.assets.trim().toLowerCase();
+  const found = all.filter((a) => !q || `${a.name} ${a.id}`.toLowerCase().includes(q));
+  const on = all.find((a) => a.id === picked);
   return html`<div class="assets ${on ? '' : 'solo'}" data-drop="images">
     <div>
       ${
@@ -257,10 +257,10 @@ function libraries(m, libs) {
   return html`<div class="work">${libs.map(([id, l]) => library(m, id, l))}</div>`;
 }
 function library(m, id, l) {
-  const states = Array.isArray(l.states) ? l.states : [],
-    looks = looksOf(l),
-    users = m.objects.filter((o) => o.state_library === id),
-    filled = looks.reduce((a, [, x]) => a + states.filter((s) => x?.[s]).length, 0);
+  const states = Array.isArray(l.states) ? l.states : [];
+  const looks = looksOf(l);
+  const users = m.objects.filter((o) => o.state_library === id);
+  const filled = looks.reduce((a, [, x]) => a + states.filter((s) => x?.[s]).length, 0);
   return html`<section class="library" data-key="${id}" aria-labelledby="lib-${id}">
     <header>
       <h2 id="lib-${id}">${humanise(id)}</h2>
@@ -297,8 +297,8 @@ function library(m, id, l) {
                   >
                 </th>
                 ${states.map((s) => {
-                  const ref = x?.[s],
-                    src = ref ? picture(ref) : null;
+                  const ref = x?.[s];
+                  const src = ref ? picture(ref) : null;
                   return html`<td>
                     <button
                       type="button"
@@ -324,17 +324,17 @@ function library(m, id, l) {
     </div>
   </section>`;
 }
-const onLib = (id, f) => edit((sim) => f(E.librariesOf(sim)[id], sim), { flash: true }),
-  join = (sim, id, objects) => {
-    const lib = E.librariesOf(sim)[id],
-      look = Object.keys(lib.appearances || {})[0];
-    for (const o of objects) {
-      o.state_library = id;
-      if (look && !lib.appearances[o.appearance]) o.appearance = look;
-      const now = o.properties?.state;
-      if (typeof now === 'string' && now && !lib.states.includes(now)) lib.states.push(now);
-    }
-  };
+const onLib = (id, f) => edit((sim) => f(E.librariesOf(sim)[id], sim), { flash: true });
+const join = (sim, id, objects) => {
+  const lib = E.librariesOf(sim)[id];
+  const look = Object.keys(lib.appearances || {})[0];
+  for (const o of objects) {
+    o.state_library = id;
+    if (look && !lib.appearances[o.appearance]) o.appearance = look;
+    const now = o.properties?.state;
+    if (typeof now === 'string' && now && !lib.states.includes(now)) lib.states.push(now);
+  }
+};
 
 /* ---------- Files ---------- */
 function choosePictures(many = true) {
@@ -350,9 +350,9 @@ function choosePictures(many = true) {
 }
 /* Returns the ids given to the files, in order. A file named like a missing image takes its place. */
 async function addPictures(files, as = null) {
-  const good = files.filter((f) => f.type.startsWith('image/') && f.size <= MOST),
-    bad = files.length - good.length,
-    ids = [];
+  const good = files.filter((f) => f.type.startsWith('image/') && f.size <= MOST);
+  const bad = files.length - good.length;
+  const ids = [];
   if (!good.length) {
     if (bad)
       toast(files.some((f) => f.size > MOST) ? 'Images can be up to 25 MB.' : 'Those files are not images.');
@@ -360,8 +360,8 @@ async function addPictures(files, as = null) {
   }
   busy++;
   render();
-  const made = globalThis.WorkSpecStateVisuals?.assetIdFromFilename || slug,
-    taken = new Set(everything().map((a) => a.id));
+  const made = globalThis.WorkSpecStateVisuals?.assetIdFromFilename || slug;
+  const taken = new Set(everything().map((a) => a.id));
   try {
     for (const f of good) {
       const id = as || unique(made(f.name) || 'image', taken);
@@ -388,17 +388,17 @@ const setSlot = (lib, look, state, id) =>
     else delete x[state];
   });
 function fill(lib, look, state) {
-  const all = everything(),
-    now = plain(libsOf(S.m)[lib]?.appearances?.[look]?.[state]),
-    take = async () => {
-      const [f] = await choosePictures(false);
-      if (!f) return;
-      const [id] = await addPictures([f]);
-      if (id) {
-        d.close();
-        setSlot(lib, look, state, id);
-      }
-    };
+  const all = everything();
+  const now = plain(libsOf(S.m)[lib]?.appearances?.[look]?.[state]);
+  const take = async () => {
+    const [f] = await choosePictures(false);
+    if (!f) return;
+    const [id] = await addPictures([f]);
+    if (id) {
+      d.close();
+      setSlot(lib, look, state, id);
+    }
+  };
   if (!all.length)
     return choosePictures(false).then(async ([f]) => {
       if (!f) return;
@@ -432,8 +432,8 @@ function fill(lib, look, state) {
       take
     }
   });
-  const find = $('[data-narrow]', d.node),
-    found = $('[data-found]', d.node);
+  const find = $('[data-narrow]', d.node);
+  const found = $('[data-found]', d.node);
   const redraw = () => patch(found, choices(find?.value.trim().toLowerCase() || ''));
   d.done.then(onReady(redraw));
   find?.addEventListener('input', redraw);
@@ -446,8 +446,8 @@ function fill(lib, look, state) {
 }
 /* The state in each file's name, longest first, so “not ready” is not taken for “ready”. */
 const byName = (states, ids) => {
-  const out = {},
-    order = [...states].sort((a, b) => b.length - a.length);
+  const out = {};
+  const order = [...states].sort((a, b) => b.length - a.length);
   for (const id of ids) {
     const s = order.find((x) => id.includes(slug(x)));
     if (s) out[s] = id;
@@ -466,8 +466,8 @@ export function files(e) {
     at.classList.add('over');
     return true;
   }
-  const list = [...e.dataTransfer.files],
-    [lib, look, state] = at.dataset.drop.split('|');
+  const list = [...e.dataTransfer.files];
+  const [lib, look, state] = at.dataset.drop.split('|');
   addPictures(list).then((ids) => {
     if (lib === 'images' || !ids.length) {
       if (ids.length) toast(`Added ${plural(ids.length, 'image')}.`);
@@ -528,8 +528,8 @@ export const acts = {
     if (f && (await addPictures([f], id)).length) toast('Image replaced.');
   },
   'remove-asset': async (id) => {
-    const a = S.assets.find((x) => x.id === id),
-      used = uses(S.m).filter((u) => u.id === id);
+    const a = S.assets.find((x) => x.id === id);
+    const used = uses(S.m).filter((u) => u.id === id);
     if (
       !a ||
       !(await confirm({
@@ -564,9 +564,9 @@ export const acts = {
     edit((sim) => E.addLibrary(sim, name), { flash: true });
   },
   'library-from': (id) => {
-    const m = S.m,
-      states = statesOf(m, id),
-      name = m.nameOf(id);
+    const m = S.m;
+    const states = statesOf(m, id);
+    const name = m.nameOf(id);
     tab = 'libraries';
     edit(
       (sim) => {
@@ -602,13 +602,13 @@ export const acts = {
       });
   },
   'add-look': async (id) => {
-    const l = libsOf(S.m)[id],
-      v = Object.keys(l.appearances || {}).length
-        ? await named(
-            { title: 'New appearance', label: 'Name', value: '', yes: 'Add appearance' },
-            Object.keys(l.appearances)
-          )
-        : 'standard';
+    const l = libsOf(S.m)[id];
+    const v = Object.keys(l.appearances || {}).length
+      ? await named(
+          { title: 'New appearance', label: 'Name', value: '', yes: 'Add appearance' },
+          Object.keys(l.appearances)
+        )
+      : 'standard';
     if (v)
       onLib(id, (x, sim) => {
         (x.appearances ||= {})[v] = {};
@@ -617,9 +617,9 @@ export const acts = {
   },
   'fill-slot': (arg) => fill(...split(arg)),
   'state-menu': (arg, e) => {
-    const [id, s] = split(arg),
-      by = E.usedStates(S.m, id).get(s),
-      i = libsOf(S.m)[id].states.indexOf(s);
+    const [id, s] = split(arg);
+    const by = E.usedStates(S.m, id).get(s);
+    const i = libsOf(S.m)[id].states.indexOf(s);
     menu(e, [
       {
         text: 'Move left',
@@ -647,8 +647,8 @@ export const acts = {
     ]);
   },
   'look-menu': (arg, e) => {
-    const [id, look] = split(arg),
-      users = S.m.objects.filter((o) => o.state_library === id && o.appearance === look);
+    const [id, look] = split(arg);
+    const users = S.m.objects.filter((o) => o.state_library === id && o.appearance === look);
     menu(e, [
       {
         text: 'Rename',

@@ -5,10 +5,10 @@ import { parseTree, valueOf, rewrite, equal } from './source-tools.js';
 import { read } from './model.js';
 
 const SCHEMA = 'https://universalautomation.wiki/workspec/v2.2.schema.json';
-const plain = (v) => v && typeof v === 'object' && !Array.isArray(v),
-  code = (v) =>
-    JSON.stringify(v).replace(/^"((?:[^"\\']|\\[^u])*)"$/, (_, x) => `'${x.replace(/\\"/g, '"')}'`),
-  fixed = (v) => !plain(v) || !Object.keys(v).some((k) => /^\$|^(ref|expr|expression)$/.test(k));
+const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
+const code = (v) =>
+  JSON.stringify(v).replace(/^"((?:[^"\\']|\\[^u])*)"$/, (_, x) => `'${x.replace(/\\"/g, '"')}'`);
+const fixed = (v) => !plain(v) || !Object.keys(v).some((k) => /^\$|^(ref|expr|expression)$/.test(k));
 const object = (v) =>
   JSON.stringify(v, null, 2)
     .replace(/^(\s*)"([A-Za-z_$][\w$]*)":/gm, '$1$2:')
@@ -24,8 +24,8 @@ function calls(x) {
   const out = [];
   for (const [name, c] of Object.entries(x.property_changes || {})) {
     if (!plain(c)) return null;
-    const has = (k) => Object.hasOwn(c, k),
-      at = `${code(x.target_id)}, ${code(name)}`;
+    const has = (k) => Object.hasOwn(c, k);
+    const at = `${code(x.target_id)}, ${code(name)}`;
     if (has('to') || has('set')) {
       const v = has('to') ? c.to : c.set;
       if (!fixed(v)) return null;
@@ -42,8 +42,8 @@ function calls(x) {
   return out;
 }
 function handler(task) {
-  const start = [],
-    end = [];
+  const start = [];
+  const end = [];
   for (const x of task.interactions) {
     const c = calls(x);
     if (!c) return null;
@@ -58,9 +58,9 @@ function handler(task) {
 /* What each object's values were over time, as one comparable value. */
 function outcome(doc, files) {
   const run = globalThis.WorkSpecRuntime.runProject(doc, files.changes, files.generator, {
-      seed: files.seed
-    }),
-    m = read({ doc, run, result: { problems: [] }, text: files });
+    seed: files.seed
+  });
+  const m = read({ doc, run, result: { problems: [] }, text: files });
   return {
     values: [...m.series.values()]
       .map((s) => [
@@ -73,10 +73,10 @@ function outcome(doc, files) {
 }
 /* Returns { start, changes, notes, stuck }. stuck lists tasks whose effects need a person to rewrite them. */
 export function upgrade(files, seed = 1) {
-  let doc = valueOf(parseTree(files.start)),
-    start = files.start;
-  const notes = [],
-    first = !/^2\./.test(doc.simulation?.schema_version || '');
+  let doc = valueOf(parseTree(files.start));
+  let start = files.start;
+  const notes = [];
+  const first = !/^2\./.test(doc.simulation?.schema_version || '');
   if (first) {
     doc = globalThis.WorkSpecMigration.migrate(doc, {
       addSchema: true,
@@ -89,10 +89,10 @@ export function upgrade(files, seed = 1) {
       'WorkSpec 1 becomes WorkSpec 2: objects and locations move into “world”, tasks into “process”.'
     );
   }
-  const next = structuredClone(doc),
-    sim = next.simulation,
-    stuck = [],
-    written = [];
+  const next = structuredClone(doc);
+  const sim = next.simulation;
+  const stuck = [];
+  const written = [];
   for (const t of sim.process?.tasks || []) {
     if (!t?.interactions) continue;
     if (!t.interactions.length) {

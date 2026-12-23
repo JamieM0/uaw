@@ -2,9 +2,9 @@
 import { parseTree, valueOf } from './source-tools.js';
 import { read } from './model.js';
 
-const RT = () => window.WorkSpecRuntime,
-  PROJECT = () => window.WorkSpecProjectValidator,
-  DOCUMENT = () => window.WorkSpecValidator;
+const RT = () => window.WorkSpecRuntime;
+const PROJECT = () => window.WorkSpecProjectValidator;
+const DOCUMENT = () => window.WorkSpecValidator;
 export const BLOCKING = 'temporal.scheduling.dependency_violation';
 const attempt = (f) => {
   try {

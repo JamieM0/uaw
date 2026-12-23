@@ -21,21 +21,21 @@ import {
 } from './displays.js';
 
 const SIZES = [
-    ['390x844', 'Phone'],
-    ['1024x768', 'Tablet'],
-    ['1280x800', 'Laptop'],
-    ['1920x1080', 'Desktop or television']
-  ],
-  list = (v) => (Array.isArray(v) ? v : []),
-  screenName = (s) => s.name || humanise(s.id);
+  ['390x844', 'Phone'],
+  ['1024x768', 'Tablet'],
+  ['1280x800', 'Laptop'],
+  ['1920x1080', 'Desktop or television']
+];
+const list = (v) => (Array.isArray(v) ? v : []);
+const screenName = (s) => s.name || humanise(s.id);
 const HOLDERS = /^(window|panel|menu|dialog|table|tabs|accordion|modal|navbar|sidebar|card|list)$/;
 
 export function display(m, s) {
   const d = m.displays.find((x) => x.id === s.id);
   if (!d) return null;
-  const v = viewOf(d),
-    all = screensOf(d),
-    size = `${v.width}x${v.height}`;
+  const v = viewOf(d);
+  const all = screensOf(d);
+  const size = `${v.width}x${v.height}`;
   return html`${head(nameOf(d), `Display, ${plural(list(d.rectangles).length, 'element')}`)}
     <div class="side-body">
       <div class="sec form">
@@ -64,9 +64,9 @@ export function display(m, s) {
     </div>`;
 }
 const swatch = (k, text, e, none) => {
-  const v = e.properties?.[k],
-    hex = /^#[0-9a-f]{6}$/i.test(v || '') ? v : null,
-    off = v === none;
+  const v = e.properties?.[k];
+  const hex = /^#[0-9a-f]{6}$/i.test(v || '') ? v : null;
+  const off = v === none;
   return group(
     text,
     html`<div class="swatch">
@@ -83,8 +83,8 @@ const swatch = (k, text, e, none) => {
   );
 };
 export function element(m, s) {
-  const d = current(),
-    ids = chosenIds();
+  const d = current();
+  const ids = chosenIds();
   if (!d) return null;
   if (ids.length > 1)
     return html`${head(plural(ids.length, 'element'), `On ${nameOf(d)}`)}
@@ -99,14 +99,14 @@ export function element(m, s) {
       </div>`;
   const e = list(d.rectangles).find((x) => x.id === s.id);
   if (!e) return null;
-  const b = boundsOf(e),
-    p = e.properties || {},
-    st = e.state || {},
-    kind = e.content?.type || 'text',
-    screens = screensOf(d),
-    on = screens.filter((x) => list(x.elements).includes(e.id)),
-    leads = list(d.navigation?.transitions).filter((t) => t.trigger_element === e.id),
-    inner = new Set([e.id]);
+  const b = boundsOf(e);
+  const p = e.properties || {};
+  const st = e.state || {};
+  const kind = e.content?.type || 'text';
+  const screens = screensOf(d);
+  const on = screens.filter((x) => list(x.elements).includes(e.id));
+  const leads = list(d.navigation?.transitions).filter((t) => t.trigger_element === e.id);
+  const inner = new Set([e.id]);
   for (let grew = true; grew;) {
     grew = false;
     for (const x of d.rectangles)
@@ -115,10 +115,12 @@ export function element(m, s) {
         grew = true;
       }
   }
-  const n = (k, text) => field(text, input('bounds', Math.round(b[k] * 100) / 100, { arg: k, number: true })),
-    images = S.assets.filter((a) => a.mimeType.startsWith('image/')),
-    at = textOf(e),
-    holders = d.rectangles.filter((x) => !inner.has(x.id) && (HOLDERS.test(x.type) || x.id === e.parent_id));
+  const n = (k, text) => field(text, input('bounds', Math.round(b[k] * 100) / 100, { arg: k, number: true }));
+  const images = S.assets.filter((a) => a.mimeType.startsWith('image/'));
+  const at = textOf(e);
+  const holders = d.rectangles.filter(
+    (x) => !inner.has(x.id) && (HOLDERS.test(x.type) || x.id === e.parent_id)
+  );
   return html`${head(title(e), `${humanise(e.type)} on ${nameOf(d)}`)}
     <div class="side-body">
       <div class="sec form">
@@ -248,32 +250,32 @@ export function element(m, s) {
     </div>`;
 }
 const WHEN = [
-    ['click', 'When pressed'],
-    ['hover', 'When pointed at'],
-    ['focus', 'When it gets focus']
-  ],
-  DOES = [
-    ['navigate', 'Go to a screen'],
-    ['show_tooltip', 'Show a tip'],
-    ['update_value', 'Change a value'],
-    ['toggle_visibility', 'Show or hide'],
-    ['start_task', 'Start a task']
-  ];
+  ['click', 'When pressed'],
+  ['hover', 'When pointed at'],
+  ['focus', 'When it gets focus']
+];
+const DOES = [
+  ['navigate', 'Go to a screen'],
+  ['show_tooltip', 'Show a tip'],
+  ['update_value', 'Change a value'],
+  ['toggle_visibility', 'Show or hide'],
+  ['start_task', 'Start a task']
+];
 const wordFor = (l, id) => l.find((x) => x[0] === id)?.[1] || humanise(id || '');
 const describe = (m, d, x) => {
-  const to = screensOf(d).find((s) => s.id === x.target),
-    el = list(d.rectangles).find((e) => e.id === x.target),
-    task = m.taskById.get(x.task_id),
-    what = to ? screenName(to) : el ? title(el) : task ? task.name : x.target || '';
+  const to = screensOf(d).find((s) => s.id === x.target);
+  const el = list(d.rectangles).find((e) => e.id === x.target);
+  const task = m.taskById.get(x.task_id);
+  const what = to ? screenName(to) : el ? title(el) : task ? task.name : x.target || '';
   return `${wordFor(WHEN, x.trigger)}: ${wordFor(DOES, x.action).toLowerCase()}${what ? `, ${what}` : ''}`;
 };
 function newInteraction() {
-  const m = S.m,
-    d = current(),
-    targets = [
-      ...screensOf(d).map((s) => [s.id, `Screen: ${screenName(s)}`]),
-      ...list(d.rectangles).map((e) => [e.id, title(e)])
-    ];
+  const m = S.m;
+  const d = current();
+  const targets = [
+    ...screensOf(d).map((s) => [s.id, `Screen: ${screenName(s)}`]),
+    ...list(d.rectangles).map((e) => [e.id, title(e)])
+  ];
   dialog({
     title: 'New interaction',
     body: html`<div class="two">
@@ -297,28 +299,28 @@ function newInteraction() {
   });
 }
 const onThis = (f) =>
-    onDisplay((d) =>
-      f(
-        d.rectangles.find((e) => e.id === S.sel.id),
-        d
-      )
-    ),
-  put = (path, v) => onThis((e) => E.put(e, path, v)),
-  refuse = (text) => {
-    toast(text);
-    render();
-  };
+  onDisplay((d) =>
+    f(
+      d.rectangles.find((e) => e.id === S.sel.id),
+      d
+    )
+  );
+const put = (path, v) => onThis((e) => E.put(e, path, v));
+const refuse = (text) => {
+  toast(text);
+  render();
+};
 const screenAct = (id, f) =>
   onDisplay((d) => {
-    const nav = d.navigation,
-      i = nav.screens.findIndex((s) => s.id === id);
+    const nav = d.navigation;
+    const i = nav.screens.findIndex((s) => s.id === id);
     f(nav, i, d);
   });
 export const acts = {
   'screen-menu': (id, e) => {
-    const d = current(),
-      all = screensOf(d),
-      i = all.findIndex((s) => s.id === id);
+    const d = current();
+    const all = screensOf(d);
+    const i = all.findIndex((s) => s.id === id);
     menu(e, [
       {
         text: 'Show it',
@@ -413,8 +415,8 @@ export const sets = {
     }),
   colour: (v, el) => put(['properties', el.dataset.arg], v),
   bounds: (v, el) => {
-    const k = el.dataset.arg,
-      x = Number(v);
+    const k = el.dataset.arg;
+    const x = Number(v);
     if (v.trim() === '' || !Number.isFinite(x) || (/width|height/.test(k) && x < 1))
       return refuse('Enter a number of pixels.');
     onDisplay((d) => {
@@ -424,15 +426,15 @@ export const sets = {
   },
   'on-screen': (yes, el) =>
     screenAct(el.dataset.arg, (nav, i) => {
-      const s = nav.screens[i],
-        have = list(s.elements).filter((x) => x !== S.sel.id);
+      const s = nav.screens[i];
+      const have = list(s.elements).filter((x) => x !== S.sel.id);
       s.elements = yes ? [...have, S.sel.id] : have;
     }),
   'leads-to': (to, el) =>
     onThis((e, d) => {
-      const from = el.dataset.arg,
-        nav = d.navigation,
-        had = list(nav.transitions).find((t) => t.trigger_element === e.id && t.from === from);
+      const from = el.dataset.arg;
+      const nav = d.navigation;
+      const had = list(nav.transitions).find((t) => t.trigger_element === e.id && t.from === from);
       if (had && to) had.to = to;
       else
         nav.transitions = [

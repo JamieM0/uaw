@@ -68,8 +68,8 @@ const el = {
   dock: $('#dock'),
   notice: $('#notice')
 };
-const root = document.documentElement,
-  system = matchMedia('(prefers-color-scheme: dark)');
+const root = document.documentElement;
+const system = matchMedia('(prefers-color-scheme: dark)');
 export const dark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : system.matches);
 
 /* ---------- Header ---------- */
@@ -85,8 +85,8 @@ function head() {
       </div>
       <nav></nav>
       ${end('')}`;
-  const n = openProblems().length,
-    known = S.m && !S.behind;
+  const n = openProblems().length;
+  const known = S.m && !S.behind;
   return html`<div>
       <button type="button" class="mark" data-act="screen" data-arg="projects" aria-label="Projects">
         ${logo}</button
@@ -140,11 +140,11 @@ function dock() {
         <p class="cut" title="${m.blocked.said}">${m.blocked.said}</p>
         ${btn('problem', 'Show the problem', { cls: 'line', arg: m.blocked.key })}
       </div>`;
-  const W = 1000,
-    [a, b] = domain(m),
-    ax = axis(a, b, el.dock.clientWidth - 300 || W),
-    [r0, r1] = range(m),
-    part = S.screen === 'simulate' && S.view.simulate === 'timeline' && (r0 > a + 1e-6 || r1 < b - 1e-6);
+  const W = 1000;
+  const [a, b] = domain(m);
+  const ax = axis(a, b, el.dock.clientWidth - 300 || W);
+  const [r0, r1] = range(m);
+  const part = S.screen === 'simulate' && S.view.simulate === 'timeline' && (r0 > a + 1e-6 || r1 < b - 1e-6);
   ax.dense = ax.step >= DAY && (DAY / (b - a)) * (el.dock.clientWidth - 300) < 56;
   return html`<div class="transport">
       <button
@@ -202,9 +202,9 @@ const counts = (m) => ({
   displays: m.displays.length
 });
 function bar(m) {
-  const on = S.view[S.screen],
-    n = S.screen === 'model' ? counts(m) : {},
-    bad = openProblems().length;
+  const on = S.view[S.screen];
+  const n = S.screen === 'model' ? counts(m) : {};
+  const bad = openProblems().length;
   return html`<div class="bar">
     ${tabs(
       S.screen === 'model' ? 'Model views' : 'Simulate views',
@@ -232,8 +232,8 @@ function fault() {
   </div>`;
 }
 function banners() {
-  const m = S.m,
-    out = projects.banners();
+  const m = S.m;
+  const out = projects.banners();
   if (S.screen === 'projects') return '';
   if (S.stale)
     out.push(
@@ -269,12 +269,12 @@ function sideShown() {
 let queued = false;
 function draw() {
   if (S.screen !== 'projects' && !S.project) S.screen = 'projects';
-  const m = S.m,
-    home = S.screen === 'projects',
-    side = sideShown(),
-    dockOn = !home && S.screen !== 'assets',
-    below = side && S.side === 'source' && S.dock === 'bottom',
-    before = side && S.side === 'source' && S.dock === 'left';
+  const m = S.m;
+  const home = S.screen === 'projects';
+  const side = sideShown();
+  const dockOn = !home && S.screen !== 'assets';
+  const below = side && S.side === 'source' && S.dock === 'bottom';
+  const before = side && S.side === 'source' && S.dock === 'left';
   el.app.className = [
     home && 'at-home',
     !dockOn && 'no-dock',
@@ -292,9 +292,9 @@ function draw() {
   el.side.className = S.side === 'inspector' ? (S.sel ? '' : 'moment') : 'code-side';
   el.main.classList.toggle('home-ground', home);
   if (dockOn) patch(el.dock, dock());
-  const w = el.main.clientWidth,
-    h = el.main.clientHeight - 44,
-    on = S.view[S.screen];
+  const w = el.main.clientWidth;
+  const h = el.main.clientHeight - 44;
+  const on = S.view[S.screen];
   patch(
     el.main,
     home
@@ -311,8 +311,8 @@ function draw() {
 /* A bar gives up its least important parts, one at a time, until none of its tabs is covered. */
 const fits = new Map();
 function fitBar(bar) {
-  const row = $('.tabs', bar),
-    key = `${bar.clientWidth} ${bar.textContent} ${$$('.btn', bar).length}`;
+  const row = $('.tabs', bar);
+  const key = `${bar.clientWidth} ${bar.textContent} ${$$('.btn', bar).length}`;
   if (!row) return;
   if (!fits.has(key)) {
     let level = 0;
@@ -362,24 +362,24 @@ function place() {
   for (const n of $$('[data-moment]')) n.textContent = label(m, t);
   for (const n of $$('[data-now]')) {
     n.textContent = clockAt(m.frame, t);
-    const at = n.offsetLeft,
-      half = n.offsetWidth / 2 + 6;
+    const at = n.offsetLeft;
+    const half = n.offsetWidth / 2 + 6;
     for (const k of $$('.tick', n.parentElement))
       k.style.visibility = Math.abs(k.offsetLeft - at) < half + k.offsetWidth / 2 ? 'hidden' : '';
   }
   for (const n of $$('.strip .ticks span')) {
-    const row = n.parentElement,
-      now = +row.parentElement.style.getPropertyValue('--now');
-    const at = (parseFloat(n.style.left) / 100) * row.clientWidth,
-      half = n.offsetWidth / 2;
+    const row = n.parentElement;
+    const now = +row.parentElement.style.getPropertyValue('--now');
+    const at = (parseFloat(n.style.left) / 100) * row.clientWidth;
+    const half = n.offsetWidth / 2;
     n.style.visibility =
       at < half + 4 || Math.abs(at - (now / 100) * row.clientWidth) < half + 3 ? 'hidden' : '';
   }
   for (const n of $$('.flag')) n.classList.toggle('here', Math.abs(+n.dataset.t - t) < 0.5);
   const heat = $('[data-value]');
   if (heat) {
-    const [object, property] = heat.dataset.value.split(' '),
-      v = value(m, object, property, t);
+    const [object, property] = heat.dataset.value.split(' ');
+    const v = value(m, object, property, t);
     if (v != null) heat.textContent = showAs(property, v);
   }
   const line = $('[data-dayline]');
@@ -408,9 +408,8 @@ export const setTheme = (name) => {
   if (name === 'system') delete root.dataset.theme;
   else root.dataset.theme = name;
   try {
-    name === 'system'
-      ? localStorage.removeItem('workspec-docs-theme')
-      : localStorage.setItem('workspec-docs-theme', name);
+    if (name === 'system') localStorage.removeItem('workspec-docs-theme');
+    else localStorage.setItem('workspec-docs-theme', name);
   } catch {
     /* Not remembered. */
   }
@@ -579,12 +578,12 @@ const PARTS = [
 const CAN =
   'button:not([disabled], [tabindex="-1"]), a[href], input:not([disabled]), select, textarea, [tabindex="0"]';
 function nextPart(back) {
-  const now = PARTS.findIndex(([q]) => $(q)?.contains(document.activeElement)),
-    n = PARTS.length;
+  const now = PARTS.findIndex(([q]) => $(q)?.contains(document.activeElement));
+  const n = PARTS.length;
   for (let i = 1; i <= n; i++) {
-    const [q, best] = PARTS[((now < 0 && back ? 0 : now) + (back ? -i : i) + 2 * n) % n],
-      part = $(q),
-      shown = (x) => x.checkVisibility();
+    const [q, best] = PARTS[((now < 0 && back ? 0 : now) + (back ? -i : i) + 2 * n) % n];
+    const part = $(q);
+    const shown = (x) => x.checkVisibility();
     if (!part || !shown(part)) continue;
     const to = [
       ...$$(best, part).filter((x) => x.matches(CAN)),
@@ -655,9 +654,9 @@ document.addEventListener('contextmenu', (e) => {
 function resizeBy(split, d) {
   if (split.dataset.split === 'panes') S.ratio = clamp(S.ratio + (d / 16) * 2, 20, 80);
   else {
-    const low = S.side === 'source' && S.dock === 'bottom',
-      k = low ? 'low' : S.side,
-      sign = S.side === 'source' && S.dock === 'left' ? 1 : -1;
+    const low = S.side === 'source' && S.dock === 'bottom';
+    const k = low ? 'low' : S.side;
+    const sign = S.side === 'source' && S.dock === 'left' ? 1 : -1;
     S.sideWidth[k] = clamp(
       (S.sideWidth[k] || 320) + sign * d,
       low ? 160 : S.side === 'inspector' ? 280 : 340,
@@ -670,23 +669,23 @@ function resizeBy(split, d) {
 function dragSplit(e, split) {
   e.preventDefault();
   split.classList.add('on');
-  const low = S.side === 'source' && S.dock === 'bottom' && split.dataset.split === 'side',
-    panes = split.dataset.split === 'panes';
+  const low = S.side === 'source' && S.dock === 'bottom' && split.dataset.split === 'side';
+  const panes = split.dataset.split === 'panes';
   let at = low ? e.clientY : e.clientX;
   const move = (v) => {
-      const now = low ? v.clientY : v.clientX;
-      if (panes) {
-        S.ratio = clamp(S.ratio + ((now - at) / el.main.clientWidth) * 100, 20, 80);
-        render();
-      } else resizeBy(split, now - at);
-      at = now;
-    },
-    up = () => {
-      split.classList.remove('on');
-      removeEventListener('pointermove', move);
-      removeEventListener('pointerup', up);
-      savePrefs();
-    };
+    const now = low ? v.clientY : v.clientX;
+    if (panes) {
+      S.ratio = clamp(S.ratio + ((now - at) / el.main.clientWidth) * 100, 20, 80);
+      render();
+    } else resizeBy(split, now - at);
+    at = now;
+  };
+  const up = () => {
+    split.classList.remove('on');
+    removeEventListener('pointermove', move);
+    removeEventListener('pointerup', up);
+    savePrefs();
+  };
   addEventListener('pointermove', move);
   addEventListener('pointerup', up);
 }

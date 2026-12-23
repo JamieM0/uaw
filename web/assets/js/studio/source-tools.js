@@ -52,8 +52,8 @@ export function parseTree(text) {
   };
   const value = () => {
     skip();
-    const start = i,
-      c = text[i];
+    const start = i;
+    const c = text[i];
     if (c === '{') {
       i++;
       const props = [];
@@ -180,8 +180,8 @@ export function rewrite(text, next) {
       );
     }
     if (node.type === 'array' && Array.isArray(v) && node.items.length) {
-      const old = node.items.map(valueOf),
-        taken = new Set();
+      const old = node.items.map(valueOf);
+      const taken = new Set();
       /* Follow items by id, then by value, so moving or removing one does not rewrite the rest. */
       const match = v.map((x) => {
         const id = idOf(x);
@@ -206,8 +206,8 @@ export function rewrite(text, next) {
         }))
       );
     }
-    const line = indentAt(node.start),
-      own = text.slice(node.start, node.end);
+    const line = indentAt(node.start);
+    const own = text.slice(node.start, node.end);
     const flat = !own.includes('\n') && node.type !== 'literal' && node.type !== 'string' && own.length > 2;
     return flat ? spaced(v) : fresh(v, line);
   };
@@ -220,17 +220,17 @@ export function rewrite(text, next) {
   const members = (node, old, next) => {
     if (!next.length) return text[node.start] + text[node.end - 1];
     const lead = (n) => {
-      const from = n ? old[n - 1].end : node.start + 1,
-        gap = text.slice(from, old[n].start);
+      const from = n ? old[n - 1].end : node.start + 1;
+      const gap = text.slice(from, old[n].start);
       return n ? gap.slice(comma(gap) + 1) : gap;
     };
     const inline = !text.slice(node.start, node.end).includes('\n');
-    const first = lead(0),
-      indent = inline ? '' : indentAt(old[0].start),
-      gap = inline ? (old.length > 1 ? lead(1) : ' ') : '\n' + indent;
+    const first = lead(0);
+    const indent = inline ? '' : indentAt(old[0].start);
+    const gap = inline ? (old.length > 1 ? lead(1) : ' ') : '\n' + indent;
     const after = (n) => {
-      const to = n + 1 < old.length ? old[n + 1].start : node.end - 1,
-        g = text.slice(old[n].end, to);
+      const to = n + 1 < old.length ? old[n + 1].start : node.end - 1;
+      const g = text.slice(old[n].end, to);
       return n + 1 < old.length ? g.slice(0, comma(g)) : '';
     };
     const tail = text.slice(old.at(-1).end, node.end - 1);
@@ -302,9 +302,9 @@ const PLACES = {
 /* The path to one task, object, location and so on, inside the document. */
 export function findPath(doc, kind, id, inner) {
   for (const place of PLACES[kind] || []) {
-    const path = ['simulation', ...place],
-      list = path.reduce((v, k) => v?.[k], doc),
-      i = Array.isArray(list) ? list.findIndex((x) => x?.id === id) : -1;
+    const path = ['simulation', ...place];
+    const list = path.reduce((v, k) => v?.[k], doc);
+    const i = Array.isArray(list) ? list.findIndex((x) => x?.id === id) : -1;
     if (i < 0) continue;
     if (inner) {
       const n = (list[i].rectangles || []).findIndex((x) => x?.id === inner);
@@ -320,8 +320,8 @@ export function thingAt(tree, offset) {
     for (const place of places) {
       const list = nodeAt(tree, ['simulation', ...place]);
       if (list?.type !== 'array') continue;
-      const item = list.items.find((n) => offset >= n.start && offset <= n.end),
-        id = item?.type === 'object' && item.props.find((p) => p.key === 'id')?.node.value;
+      const item = list.items.find((n) => offset >= n.start && offset <= n.end);
+      const id = item?.type === 'object' && item.props.find((p) => p.key === 'id')?.node.value;
       if (id) return { kind, id };
     }
   return null;

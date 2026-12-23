@@ -72,8 +72,8 @@ export const S = {
 };
 export const history = { past: [], next: [] };
 
-const LAYOUT = 'uaw:studio-layout',
-  PREFS = 'uaw:studio-prefs';
+const LAYOUT = 'uaw:studio-layout';
+const PREFS = 'uaw:studio-prefs';
 const load = (k) => {
   try {
     return JSON.parse(localStorage.getItem(k)) || {};
@@ -107,9 +107,9 @@ export const savePrefs = () =>
 export const layoutOf = (id) => load(LAYOUT)[id];
 export function saveLayout() {
   if (!S.project || S.lesson) return;
-  const all = load(LAYOUT),
-    { [S.project.id]: _, ...rest } = all,
-    ids = Object.keys(rest).slice(-29);
+  const all = load(LAYOUT);
+  const { [S.project.id]: _, ...rest } = all;
+  const ids = Object.keys(rest).slice(-29);
   store(LAYOUT, {
     ...Object.fromEntries(ids.map((k) => [k, rest[k]])),
     [S.project.id]: {

@@ -16,10 +16,10 @@ const round = (n, d = 2) => Number(n.toFixed(d));
 export function minutes(m) {
   if (!Number.isFinite(m)) return '';
   if (m > 0 && m < 1) return `${round(m * 60, 0)} s`;
-  const whole = round(m, 1),
-    days = Math.floor(whole / 1440),
-    hours = Math.floor((whole % 1440) / 60),
-    rest = round(whole % 60, 1);
+  const whole = round(m, 1);
+  const days = Math.floor(whole / 1440);
+  const hours = Math.floor((whole % 1440) / 60);
+  const rest = round(whole % 60, 1);
   return [days && `${days} d`, hours && `${hours} h`, (rest || (!days && !hours)) && `${rest} min`]
     .filter(Boolean)
     .join(' ');
@@ -114,8 +114,8 @@ export const ID = /^[a-z][a-z0-9_]{0,249}$/;
 export const bytes = (n) =>
   n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${round(n / 1048576, 1)} MB`;
 export function ago(when, now = Date.now()) {
-  const d = new Date(when),
-    s = (now - d) / 1000;
+  const d = new Date(when);
+  const s = (now - d) / 1000;
   if (!when || Number.isNaN(+d)) return '';
   if (s < 60) return 'just now';
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;

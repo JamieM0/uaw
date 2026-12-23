@@ -26,16 +26,16 @@ import { axis, domain, label, status, value, KEY } from '../model.js';
 import { fingerprint, lane, plot, clockFace, tickText, ticksOf } from '../parts.js';
 import { panels } from './panels.js';
 
-const DEMO = 'steam_sterilisation',
-  ORDER = [
-    'breadmaking',
-    DEMO,
-    'restaurant_kitchen',
-    'coffee-shop-multiperiod',
-    'ecommerce_order',
-    'electronics_assembly',
-    'pharmaceutical_production'
-  ];
+const DEMO = 'steam_sterilisation';
+const ORDER = [
+  'breadmaking',
+  DEMO,
+  'restaurant_kitchen',
+  'coffee-shop-multiperiod',
+  'ecommerce_order',
+  'electronics_assembly',
+  'pharmaceutical_production'
+];
 const LIBRARY = '/assets/static/simulation-library.json';
 
 /* ---------- Samples ---------- */
@@ -102,8 +102,8 @@ const sampleRow = (s) =>
   </li>`;
 const PLACE = { folder: (r) => r.folder, browser: () => 'In this browser', memory: () => 'In this tab only' };
 function row(r) {
-  const n = r.summary?.problems,
-    off = r.locked || r.gone;
+  const n = r.summary?.problems;
+  const off = r.locked || r.gone;
   return html`<li data-key="${r.id}">
     ${r.locked ? html`<button type="button" class="go off" data-act="unlock" data-arg="${r.id}" aria-label="Allow access to ${r.name}">${icon('lock')}</button>` : html`<button type="button" class="go ${r.gone ? 'off' : ''}" data-act="run-project" data-arg="${r.id}" aria-label="Run ${r.name}" ${r.gone ? html`disabled` : ''}>${icon(r.gone ? 'x' : 'play')}</button>`}
     <div class="nm">
@@ -162,8 +162,8 @@ const oldRows = () =>
         </ul>`;
 
 export function projects(width) {
-  const first = !S.rows.length && !S.old.length,
-    more = first ? S.samples.filter((s) => s.id !== DEMO) : S.samples;
+  const first = !S.rows.length && !S.old.length;
+  const more = first ? S.samples.filter((s) => s.id !== DEMO) : S.samples;
   if (first)
     return html`<div class="work">
       <div class="home">
@@ -207,15 +207,15 @@ export function projects(width) {
 function hero(width) {
   const m = S.demo;
   if (!m) return html`<div class="hero wait"></div>`;
-  const W = Math.min(width, 1184) - 64 - 48,
-    [a, b] = domain(m),
-    ax = axis(a, b, W),
-    heat = m.series.get(`steam_steriliser${KEY}chamber_temperature_c`),
-    on = m.timed.filter((t) => status(t, S.t) === 'active');
+  const W = Math.min(width, 1184) - 64 - 48;
+  const [a, b] = domain(m);
+  const ax = axis(a, b, W);
+  const heat = m.series.get(`steam_steriliser${KEY}chamber_temperature_c`);
+  const on = m.timed.filter((t) => status(t, S.t) === 'active');
   let top = 0;
   const rows = m.performers.map((p) => {
-    const l = lane(m, p.tasks, ax, W),
-      at = top;
+    const l = lane(m, p.tasks, ax, W);
+    const at = top;
     top += l.height;
     return html`<div style="position:absolute;inset:${at}rem 0 auto;height:${l.height}rem">${l.bars}</div>`;
   });
@@ -348,9 +348,9 @@ function newProject(from = '') {
     )}${where()}`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Create project', { cls: 'main', type: 'submit' })}`,
     submit: async (data) => {
-      const name = String(data.get('name')).trim() || 'Untitled project',
-        s = sample(data.get('from')),
-        parent = await parentFor(data);
+      const name = String(data.get('name')).trim() || 'Untitled project';
+      const s = sample(data.get('from'));
+      const parent = await parentFor(data);
       if (parent === undefined) return false;
       const p = await store.create({ name, files: s ? s.files : { start: blank.start(name) }, parent });
       keepSafe(p);
@@ -430,8 +430,8 @@ const importFile = guard('This file was not imported', async (file) => {
 const entry = (id) =>
   S.project?.id === id && S.screen !== 'projects' ? S.project : S.rows.find((r) => r.id === id) || S.project;
 const rename = guard('The name was not changed', async (id) => {
-  const p = entry(id),
-    name = await ask({ title: 'Rename project', label: 'Name', value: p.name, yes: 'Rename', max: 120 });
+  const p = entry(id);
+  const name = await ask({ title: 'Rename project', label: 'Name', value: p.name, yes: 'Rename', max: 120 });
   if (!name || name === p.name) return;
   await store.rename(p.id, name);
   await refreshRows();
@@ -449,21 +449,21 @@ const duplicate = guard('The project was not duplicated', async (id) => {
   toast(`Created “${copy.name}” in this browser.`, { text: 'Open it', run: () => openProject(copy.id) });
 });
 const remove = guard('The project was not removed', async (id) => {
-  const p = entry(id),
-    folder = p.place === 'folder',
-    yes = await confirm(
-      folder
-        ? {
-            title: `Remove “${p.name}” from the list?`,
-            text: 'The folder and its files stay on this computer. You can open it again at any time.',
-            yes: 'Remove from list'
-          }
-        : {
-            title: `Delete “${p.name}”?`,
-            text: 'It lives only in this browser, so this deletes its files, images and checkpoints. Export it first if you might want it back.',
-            yes: 'Delete project'
-          }
-    );
+  const p = entry(id);
+  const folder = p.place === 'folder';
+  const yes = await confirm(
+    folder
+      ? {
+          title: `Remove “${p.name}” from the list?`,
+          text: 'The folder and its files stay on this computer. You can open it again at any time.',
+          yes: 'Remove from list'
+        }
+      : {
+          title: `Delete “${p.name}”?`,
+          text: 'It lives only in this browser, so this deletes its files, images and checkpoints. Export it first if you might want it back.',
+          yes: 'Delete project'
+        }
+  );
   if (!yes) return;
   const open = S.project?.id === p.id;
   await store.remove(p.id);
@@ -579,14 +579,14 @@ function checkpoints() {
 }
 /* ---------- What the saved state says ---------- */
 export function saved() {
-  const { state } = store.status,
-    p = S.project;
+  const { state } = store.status;
+  const p = S.project;
   if (!p) return '';
   const text = (i, t, cls = '') =>
-      html`<span class="saved ${cls}" role="status" title="${t}"
-        >${i ? icon(i) : ''}<span class="cut">${t}</span></span
-      >`,
-    keep = btn('save-folder', 'Save to a folder', { icon: 'folder', cls: 'line keep' });
+    html`<span class="saved ${cls}" role="status" title="${t}"
+      >${i ? icon(i) : ''}<span class="cut">${t}</span></span
+    >`;
+  const keep = btn('save-folder', 'Save to a folder', { icon: 'folder', cls: 'line keep' });
   if (state === 'lesson') return text('', 'Tutorial, nothing here is saved');
   if (state === 'failed' || state === 'locked')
     return html`${text('problem', 'Not saved', 'bad')}${btn(state === 'locked' ? 'restore-access' : 'retry', state === 'locked' ? 'Allow access' : 'Try again', { cls: 'line keep' })}`;
@@ -612,9 +612,9 @@ export const notice = () =>
         ${btn('noticed', 'Got it')}${btn('save-folder', 'Save to a folder', { cls: 'line' })}`
     : '';
 export function banners() {
-  const { state, error } = store.status,
-    p = S.project,
-    out = [];
+  const { state, error } = store.status;
+  const p = S.project;
+  const out = [];
   if (state === 'locked')
     out.push(
       html`<div class="banner bad" role="alert">
@@ -722,8 +722,8 @@ export const acts = {
     ]);
   },
   'project-menu': (id, e) => {
-    const r = S.rows.find((x) => x.id === id),
-      off = r.gone || r.locked;
+    const r = S.rows.find((x) => x.id === id);
+    const off = r.gone || r.locked;
     menu(e, [
       r.locked && { text: 'Allow access', icon: 'lock', run: () => openProject(id, { ask: true }) },
       { text: 'Open', icon: 'open', disabled: r.gone, run: () => openProject(id) },

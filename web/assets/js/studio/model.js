@@ -18,22 +18,22 @@ export const STATUS_WORDS = {
 };
 
 export function read({ doc, run, result, text, limit = null }) {
-  const sim = doc.simulation || {},
-    f = frame(sim),
-    off = f.offset;
+  const sim = doc.simulation || {};
+  const f = frame(sim);
+  const off = f.offset;
   const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
-  const objects = list(sim.world?.objects),
-    locations = list(sim.world?.layout?.locations || sim.world?.locations);
-  const authored = list(sim.process?.tasks),
-    refs = result?.changesAnalysis?.taskReferences || run?.changesAnalysis?.taskReferences || [];
+  const objects = list(sim.world?.objects);
+  const locations = list(sim.world?.layout?.locations || sim.world?.locations);
+  const authored = list(sim.process?.tasks);
+  const refs = result?.changesAnalysis?.taskReferences || run?.changesAnalysis?.taskReferences || [];
   const byId = new Map(objects.map((o) => [o.id, o]));
 
   /* What happened: one series for each property of each object, and when each object existed. */
-  const series = new Map(),
-    life = new Map(),
-    statuses = new Map(),
-    last = new Map(),
-    seen = new Map();
+  const series = new Map();
+  const life = new Map();
+  const statuses = new Map();
+  const last = new Map();
+  const seen = new Map();
   const history = run?.history || [];
   history.forEach((h, i) => {
     if (i + 1 < history.length && history[i + 1].time === h.time) return;
@@ -48,9 +48,9 @@ export function read({ doc, run, result, text, limit = null }) {
       if (!byId.has(id)) byId.set(id, { ...o, id, made: i > 0 });
       const values = { ...(o.properties || {}), location: o.location };
       for (const k in values) {
-        const key = id + KEY + k,
-          v = values[k],
-          s = typeof v === 'object' ? JSON.stringify(v) : v;
+        const key = id + KEY + k;
+        const v = values[k];
+        const s = typeof v === 'object' ? JSON.stringify(v) : v;
         if (last.has(key) ? last.get(key) === s : v === undefined) continue;
         last.set(key, s);
         if (!series.has(key)) series.set(key, { key, object: id, property: k, points: [] });
@@ -71,10 +71,10 @@ export function read({ doc, run, result, text, limit = null }) {
   const nameOf = (id) => byId.get(id)?.name || humanise(id);
 
   const task = (d, timing) => {
-    const ok = Number.isFinite(timing?.start),
-      start = ok ? timing.start - off : null,
-      end = ok ? (timing.completion ?? timing.end) - off : null,
-      source = taskSource(text.changes, refs, d.id);
+    const ok = Number.isFinite(timing?.start);
+    const start = ok ? timing.start - off : null;
+    const end = ok ? (timing.completion ?? timing.end) - off : null;
+    const source = taskSource(text.changes, refs, d.id);
     const by = typeof d.actor_id === 'string' ? d.actor_id : '';
     return {
       id: d.id,
@@ -113,23 +113,23 @@ export function read({ doc, run, result, text, limit = null }) {
     t.i = i;
   });
   tasks.sort((a, b) => (a.start ?? 1e15) - (b.start ?? 1e15) || a.end - b.end || a.i - b.i);
-  const timed = tasks.filter((t) => t.ok),
-    taskById = new Map(tasks.map((t) => [t.id, t]));
+  const timed = tasks.filter((t) => t.ok);
+  const taskById = new Map(tasks.map((t) => [t.id, t]));
 
   /* Lanes follow the order people first work. Colours and initials follow the order of the Starting
      State, so moving a task never gives someone a new colour. */
-  const performers = [],
-    tags = new Set(),
-    order = [...byId.keys()],
-    rank = (id) => order.indexOf(id) + 1 || 1e9;
+  const performers = [];
+  const tags = new Set();
+  const order = [...byId.keys()];
+  const rank = (id) => order.indexOf(id) + 1 || 1e9;
   for (const t of tasks)
     if (t.by && !performers.some((p) => p.id === t.by))
       performers.push({ id: t.by, name: nameOf(t.by), type: byId.get(t.by)?.type });
   [...performers]
     .sort((a, b) => rank(a.id) - rank(b.id))
     .forEach((p, slot) => {
-      let tag = initials(p.name),
-        n = 1;
+      let tag = initials(p.name);
+      let n = 1;
       while (tags.has(tag)) tag = [...tag][0] + ++n;
       tags.add(tag);
       Object.assign(p, { slot, tag });
@@ -224,8 +224,8 @@ const list0 = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') 
 const mod = (t) => ((t % DAY) + DAY) % DAY;
 const minute = (t, off) => (Number.isFinite(t) ? t - off : null);
 const union = (tasks) => {
-  let total = 0,
-    end = -Infinity;
+  let total = 0;
+  let end = -Infinity;
   for (const t of [...tasks].sort((a, b) => a.start - b.start)) {
     total += Math.max(0, t.end - Math.max(t.start, end));
     end = Math.max(end, t.end);
@@ -243,12 +243,12 @@ function grouped(problems) {
   const out = new Map();
   for (const p of problems) {
     const k = [
-        p.metric_id,
-        p.severity,
-        p.detail,
-        p.violation ? p.instance : p.time == null ? p.instance : ''
-      ].join('|'),
-      had = out.get(k);
+      p.metric_id,
+      p.severity,
+      p.detail,
+      p.violation ? p.instance : p.time == null ? p.instance : ''
+    ].join('|');
+    const had = out.get(k);
     if (had) {
       had.times.push(p.time);
       continue;
@@ -256,8 +256,8 @@ function grouped(problems) {
     out.set(k, { ...p, times: p.time == null ? [] : [p.time] });
   }
   /* A run that stopped early explains the problems that follow from it. */
-  const rank = { error: 0, warning: 1 },
-    limits = (p) => +p.metric_id.startsWith('runtime.execution');
+  const rank = { error: 0, warning: 1 };
+  const limits = (p) => +p.metric_id.startsWith('runtime.execution');
   return [...out.values()]
     .sort(
       (a, b) =>
@@ -271,12 +271,12 @@ export const open = (m) => m.problems.filter((p) => p.severity !== 'info');
 
 /* The constraint functions as written: id, the comment above, and where to find it. */
 export function constraints(source, problems = []) {
-  const out = [],
-    re =
-      /^[ \t]*(?:WorkSpec\.constraint\(\s*)?(['"])([\w.:-]+)\1\s*[:,]\s*(?:async\s*)?(?:\(|function\b|[A-Za-z_$][\w$]*\s*=>)/gm;
+  const out = [];
+  const re =
+    /^[ \t]*(?:WorkSpec\.constraint\(\s*)?(['"])([\w.:-]+)\1\s*[:,]\s*(?:async\s*)?(?:\(|function\b|[A-Za-z_$][\w$]*\s*=>)/gm;
   for (const m of String(source || '').matchAll(re)) {
-    const before = source.slice(0, m.index).split('\n').slice(0, -1),
-      notes = [];
+    const before = source.slice(0, m.index).split('\n').slice(0, -1);
+    const notes = [];
     while (before.length && /^\s*\/\//.test(before.at(-1)))
       notes.unshift(before.pop().replace(/^\s*\/\/\s?/, ''));
     out.push({
@@ -295,11 +295,11 @@ export function constraints(source, problems = []) {
 export function taskSource(changes, refs, id) {
   const r = refs.find((x) => x.taskId === id);
   if (!r || !changes) return null;
-  const start = Math.max(0, changes.lastIndexOf('WorkSpec.', r.offset)),
-    open = changes.indexOf('(', start);
-  let i = open,
-    depth = 0,
-    quote = '';
+  const start = Math.max(0, changes.lastIndexOf('WorkSpec.', r.offset));
+  const open = changes.indexOf('(', start);
+  let i = open;
+  let depth = 0;
+  let quote = '';
   for (; i < changes.length && open >= 0; i++) {
     const c = changes[i];
     if (quote) {
@@ -337,9 +337,9 @@ export function taskSource(changes, refs, id) {
 /* ---------- Reading a moment ---------- */
 export const valueAt = (s, t) => {
   const p = s.points;
-  let lo = 0,
-    hi = p.length - 1,
-    at = -1;
+  let lo = 0;
+  let hi = p.length - 1;
+  let at = -1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
     if (p[mid].t <= t) {
@@ -351,8 +351,8 @@ export const valueAt = (s, t) => {
 };
 export const value = (m, id, property, t) => valueAt(m.series.get(id + KEY + property) || NONE, t)?.v;
 export const whereIs = (m, id, t) => {
-  const s = m.series.get(id + KEY + 'location'),
-    p = s && valueAt(s, t);
+  const s = m.series.get(id + KEY + 'location');
+  const p = s && valueAt(s, t);
   return p ? p.v : m.byId.get(id)?.location;
 };
 export const exists = (m, id, t) => {
@@ -388,8 +388,8 @@ export const progress = (task, t) =>
     : Math.min(1, Math.max(0, (t - task.start) / (task.end - task.start || 1e-6)));
 export const beat = (m, t) => {
   const b = m.beats;
-  let lo = 0,
-    hi = b.length;
+  let lo = 0;
+  let hi = b.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
     if (b[mid] <= t) lo = mid + 1;
@@ -403,11 +403,11 @@ export const label = (m, t) =>
 /* ---------- Axes ----------
    One axis serves the dock, the timeline and every track, so one playhead can cross them all. */
 export function axis(a, b, width) {
-  const span = b - a || 1,
-    step =
-      [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080].find(
-        (s) => (s / span) * width >= (s >= DAY ? 44 : 60)
-      ) || 10080;
+  const span = b - a || 1;
+  const step =
+    [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080].find(
+      (s) => (s / span) * width >= (s >= DAY ? 44 : 60)
+    ) || 10080;
   const ticks = [];
   for (let t = Math.ceil(a / step - 1e-9) * step; t <= b; t += step) ticks.push(t);
   return { a, b, step, ticks, x: (t) => ((t - a) / span) * 100 };
@@ -415,9 +415,9 @@ export function axis(a, b, width) {
 export function domain(m) {
   if (m.multi)
     return [Math.floor(m.t0 / DAY) * DAY, Math.max(Math.ceil(m.t1 / DAY), Math.floor(m.t0 / DAY) + 1) * DAY];
-  const span = m.t1 - m.t0 || 60,
-    pad = Math.min(span * 0.012, 12),
-    q = span > 480 ? 10 : 5;
+  const span = m.t1 - m.t0 || 60;
+  const pad = Math.min(span * 0.012, 12);
+  const q = span > 480 ? 10 : 5;
   return [Math.floor((m.t0 - pad) / q) * q, Math.ceil((m.t0 + span + pad) / q) * q];
 }
 /* One day or one week. Every day shows the same hours, so days can be compared. */
@@ -433,19 +433,19 @@ export function dayRange(m, day, period = 'day') {
 }
 /* Overlapping tasks go to the first row with room. */
 export function pack(tasks) {
-  const ends = [],
-    rows = tasks.map((t) => {
-      let r = ends.findIndex((e) => e <= t.start + 1e-9);
-      if (r < 0) r = ends.length;
-      ends[r] = t.end;
-      return r;
-    });
+  const ends = [];
+  const rows = tasks.map((t) => {
+    let r = ends.findIndex((e) => e <= t.start + 1e-9);
+    if (r < 0) r = ends.length;
+    ends[r] = t.end;
+    return r;
+  });
   return { rows, count: ends.length || 1 };
 }
 /* The most telling values to show first: the ones that change, names before numbers. */
 export function defaultTracks(m, max = 6) {
-  const who = new Set(m.performers.map((p) => p.id)),
-    number = (s) => typeof s.points.at(-1).v === 'number';
+  const who = new Set(m.performers.map((p) => p.id));
+  const number = (s) => typeof s.points.at(-1).v === 'number';
   const live = [...m.series.values()].filter(
     (s) =>
       s.points.length > 1 &&
@@ -457,8 +457,8 @@ export function defaultTracks(m, max = 6) {
     Math.min(s.points.length, 12) +
     (s.property === 'state' ? 14 : 0) -
     (/pressure/.test(s.property) ? 50 : 0);
-  const top = live.sort((a, b) => score(b) - score(a)).slice(0, max),
-    order = [...new Set(top.map((s) => s.object))];
+  const top = live.sort((a, b) => score(b) - score(a)).slice(0, max);
+  const order = [...new Set(top.map((s) => s.object))];
   return top
     .sort((a, b) => order.indexOf(a.object) - order.indexOf(b.object) || number(a) - number(b))
     .map((s) => s.key);

@@ -23,8 +23,8 @@ import { humanise, ID, minutes, parseClock, plural, prop, show, showAs, slug, sy
 import { performersOf } from './timeline.js';
 import { panels } from './panels.js';
 
-const byName = (l) => [l.id, l.name || humanise(l.id)],
-  nowhere = ['', 'Nowhere in particular'];
+const byName = (l) => [l.id, l.name || humanise(l.id)];
+const nowhere = ['', 'Nowhere in particular'];
 const word = (m, e) =>
   e.property === 'location' ? (e.to ? m.place(e.to) : 'nowhere') : showAs(e.property, e.to);
 const moved = (m, e) =>
@@ -86,14 +86,14 @@ const running = (m, x) =>
     ><span class="d">${x.performer}</span><span class="meter" data-meter="${x.id}"><i></i></span>
   </button>`;
 function moment(m) {
-  const t = S.t,
-    on = m.timed.filter((x) => status(x, t) === 'active'),
-    next = m.timed.filter((x) => x.start > t).slice(0, on.length ? 2 : 3),
-    plain =
-      m.events.findLast((e) => e.t <= t && typeof e.to !== 'number') || m.events.findLast((e) => e.t <= t),
-    at = plain?.t,
-    last = m.events.filter((e) => e.t === at),
-    broke = openProblems().filter((p) => p.time != null && Math.abs(p.time - t) < 0.5);
+  const t = S.t;
+  const on = m.timed.filter((x) => status(x, t) === 'active');
+  const next = m.timed.filter((x) => x.start > t).slice(0, on.length ? 2 : 3);
+  const plain =
+    m.events.findLast((e) => e.t <= t && typeof e.to !== 'number') || m.events.findLast((e) => e.t <= t);
+  const at = plain?.t;
+  const last = m.events.filter((e) => e.t === at);
+  const broke = openProblems().filter((p) => p.time != null && Math.abs(p.time - t) < 0.5);
   return html`<header class="side-head">
       <h2>At <span data-moment>${label(m, t)}</span></h2>
     </header>
@@ -143,16 +143,16 @@ function moment(m) {
 /* ---------- A task ---------- */
 function taskPanel(m, t) {
   if (!t) return null;
-  const raw = t.raw,
-    people = performersOf(m),
-    state = STATUS_WORDS[status(t, S.t)] || '',
-    known = !t.by || people.some((p) => p.id === t.by),
-    waits = [...t.all, ...t.any].length > 0,
-    blocked = E.dependents(m.sim, t.id),
-    free = m.tasks.filter(
-      (x) => !blocked.has(x.id) && !t.all.includes(x.id) && !t.any.includes(x.id) && !x.made
-    ),
-    day = Math.floor((t.start ?? 0) / DAY);
+  const raw = t.raw;
+  const people = performersOf(m);
+  const state = STATUS_WORDS[status(t, S.t)] || '';
+  const known = !t.by || people.some((p) => p.id === t.by);
+  const waits = [...t.all, ...t.any].length > 0;
+  const blocked = E.dependents(m.sim, t.id);
+  const free = m.tasks.filter(
+    (x) => !blocked.has(x.id) && !t.all.includes(x.id) && !t.any.includes(x.id) && !x.made
+  );
+  const day = Math.floor((t.start ?? 0) / DAY);
   const problems = openProblems().filter(
     (p) => p.context?.task_id === t.id || p.violation?.tasks?.includes?.(t.id)
   );
@@ -249,20 +249,20 @@ function taskPanel(m, t) {
 }
 /* The body of the handler, without its wrapper, at a readable indent. */
 const trim = (text) => {
-  const lines = text.split('\n'),
-    body = lines.length > 2 ? lines.slice(1, -1) : lines,
-    least = Math.min(...body.filter((l) => l.trim()).map((l) => l.match(/^\s*/)[0].length));
+  const lines = text.split('\n');
+  const body = lines.length > 2 ? lines.slice(1, -1) : lines;
+  const least = Math.min(...body.filter((l) => l.trim()).map((l) => l.match(/^\s*/)[0].length));
   return body.map((l) => l.slice(least).replace(/ {4}/g, '  ')).join('\n');
 };
 
 /* ---------- An object ---------- */
 function objectPanel(m, o) {
   if (!o) return null;
-  const t = S.t,
-    own = !o.made,
-    at = whereIs(m, o.id, t),
-    person = m.performers.find((p) => p.id === o.id),
-    kind = S.inspect === 'start' && !own ? 'now' : S.inspect;
+  const t = S.t;
+  const own = !o.made;
+  const at = whereIs(m, o.id, t);
+  const person = m.performers.find((p) => p.id === o.id);
+  const kind = S.inspect === 'start' && !own ? 'now' : S.inspect;
   return html`${head(html`${symbol(o.emoji) ? `${symbol(o.emoji)} ` : ''}${o.name || humanise(o.id)}`, `${humanise(o.type)}${at ? ` in ${m.place(at)}` : ''}${own ? '' : ', created during the run'}`, own)}
     <div class="side-tabs">
       ${pick('Show', [['now', `At ${m.multi ? clockAt(m.frame, t) : label(m, t)}`], ...(own ? [['start', 'Starting State']] : []), ['log', 'History']], kind, 'inspect', 'wide')}
@@ -272,13 +272,13 @@ function objectPanel(m, o) {
     </div>`;
 }
 function objectNow(m, o, person) {
-  const t = S.t,
-    live = objectAt(m, o.id, t),
-    order = (s) => (s.property === 'state' ? 0 : s.points.length > 1 ? 1 : 2),
-    on = m.timed.filter(
-      (x) => status(x, t) === 'active' && (x.by === o.id || x.reservations.some((r) => r.resource === o.id))
-    ),
-    still = m.run ? [] : Object.entries(o.properties || {});
+  const t = S.t;
+  const live = objectAt(m, o.id, t);
+  const order = (s) => (s.property === 'state' ? 0 : s.points.length > 1 ? 1 : 2);
+  const on = m.timed.filter(
+    (x) => status(x, t) === 'active' && (x.by === o.id || x.reservations.some((r) => r.resource === o.id))
+  );
+  const still = m.run ? [] : Object.entries(o.properties || {});
   return html`${on.length ? html`<div class="sec">${on.map((x) => running(m, x))}</div>` : ''}
     <div class="sec">
       <dl class="facts">
@@ -308,8 +308,8 @@ function objectNow(m, o, person) {
     }`;
 }
 function objectLog(m, o) {
-  const t = S.t,
-    log = compress(m.events.filter((e) => e.object === o.id));
+  const t = S.t;
+  const log = compress(m.events.filter((e) => e.object === o.id));
   if (!log.length)
     return html`<div class="sec"><p class="soft">Nothing changes this object during the run.</p></div>`;
   return html`<div class="sec">
@@ -347,15 +347,15 @@ function compress(log) {
   return out;
 }
 function objectForm(m, o) {
-  const sim = m.sim,
-    raw = E.item(sim, 'object', o.id);
+  const sim = m.sim;
+  const raw = E.item(sim, 'object', o.id);
   if (!raw) return '';
-  const props = raw.properties || {},
-    known = E.fieldsOf(sim, raw.type),
-    types = E.typesOf(sim, S.project.settings),
-    libs = E.librariesOf(sim),
-    lib = libs[raw.state_library],
-    used = new Set(['state', ...known.map((f) => f[0])]);
+  const props = raw.properties || {};
+  const known = E.fieldsOf(sim, raw.type);
+  const types = E.typesOf(sim, S.project.settings);
+  const libs = E.librariesOf(sim);
+  const lib = libs[raw.state_library];
+  const used = new Set(['state', ...known.map((f) => f[0])]);
   const control = ([k, , kind, unit]) =>
     kind === 'display'
       ? select('prop', [['', 'None'], ...m.displays.map(byName)], props[k] ?? '', { arg: k })
@@ -374,8 +374,8 @@ function objectForm(m, o) {
             props[k] !== null && typeof props[k] === 'object' ? JSON.stringify(props[k]) : (props[k] ?? ''),
             { arg: k, number: kind === 'number', unit, placeholder: kind === 'number' ? '' : undefined }
           );
-  const extra = Object.entries(props).filter(([k]) => !used.has(k)),
-    states = lib?.states || [];
+  const extra = Object.entries(props).filter(([k]) => !used.has(k));
+  const states = lib?.states || [];
   return html`<div class="sec form">
       <div class="with-start">
         ${field('Icon', input('emoji', raw.emoji || '', { max: 8, label: 'Icon, one emoji' }))}${field('Name', input('name', raw.name || '', { max: 200 }))}
@@ -423,8 +423,8 @@ const refuse = (text) => {
   render();
 };
 function renameId(next) {
-  const { kind, id } = S.sel,
-    to = String(next).trim();
+  const { kind, id } = S.sel;
+  const to = String(next).trim();
   if (to === id) return;
   if (!ID.test(to))
     return refuse('An ID uses small letters, numbers and underscores, and starts with a letter.');
@@ -455,8 +455,8 @@ function removeSelected() {
   if (s.kind === 'element') return panels.removeElements?.();
   const it = now();
   if (!it) return;
-  const name = s.kind === 'task' ? S.m.taskById.get(s.id).name : it.name || humanise(it.id),
-    { undo } = panels;
+  const name = s.kind === 'task' ? S.m.taskById.get(s.id).name : it.name || humanise(it.id);
+  const { undo } = panels;
   S.sel = null;
   edit((sim) => E.remove(sim, s.kind, s.id, S.m), { flash: true });
   toast(`Deleted ${name}.`, { text: 'Undo', run: undo });
@@ -487,9 +487,9 @@ export function itemMenu(_, e) {
   );
 }
 function reserve() {
-  const m = S.m,
-    list = m.objects.filter((o) => /equipment|resource|service/.test(E.baseType(m.sim, o.type))),
-    all = [...list, ...m.objects.filter((o) => !list.includes(o) && o.type !== 'actor')];
+  const m = S.m;
+  const list = m.objects.filter((o) => /equipment|resource|service/.test(E.baseType(m.sim, o.type)));
+  const all = [...list, ...m.objects.filter((o) => !list.includes(o) && o.type !== 'actor')];
   if (!all.length) return toast('Add equipment or a resource first.');
   dialog({
     title: 'Reserve something',
@@ -563,9 +563,9 @@ export const acts = {
   delete: removeSelected,
   'duplicate-item': duplicateSelected,
   link: (_, e) => {
-    const m = S.m,
-      t = m.taskById.get(S.sel.id),
-      blocked = E.dependents(m.sim, t.id);
+    const m = S.m;
+    const t = m.taskById.get(S.sel.id);
+    const blocked = E.dependents(m.sim, t.id);
     menu(
       e,
       m.tasks
@@ -591,20 +591,20 @@ export const acts = {
       if (!raw.depends_on && raw.start == null) E.setStart(raw, S.m.frame, t.start ?? 480);
     }),
   starts: (how) => {
-    const m = S.m,
-      t = m.taskById.get(S.sel.id),
-      waits = t.all.length + t.any.length > 0;
+    const m = S.m;
+    const t = m.taskById.get(S.sel.id);
+    const waits = t.all.length + t.any.length > 0;
     if (how === (waits ? 'after' : 'at')) return;
     if (how === 'at')
       return onTask((raw) => {
         E.setDependencies(raw, {});
         E.setStart(raw, m.frame, t.start ?? 480);
       });
-    const blocked = E.dependents(m.sim, t.id),
-      prev =
-        m.timed
-          .filter((x) => !blocked.has(x.id) && !x.made && x.end <= (t.start ?? Infinity))
-          .sort((a, b) => b.end - a.end)[0] || m.tasks.find((x) => !blocked.has(x.id));
+    const blocked = E.dependents(m.sim, t.id);
+    const prev =
+      m.timed
+        .filter((x) => !blocked.has(x.id) && !x.made && x.end <= (t.start ?? Infinity))
+        .sort((a, b) => b.end - a.end)[0] || m.tasks.find((x) => !blocked.has(x.id));
     if (!prev) return refuse('There is no other task to wait for.');
     onTask((raw) => {
       E.setDependencies(raw, { all: [prev.id] });
@@ -663,8 +663,8 @@ export const sets = {
   type: (v) =>
     edit(
       (sim) => {
-        const o = E.item(sim, 'object', S.sel.id),
-          extra = (S.project.settings.customObjectTypes || []).find((x) => x?.id === v);
+        const o = E.item(sim, 'object', S.sel.id);
+        const extra = (S.project.settings.customObjectTypes || []).find((x) => x?.id === v);
         if (extra && !sim.type_definitions?.[v])
           (sim.type_definitions ||= {})[v] = { extends: extra.baseType || 'resource', name: extra.label };
         o.type = v;
@@ -674,17 +674,17 @@ export const sets = {
       { flash: true }
     ),
   prop: (v, el) => {
-    const k = el.dataset.arg,
-      was = now().properties?.[k],
-      f = E.fieldsOf(S.m.sim, now().type).find((x) => x[0] === k),
-      next =
-        f?.[2] === 'boolean'
-          ? v === 'true'
-          : f?.[2] === 'number' && v.trim() !== '' && Number.isFinite(+v)
-            ? +v
-            : f?.[2] === 'number' && v.trim() !== ''
-              ? null
-              : typed(v, f?.[2] === 'text' ? (was ?? '') : was);
+    const k = el.dataset.arg;
+    const was = now().properties?.[k];
+    const f = E.fieldsOf(S.m.sim, now().type).find((x) => x[0] === k);
+    const next =
+      f?.[2] === 'boolean'
+        ? v === 'true'
+        : f?.[2] === 'number' && v.trim() !== '' && Number.isFinite(+v)
+          ? +v
+          : f?.[2] === 'number' && v.trim() !== ''
+            ? null
+            : typed(v, f?.[2] === 'text' ? (was ?? '') : was);
     if (next === null) return refuse(`${f[1]} needs a number.`);
     set(['properties', k], next === '' && was === undefined ? undefined : next);
   },
@@ -694,39 +694,39 @@ export const sets = {
     onTask((raw) => E.setDuration(raw, n));
   },
   ends: (v) => {
-    const c = parseClock(v),
-      t = S.m.taskById.get(S.sel.id);
+    const c = parseClock(v);
+    const t = S.m.taskById.get(S.sel.id);
     if (c == null) return refuse('Enter a time, such as 14:30.');
     let end = Math.floor(t.start / DAY) * DAY + c;
     while (end <= t.start) end += DAY;
     onTask((raw) => E.setDuration(raw, end - t.start));
   },
   start: (v) => {
-    const c = parseClock(v),
-      t = S.m.taskById.get(S.sel.id);
+    const c = parseClock(v);
+    const t = S.m.taskById.get(S.sel.id);
     if (c == null) return refuse('Enter a time, such as 09:30.');
     onTask((raw) => E.setStart(raw, S.m.frame, Math.floor((t.start ?? 0) / DAY) * DAY + c));
   },
   day: (v) => {
-    const n = Math.round(+v),
-      t = S.m.taskById.get(S.sel.id);
+    const n = Math.round(+v);
+    const t = S.m.taskById.get(S.sel.id);
     if (!(n >= 1)) return refuse('Days count from 1.');
     onTask((raw) => E.setStart(raw, S.m.frame, (n - 1) * DAY + ((((t.start ?? 0) % DAY) + DAY) % DAY)));
   },
   date: (v) => {
-    const t = S.m.taskById.get(S.sel.id),
-      days = Math.round(
-        (Date.parse(`${v}T12:00:00Z`) -
-          Date.parse(`${S.m.frame.date(720).toISOString().slice(0, 10)}T12:00:00Z`)) /
-          86400000
-      );
+    const t = S.m.taskById.get(S.sel.id);
+    const days = Math.round(
+      (Date.parse(`${v}T12:00:00Z`) -
+        Date.parse(`${S.m.frame.date(720).toISOString().slice(0, 10)}T12:00:00Z`)) /
+        86400000
+    );
     if (!Number.isFinite(days)) return refuse('Choose a date.');
     onTask((raw) => E.setStart(raw, S.m.frame, days * DAY + ((((t.start ?? 0) % DAY) + DAY) % DAY)));
   },
   join: (how) =>
     onTask((raw) => {
-      const d = E.dependencies(raw),
-        ids = [...d.all, ...d.any];
+      const d = E.dependencies(raw);
+      const ids = [...d.all, ...d.any];
       E.setDependencies(raw, how === 'any' ? { any: ids } : { all: ids });
     })
 };

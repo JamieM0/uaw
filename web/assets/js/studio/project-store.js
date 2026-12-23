@@ -3,11 +3,11 @@
    memory in this tab. All three answer to the same small directory interface, so one set of code
    reads, writes, copies and restores them. Nothing here touches the page. */
 
-const DB = 'uaw-playground-v2',
-  DB_VERSION = 4,
-  REGISTRY = 'project-registry',
-  OLD_PROJECTS = 'projects',
-  OLD_ASSETS = 'assets';
+const DB = 'uaw-playground-v2';
+const DB_VERSION = 4;
+const REGISTRY = 'project-registry';
+const OLD_PROJECTS = 'projects';
+const OLD_ASSETS = 'assets';
 export const FILE = {
   start: 'start.workspec.json',
   changes: 'changes.workspec.js',
@@ -15,23 +15,23 @@ export const FILE = {
   constraints: 'constraints.workspec.js'
 };
 const PARTS = Object.keys(FILE);
-const META_DIR = '.uaw',
-  META = 'project.json',
-  LAST_VALID = 'last-valid-start.workspec.json',
-  CHECKPOINTS = 'checkpoints',
-  ASSET_DIR = 'assets',
-  ASSET_META = 'assets.json';
-const KEPT_CHECKPOINTS = 20,
-  SAVE_DELAY = 700;
-const TRUSTED = 'uaw:trusted-projects',
-  LAST = 'uaw:last-project';
-const OLD_DOCUMENT = 'uaw-json-editor-content',
-  OLD_LIST = 'uaw-v2-projects',
-  OLD_SHARE = 'uaw-save-code-v1:',
-  OLD_CATALOG = 'uaw-metrics-catalog-custom',
-  OLD_VALIDATOR = 'uaw-metrics-validator-custom',
-  OLD_TYPES = 'uaw-custom-object-types',
-  OLD_ASSET_LIST = 'uaw-v2-assets:';
+const META_DIR = '.uaw';
+const META = 'project.json';
+const LAST_VALID = 'last-valid-start.workspec.json';
+const CHECKPOINTS = 'checkpoints';
+const ASSET_DIR = 'assets';
+const ASSET_META = 'assets.json';
+const KEPT_CHECKPOINTS = 20;
+const SAVE_DELAY = 700;
+const TRUSTED = 'uaw:trusted-projects';
+const LAST = 'uaw:last-project';
+const OLD_DOCUMENT = 'uaw-json-editor-content';
+const OLD_LIST = 'uaw-v2-projects';
+const OLD_SHARE = 'uaw-save-code-v1:';
+const OLD_CATALOG = 'uaw-metrics-catalog-custom';
+const OLD_VALIDATOR = 'uaw-metrics-validator-custom';
+const OLD_TYPES = 'uaw-custom-object-types';
+const OLD_ASSET_LIST = 'uaw-v2-assets:';
 
 export const blank = {
   start: (title = 'Untitled process') =>
@@ -56,9 +56,9 @@ export const blank = {
     '// WorkSpec 2 Constraints\n// Rules inspect the resolved simulation with ctx.state(), ctx.stateAt(), ctx.get(), ctx.getAt(), and ctx.times().\n'
 };
 const complete = (files = {}) => Object.fromEntries(PARTS.map((k) => [k, files[k] ?? blank[k]()]));
-const missing = (e) => e?.name === 'NotFoundError',
-  aborted = (e) => e?.name === 'AbortError',
-  refused = (e) => e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
+const missing = (e) => e?.name === 'NotFoundError';
+const aborted = (e) => e?.name === 'AbortError';
+const refused = (e) => e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
 const wait = (request) =>
   new Promise((ok, no) => {
     request.onsuccess = () => ok(request.result);
@@ -197,8 +197,8 @@ function toBlob(data) {
   if (data instanceof Blob) return data;
   const m = String(data || '').match(/^data:([^;,]+)?(;base64)?,(.*)$/s);
   if (!m) return new Blob([data || '']);
-  const s = m[2] ? atob(m[3]) : decodeURIComponent(m[3]),
-    out = m[2] ? Uint8Array.from(s, (c) => c.charCodeAt(0)) : s;
+  const s = m[2] ? atob(m[3]) : decodeURIComponent(m[3]);
+  const out = m[2] ? Uint8Array.from(s, (c) => c.charCodeAt(0)) : s;
   return new Blob([out], { type: m[1] || 'application/octet-stream' });
 }
 
@@ -290,8 +290,8 @@ export class ProjectStore {
   }
   /* A project that was only opened has not been saved, so the list learns its shape here. */
   async note() {
-    const p = this.current,
-      s = p && p.place !== 'sample' && !this.paused && this.summary(p);
+    const p = this.current;
+    const s = p && p.place !== 'sample' && !this.paused && this.summary(p);
     if (s) {
       p.summary = s;
       await this.#remember(p);
@@ -373,10 +373,10 @@ export class ProjectStore {
 
   /* ---------- Reading and writing ---------- */
   async read(dir, r = {}) {
-    const inner = await subdir(dir, META_DIR),
-      meta = inner ? await readJson(inner, META, {}) : {},
-      files = {},
-      disk = {};
+    const inner = await subdir(dir, META_DIR);
+    const meta = inner ? await readJson(inner, META, {}) : {};
+    const files = {};
+    const disk = {};
     for (const k of PARTS) {
       disk[k] = await readText(dir, FILE[k]);
       files[k] = disk[k] ?? blank[k]();
@@ -427,8 +427,8 @@ export class ProjectStore {
       });
     p.updatedAt = new Date().toISOString();
     p.createdAt ||= p.updatedAt;
-    const inner = await p.dir.getDirectoryHandle(META_DIR, { create: true }),
-      disk = this.written.get(p.dir) || {};
+    const inner = await p.dir.getDirectoryHandle(META_DIR, { create: true });
+    const disk = this.written.get(p.dir) || {};
     this.written.set(p.dir, disk);
     for (const k of PARTS)
       if (disk[k] !== p.files[k]) {
@@ -481,21 +481,21 @@ export class ProjectStore {
   async list() {
     const all = await Promise.all(
       [...(await this.records()), ...(this.db ? this.memory.values() : [])].map(async (r) => {
-        const place = r.place || 'folder',
-          row = {
-            id: r.id,
-            name: r.name,
-            place,
-            folder: r.directoryHandle?.name || r.path,
-            updatedAt: r.updatedAt || null,
-            summary: r.summary
-          };
+        const place = r.place || 'folder';
+        const row = {
+          id: r.id,
+          name: r.name,
+          place,
+          folder: r.directoryHandle?.name || r.path,
+          updatedAt: r.updatedAt || null,
+          summary: r.summary
+        };
         try {
           const dir = await this.#locate(r);
           if (!dir) return { ...row, gone: true };
           if (!(await this.allowed(dir))) return { ...row, locked: true };
-          const inner = await subdir(dir, META_DIR),
-            meta = inner ? await readJson(inner, META, {}) : {};
+          const inner = await subdir(dir, META_DIR);
+          const meta = inner ? await readJson(inner, META, {}) : {};
           if (!inner) await dir.getFileHandle(FILE.start);
           return { ...row, name: meta.name || row.name, updatedAt: meta.updatedAt || row.updatedAt };
         } catch (e) {
@@ -567,16 +567,16 @@ export class ProjectStore {
   /* A listed project's files, to export without opening it. Nothing in them is run or shown. */
   async peek(id) {
     if (this.current?.id === id) return this.current;
-    const r = (await this.record(id)) || this.memory.get(id),
-      dir = r && (await this.#locate(r));
+    const r = (await this.record(id)) || this.memory.get(id);
+    const dir = r && (await this.#locate(r));
     return dir && (await this.allowed(dir, true)) ? this.read(dir, r) : null;
   }
   async openFolder(picked) {
     const dir = picked || (await this.pickFolder('uaw-open-project'));
     if (!dir) return null;
     if (!(await this.allowed(dir, true))) return { locked: true, name: dir.name };
-    const p = await this.read(dir),
-      had = await this.record(p.id);
+    const p = await this.read(dir);
+    const had = await this.record(p.id);
     const same = had?.directoryHandle
       ? ((await had.directoryHandle.isSameEntry?.(dir).catch(() => false)) ?? had.directoryHandle === dir)
       : false;
@@ -612,8 +612,8 @@ export class ProjectStore {
     trusted = true,
     extra = {}
   }) {
-    const title = String(name || '').trim() || 'Untitled project',
-      now = new Date().toISOString();
+    const title = String(name || '').trim() || 'Untitled project';
+    const now = new Date().toISOString();
     const p = {
       id: this.id(),
       name: title,
@@ -691,12 +691,12 @@ export class ProjectStore {
   async duplicate(id, parent) {
     const open = this.current?.id === id;
     if (open) await this.flush().catch(() => {});
-    const r = open ? null : (await this.record(id)) || this.memory.get(id),
-      dir = open ? this.current.dir : await this.#locate(r);
+    const r = open ? null : (await this.record(id)) || this.memory.get(id);
+    const dir = open ? this.current.dir : await this.#locate(r);
     if (!dir) throw new Error('Open the project before duplicating it.');
     if (!(await this.allowed(dir, true))) return null;
-    const p = await this.read(dir, r || {}),
-      copy = { ...p, id: this.id(), name: `${p.name} copy`, meta: { ...p.meta } };
+    const p = await this.read(dir, r || {});
+    const copy = { ...p, id: this.id(), name: `${p.name} copy`, meta: { ...p.meta } };
     copy.createdAt = new Date().toISOString();
     await this.#house(copy, parent);
     await copyDirectory(dir, copy.dir);
@@ -710,8 +710,8 @@ export class ProjectStore {
       if (this.current.place === 'sample') await this.#adopt(this.current);
       return this.save();
     }
-    const r = (await this.record(id)) || this.memory.get(id),
-      dir = r && (await this.#locate(r));
+    const r = (await this.record(id)) || this.memory.get(id);
+    const dir = r && (await this.#locate(r));
     if (!dir || !(await this.allowed(dir, true))) return null;
     const p = await this.read(dir, r);
     p.name = name;
@@ -803,13 +803,13 @@ export class ProjectStore {
     const p = this.current;
     if (!p || this.paused) return null;
     await this.save();
-    const c = { id: this.id(), label, createdAt: new Date().toISOString() },
-      dir = await (
-        await p.dir.getDirectoryHandle(META_DIR, { create: true })
-      ).getDirectoryHandle(CHECKPOINTS, { create: true });
+    const c = { id: this.id(), label, createdAt: new Date().toISOString() };
+    const dir = await (
+      await p.dir.getDirectoryHandle(META_DIR, { create: true })
+    ).getDirectoryHandle(CHECKPOINTS, { create: true });
     for (const k of PARTS) await write(dir, `${c.id}.${FILE[k]}`, p.files[k]);
-    const all = [...p.checkpoints, c],
-      dropped = all.slice(0, -KEPT_CHECKPOINTS);
+    const all = [...p.checkpoints, c];
+    const dropped = all.slice(0, -KEPT_CHECKPOINTS);
     p.checkpoints = all.slice(-KEPT_CHECKPOINTS);
     await this.save();
     for (const d of dropped)
@@ -817,9 +817,9 @@ export class ProjectStore {
     return c;
   }
   async readCheckpoint(id) {
-    const p = this.current,
-      inner = p?.dir && (await subdir(p.dir, META_DIR)),
-      dir = inner && (await subdir(inner, CHECKPOINTS));
+    const p = this.current;
+    const inner = p?.dir && (await subdir(p.dir, META_DIR));
+    const dir = inner && (await subdir(inner, CHECKPOINTS));
     if (!dir) return null;
     const files = {};
     for (const k of PARTS) files[k] = await readText(dir, `${id}.${FILE[k]}`);
@@ -837,8 +837,8 @@ export class ProjectStore {
 
   /* ---------- Images ---------- */
   async #assetList(p) {
-    const inner = p?.dir && (await subdir(p.dir, META_DIR)),
-      list = inner ? await readJson(inner, ASSET_META, []) : [];
+    const inner = p?.dir && (await subdir(p.dir, META_DIR));
+    const list = inner ? await readJson(inner, ASSET_META, []) : [];
     return Array.isArray(list) ? list : [];
   }
   assets(p = this.current) {
@@ -860,11 +860,11 @@ export class ProjectStore {
       await this.#adopt(p);
       await this.#write(p);
     }
-    const blob = toBlob(data),
-      type = mimeType || blob.type || 'application/octet-stream',
-      fileName = `${String(id).replace(/[^a-zA-Z0-9_-]/g, '_')}.${extension(type)}`,
-      old = await this.#assetList(p),
-      was = old.find((x) => x.id === id);
+    const blob = toBlob(data);
+    const type = mimeType || blob.type || 'application/octet-stream';
+    const fileName = `${String(id).replace(/[^a-zA-Z0-9_-]/g, '_')}.${extension(type)}`;
+    const old = await this.#assetList(p);
+    const was = old.find((x) => x.id === id);
     const dir = await p.dir.getDirectoryHandle(ASSET_DIR, { create: true });
     await write(dir, fileName, blob);
     if (was && was.fileName !== fileName) await dir.removeEntry(was.fileName).catch(() => {});
@@ -884,8 +884,8 @@ export class ProjectStore {
     return item;
   }
   async removeAsset(id, p = this.current) {
-    const list = await this.#assetList(p),
-      item = list.find((x) => x.id === id);
+    const list = await this.#assetList(p);
+    const item = list.find((x) => x.id === id);
     if (!item) return;
     await (await subdir(p.dir, ASSET_DIR))?.removeEntry(item.fileName).catch((e) => {
       if (!missing(e)) throw e;
@@ -940,15 +940,15 @@ export class ProjectStore {
       : [];
   }
   async findOld() {
-    const known = new Set((await this.records()).map((r) => r.id)),
-      found = (await this.#oldStore(OLD_PROJECTS))
-        .filter((p) => p?.workSpecDraft || p?.lastValidWorkSpec)
-        .map((p) => ({ ...p, from: 'database' })),
-      L = this.env.localStorage;
+    const known = new Set((await this.records()).map((r) => r.id));
+    const found = (await this.#oldStore(OLD_PROJECTS))
+      .filter((p) => p?.workSpecDraft || p?.lastValidWorkSpec)
+      .map((p) => ({ ...p, from: 'database' }));
+    const L = this.env.localStorage;
     try {
-      const settings = {},
-        catalog = L.getItem(OLD_CATALOG),
-        validator = L.getItem(OLD_VALIDATOR);
+      const settings = {};
+      const catalog = L.getItem(OLD_CATALOG);
+      const validator = L.getItem(OLD_VALIDATOR);
       if (catalog || validator) settings.customMetrics = { catalog, validator };
       try {
         const types = JSON.parse(L.getItem(OLD_TYPES) || '[]');

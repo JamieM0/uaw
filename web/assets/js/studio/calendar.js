@@ -4,8 +4,8 @@
 import { hhmm } from './format.js';
 
 export const DAY = 1440;
-const MINUTE = 60000,
-  ISO = /^\d{4}-\d{2}-\d{2}T/;
+const MINUTE = 60000;
+const ISO = /^\d{4}-\d{2}-\d{2}T/;
 const isIso = (v) => typeof v === 'string' && ISO.test(v.trim());
 
 function zonedMidnight(date, zone) {
@@ -48,9 +48,9 @@ export function frame(simulation) {
   ].filter(isIso);
   const times = stamps.map((s) => Date.parse(s)).filter(Number.isFinite);
   if (!times.length) return { dated: false, offset: 0 };
-  const zone = zoneOf(simulation),
-    first = parts(Math.min(...times), zone),
-    midnight = zonedMidnight(first, zone);
+  const zone = zoneOf(simulation);
+  const first = parts(Math.min(...times), zone);
+  const midnight = zonedMidnight(first, zone);
   const suffix = stamps[0].match(/([+-]\d{2}:\d{2}|Z)$/)?.[1] || 'Z';
   return {
     dated: true,
@@ -97,12 +97,12 @@ export function writeDuration(m, previous, unit = 'minutes') {
     if (Number.isInteger(n)) return n;
   }
   if (typeof previous === 'string' && /^P/i.test(previous.trim())) {
-    const h = Math.floor(m / 60),
-      r = m % 60;
+    const h = Math.floor(m / 60);
+    const r = m % 60;
     return `PT${h ? h + 'H' : ''}${r || !h ? (Number.isInteger(r) ? r + 'M' : `${Math.round(r * 60)}S`) : ''}`;
   }
-  const was = typeof previous === 'string' && previous.match(/^\d+(?:\.\d+)?([smhdwM])$/)?.[1],
-    size = { h: 60, d: DAY }[was];
+  const was = typeof previous === 'string' && previous.match(/^\d+(?:\.\d+)?([smhdwM])$/)?.[1];
+  const size = { h: 60, d: DAY }[was];
   if (size && Number.isInteger(m / size)) return `${m / size}${was}`;
   return Number.isInteger(m) ? `${m}m` : `${Math.round(m * 60)}s`;
 }

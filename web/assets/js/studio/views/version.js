@@ -27,10 +27,10 @@ function updateVersion() {
       foot: btn('dismiss', 'Close', { cls: 'main', focus: true })
     });
   }
-  const files = S.project.files,
-    moved = r.changes !== files.changes,
-    nothing = r.start === files.start && !moved,
-    blocked = r.same === false;
+  const files = S.project.files;
+  const moved = r.changes !== files.changes;
+  const nothing = r.start === files.start && !moved;
+  const blocked = r.same === false;
   let close = () => {};
   const names =
     listed(r.stuck.slice(0, 4).map(humanise)) + (r.stuck.length > 4 ? ` and ${r.stuck.length - 4} more` : '');

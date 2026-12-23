@@ -35,56 +35,56 @@ const ITEMS = [
   ['cache', 'Cache', 'cache']
 ];
 const LINKS = [
-    ['data_flow', 'Data flow'],
-    ['network', 'Network'],
-    ['sync', 'Sync'],
-    ['backup', 'Backup']
-  ],
-  RIGHTS = [
-    ['read', 'Read'],
-    ['read_only', 'Read only'],
-    ['read_write', 'Read and write'],
-    ['admin', 'Full control'],
-    ['execute', 'Run']
-  ];
-const storeType = (l) => l.storage_type || l.type || 'custom',
-  storeIcon = (l) =>
-    STORES.find((s) => s[0] === storeType(l))?.[2] || (l.type === 'storage' ? 'cloud' : 'database'),
-  itemIcon = (o) => ITEMS.find((s) => s[0] === o.type)?.[2] || 'digital_object';
-const wordFor = (list, id) => list.find((x) => x[0] === id)?.[1] || humanise(id),
-  nameOf = (x) => x?.name || humanise(x?.id),
-  withOwn = (list, v) =>
-    !v || list.some((x) => x[0] === v)
-      ? list.map((x) => x.slice(0, 2))
-      : [...list.map((x) => x.slice(0, 2)), [v, humanise(v)]];
+  ['data_flow', 'Data flow'],
+  ['network', 'Network'],
+  ['sync', 'Sync'],
+  ['backup', 'Backup']
+];
+const RIGHTS = [
+  ['read', 'Read'],
+  ['read_only', 'Read only'],
+  ['read_write', 'Read and write'],
+  ['admin', 'Full control'],
+  ['execute', 'Run']
+];
+const storeType = (l) => l.storage_type || l.type || 'custom';
+const storeIcon = (l) =>
+  STORES.find((s) => s[0] === storeType(l))?.[2] || (l.type === 'storage' ? 'cloud' : 'database');
+const itemIcon = (o) => ITEMS.find((s) => s[0] === o.type)?.[2] || 'digital_object';
+const wordFor = (list, id) => list.find((x) => x[0] === id)?.[1] || humanise(id);
+const nameOf = (x) => x?.name || humanise(x?.id);
+const withOwn = (list, v) =>
+  !v || list.some((x) => x[0] === v)
+    ? list.map((x) => x.slice(0, 2))
+    : [...list.map((x) => x.slice(0, 2)), [v, humanise(v)]];
 const size = (mb) =>
-    mb >= 1e6 ? `${+(mb / 1e6).toFixed(1)} TB` : mb >= 1000 ? `${+(mb / 1000).toFixed(1)} GB` : `${mb} MB`,
-  home = (o) => o.properties?.location_id ?? o.location_id,
-  unitsOf = (l) => ({ x: +l.x || 0, y: +l.y || 0, width: +l.width || 14, height: +l.height || 9 });
+  mb >= 1e6 ? `${+(mb / 1e6).toFixed(1)} TB` : mb >= 1000 ? `${+(mb / 1000).toFixed(1)} GB` : `${mb} MB`;
+const home = (o) => o.properties?.location_id ?? o.location_id;
+const unitsOf = (l) => ({ x: +l.x || 0, y: +l.y || 0, width: +l.width || 14, height: +l.height || 9 });
 let from = null;
 
 /* ---------- The drawing, also used at rest for the starting points ---------- */
-const HEAD = 2.25,
-  ROW = 1.75;
+const HEAD = 2.25;
+const ROW = 1.75;
 function layout(space, cam, boxes) {
-  const px = rem(),
-    stores = space.digital_locations.map((l) => {
-      const b = canvas.boxOf(l.id, boxes.get(l.id));
-      return {
-        l,
-        b,
-        r: { x: b.x * cam.k, y: b.y * cam.k, w: b.width * cam.k, h: b.height * cam.k },
-        all: space.digital_objects.filter((o) => home(o) === l.id)
-      };
-    }),
-    at = new Map(stores.map((s) => [s.l.id, s.r])),
-    items = [];
+  const px = rem();
+  const stores = space.digital_locations.map((l) => {
+    const b = canvas.boxOf(l.id, boxes.get(l.id));
+    return {
+      l,
+      b,
+      r: { x: b.x * cam.k, y: b.y * cam.k, w: b.width * cam.k, h: b.height * cam.k },
+      all: space.digital_objects.filter((o) => home(o) === l.id)
+    };
+  });
+  const at = new Map(stores.map((s) => [s.l.id, s.r]));
+  const items = [];
   for (const s of stores) {
-    const { r, l } = s,
-      cap = l.capacity_gb > 0 && r.h > 118 ? 32 : 8,
-      tall = r.h > 44,
-      rows = Math.max(0, Math.floor((r.h - (tall ? HEAD * px : 0) - cap) / (ROW * px))),
-      fits = s.all.length <= rows ? s.all.length : Math.max(0, rows - 1);
+    const { r, l } = s;
+    const cap = l.capacity_gb > 0 && r.h > 118 ? 32 : 8;
+    const tall = r.h > 44;
+    const rows = Math.max(0, Math.floor((r.h - (tall ? HEAD * px : 0) - cap) / (ROW * px)));
+    const fits = s.all.length <= rows ? s.all.length : Math.max(0, rows - 1);
     s.cap = cap > 8;
     s.tall = tall;
     s.more = s.all.slice(fits);
@@ -100,13 +100,13 @@ function layout(space, cam, boxes) {
 }
 /* A line leaves from the side that faces what it goes to, and arrives square on. */
 function curve(a, b, item, item2, others = []) {
-  const mid = (r) => [r.x + r.w / 2, r.y + r.h / 2],
-    [ax, ay] = mid(a),
-    [bx, by] = mid(b),
-    apart = b.x > a.x + a.w ? 1 : a.x > b.x + b.w ? -1 : 0;
+  const mid = (r) => [r.x + r.w / 2, r.y + r.h / 2];
+  const [ax, ay] = mid(a);
+  const [bx, by] = mid(b);
+  const apart = b.x > a.x + a.w ? 1 : a.x > b.x + b.w ? -1 : 0;
   if (!apart && item && item2) {
-    const right = Math.max(a.x + a.w, b.x + b.w) + 6,
-      bend = Math.min(44, 18 + Math.abs(by - ay) / 3);
+    const right = Math.max(a.x + a.w, b.x + b.w) + 6;
+    const bend = Math.min(44, 18 + Math.abs(by - ay) / 3);
     return {
       d: `M${n(a.x + a.w)} ${n(ay)}C${n(right + bend)} ${n(ay)} ${n(right + bend)} ${n(by)} ${n(b.x + b.w + 5)} ${n(by)}`,
       x: right + bend * 0.7,
@@ -117,35 +117,35 @@ function curve(a, b, item, item2, others = []) {
     fixed || apart
       ? { x: toX >= cx ? r.x + r.w : r.x, y: cy, nx: toX >= cx ? 1 : -1, ny: 0 }
       : { x: cx, y: toY >= cy ? r.y + r.h : r.y, nx: 0, ny: toY >= cy ? 1 : -1 };
-  const p = side(a, ax, ay, bx, by, item),
-    q = side(b, bx, by, p.x, ay, item2),
-    reach = Math.max(28, Math.min(140, Math.hypot(q.x - p.x, q.y - p.y) * 0.45)),
-    ex = q.x + q.nx * 5,
-    ey = q.y + q.ny * 5,
-    c1 = [p.x + p.nx * reach, p.y + p.ny * reach],
-    c2 = [ex + q.nx * reach, ey + q.ny * reach];
+  const p = side(a, ax, ay, bx, by, item);
+  const q = side(b, bx, by, p.x, ay, item2);
+  const reach = Math.max(28, Math.min(140, Math.hypot(q.x - p.x, q.y - p.y) * 0.45));
+  const ex = q.x + q.nx * 5;
+  const ey = q.y + q.ny * 5;
+  const c1 = [p.x + p.nx * reach, p.y + p.ny * reach];
+  const c2 = [ex + q.nx * reach, ey + q.ny * reach];
   /* A box in the way is passed above or below, whichever is nearer. */
-  const [l, r] = [Math.min(p.x, ex), Math.max(p.x, ex)],
-    [lo, hi] = [Math.min(p.y, ey), Math.max(p.y, ey)],
-    block = apart
-      ? others.filter(
-          (o) =>
-            o.x < r - 4 &&
-            o.x + o.w > l + 4 &&
-            o.y < hi + 2 &&
-            o.y + o.h > lo - 2 &&
-            o.x > l - 4 &&
-            o.x + o.w < r + 4
-        )
-      : [];
+  const [l, r] = [Math.min(p.x, ex), Math.max(p.x, ex)];
+  const [lo, hi] = [Math.min(p.y, ey), Math.max(p.y, ey)];
+  const block = apart
+    ? others.filter(
+        (o) =>
+          o.x < r - 4 &&
+          o.x + o.w > l + 4 &&
+          o.y < hi + 2 &&
+          o.y + o.h > lo - 2 &&
+          o.x > l - 4 &&
+          o.x + o.w < r + 4
+      )
+    : [];
   if (block.length) {
-    const up = Math.min(...block.map((o) => o.y)) - 16,
-      down = Math.max(...block.map((o) => o.y + o.h)) + 16,
-      y = (p.y + ey) / 2 - up < down - (p.y + ey) / 2 ? up : down,
-      x1 = apart > 0 ? Math.min(...block.map((o) => o.x)) : Math.max(...block.map((o) => o.x + o.w)),
-      x2 = apart > 0 ? Math.max(...block.map((o) => o.x + o.w)) : Math.min(...block.map((o) => o.x)),
-      g1 = (x1 - p.x) / 2,
-      g2 = (ex - x2) / 2;
+    const up = Math.min(...block.map((o) => o.y)) - 16;
+    const down = Math.max(...block.map((o) => o.y + o.h)) + 16;
+    const y = (p.y + ey) / 2 - up < down - (p.y + ey) / 2 ? up : down;
+    const x1 = apart > 0 ? Math.min(...block.map((o) => o.x)) : Math.max(...block.map((o) => o.x + o.w));
+    const x2 = apart > 0 ? Math.max(...block.map((o) => o.x + o.w)) : Math.min(...block.map((o) => o.x));
+    const g1 = (x1 - p.x) / 2;
+    const g2 = (ex - x2) / 2;
     return {
       d: `M${n(p.x)} ${n(p.y)}C${n(p.x + g1)} ${n(p.y)} ${n(p.x + g1)} ${n(y)} ${n(x1)} ${n(y)}H${n(x2)}C${n(x2 + g2)} ${n(y)} ${n(x2 + g2)} ${n(ey)} ${n(ex)} ${n(ey)}`,
       x: (x1 + x2) / 2,
@@ -158,49 +158,49 @@ function curve(a, b, item, item2, others = []) {
     y: (p.y + 3 * c1[1] + 3 * c2[1] + ey) / 8
   };
 }
-const n = (v) => v.toFixed(1),
-  tip = (id, cls) =>
-    html`<marker
-      id="${id}"
-      class="${cls}"
-      viewBox="0 0 8 8"
-      refX="5"
-      refY="4"
-      markerWidth="8"
-      markerHeight="8"
-      markerUnits="userSpaceOnUse"
-      orient="auto-start-reverse"
-      ><path d="M0 .8 6.5 4 0 7.2z"
-    /></marker>`;
+const n = (v) => v.toFixed(1);
+const tip = (id, cls) =>
+  html`<marker
+    id="${id}"
+    class="${cls}"
+    viewBox="0 0 8 8"
+    refX="5"
+    refY="4"
+    markerWidth="8"
+    markerHeight="8"
+    markerUnits="userSpaceOnUse"
+    orient="auto-start-reverse"
+    ><path d="M0 .8 6.5 4 0 7.2z"
+  /></marker>`;
 /* m is left out when this is a picture of a starting point rather than the project. */
 function drawing(space, cam, boxes, m) {
-  const { stores, items, at } = layout(space, cam, boxes),
-    t = S.t,
-    live = m
-      ? list(space.data_flows)
-          .map((f) => ({ ...f, task: m.taskById.get(f.task_id) }))
-          .filter((f) => f.task && status(f.task, t) === 'active')
-      : [],
-    inItem = (id) => space.digital_objects.some((o) => o.id === id),
-    rects = (from, to) =>
-      stores
-        .filter((s) => ![from, to].some((id) => id === s.l.id || s.all.some((o) => o.id === id)))
-        .map((s) => s.r),
-    carried = m && canvas.carrying(),
-    tag = m ? 'button' : 'span',
-    on = (kind, id) =>
-      m
-        ? html`type="button" data-act="select-${kind}" data-arg="${id}"
-          aria-pressed="${String(picked(kind, id))}"`
-        : '';
-  const flow = (c) => live.find((f) => f.source === c.from && f.destination === c.to),
-    wires = space.connections
-      .filter((c) => at.has(c.from) && at.has(c.to))
-      .map((c) => ({
-        c,
-        p: curve(at.get(c.from), at.get(c.to), inItem(c.from), inItem(c.to), rects(c.from, c.to)),
-        f: flow(c)
-      }));
+  const { stores, items, at } = layout(space, cam, boxes);
+  const t = S.t;
+  const live = m
+    ? list(space.data_flows)
+        .map((f) => ({ ...f, task: m.taskById.get(f.task_id) }))
+        .filter((f) => f.task && status(f.task, t) === 'active')
+    : [];
+  const inItem = (id) => space.digital_objects.some((o) => o.id === id);
+  const rects = (from, to) =>
+    stores
+      .filter((s) => ![from, to].some((id) => id === s.l.id || s.all.some((o) => o.id === id)))
+      .map((s) => s.r);
+  const carried = m && canvas.carrying();
+  const tag = m ? 'button' : 'span';
+  const on = (kind, id) =>
+    m
+      ? html`type="button" data-act="select-${kind}" data-arg="${id}"
+        aria-pressed="${String(picked(kind, id))}"`
+      : '';
+  const flow = (c) => live.find((f) => f.source === c.from && f.destination === c.to);
+  const wires = space.connections
+    .filter((c) => at.has(c.from) && at.has(c.to))
+    .map((c) => ({
+      c,
+      p: curve(at.get(c.from), at.get(c.to), inItem(c.from), inItem(c.to), rects(c.from, c.to)),
+      f: flow(c)
+    }));
   for (const f of live)
     if (!wires.some((w) => w.f === f) && at.has(f.source) && at.has(f.destination))
       wires.push({
@@ -218,8 +218,8 @@ function drawing(space, cam, boxes, m) {
   const busy = new Map(
     wires.filter((w) => w.f).flatMap((w) => [w.f.source, w.f.destination].map((id) => [id, w.f.task.who]))
   );
-  const T = (inside, attrs) => html`${raw(`<${tag} `)}${attrs}>${inside}${raw(`</${tag}>`)}`,
-    key = m ? 'm' : stores[0].l.id;
+  const T = (inside, attrs) => html`${raw(`<${tag} `)}${attrs}>${inside}${raw(`</${tag}>`)}`;
+  const key = m ? 'm' : stores[0].l.id;
   return html`${stores.map(({ l, b, r, all, cap, tall }) => {
       const used = all.reduce((a, o) => a + (+o.properties?.size_mb || 0), 0);
       return T(
@@ -234,8 +234,8 @@ function drawing(space, cam, boxes, m) {
     <svg class="wires" ${m ? '' : html`aria-hidden="true"`}>
       <defs>${['', 'ink'].map((k) => tip(`tip-${key}${k}`, k))}</defs>
       ${wires.map(({ c, p, f, loose }, i) => {
-        const sel = m && picked('connection', c.id),
-          k = f ? `f${i}` : sel ? 'ink' : '';
+        const sel = m && picked('connection', c.id);
+        const k = f ? `f${i}` : sel ? 'ink' : '';
         return html`<g data-key="w-${c.id}" class="${f ? hue(f.task.who) : ''}"
           >${f ? tip(`tip-${key}f${i}`, 'who-tip') : ''}<path
             class="${c.type === 'network' ? 'dashed' : c.type === 'backup' ? 'dotted' : ''} ${sel ? 'on' : ''} ${f ? 'flow' : ''}"
@@ -262,13 +262,13 @@ function drawing(space, cam, boxes, m) {
     ${stores.filter((s) => s.more.length && s.tall && s.rest.y + 28 <= s.r.y + s.r.h).map((s) => html`<span class="rest" data-key="more-${s.l.id}" style="--x:${n(s.rest.x)}px;--y:${n(s.rest.y)}px" data-tip="${s.more.map(nameOf).join(', ')}">${s.more.length === s.all.length ? plural(s.more.length, 'item') : `and ${s.more.length} more`}</span>`)}
     ${wires.filter((w) => w.f).map(({ p, f }) => html`<span class="carry" data-key="f-${f.id}" style="left:${n(p.x)}px;top:${n(p.y)}px" data-tip="${f.task.name}">${who(f.task.who)}</span>`)}`;
 }
-const list = (v) => (Array.isArray(v) ? v : []),
-  spaceOf = (m) => ({
-    digital_locations: m.digital.locations,
-    digital_objects: m.digital.objects,
-    connections: m.digital.connections,
-    data_flows: list(m.sim.digital_space?.data_flows)
-  });
+const list = (v) => (Array.isArray(v) ? v : []);
+const spaceOf = (m) => ({
+  digital_locations: m.digital.locations,
+  digital_objects: m.digital.objects,
+  connections: m.digital.connections,
+  data_flows: list(m.sim.digital_space?.data_flows)
+});
 const nameById = (m, id) =>
   nameOf([...m.digital.locations, ...m.digital.objects].find((x) => x.id === id) || { id });
 
@@ -392,10 +392,10 @@ const STARTS = [
   ]
 ];
 function still(space) {
-  const boxes = new Map(space.digital_locations.map((l) => [l.id, unitsOf(l)])),
-    b = canvas.boundsOf(boxes.values()),
-    px = rem(),
-    k = 0.53 * px;
+  const boxes = new Map(space.digital_locations.map((l) => [l.id, unitsOf(l)]));
+  const b = canvas.boundsOf(boxes.values());
+  const px = rem();
+  const k = 0.53 * px;
   return html`<span
     class="world"
     style="left:calc(50% - ${n((b.x + b.width / 2) * k)}px);top:calc(50% - ${n((b.y + b.height / 2) * k)}px)"
@@ -423,10 +423,10 @@ export function digital(m, width, height) {
         </div>
       </div>
     </div>`;
-  const lane = width > 800 ? token('--lane') : 0,
-    space = spaceOf(m),
-    boxes = new Map(d.locations.map((l) => [l.id, unitsOf(l)])),
-    stray = d.objects.filter((o) => !boxes.has(home(o)));
+  const lane = width > 800 ? token('--lane') : 0;
+  const space = spaceOf(m);
+  const boxes = new Map(d.locations.map((l) => [l.id, unitsOf(l)]));
+  const stray = d.objects.filter((o) => !boxes.has(home(o)));
   const cam = canvas.stage(
     'digital',
     boxes.size ? canvas.boundsOf(boxes.values()) : { x: 0, y: 0, width: 40, height: 24 },
@@ -487,18 +487,18 @@ export function digital(m, width, height) {
   </div>`;
 }
 function outline(m, stray) {
-  const d = m.digital,
-    item = (o) =>
-      html`<button
-        type="button"
-        class="thing"
-        data-key="o-${o.id}"
-        data-act="select-digital-object"
-        data-arg="${o.id}"
-        ${picked('digital-object', o.id) ? html`aria-current="true"` : ''}
-      >
-        <span class="glyph">${icon(itemIcon(o))}</span><span class="cut">${nameOf(o)}</span>
-      </button>`;
+  const d = m.digital;
+  const item = (o) =>
+    html`<button
+      type="button"
+      class="thing"
+      data-key="o-${o.id}"
+      data-act="select-digital-object"
+      data-arg="${o.id}"
+      ${picked('digital-object', o.id) ? html`aria-current="true"` : ''}
+    >
+      <span class="glyph">${icon(itemIcon(o))}</span><span class="cut">${nameOf(o)}</span>
+    </button>`;
   return html`<nav class="outline" aria-label="Storage, items and connections">
     ${d.locations.map((l) => html`<button type="button" data-key="l-${l.id}" data-act="select-digital-location" data-arg="${l.id}" ${picked('digital-location', l.id) ? html`aria-current="true"` : ''}>${icon(storeIcon(l))}<span class="cut">${nameOf(l)}</span></button>${d.objects.filter((o) => home(o) === l.id).map(item)}`)}${
       stray.length
@@ -564,12 +564,12 @@ const links = (m, id, kind) => {
 export function location(m, s) {
   const l = m.digital.locations.find((x) => x.id === s.id);
   if (!l) return null;
-  const holds = m.digital.objects.filter((o) => home(o) === l.id),
-    b = unitsOf(l),
-    machines = m.objects.filter(
-      (o) => /equipment|service/.test(E.baseType(m.sim, o.type)) || o.id === l.physical_object_id
-    ),
-    num = (k, text) => field(text, input('box', String(b[k]), { arg: k, number: true }));
+  const holds = m.digital.objects.filter((o) => home(o) === l.id);
+  const b = unitsOf(l);
+  const machines = m.objects.filter(
+    (o) => /equipment|service/.test(E.baseType(m.sim, o.type)) || o.id === l.physical_object_id
+  );
+  const num = (k, text) => field(text, input('box', String(b[k]), { arg: k, number: true }));
   return html`${head(nameOf(l), `${wordFor(STORES, storeType(l))}, ${plural(holds.length, 'item')}`)}
     <div class="side-body">
       <div class="sec form">
@@ -609,10 +609,10 @@ export function location(m, s) {
 export function object(m, s) {
   const o = m.digital.objects.find((x) => x.id === s.id);
   if (!o) return null;
-  const p = o.properties || {},
-    at = home(o),
-    known = new Set(['location_id', 'size_mb', 'permissions', 'encrypted']),
-    extra = Object.entries(p).filter(([k]) => !known.has(k));
+  const p = o.properties || {};
+  const at = home(o);
+  const known = new Set(['location_id', 'size_mb', 'permissions', 'encrypted']);
+  const extra = Object.entries(p).filter(([k]) => !known.has(k));
   return html`${head(nameOf(o), `${wordFor(ITEMS, o.type)}${at ? ` in ${nameById(m, at)}` : ''}`)}
     <div class="side-body">
       <div class="sec form">
@@ -629,12 +629,12 @@ export function object(m, s) {
 export function connection(m, s) {
   const c = m.digital.connections.find((x) => x.id === s.id);
   if (!c) return null;
-  const p = c.properties || {},
-    ends = [
-      ...m.digital.locations.map((l) => [l.id, nameOf(l)]),
-      ...m.digital.objects.map((o) => [o.id, nameOf(o)])
-    ],
-    flows = spaceOf(m).data_flows.filter((f) => f.source === c.from && f.destination === c.to);
+  const p = c.properties || {};
+  const ends = [
+    ...m.digital.locations.map((l) => [l.id, nameOf(l)]),
+    ...m.digital.objects.map((o) => [o.id, nameOf(o)])
+  ];
+  const flows = spaceOf(m).data_flows.filter((f) => f.source === c.from && f.destination === c.to);
   return html`${head('Connection', `${nameById(m, c.from)} to ${nameById(m, c.to)}`)}
     <div class="side-body">
       <div class="sec form">
@@ -702,7 +702,7 @@ const add = (type, name) => {
   const id = edit((sim) => E.addDigitalLocation(sim, { name, storage: type }), { flash: true });
   if (id) {
     choose('digital-location', id);
-    canvas.here() && canvas.fitAll();
+    if (canvas.here()) canvas.fitAll();
     focusName();
   }
 };
@@ -713,12 +713,12 @@ export const focusName = () =>
     f?.select();
   });
 function newItem() {
-  const m = S.m,
-    at =
-      S.sel?.kind === 'digital-location'
-        ? S.sel.id
-        : (S.sel?.kind === 'digital-object' && home(m.digital.objects.find((o) => o.id === S.sel.id))) ||
-          m.digital.locations[0]?.id;
+  const m = S.m;
+  const at =
+    S.sel?.kind === 'digital-location'
+      ? S.sel.id
+      : (S.sel?.kind === 'digital-object' && home(m.digital.objects.find((o) => o.id === S.sel.id))) ||
+        m.digital.locations[0]?.id;
   dialog({
     title: 'New item',
     body: html`${field('Name', input(null, '', { name: 'name', focus: true, max: 120, placeholder: 'For example, Order sheet' }))}
@@ -791,9 +791,9 @@ export const acts = {
     choose('digital-location', space.digital_locations[0].id);
   },
   'connect-to': (_, e) => {
-    const m = S.m,
-      id = S.sel.id,
-      have = joined(m, id).map((c) => (c.from === id ? c.to : c.from));
+    const m = S.m;
+    const id = S.sel.id;
+    const have = joined(m, id).map((c) => (c.from === id ? c.to : c.from));
     menu(
       e,
       [
@@ -814,8 +814,8 @@ export const acts = {
       { flash: true }
     ),
   'add-flow': (_, e) => {
-    const m = S.m,
-      c = m.digital.connections.find((x) => x.id === S.sel.id);
+    const m = S.m;
+    const c = m.digital.connections.find((x) => x.id === S.sel.id);
     menu(
       e,
       m.tasks
@@ -846,8 +846,8 @@ export const acts = {
   'drop-flow': (id) =>
     edit(
       (sim) => {
-        const l = E.digitalOf(sim, 'data_flows'),
-          i = l.findIndex((x) => x?.id === id);
+        const l = E.digitalOf(sim, 'data_flows');
+        const i = l.findIndex((x) => x?.id === id);
         if (i >= 0) l.splice(i, 1);
       },
       { flash: true }
@@ -875,8 +875,8 @@ export const sets = {
     set(el.dataset.arg, v.trim() === '' ? undefined : +v);
   },
   box: (v, el) => {
-    const k = el.dataset.arg,
-      x = Number(v);
+    const k = el.dataset.arg;
+    const x = Number(v);
     if (v.trim() === '' || !Number.isFinite(x) || (/width|height/.test(k) && x <= 0))
       return refuse(/width|height/.test(k) ? 'Enter a size above 0.' : 'Enter a number.');
     edit(

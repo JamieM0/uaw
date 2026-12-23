@@ -30,12 +30,12 @@ export function process(m) {
     return html`<div class="work">
       ${empty('What happens first?', 'A task is one piece of work: who does it, when it starts and how long it takes. Tasks can wait for each other, so the schedule works itself out.', html`${btn('add-task', 'Add task', { icon: 'plus', cls: 'main' })}${btn('view-model', 'Add people and things', { cls: 'line', arg: 'objects' })}`)}
     </div>`;
-  const q = S.find.process.trim().toLowerCase(),
-    list = m.tasks.filter(
-      (t) =>
-        (!q || `${t.name} ${t.id} ${t.performer} ${t.raw.description || ''}`.toLowerCase().includes(q)) &&
-        (!S.types.process || t.by === S.types.process)
-    );
+  const q = S.find.process.trim().toLowerCase();
+  const list = m.tasks.filter(
+    (t) =>
+      (!q || `${t.name} ${t.id} ${t.performer} ${t.raw.description || ''}`.toLowerCase().includes(q)) &&
+      (!S.types.process || t.by === S.types.process)
+  );
   if (!list.length)
     return html`<div class="work">
       ${empty('No tasks match', q ? `Nothing here is called “${S.find.process.trim()}”.` : 'This performer has no tasks.', btn('clear-find', 'Show all tasks', { cls: 'line', arg: 'process' }))}

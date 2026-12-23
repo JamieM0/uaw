@@ -6,9 +6,9 @@ import { S, render } from './session.js';
 import { clamp } from './format.js';
 
 const cams = new Map();
-let cfg = null,
-  act = null,
-  frame = 0;
+let cfg = null;
+let act = null;
+let frame = 0;
 export const live = new Map();
 /* What the canvas is showing now, so commands know whether zoom means time or space. */
 export const here = () => Boolean(cfg && $('.floor') && S.screen === 'model');
@@ -35,25 +35,25 @@ export function stage(key, bounds, w, h, o) {
 }
 /* Something just selected, or the panel opening over it, must not leave it out of sight. */
 function reveal(w) {
-  const { cam, h, boxes } = cfg,
-    id = S.sel?.ids ? null : S.sel?.id,
-    b = boxes.get(id) || cfg.all?.get(id);
+  const { cam, h, boxes } = cfg;
+  const id = S.sel?.ids ? null : S.sel?.id;
+  const b = boxes.get(id) || cfg.all?.get(id);
   if (cam.sel === id && cam.w === w) return;
   cam.sel = id;
   if (!b) return;
-  const l = b.x * cam.k + cam.x,
-    t = b.y * cam.k + cam.y,
-    W = b.width * cam.k,
-    H = b.height * cam.k,
-    m = 24;
+  const l = b.x * cam.k + cam.x;
+  const t = b.y * cam.k + cam.y;
+  const W = b.width * cam.k;
+  const H = b.height * cam.k;
+  const m = 24;
   if (l < m || W > w - 2 * m) cam.x += m - l;
   else if (l + W > w - m) cam.x += w - m - l - W;
   if (t < m || H > h - 2 * m) cam.y += m - t;
   else if (t + H > h - m) cam.y += h - m - t - H;
 }
 function fit() {
-  const { bounds: b, w, h, cam, pad = [40, 40, 56, 40], max = 3, min = 0.05 } = cfg,
-    [top, right, bottom, left] = pad;
+  const { bounds: b, w, h, cam, pad = [40, 40, 56, 40], max = 3, min = 0.05 } = cfg;
+  const [top, right, bottom, left] = pad;
   cam.k = clamp(
     Math.min((w - left - right) / (b.width || 1), (h - top - bottom) / (b.height || 1)),
     min,
@@ -63,9 +63,9 @@ function fit() {
   cam.y = top + (h - top - bottom - b.height * cam.k) / 2 - b.y * cam.k;
 }
 function zoomTo(k, px = cfg.w / 2, py = cfg.h / 2) {
-  const c = cfg.cam,
-    next = clamp(k, cfg.min ? cfg.min / 4 : 0.05, (cfg.max || 3) * 3),
-    r = next / c.k;
+  const c = cfg.cam;
+  const next = clamp(k, cfg.min ? cfg.min / 4 : 0.05, (cfg.max || 3) * 3);
+  const r = next / c.k;
   c.x = px - (px - c.x) * r;
   c.y = py - (py - c.y) * r;
   c.k = next;
@@ -93,8 +93,8 @@ export const boxOf = (id, given) => live.get(id) || given;
 export const boundsOf = (boxes, extra = 0) => {
   const l = [...boxes];
   if (!l.length) return { x: 0, y: 0, width: 400, height: 260 };
-  const x = Math.min(...l.map((b) => b.x)),
-    y = Math.min(...l.map((b) => b.y));
+  const x = Math.min(...l.map((b) => b.x));
+  const y = Math.min(...l.map((b) => b.y));
   return {
     x: x - extra,
     y: y - extra,
@@ -115,13 +115,13 @@ const HANDLES = [
   ['w', 0, 50, 'ew']
 ];
 export function overlay(cam, ids, size = (b) => `${Math.round(b.width)} × ${Math.round(b.height)}`) {
-  const shown = ids.filter((id) => cfg.boxes.has(id)),
-    one = shown.length === 1 && cfg.resize !== false,
-    R = act?.rect;
+  const shown = ids.filter((id) => cfg.boxes.has(id));
+  const one = shown.length === 1 && cfg.resize !== false;
+  const R = act?.rect;
   return html`${shown.map((id) => {
-    const b = boxOf(id, cfg.boxes.get(id)),
-      w = b.width * cam.k,
-      h = b.height * cam.k;
+    const b = boxOf(id, cfg.boxes.get(id));
+    const w = b.width * cam.k;
+    const h = b.height * cam.k;
     return html`<div class="frame-on ${one ? '' : 'also'}" data-key="on-${id}" style="${at(cam, b)}">
         ${one ? HANDLES.filter(([d]) => d.length > 1 || (/[ns]/.test(d) ? w : h) > 44).map(([d, x, y, c]) => html`<i class="handle ${c}" data-handle="${d}" data-id="${id}" style="left:${x}%;top:${y}%"></i>`) : ''}
       </div>
@@ -147,14 +147,14 @@ const spot = (e) => {
     y: (e.clientY - r.top - cfg.cam.y) / cfg.cam.k
   };
 };
-const grid = (e) => (S.snap !== e.altKey ? cfg.grid || 1 : cfg.fine || cfg.grid / 10 || 1),
-  round = (v, g) => Math.round(v / g) * g,
-  tidy = (v) => Math.round(v * 1000) / 1000;
+const grid = (e) => (S.snap !== e.altKey ? cfg.grid || 1 : cfg.fine || cfg.grid / 10 || 1);
+const round = (v, g) => Math.round(v / g) * g;
+const tidy = (v) => Math.round(v * 1000) / 1000;
 /* Line up with the edges and centres of the other boxes. */
 function align(b, ids, edges) {
-  const near = 6 / cfg.cam.k,
-    out = { dx: 0, dy: 0, lines: [] },
-    others = [...cfg.boxes].filter(([id]) => !ids.includes(id)).map(([, o]) => o);
+  const near = 6 / cfg.cam.k;
+  const out = { dx: 0, dy: 0, lines: [] };
+  const others = [...cfg.boxes].filter(([id]) => !ids.includes(id)).map(([, o]) => o);
   if (cfg.frame) others.push(cfg.frame);
   for (const [axis, p, s, q, z] of [
     ['dx', 'x', 'width', 'y', 'height'],
@@ -179,12 +179,12 @@ export function pointer(e) {
   const floor = e.target.closest?.('.floor');
   if (!floor || !cfg || e.target.closest('.zoom, .hint-bar, .empty')) return false;
   if (e.button === 2) return true;
-  const p = spot(e),
-    handle = e.target.closest('[data-handle]'),
-    box = e.target.closest('[data-box]'),
-    thing = e.target.closest('[data-carry]'),
-    id = handle?.dataset.id || box?.dataset.box,
-    inFrame = cfg.frame && p.x >= 0 && p.y >= 0 && p.x <= cfg.frame.width && p.y <= cfg.frame.height;
+  const p = spot(e);
+  const handle = e.target.closest('[data-handle]');
+  const box = e.target.closest('[data-box]');
+  const thing = e.target.closest('[data-carry]');
+  const id = handle?.dataset.id || box?.dataset.box;
+  const inFrame = cfg.frame && p.x >= 0 && p.y >= 0 && p.x <= cfg.frame.width && p.y <= cfg.frame.height;
   if (e.button === 1 || S.tool === 'hand') act = { kind: 'pan', from: p, x: cfg.cam.x, y: cfg.cam.y };
   else if (S.tool === 'draw' && cfg.draw) act = { kind: 'draw', from: p };
   else if (thing && cfg.carry) act = { kind: 'carry', from: p, id: thing.dataset.carry, px: p.px, py: p.py };
@@ -209,16 +209,16 @@ export function pointer(e) {
   if (handle || act.kind === 'draw' || act.kind === 'lasso') e.preventDefault();
   floor.focus({ preventScroll: true });
   const done = (v) => {
-      removeEventListener('pointermove', move);
-      removeEventListener('pointerup', done);
-      removeEventListener('pointercancel', drop);
-      finish(v);
-    },
-    drop = () => {
-      act = null;
-      live.clear();
-      done(e);
-    };
+    removeEventListener('pointermove', move);
+    removeEventListener('pointerup', done);
+    removeEventListener('pointercancel', drop);
+    finish(v);
+  };
+  const drop = () => {
+    act = null;
+    live.clear();
+    done(e);
+  };
   addEventListener('pointermove', move);
   addEventListener('pointerup', done);
   addEventListener('pointercancel', drop);
@@ -226,9 +226,9 @@ export function pointer(e) {
 }
 function move(e) {
   if (!act || !cfg) return;
-  const p = spot(e),
-    dx = p.x - act.from.x,
-    dy = p.y - act.from.y;
+  const p = spot(e);
+  const dx = p.x - act.from.x;
+  const dy = p.y - act.from.y;
   if (!act.moved && Math.hypot(p.px - act.from.px, p.py - act.from.py) < 4) return;
   act.moved = true;
   if (act.kind === 'pan') {
@@ -243,8 +243,8 @@ function move(e) {
   const g = grid(e);
   act.lines = [];
   if (act.kind === 'draw') {
-    const a = [round(act.from.x, g), round(act.from.y, g)],
-      b = [round(p.x, g), round(p.y, g)];
+    const a = [round(act.from.x, g), round(act.from.y, g)];
+    const b = [round(p.x, g), round(p.y, g)];
     act.rect = {
       x: Math.min(a[0], b[0]),
       y: Math.min(a[1], b[1]),
@@ -277,8 +277,8 @@ function move(e) {
   }
   if (act.kind === 'move') {
     const first = act.was.get(act.ids[0]);
-    let nx = round(first.x + dx, g),
-      ny = round(first.y + dy, g);
+    let nx = round(first.x + dx, g);
+    let ny = round(first.y + dy, g);
     const free = { ...first, x: first.x + dx, y: first.y + dy };
     if (S.snap !== e.altKey) {
       const a = align(free, act.ids, { dx: [0, 0.5, 1], dy: [0, 0.5, 1] });
@@ -286,29 +286,29 @@ function move(e) {
       if (a.dy || a.lines.some((l) => !l.v)) ny = free.y + a.dy;
       act.lines = a.lines;
     }
-    const mx = nx - first.x,
-      my = ny - first.y;
+    const mx = nx - first.x;
+    const my = ny - first.y;
     for (const id of act.ids) {
       const w = act.was.get(id);
       live.set(id, cfg.hold({ ...w, x: tidy(w.x + mx), y: tidy(w.y + my) }));
     }
   }
   if (act.kind === 'size') {
-    const w = act.was,
-      d = act.dir,
-      [lw, lh] = cfg.least || [1, 1];
-    let l = w.x,
-      t = w.y,
-      r = w.x + w.width,
-      b = w.y + w.height;
+    const w = act.was;
+    const d = act.dir;
+    const [lw, lh] = cfg.least || [1, 1];
+    let l = w.x;
+    let t = w.y;
+    let r = w.x + w.width;
+    let b = w.y + w.height;
     if (d.includes('w')) l = Math.min(round(l + dx, g), r - lw);
     if (d.includes('e')) r = Math.max(round(r + dx, g), l + lw);
     if (d.includes('n')) t = Math.min(round(t + dy, g), b - lh);
     if (d.includes('s')) b = Math.max(round(b + dy, g), t + lh);
     if (e.shiftKey && d.length > 1) {
-      const k = Math.max((r - l) / w.width, (b - t) / w.height),
-        W = w.width * k,
-        H = w.height * k;
+      const k = Math.max((r - l) / w.width, (b - t) / w.height);
+      const W = w.width * k;
+      const H = w.height * k;
       if (d.includes('w')) l = r - W;
       else r = l + W;
       if (d.includes('n')) t = b - H;
@@ -356,8 +356,8 @@ function finish(e) {
 export function wheel(e) {
   if (!e.target.closest?.('.floor') || !cfg) return false;
   e.preventDefault();
-  const p = spot(e),
-    c = cfg.cam;
+  const p = spot(e);
+  const c = cfg.cam;
   if (e.ctrlKey || e.metaKey) zoomTo(c.k * Math.exp(-clamp(e.deltaY, -60, 60) * 0.008), p.px, p.py);
   else {
     c.x -= e.shiftKey ? e.deltaY : e.deltaX;
@@ -390,8 +390,8 @@ export function keys(e) {
     render();
     return true;
   }
-  const g = grid(e),
-    [lw, lh] = cfg.least || [1, 1];
+  const g = grid(e);
+  const [lw, lh] = cfg.least || [1, 1];
   cfg.cam.auto = false;
   cfg.commit(
     ids.map((id) => {

@@ -2,10 +2,10 @@
 import { S, store, render } from './session.js';
 import { embeddedAssets } from './transfer.js';
 
-const urls = new Map(),
-  waiting = new Set();
-let owner = null,
-  queued = false;
+const urls = new Map();
+const waiting = new Set();
+let owner = null;
+let queued = false;
 const plain = (ref) => String(ref || '').replace(/^asset:/, '');
 /* For a layer that render() does not reach: runs when more images are ready. Returns a way to stop. */
 export const onReady = (f) => {
@@ -28,8 +28,8 @@ export function picture(ref) {
   const id = plain(ref);
   if (!id) return null;
   if (urls.has(id)) return urls.get(id);
-  const item = S.assets.find((a) => a.id === id),
-    inside = !item && S.m && embeddedAssets(S.m.doc).find((a) => a.id === id);
+  const item = S.assets.find((a) => a.id === id);
+  const inside = !item && S.m && embeddedAssets(S.m.doc).find((a) => a.id === id);
   if (inside) {
     urls.set(id, /^data:image\//.test(inside.data) ? inside.data : null);
     return urls.get(id);

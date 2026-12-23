@@ -19,9 +19,9 @@ const PROMPTS = [
     'Inspect the schedule for conflicts, unnecessary waiting and resource bottlenecks.'
   ]
 ];
-let link = 'unknown',
-  busy = null,
-  draft = '';
+let link = 'unknown';
+let busy = null;
+let draft = '';
 const endpoint = () => S.project?.settings?.agentEndpoint || ENDPOINT;
 const talk = () => S.project.settings.agentConversation || { threadId: null, messages: [] };
 /* Kept with the project, but not a change to it: talking about a sample does not make a copy of it. */
@@ -47,8 +47,8 @@ const say = (message) => {
 };
 
 export function agent() {
-  const { messages } = talk(),
-    on = link === 'on';
+  const { messages } = talk();
+  const on = link === 'on';
   if (link === 'unknown' && messages.length) connect();
   return html`<div class="talk">
     ${
@@ -141,10 +141,10 @@ async function connect() {
   let ok = false;
   try {
     const r = await fetch(`${endpoint()}/health`, {
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(2200)
-      }),
-      h = r.ok && (await r.json());
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(2200)
+    });
+    const h = r.ok && (await r.json());
     ok = Boolean(h);
     if (h?.codexAvailable === false) toast('The Agent is running, but Codex is not installed or signed in.');
   } catch {
@@ -154,10 +154,10 @@ async function connect() {
   render();
 }
 const summary = (was, next) => {
-  const a = was.split('\n'),
-    b = new Set(next.split('\n')),
-    had = new Set(a),
-    n = [...b].filter((l) => !had.has(l)).length + a.filter((l) => !b.has(l)).length;
+  const a = was.split('\n');
+  const b = new Set(next.split('\n'));
+  const had = new Set(a);
+  const n = [...b].filter((l) => !had.has(l)).length + a.filter((l) => !b.has(l)).length;
   return n
     ? `It proposes changes to about ${plural(n, 'line')} of the Starting State.`
     : 'It proposes the same Starting State.';
@@ -167,27 +167,27 @@ async function send(text = draft) {
   if (!message || busy) return;
   commitAll();
   draft = '';
-  const { threadId } = talk(),
-    workSpec = S.project.files.start,
-    project = S.project;
+  const { threadId } = talk();
+  const workSpec = S.project.files.start;
+  const project = S.project;
   busy = new AbortController();
   say({ role: 'user', content: message });
   let reply;
   try {
     const r = await fetch(`${endpoint()}/v1/agent/run`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          projectId: project.id,
-          projectName: project.name,
-          threadId,
-          message,
-          workSpec,
-          workspace: S.screen
-        }),
-        signal: busy.signal
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        projectId: project.id,
+        projectName: project.name,
+        threadId,
+        message,
+        workSpec,
+        workspace: S.screen
       }),
-      got = await r.json().catch(() => ({}));
+      signal: busy.signal
+    });
+    const got = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(got.error || `The Agent answered with an error (${r.status}).`);
     reply = {
       role: 'assistant',
@@ -227,9 +227,9 @@ function review(i) {
   const next = talk().messages[i]?.proposedWorkSpec;
   if (!next) return;
   commitAll();
-  let errors = [],
-    doc,
-    close = () => {};
+  let errors = [];
+  let doc;
+  let close = () => {};
   try {
     doc = parse(next);
     errors = (globalThis.WorkSpecValidator.validate(doc)?.problems || []).filter(

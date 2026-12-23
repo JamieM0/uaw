@@ -34,9 +34,9 @@ const finished = () => {
 };
 
 export function lesson() {
-  const s = step(),
-    ok = finished(),
-    last = S.lesson.i === steps.length - 1;
+  const s = step();
+  const ok = finished();
+  const last = S.lesson.i === steps.length - 1;
   return html`<section class="lesson" aria-label="Tutorial">
     <div class="words">
       <h2>${s.title}<span>${S.lesson.i + 1} of ${steps.length}</span></h2>
@@ -49,8 +49,8 @@ export function lesson() {
   </section>`;
 }
 function arrive() {
-  const s = step(),
-    o = s.open || {};
+  const s = step();
+  const o = s.open || {};
   S.screen = o.screen;
   if (o.view) S.view[o.screen] = o.view;
   if (o.panes) S.panes = [...o.panes];
@@ -72,8 +72,8 @@ async function start() {
   if (S.lesson) return;
   commitAll();
   steps ||= (await (await fetch(CONTENT)).json()).steps;
-  const from = S.screen,
-    p = await store.borrow(steps[0].files);
+  const from = S.screen;
+  const p = await store.borrow(steps[0].files);
   play(false);
   enter(p, {
     lesson: { i: 0, done: {}, put: {}, saw: false, from, panes: [...S.panes] },
@@ -84,8 +84,8 @@ async function start() {
 }
 async function end() {
   commitAll();
-  const { from, panes } = S.lesson,
-    p = store.giveBack();
+  const { from, panes } = S.lesson;
+  const p = store.giveBack();
   S.lesson = null;
   S.playing = false;
   S.panes = panes;
@@ -113,8 +113,8 @@ export const acts = {
     arrive();
   },
   'lesson-help': () => {
-    const { file, from, to, append } = step().help,
-      text = S.project.files[file];
+    const { file, from, to, append } = step().help;
+    const text = S.project.files[file];
     commitAll();
     change({ [file]: append ? `${text.trimEnd()}\n\n${append}\n` : text.replace(from, to) }, { flash: true });
     recompute();

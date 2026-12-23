@@ -57,24 +57,24 @@ const passes = (m) => [
 ];
 
 export function problems(m, width) {
-  const list = all(),
-    n = (s) => list.filter((p) => p.severity === s).length,
-    good = passes(m),
-    kinds = [
-      ['all', `All problems (${n('error') + n('warning')})`],
-      ['error', `Errors (${n('error')})`],
-      ['warning', `Warnings (${n('warning')})`],
-      ['info', `Suggestions (${n('info')})`],
-      ['passed', `Passed (${good.length})`]
-    ];
-  const passed = S.kind === 'passed',
-    shown = passed
-      ? good.filter((g) => S.from === 'all' || g.from === S.from)
-      : list.filter(
-          (p) =>
-            (S.kind === 'all' ? p.severity !== 'info' : p.severity === S.kind) &&
-            (S.from === 'all' || origin(p) === S.from)
-        );
+  const list = all();
+  const n = (s) => list.filter((p) => p.severity === s).length;
+  const good = passes(m);
+  const kinds = [
+    ['all', `All problems (${n('error') + n('warning')})`],
+    ['error', `Errors (${n('error')})`],
+    ['warning', `Warnings (${n('warning')})`],
+    ['info', `Suggestions (${n('info')})`],
+    ['passed', `Passed (${good.length})`]
+  ];
+  const passed = S.kind === 'passed';
+  const shown = passed
+    ? good.filter((g) => S.from === 'all' || g.from === S.from)
+    : list.filter(
+        (p) =>
+          (S.kind === 'all' ? p.severity !== 'info' : p.severity === S.kind) &&
+          (S.from === 'all' || origin(p) === S.from)
+      );
   const now = passed ? null : shown.find((p) => p.key === S.problem) || shown[0];
   if (!list.length && !passed)
     return html`<div class="work">
@@ -93,8 +93,8 @@ export function problems(m, width) {
 /* One cause often stops many tasks. The first few say so, and the rest stay folded away. */
 const open_ = new Set();
 function folded(list, now) {
-  const out = [],
-    same = new Map();
+  const out = [];
+  const same = new Map();
   for (const p of list) {
     const k = p.time == null ? p.metric_id : p.key;
     if (!same.has(k)) same.set(k, []);
@@ -102,8 +102,8 @@ function folded(list, now) {
   }
   const shown = new Set();
   for (const p of list) {
-    const k = p.time == null ? p.metric_id : p.key,
-      all = same.get(k);
+    const k = p.time == null ? p.metric_id : p.key;
+    const all = same.get(k);
     if (all.length < 6 || open_.has(k)) {
       out.push(p);
       continue;
@@ -144,19 +144,19 @@ const value = (id, v, unit = '') =>
         </dl>`
       : html`<strong>${showAs(id || '', v)}${unit && typeof v === 'number' ? ` ${unit}` : ''}</strong>`;
 function detail(m, p, width) {
-  const v = p.violation,
-    fix = correct(p),
-    objects = (p.objects || []).filter((id) => m.byId.has(id)),
-    task = m.taskById.get(p.context?.task_id),
-    at = p.times.length > 1 ? moments(m, p) : [],
-    unit = v?.property === 'quantity' ? m.byId.get(objects[0])?.properties?.unit : '',
-    tidy = (p.suggestions || []).filter((s) => typeof s === 'string');
-  const id = v?.property || p.context?.property,
-    tracks = objects
-      .map((o) => m.series.get(`${o}${KEY}${id}`))
-      .filter(Boolean)
-      .slice(0, 6),
-    rule = m.constraints.find((c) => c.id === p.metric_id);
+  const v = p.violation;
+  const fix = correct(p);
+  const objects = (p.objects || []).filter((id) => m.byId.has(id));
+  const task = m.taskById.get(p.context?.task_id);
+  const at = p.times.length > 1 ? moments(m, p) : [];
+  const unit = v?.property === 'quantity' ? m.byId.get(objects[0])?.properties?.unit : '';
+  const tidy = (p.suggestions || []).filter((s) => typeof s === 'string');
+  const id = v?.property || p.context?.property;
+  const tracks = objects
+    .map((o) => m.series.get(`${o}${KEY}${id}`))
+    .filter(Boolean)
+    .slice(0, 6);
+  const rule = m.constraints.find((c) => c.id === p.metric_id);
   return html`<h2>${p.said}</h2>
     <p class="by">
       ${rule?.note && same(rule.note) !== same(p.said) ? `${sentence(rule.note).replace(/\.$/, '')}. ` : ''}Found
@@ -224,9 +224,9 @@ function detail(m, p, width) {
 }
 /* The values the rule read, on the same clock as everything else. */
 function evidence(m, p, tracks, width) {
-  const [a, b] = domain(m),
-    W = Math.max(240, Math.min(width, 1328) - 368 - 64 - 224 - token('--gutter') - 2),
-    ax = axis(a, b, W);
+  const [a, b] = domain(m);
+  const W = Math.max(240, Math.min(width, 1328) - 368 - 64 - 224 - token('--gutter') - 2);
+  const ax = axis(a, b, W);
   return html`<h3>What it read</h3>
     <div class="evidence" data-axis="${a},${b}">
       ${tracks.map(
@@ -255,8 +255,8 @@ function evidence(m, p, tracks, width) {
 }
 const same = (s) => String(s).toLowerCase().replace(/\W+/g, ' ').trim();
 /* A Generator can fail before the first task, where the clock does not go. */
-const moments = (m, p) => p.times.filter((t) => t >= m.t0 - 1e-6),
-  moment = (m, p) => moments(m, p)[0] ?? p.time;
+const moments = (m, p) => p.times.filter((t) => t >= m.t0 - 1e-6);
+const moment = (m, p) => moments(m, p)[0] ?? p.time;
 const idle = (p) =>
   p.metric_id === 'runtime.execution.event_limit' &&
   S.project.files.generator.trim() &&
@@ -285,8 +285,8 @@ export const acts = {
     render();
   },
   'go-problem': (key) => {
-    const p = find(key),
-      o = p.objects?.find((id) => S.m.byId.has(id));
+    const p = find(key);
+    const o = p.objects?.find((id) => S.m.byId.has(id));
     S.screen = 'simulate';
     S.view.simulate = 'timeline';
     S.sel = o

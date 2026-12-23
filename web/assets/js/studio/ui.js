@@ -27,12 +27,12 @@ const put = (v) =>
 /* Templates are laid out over many lines so they can be read. This removes the line breaks and
    indentation between tags again, so layout in the source never adds text to the page. A break inside
    running text, or between two values, stays as one space. Strings of one template are cleaned once. */
-const VALUE = '\u0001',
-  cleaned = new WeakMap();
+const VALUE = '\u0001';
+const cleaned = new WeakMap();
 export function withoutLayout(markup) {
-  let out = '',
-    inTag = false,
-    quoted = false;
+  let out = '';
+  let inTag = false;
+  let quoted = false;
   for (let i = 0; i < markup.length; i++) {
     const c = markup[i];
     if (inTag) {
@@ -48,18 +48,18 @@ export function withoutLayout(markup) {
     }
     let end = i;
     while (/\s/.test(markup[end] || '')) end++;
-    const gap = markup.slice(i, end),
-      before = out.at(-1),
-      after = markup[end];
+    const gap = markup.slice(i, end);
+    const before = out.at(-1);
+    const after = markup[end];
     i = end - 1;
     if (!gap.includes('\n')) {
       out += gap;
       continue;
     }
-    const afterTag = before === '>' || before === undefined,
-      beforeTag = after === '<' || after === undefined;
-    const opened = before === '>' && out[out.lastIndexOf('<') + 1] !== '/',
-      closing = after === '<' && markup[end + 1] === '/';
+    const afterTag = before === '>' || before === undefined;
+    const beforeTag = after === '<' || after === undefined;
+    const opened = before === '>' && out[out.lastIndexOf('<') + 1] !== '/';
+    const closing = after === '<' && markup[end + 1] === '/';
     const layout =
       before === undefined ||
       after === undefined ||
@@ -104,13 +104,13 @@ export function patch(root, markup) {
   children(root, t.content);
 }
 function children(a, b) {
-  const next = [...b.childNodes],
-    keyed = new Map();
+  const next = [...b.childNodes];
+  const keyed = new Map();
   if (next.some(key)) for (const n of a.childNodes) if (key(n)) keyed.set(key(n), n);
   let o = a.firstChild;
   for (const n of next) {
-    const k = key(n),
-      held = k && keyed.get(k);
+    const k = key(n);
+    const held = k && keyed.get(k);
     if (held && same(held, n)) {
       if (held !== o) a.insertBefore(held, o);
       else o = o.nextSibling;
@@ -277,7 +277,7 @@ function open(markup, o) {
     stack.splice(i, 1);
     node.remove();
     $('#app').inert = stack.some((l) => l.modal);
-    stack.at(-1)?.node && (stack.at(-1).node.inert = false);
+    if (stack.at(-1)?.node) stack.at(-1).node.inert = false;
     if (layer.from?.isConnected) layer.from.focus({ preventScroll: true });
     else if (!stack.length) $('#main')?.focus({ preventScroll: true });
     layer.finish(value);
@@ -300,8 +300,8 @@ export const closeAll = () => {
 /* items: [text, icon, act, arg, shortcut] | '-' | {text, icon, run, key, disabled} */
 export function menu(anchor, items, o = {}) {
   closeMenus();
-  const runs = [],
-    on = { run: (i) => runs[+i]() };
+  const runs = [];
+  const on = { run: (i) => runs[+i]() };
   const row = (i) =>
     i === '-'
       ? raw('<hr>')
@@ -325,8 +325,8 @@ export function menu(anchor, items, o = {}) {
     </div>`,
     { on, from: anchor instanceof Element ? anchor : undefined }
   );
-  const n = $('.menu', l.node),
-    below = at.bottom + 6;
+  const n = $('.menu', l.node);
+  const below = at.bottom + 6;
   n.style.left = clamp(at.left, 8, Math.max(8, innerWidth - n.offsetWidth - 8)) + 'px';
   n.style.top =
     clamp(
@@ -423,8 +423,8 @@ export const ask = (o) =>
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, o.yes || 'Save', { cls: 'main', type: 'submit' })}`,
     from: o.from,
     submit: (data, d) => {
-      const v = String(data.get('value')).trim(),
-        wrong = !v ? 'Enter a name.' : o.check?.(v);
+      const v = String(data.get('value')).trim();
+      const wrong = !v ? 'Enter a name.' : o.check?.(v);
       if (wrong) {
         d.error(wrong);
         return false;
@@ -457,8 +457,8 @@ export function toast(text, action) {
    data-act runs on click. data-set runs on change, data-live on every keystroke. A dialog's own handlers win. */
 export function listen(acts, setters) {
   const run = (kind, name, arg, el, e) => {
-    const l = stack.find((x) => x.node.contains(el)),
-      own = l?.on[name];
+    const l = stack.find((x) => x.node.contains(el));
+    const own = l?.on[name];
     if (own) return own(arg, el, e);
     const f = (kind === 'act' ? acts : setters)[name];
     if (!f) throw new Error(`No handler for ${kind} “${name}”`);
@@ -466,8 +466,8 @@ export function listen(acts, setters) {
     return f(arg, el, e);
   };
   document.addEventListener('click', (e) => {
-    const x = e.target.closest?.('[data-act]'),
-      top = stack.at(-1);
+    const x = e.target.closest?.('[data-act]');
+    const top = stack.at(-1);
     if (top && !top.modal && !top.node.contains(e.target)) {
       const reopening = x && x === top.from;
       top.close();
@@ -502,10 +502,10 @@ export function layerKeys(e) {
     return true;
   }
   const f = $$(
-      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
-      l.node
-    ).filter((x) => x.offsetParent !== null || x.getClientRects().length),
-    i = f.indexOf(document.activeElement);
+    'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
+    l.node
+  ).filter((x) => x.offsetParent !== null || x.getClientRects().length);
+  const i = f.indexOf(document.activeElement);
   if (!l.modal) {
     if (/^Arrow(Up|Down)$/.test(e.key)) {
       e.preventDefault();
@@ -532,14 +532,14 @@ export function layerKeys(e) {
 /* Arrow keys move along a tab list. */
 export function tabKeys(e) {
   if (!e.target.matches?.('[role=tab]') || !/^Arrow(Left|Right)$|^Home$|^End$/.test(e.key)) return false;
-  const f = $$('[role=tab]', e.target.closest('[role=tablist]')),
-    i = f.indexOf(e.target),
-    n =
-      e.key === 'Home'
-        ? f[0]
-        : e.key === 'End'
-          ? f.at(-1)
-          : f[(i + (e.key === 'ArrowRight' ? 1 : -1) + f.length) % f.length];
+  const f = $$('[role=tab]', e.target.closest('[role=tablist]'));
+  const i = f.indexOf(e.target);
+  const n =
+    e.key === 'Home'
+      ? f[0]
+      : e.key === 'End'
+        ? f.at(-1)
+        : f[(i + (e.key === 'ArrowRight' ? 1 : -1) + f.length) % f.length];
   e.preventDefault();
   const { act, arg } = n.dataset;
   n.focus();
@@ -550,7 +550,8 @@ export function tabKeys(e) {
 /* One tooltip for anything with data-tip, on hover and on keyboard focus. */
 export function tips() {
   const n = $('#tip');
-  let from, wait;
+  let from;
+  let wait;
   const hide = () => {
     clearTimeout(wait);
     from = null;
@@ -560,11 +561,11 @@ export function tips() {
     from = x;
     n.textContent = x.dataset.tip;
     n.hidden = false;
-    const r = x.getBoundingClientRect(),
-      left = Math.max(r.left, 0),
-      right = Math.min(r.right, innerWidth),
-      w = n.offsetWidth,
-      h = n.offsetHeight;
+    const r = x.getBoundingClientRect();
+    const left = Math.max(r.left, 0);
+    const right = Math.min(r.right, innerWidth);
+    const w = n.offsetWidth;
+    const h = n.offsetHeight;
     n.style.left = `${clamp((left + right) / 2 - w / 2, 8, Math.max(8, innerWidth - w - 8))}px`;
     n.style.top = `${r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8}px`;
   };
@@ -588,8 +589,8 @@ export function tips() {
   for (const k of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(k, hide, { passive: true });
 }
 export function download(data, name, type = 'application/octet-stream') {
-  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type })),
-    a = document.createElement('a');
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));
+  const a = document.createElement('a');
   a.href = url;
   a.download = name;
   document.body.append(a);

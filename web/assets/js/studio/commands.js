@@ -6,29 +6,29 @@ import { play, step, setTime, zoom, fit, pause, showing } from './clock.js';
 import { label, DAY } from './model.js';
 import { humanise, parseClock } from './format.js';
 
-const mac = /Mac|iP/.test(globalThis.navigator?.platform || ''),
-  KEYS = {
-    mod: mac ? '⌘' : 'Ctrl+',
-    shift: mac ? '⇧' : 'Shift+',
-    alt: mac ? '⌥' : 'Alt+',
-    right: '→',
-    left: '←',
-    space: 'Space',
-    enter: '↵',
-    backspace: mac ? '⌫' : 'Del',
-    home: 'Home',
-    end: 'End',
-    comma: ','
-  };
+const mac = /Mac|iP/.test(globalThis.navigator?.platform || '');
+const KEYS = {
+  mod: mac ? '⌘' : 'Ctrl+',
+  shift: mac ? '⇧' : 'Shift+',
+  alt: mac ? '⌥' : 'Alt+',
+  right: '→',
+  left: '←',
+  space: 'Space',
+  enter: '↵',
+  backspace: mac ? '⌫' : 'Del',
+  home: 'Home',
+  end: 'End',
+  comma: ','
+};
 export const keyText = (combo) =>
   (combo || '')
     .split('+')
     .map((k) => KEYS[k] || k.toUpperCase())
     .join('');
 export const here = () => Boolean(S.project) && S.screen !== 'projects';
-const model = () => here() && Boolean(S.m),
-  timed = () => model() && S.m.timed.length > 0,
-  sel = () => model() && Boolean(S.sel);
+const model = () => here() && Boolean(S.m);
+const timed = () => model() && S.m.timed.length > 0;
+const sel = () => model() && Boolean(S.sel);
 /* [id, group, text, icon, shortcut, when it applies]. The id is also the name of the action that runs. */
 const LIST = [
   ['new', 'Project', 'New project', 'plus'],
@@ -173,9 +173,9 @@ export function shortcut(e, run) {
   if (combo === 'mod+p') combo = 'mod+k';
   if (combo === 'mod+y') combo = 'mod+shift+z';
   const typing =
-      e.target.matches?.('input:not([type=checkbox], [type=radio]), textarea, select, [contenteditable]') ||
-      e.target.closest?.('.monaco-editor'),
-    c = LIST.find((x) => x.combo && x.combo === combo && x.when());
+    e.target.matches?.('input:not([type=checkbox], [type=radio]), textarea, select, [contenteditable]') ||
+    e.target.closest?.('.monaco-editor');
+  const c = LIST.find((x) => x.combo && x.combo === combo && x.when());
   if (!c) return false;
   if (typing && !/^(mod|alt)\+/.test(combo)) return false;
   if (typing && /^(undo|redo|duplicate-item|delete)$/.test(c.id)) return false;
@@ -198,13 +198,13 @@ export function shortcut(e, run) {
 }
 function shortcuts() {
   const extra = [
-      ['Edit', 'Move a task on the timeline', 'alt+left', 'alt+right'],
-      ['Edit', 'Change how long it takes', 'shift+alt+left', 'shift+alt+right'],
-      ['Edit', 'Give it to another performer', 'alt+↑', 'alt+↓'],
-      ['Go to', 'Next part of the window', 'F6'],
-      ['Studio', 'Close or clear', 'Esc']
-    ],
-    groups = ['Time', 'Edit', 'Go to', 'Project', 'Studio'];
+    ['Edit', 'Move a task on the timeline', 'alt+left', 'alt+right'],
+    ['Edit', 'Change how long it takes', 'shift+alt+left', 'shift+alt+right'],
+    ['Edit', 'Give it to another performer', 'alt+↑', 'alt+↓'],
+    ['Go to', 'Next part of the window', 'F6'],
+    ['Studio', 'Close or clear', 'Esc']
+  ];
+  const groups = ['Time', 'Edit', 'Go to', 'Project', 'Studio'];
   dialog({
     title: 'Keyboard shortcuts',
     cls: 'wide',
@@ -223,19 +223,19 @@ function shortcuts() {
 
 /* ---------- Search ---------- */
 export function search(q = '') {
-  let shown = [],
-    at = 0;
+  let shown = [];
+  let at = 0;
   closeAll();
-  const m = here() ? S.m : null,
-    runner = (c) => ({
-      group: c.group,
-      text: c.text,
-      icon: c.icon,
-      end: keyText(c.combo),
-      act: c.act,
-      arg: c.arg
-    }),
-    go2 = (kind) => ({ act: `select-${kind}` });
+  const m = here() ? S.m : null;
+  const runner = (c) => ({
+    group: c.group,
+    text: c.text,
+    icon: c.icon,
+    end: keyText(c.combo),
+    act: c.act,
+    arg: c.arg
+  });
+  const go2 = (kind) => ({ act: `select-${kind}` });
   const things = m
     ? [
         ...m.tasks.map((t) => ({
@@ -290,13 +290,13 @@ export function search(q = '') {
     return i < 0 ? t : html`${t.slice(0, i)}<mark>${t.slice(i, i + q.length)}</mark>${t.slice(i + q.length)}`;
   };
   const find = () => {
-    const c = LIST.filter((x) => x.when() && x.id !== 'search').map(runner),
-      b = q.toLowerCase(),
-      rank = (x) => {
-        const a = x.text.toLowerCase(),
-          i = a.indexOf(b);
-        return i < 0 ? 0 : i === 0 ? 3 : a[i - 1] === ' ' ? 2 : 1;
-      };
+    const c = LIST.filter((x) => x.when() && x.id !== 'search').map(runner);
+    const b = q.toLowerCase();
+    const rank = (x) => {
+      const a = x.text.toLowerCase();
+      const i = a.indexOf(b);
+      return i < 0 ? 0 : i === 0 ? 3 : a[i - 1] === ' ' ? 2 : 1;
+    };
     shown = q
       ? [...things, ...c]
           .map((x) => [rank(x), x])
@@ -305,8 +305,8 @@ export function search(q = '') {
           .slice(0, 40)
           .map((x) => x[1])
       : c.filter((x) => /Project|Go to|Add|Studio/.test(x.group));
-    const clock = parseClock(q),
-      time = m && q.match(/^day\s*(\d+)(?:[ ,]+(\S+))?$/i);
+    const clock = parseClock(q);
+    const time = m && q.match(/^day\s*(\d+)(?:[ ,]+(\S+))?$/i);
     if (m && (clock != null || time)) {
       const t = time
         ? (+time[1] - 1) * DAY + (parseClock(time[2] || '') ?? m.hours[0])

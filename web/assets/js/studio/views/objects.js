@@ -17,31 +17,31 @@ export function objects(m) {
     return html`<div class="work">
       ${empty('Who and what is involved?', 'Add the people who do the work, the equipment they use, and the materials that go in and come out. Each keeps a state that tasks can change.', html`${btn('add-object', 'Add a person', { icon: 'actor', cls: 'main', arg: 'actor' })}${btn('add-object', 'Add equipment', { icon: 'equipment', cls: 'line', arg: 'equipment' })}${btn('add-object', 'Add a resource', { icon: 'resource', cls: 'line', arg: 'resource' })}`)}
     </div>`;
-  const q = S.find.objects.trim().toLowerCase(),
-    list = m.objects.filter(
-      (o) =>
-        (!q || `${o.name} ${o.id} ${o.type} ${m.place(o.location || '')}`.toLowerCase().includes(q)) &&
-        (!S.types.objects || o.type === S.types.objects)
-    ),
-    t = S.t;
+  const q = S.find.objects.trim().toLowerCase();
+  const list = m.objects.filter(
+    (o) =>
+      (!q || `${o.name} ${o.id} ${o.type} ${m.place(o.location || '')}`.toLowerCase().includes(q)) &&
+      (!S.types.objects || o.type === S.types.objects)
+  );
+  const t = S.t;
   if (!list.length)
     return html`<div class="work">
       ${empty('No objects match', `Nothing here is called “${S.find.objects.trim()}”.`, btn('clear-find', 'Show all objects', { cls: 'line', arg: 'objects' }))}
     </div>`;
   const quoted = new Map(
-      m.objects.map((o) => [o.id, new RegExp(`['"\`]${o.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"\`]`)])
-    ),
-    used = (o) =>
-      m.tasks.filter(
-        (x) =>
-          x.by === o.id ||
-          x.reservations.some((r) => r.resource === o.id) ||
-          (x.source && quoted.get(o.id).test(x.source.text))
-      ).length;
-  const order = Object.keys(TYPE_GROUP),
-    rank = (type) => (order.indexOf(type) + 99) % 99,
-    groups = [...new Set(list.map((o) => o.type))].sort((a, b) => rank(a) - rank(b)),
-    slot = new Map(m.performers.map((p) => [p.id, p]));
+    m.objects.map((o) => [o.id, new RegExp(`['"\`]${o.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"\`]`)])
+  );
+  const used = (o) =>
+    m.tasks.filter(
+      (x) =>
+        x.by === o.id ||
+        x.reservations.some((r) => r.resource === o.id) ||
+        (x.source && quoted.get(o.id).test(x.source.text))
+    ).length;
+  const order = Object.keys(TYPE_GROUP);
+  const rank = (type) => (order.indexOf(type) + 99) % 99;
+  const groups = [...new Set(list.map((o) => o.type))].sort((a, b) => rank(a) - rank(b));
+  const slot = new Map(m.performers.map((p) => [p.id, p]));
   return html`<div class="work">
     <table class="table">
       <caption class="sr">
@@ -74,12 +74,12 @@ export function objects(m) {
             <td class="opt"></td>
           </tr>
           ${mine.map((o) => {
-            const n = value(m, o.id, 'quantity', t) ?? o.properties?.quantity,
-              st = value(m, o.id, 'state', t) ?? o.properties?.state,
-              first = m.series.get(`${o.id}\u0000state`)?.points[0]?.v,
-              at = whereIs(m, o.id, t),
-              jobs = used(o),
-              p = slot.get(o.id);
+            const n = value(m, o.id, 'quantity', t) ?? o.properties?.quantity;
+            const st = value(m, o.id, 'state', t) ?? o.properties?.state;
+            const first = m.series.get(`${o.id}\u0000state`)?.points[0]?.v;
+            const at = whereIs(m, o.id, t);
+            const jobs = used(o);
+            const p = slot.get(o.id);
             return html`<tr data-key="${o.id}" aria-selected="${String(picked('object', o.id))}">
               <td>
                 <button type="button" class="rowlink" data-act="select-object" data-arg="${o.id}">
@@ -109,36 +109,36 @@ export function objects(m) {
 function newObject(type, at) {
   const m = S.m;
   if (!m) return;
-  const types = typesOf(m.sim, S.project.settings),
-    d = dialog({
-      title: 'New object',
-      body: html`${field('Name', input(null, '', { name: 'name', focus: true, placeholder: type === 'actor' ? 'For example, Baker' : 'For example, Oven', max: 120 }))}${group('Type', typeList(types, type || 'actor'))}${field('Location', select(null, [['', 'Nowhere in particular'], ...m.locations.map((l) => [l.id, l.name || humanise(l.id)])], at || (S.sel?.kind === 'location' && S.sel.id) || '', { name: 'location' }))}`,
-      foot: html`<span class="start">${btn('define', 'Define a type')}</span
-        >${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add object', { cls: 'main', type: 'submit' })}`,
-      on: { define: () => newType(d) },
-      submit: (data, x) => {
-        const name = String(data.get('name')).trim();
-        if (!name) {
-          x.error('Give the object a name.');
-          return false;
-        }
-        const id = edit(
-          (sim) =>
-            addObject(
-              sim,
-              { name, type: data.get('type'), location: data.get('location') },
-              S.project.settings
-            ),
-          { flash: true }
-        );
-        if (id)
-          choose('object', id, {
-            inspect: 'start',
-            stay: S.screen === 'model' && S.view.model === 'physical'
-          });
-        return true;
+  const types = typesOf(m.sim, S.project.settings);
+  const d = dialog({
+    title: 'New object',
+    body: html`${field('Name', input(null, '', { name: 'name', focus: true, placeholder: type === 'actor' ? 'For example, Baker' : 'For example, Oven', max: 120 }))}${group('Type', typeList(types, type || 'actor'))}${field('Location', select(null, [['', 'Nowhere in particular'], ...m.locations.map((l) => [l.id, l.name || humanise(l.id)])], at || (S.sel?.kind === 'location' && S.sel.id) || '', { name: 'location' }))}`,
+    foot: html`<span class="start">${btn('define', 'Define a type')}</span
+      >${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add object', { cls: 'main', type: 'submit' })}`,
+    on: { define: () => newType(d) },
+    submit: (data, x) => {
+      const name = String(data.get('name')).trim();
+      if (!name) {
+        x.error('Give the object a name.');
+        return false;
       }
-    });
+      const id = edit(
+        (sim) =>
+          addObject(
+            sim,
+            { name, type: data.get('type'), location: data.get('location') },
+            S.project.settings
+          ),
+        { flash: true }
+      );
+      if (id)
+        choose('object', id, {
+          inspect: 'start',
+          stay: S.screen === 'model' && S.view.model === 'physical'
+        });
+      return true;
+    }
+  });
 }
 const typeList = (types, on) =>
   html`<div class="choice scroll" data-types>

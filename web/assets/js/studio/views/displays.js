@@ -8,21 +8,21 @@ import * as E from '../edit.js';
 import { humanise, plural, unique } from '../format.js';
 import { focusName } from './digital.js';
 
-const list = (v) => (Array.isArray(v) ? v : []),
-  n = (v) => v.toFixed(1);
-export const nameOf = (d) => d.name || humanise(d.id),
-  viewOf = (d) => ({ width: +d.viewport?.width || 1280, height: +d.viewport?.height || 800 });
-export const textOf = (e) => String(e.content?.value ?? ''),
-  title = (e) =>
-    textOf(e).startsWith('asset:') || !textOf(e).trim() ? humanise(e.type) : textOf(e).split('\n')[0];
+const list = (v) => (Array.isArray(v) ? v : []);
+const n = (v) => v.toFixed(1);
+export const nameOf = (d) => d.name || humanise(d.id);
+export const viewOf = (d) => ({ width: +d.viewport?.width || 1280, height: +d.viewport?.height || 800 });
+export const textOf = (e) => String(e.content?.value ?? '');
+export const title = (e) =>
+  textOf(e).startsWith('asset:') || !textOf(e).trim() ? humanise(e.type) : textOf(e).split('\n')[0];
 export const boundsOf = (e) => ({
   x: +e.bounds?.x || 0,
   y: +e.bounds?.y || 0,
   width: +e.bounds?.width || 100,
   height: +e.bounds?.height || 40
 });
-export const screensOf = (d) => list(d.navigation?.screens),
-  current = () => S.m?.displays.find((d) => d.id === S.display) || S.m?.displays[0];
+export const screensOf = (d) => list(d.navigation?.screens);
+export const current = () => S.m?.displays.find((d) => d.id === S.display) || S.m?.displays[0];
 /* '' is the screen the display opens on. '*' is every element at once. */
 const screenOf = (d) => {
   const all = screensOf(d);
@@ -80,16 +80,16 @@ const chosen = (e) =>
   e.state?.value === 'true' ||
   e.state?.value === 'checked';
 function inside(e, b) {
-  const text = textOf(e),
-    T = e.type,
-    words = text ? html`<span>${text}</span>` : '',
-    kind = e.content?.type;
+  const text = textOf(e);
+  const T = e.type;
+  const words = text ? html`<span>${text}</span>` : '';
+  const kind = e.content?.type;
   if (kind === 'image' || T === 'image') {
-    const src = /^(https?:|data:image\/)/i.test(text) ? text : picture(text),
-      fit =
-        { center: 'none', none: 'none', contain: 'contain', cover: 'cover', stretch: 'fill' }[
-          e.properties?.layout
-        ] || 'contain';
+    const src = /^(https?:|data:image\/)/i.test(text) ? text : picture(text);
+    const fit =
+      { center: 'none', none: 'none', contain: 'contain', cover: 'cover', stretch: 'fill' }[
+        e.properties?.layout
+      ] || 'contain';
     return src
       ? html`<img src="${src}" alt="" draggable="false" style="object-fit:${fit}" />`
       : html`<span class="art gap">${icon('image')}</span>`;
@@ -118,8 +118,8 @@ function inside(e, b) {
         .map((x) => html`<span>${x}</span>`)}</span
     >`;
   if (T === 'table') {
-    const cols = text.split('\n')[0].includes('|') ? text.split('\n')[0].split('|') : null,
-      rows = Math.floor((b.height - 40) / 34);
+    const cols = text.split('\n')[0].includes('|') ? text.split('\n')[0].split('|') : null;
+    const rows = Math.floor((b.height - 40) / 34);
     return html`<span class="art"
         ><svg viewBox="0 0 ${b.width} ${b.height}" preserveAspectRatio="none" aria-hidden="true">
           <path
@@ -130,13 +130,13 @@ function inside(e, b) {
   return T === 'textbox' && e.state?.value ? html`<span>${String(e.state.value)}</span>` : words;
 }
 function element(e, k, b, o) {
-  const p = e.properties || {},
-    st = e.state || {},
-    bg = colour(p.background),
-    line = colour(p.border),
-    ink = colour(p.text_color),
-    clear = p.background === 'transparent',
-    cls = `el ${LOOK[e.type] ?? 'edge'} ${{ center: 'center', right: 'right', left: 'left' }[e.content?.alignment] || ''} ${hidden(e) ? 'away' : ''} ${st.enabled === false ? 'off' : ''} ${st.selected ? 'chosen' : ''} ${st.validation_state === 'invalid' ? 'wrong' : st.validation_state === 'warning' ? 'unsure' : ''}`;
+  const p = e.properties || {};
+  const st = e.state || {};
+  const bg = colour(p.background);
+  const line = colour(p.border);
+  const ink = colour(p.text_color);
+  const clear = p.background === 'transparent';
+  const cls = `el ${LOOK[e.type] ?? 'edge'} ${{ center: 'center', right: 'right', left: 'left' }[e.content?.alignment] || ''} ${hidden(e) ? 'away' : ''} ${st.enabled === false ? 'off' : ''} ${st.selected ? 'chosen' : ''} ${st.validation_state === 'invalid' ? 'wrong' : st.validation_state === 'warning' ? 'unsure' : ''}`;
   const css = `left:${n(b.x * k)}px;top:${n(b.y * k)}px;width:${n(b.width * k)}px;height:${n(b.height * k)}px${clear ? ';background:none' : bg ? (e.type === 'progressbar' ? `;--fill:${bg}` : `;background:${bg}`) : ''}${p.border === 'none' ? ';box-shadow:none' : line ? `;box-shadow:inset 0 0 0 1px ${line}` : ''}${ink ? `;color:${ink}` : ''}`;
   if (!o) return html`<span class="${cls}" style="${css}">${inside(e, b)}</span>`;
   return html`<button
@@ -238,17 +238,17 @@ function still(d) {
 }
 
 /* ---------- The view ---------- */
-const COMMON = ['button', 'label', 'textbox', 'image', 'panel', 'card', 'table', 'progressbar'],
-  ICON = {
-    button: 'pointer',
-    label: 'text',
-    textbox: 'text',
-    image: 'image',
-    table: 'grid',
-    progressbar: 'tracks',
-    panel: 'panel',
-    card: 'panel'
-  };
+const COMMON = ['button', 'label', 'textbox', 'image', 'panel', 'card', 'table', 'progressbar'];
+const ICON = {
+  button: 'pointer',
+  label: 'text',
+  textbox: 'text',
+  image: 'image',
+  table: 'grid',
+  progressbar: 'tracks',
+  panel: 'panel',
+  card: 'panel'
+};
 export const TYPES = Object.keys(E.ELEMENT_SIZE);
 export const tools = (m) => {
   const d = current();
@@ -273,20 +273,20 @@ export function displays(m, width, height) {
         </div>
       </div>
     </div>`;
-  const d = current(),
-    view = viewOf(d),
-    screen = screenOf(d),
-    shown = shownOn(d, screen),
-    lane = width > 800 ? token('--lane') : 0,
-    trying = S.tool === 'try',
-    boxes = new Map(shown.map((e) => [e.id, boundsOf(e)])),
-    byId = new Map(list(d.rectangles).map((e) => [e.id, e]));
+  const d = current();
+  const view = viewOf(d);
+  const screen = screenOf(d);
+  const shown = shownOn(d, screen);
+  const lane = width > 800 ? token('--lane') : 0;
+  const trying = S.tool === 'try';
+  const boxes = new Map(shown.map((e) => [e.id, boundsOf(e)]));
+  const byId = new Map(list(d.rectangles).map((e) => [e.id, e]));
   S.display = d.id;
   const hold = (b, sizing) => {
     let { x, y, width: w, height: h } = b;
     if (sizing) {
-      const l = Math.max(0, x),
-        t = Math.max(0, y);
+      const l = Math.max(0, x);
+      const t = Math.max(0, y);
       return {
         x: l,
         y: t,
@@ -331,12 +331,12 @@ export function displays(m, width, height) {
   const along = (e) => {
     const own = canvas.live.get(e.id);
     if (own) return own;
-    const b = boundsOf(e),
-      seen = new Set();
+    const b = boundsOf(e);
+    const seen = new Set();
     for (let p = byId.get(e.parent_id); p && !seen.has(p.id); p = byId.get(p.parent_id)) {
       seen.add(p.id);
-      const l = canvas.live.get(p.id),
-        was = boundsOf(p);
+      const l = canvas.live.get(p.id);
+      const was = boundsOf(p);
       if (l && l.width === was.width && l.height === was.height)
         return { ...b, x: b.x + l.x - was.x, y: b.y + l.y - was.y };
     }
@@ -380,15 +380,15 @@ function outline(m, d, screen) {
     >
       <span class="cut">${title(e)}</span><small>${humanise(e.type)}</small>
     </button>`;
-  const all = [...shownOn(d, screen)].reverse(),
-    ids = new Set(all.map((e) => e.id)),
-    tree = (parent, deep, seen = new Set()) =>
-      all
-        .filter((e) => (ids.has(e.parent_id) ? e.parent_id : null) === parent && !seen.has(e.id))
-        .flatMap((e) => {
-          seen.add(e.id);
-          return [el(e, deep), ...tree(e.id, deep + 1, seen)];
-        });
+  const all = [...shownOn(d, screen)].reverse();
+  const ids = new Set(all.map((e) => e.id));
+  const tree = (parent, deep, seen = new Set()) =>
+    all
+      .filter((e) => (ids.has(e.parent_id) ? e.parent_id : null) === parent && !seen.has(e.id))
+      .flatMap((e) => {
+        seen.add(e.id);
+        return [el(e, deep), ...tree(e.id, deep + 1, seen)];
+      });
   return html`<nav class="outline" aria-label="Displays, their screens and elements">
     ${m.displays.map(
       (x) =>
@@ -424,13 +424,13 @@ function outline(m, d, screen) {
 
 /* ---------- Editing ---------- */
 export function place(d, moves) {
-  const byId = new Map(d.rectangles.map((e) => [e.id, e])),
-    moving = new Set(moves.map(([id]) => id));
+  const byId = new Map(d.rectangles.map((e) => [e.id, e]));
+  const moving = new Set(moves.map(([id]) => id));
   for (const [id, b] of moves) {
-    const e = byId.get(id),
-      was = boundsOf(e),
-      dx = b.x - was.x,
-      dy = b.y - was.y;
+    const e = byId.get(id);
+    const was = boundsOf(e);
+    const dx = b.x - was.x;
+    const dy = b.y - was.y;
     e.bounds = { ...e.bounds, x: b.x, y: b.y, width: b.width, height: b.height };
     if (b.width === was.width && b.height === was.height) carry(d, id, dx, dy, moving);
   }
@@ -450,44 +450,44 @@ export const onDisplay = (f, o) => {
 export const chosenIds = () => (S.sel?.kind === 'element' ? S.sel.ids || [S.sel.id] : []);
 let clip = null;
 const copyThese = () => {
-  const d = current(),
-    ids = new Set(chosenIds());
+  const d = current();
+  const ids = new Set(chosenIds());
   clip = structuredClone(d.rectangles.filter((e) => ids.has(e.id)));
   return clip;
 };
 function put(items, step = 16) {
   if (!items?.length) return;
-  const screen = screenOf(current()),
-    made = onDisplay((d) => {
-      const v = viewOf(d),
-        taken = d.rectangles.map((e) => e.id),
-        names = new Map(),
-        top = Math.max(0, ...d.rectangles.map((e) => e.z_index || 0));
-      for (const e of items) {
-        const id = unique(`${e.id.replace(/_copy(_\d+)?$/, '')}_copy`, taken);
-        taken.push(id);
-        names.set(e.id, id);
+  const screen = screenOf(current());
+  const made = onDisplay((d) => {
+    const v = viewOf(d);
+    const taken = d.rectangles.map((e) => e.id);
+    const names = new Map();
+    const top = Math.max(0, ...d.rectangles.map((e) => e.z_index || 0));
+    for (const e of items) {
+      const id = unique(`${e.id.replace(/_copy(_\d+)?$/, '')}_copy`, taken);
+      taken.push(id);
+      names.set(e.id, id);
+    }
+    items.forEach((e, i) => {
+      const c = structuredClone(e);
+      const b = boundsOf(e);
+      c.id = names.get(e.id);
+      c.parent_id =
+        names.get(e.parent_id) ?? (d.rectangles.some((x) => x.id === e.parent_id) ? e.parent_id : null);
+      c.z_index = top + 1 + i;
+      c.bounds = {
+        ...b,
+        x: Math.max(0, Math.min(v.width - b.width, b.x + step)),
+        y: Math.max(0, Math.min(v.height - b.height, b.y + step))
+      };
+      d.rectangles.push(c);
+      if (screen) {
+        const s = d.navigation.screens.find((q) => q.id === screen.id);
+        (Array.isArray(s.elements) ? s.elements : (s.elements = [])).push(c.id);
       }
-      items.forEach((e, i) => {
-        const c = structuredClone(e),
-          b = boundsOf(e);
-        c.id = names.get(e.id);
-        c.parent_id =
-          names.get(e.parent_id) ?? (d.rectangles.some((x) => x.id === e.parent_id) ? e.parent_id : null);
-        c.z_index = top + 1 + i;
-        c.bounds = {
-          ...b,
-          x: Math.max(0, Math.min(v.width - b.width, b.x + step)),
-          y: Math.max(0, Math.min(v.height - b.height, b.y + step))
-        };
-        d.rectangles.push(c);
-        if (screen) {
-          const s = d.navigation.screens.find((q) => q.id === screen.id);
-          (Array.isArray(s.elements) ? s.elements : (s.elements = [])).push(c.id);
-        }
-      });
-      return [...names.values()];
     });
+    return [...names.values()];
+  });
   if (made) choose('element', made[0], { ids: made });
 }
 export const duplicateElements = () => {
@@ -496,8 +496,8 @@ export const duplicateElements = () => {
   clip = keep;
 };
 export function removeElements() {
-  const ids = chosenIds(),
-    undo = undoIt;
+  const ids = chosenIds();
+  const undo = undoIt;
   if (!ids.length) return;
   const name =
     ids.length > 1 ? plural(ids.length, 'element') : title(current().rectangles.find((e) => e.id === ids[0]));
@@ -511,39 +511,39 @@ export const onUndo = (f) => {
 };
 function addOne(type) {
   S.tool = 'select';
-  const screen = screenOf(current()),
-    d = current(),
-    v = viewOf(d),
-    taken = (list(d.rectangles).length % 6) * 24,
-    [w, h] = E.ELEMENT_SIZE[type],
-    id = onDisplay((x) => {
-      const made = E.addElement(x, type, {
-        x: type === 'navbar' || type === 'sidebar' ? 0 : (v.width - w) / 2 + taken,
-        y: type === 'navbar' || type === 'sidebar' ? 0 : (v.height - h) / 2 + taken
-      });
-      if (screen) {
-        const s = x.navigation.screens.find((q) => q.id === screen.id);
-        (Array.isArray(s.elements) ? s.elements : (s.elements = [])).push(made);
-      }
-      return made;
+  const screen = screenOf(current());
+  const d = current();
+  const v = viewOf(d);
+  const taken = (list(d.rectangles).length % 6) * 24;
+  const [w, h] = E.ELEMENT_SIZE[type];
+  const id = onDisplay((x) => {
+    const made = E.addElement(x, type, {
+      x: type === 'navbar' || type === 'sidebar' ? 0 : (v.width - w) / 2 + taken,
+      y: type === 'navbar' || type === 'sidebar' ? 0 : (v.height - h) / 2 + taken
     });
+    if (screen) {
+      const s = x.navigation.screens.find((q) => q.id === screen.id);
+      (Array.isArray(s.elements) ? s.elements : (s.elements = [])).push(made);
+    }
+    return made;
+  });
   if (id) choose('element', id);
 }
 /* Lines up a group with itself, or one element with the screen. */
 export function align(how) {
-  const ids = chosenIds(),
-    d = current();
+  const ids = chosenIds();
+  const d = current();
   if (!ids.length) return;
-  const items = ids.map((id) => [id, boundsOf(d.rectangles.find((e) => e.id === id))]),
-    area = items.length > 1 ? canvas.boundsOf(items.map((i) => i[1])) : { x: 0, y: 0, ...viewOf(d) },
-    f = {
-      left: () => ({ x: area.x }),
-      center: (b) => ({ x: area.x + (area.width - b.width) / 2 }),
-      right: (b) => ({ x: area.x + area.width - b.width }),
-      top: () => ({ y: area.y }),
-      middle: (b) => ({ y: area.y + (area.height - b.height) / 2 }),
-      bottom: (b) => ({ y: area.y + area.height - b.height })
-    }[how];
+  const items = ids.map((id) => [id, boundsOf(d.rectangles.find((e) => e.id === id))]);
+  const area = items.length > 1 ? canvas.boundsOf(items.map((i) => i[1])) : { x: 0, y: 0, ...viewOf(d) };
+  const f = {
+    left: () => ({ x: area.x }),
+    center: (b) => ({ x: area.x + (area.width - b.width) / 2 }),
+    right: (b) => ({ x: area.x + area.width - b.width }),
+    top: () => ({ y: area.y }),
+    middle: (b) => ({ y: area.y + (area.height - b.height) / 2 }),
+    bottom: (b) => ({ y: area.y + area.height - b.height })
+  }[how];
   if (f)
     return onDisplay((x) =>
       place(
@@ -555,10 +555,10 @@ export function align(how) {
         })
       )
     );
-  const [p, s] = how === 'across' ? ['x', 'width'] : ['y', 'height'],
-    order = [...items].sort((a, b) => a[1][p] - b[1][p]),
-    free = area[s] - order.reduce((a, i) => a + i[1][s], 0),
-    gap = free / (order.length - 1);
+  const [p, s] = how === 'across' ? ['x', 'width'] : ['y', 'height'];
+  const order = [...items].sort((a, b) => a[1][p] - b[1][p]);
+  const free = area[s] - order.reduce((a, i) => a + i[1][s], 0);
+  const gap = free / (order.length - 1);
   let at = area[p];
   onDisplay((x) =>
     place(
@@ -574,9 +574,9 @@ export function align(how) {
 export const stack = (front) => {
   const ids = new Set(chosenIds());
   onDisplay((d) => {
-    const all = [...d.rectangles].sort((a, b) => (a.z_index || 0) - (b.z_index || 0)),
-      mine = all.filter((e) => ids.has(e.id)),
-      rest = all.filter((e) => !ids.has(e.id));
+    const all = [...d.rectangles].sort((a, b) => (a.z_index || 0) - (b.z_index || 0));
+    const mine = all.filter((e) => ids.has(e.id));
+    const rest = all.filter((e) => !ids.has(e.id));
     (front ? [...rest, ...mine] : [...mine, ...rest]).forEach((e, i) => {
       e.z_index = i + 1;
     });
@@ -635,8 +635,8 @@ const newScreen = async () => {
   const name = await ask({ title: 'New screen', label: 'Name', value: '', yes: 'Add screen' });
   if (!name) return;
   const id = onDisplay((d) => {
-    const nav = (d.navigation ||= {}),
-      all = Array.isArray(nav.screens) ? nav.screens : (nav.screens = []);
+    const nav = (d.navigation ||= {});
+    const all = Array.isArray(nav.screens) ? nav.screens : (nav.screens = []);
     if (!all.length && d.rectangles.length)
       all.push({ id: 'main', name: 'Main', elements: d.rectangles.map((e) => e.id) });
     const next = unique(
@@ -666,17 +666,17 @@ export const acts = {
   },
   'select-element': (id, el, ev) => {
     if (S.tool === 'try') {
-      const d = current(),
-        here = screenOf(d),
-        e = d.rectangles.find((x) => x.id === id),
-        t = list(d.navigation?.transitions).find(
-          (x) => x.trigger_element === id && (!here || x.from === here.id)
-        ),
-        to =
-          t?.to ||
-          list(e.interactions).find(
-            (i) => /navigate/.test(i.action) && screensOf(d).some((s) => s.id === i.target)
-          )?.target;
+      const d = current();
+      const here = screenOf(d);
+      const e = d.rectangles.find((x) => x.id === id);
+      const t = list(d.navigation?.transitions).find(
+        (x) => x.trigger_element === id && (!here || x.from === here.id)
+      );
+      const to =
+        t?.to ||
+        list(e.interactions).find(
+          (i) => /navigate/.test(i.action) && screensOf(d).some((s) => s.id === i.target)
+        )?.target;
       if (to) {
         S.displayScreen = to;
         return render();
@@ -701,8 +701,8 @@ export const acts = {
     render();
   },
   'start-display': (id) => {
-    const { name, ...d } = STARTS.find((s) => s[0] === id)[3],
-      made = edit((sim) => E.addDisplay(sim, { name, ...d }), { flash: true });
+    const { name, ...d } = STARTS.find((s) => s[0] === id)[3];
+    const made = edit((sim) => E.addDisplay(sim, { name, ...d }), { flash: true });
     if (made) {
       S.screen = 'model';
       S.view.model = 'displays';

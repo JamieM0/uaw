@@ -124,14 +124,14 @@ const LIMITS = [
   ['min', 'At least'],
   ['max', 'At most']
 ];
-const q = (v) => `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, ' ')}'`,
-  literal = (v) => (typeof v === 'string' ? q(v) : JSON.stringify(v));
+const q = (v) => `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, ' ')}'`;
+const literal = (v) => (typeof v === 'string' ? q(v) : JSON.stringify(v));
 const thing = (id) => S.m.nameOf(id);
 function propertiesOf(id, numbers) {
-  const o = S.m.byId.get(id),
-    all = [...S.m.series.values()]
-      .filter((s) => s.object === id && s.property !== 'location' && (!numbers || isNumber(s)))
-      .map((s) => s.property);
+  const o = S.m.byId.get(id);
+  const all = [...S.m.series.values()]
+    .filter((s) => s.object === id && s.property !== 'location' && (!numbers || isNumber(s)))
+    .map((s) => s.property);
   for (const [k, v] of Object.entries(o?.properties || {}))
     if (!all.includes(k) && (!numbers || typeof v === 'number')) all.push(k);
   return all.sort((a, b) => (b === 'state') - (a === 'state') || (b === 'quantity') - (a === 'quantity'));
@@ -154,8 +154,8 @@ const words = (r) => {
 };
 /* The Constraint as code, in the form its file already uses. */
 export function constraint(id, r) {
-  const at = `${q(r.object)}, ${q(r.property)}`,
-    tail = `objects: [${q(r.object)}], property: ${q(r.property)}, observed: value, expected: ${r.kind === 'limit' ? `{ ${r.limit}: ${literal(r.value)} }` : r.kind === 'end' ? literal(r.value) : `{ not: ${literal(r.value)} }`}, message: ${q(`${r.message}.`)}${r.severity === 'error' ? '' : `, severity: ${q(r.severity)}`} }`;
+  const at = `${q(r.object)}, ${q(r.property)}`;
+  const tail = `objects: [${q(r.object)}], property: ${q(r.property)}, observed: value, expected: ${r.kind === 'limit' ? `{ ${r.limit}: ${literal(r.value)} }` : r.kind === 'end' ? literal(r.value) : `{ not: ${literal(r.value)} }`}, message: ${q(`${r.message}.`)}${r.severity === 'error' ? '' : `, severity: ${q(r.severity)}`} }`;
   if (r.kind === 'write')
     return `(ctx) => {\n    // Return null while the rule holds, or an object that says what broke.\n    // For example: ctx.getAt(time, 'object_id', 'quantity') for each time in ctx.times().\n    return null;\n  }`;
   if (r.kind === 'end')
@@ -167,36 +167,36 @@ export function constraint(id, r) {
   return `(ctx) => {\n    for (const time of ctx.times()) {\n      const value = ctx.getAt(time, ${at});\n      if (${holds}) continue;\n      return { time, ${tail};\n    }\n    return null;\n  }`;
 }
 function insertConstraint(source, id, note, body) {
-  const comment = `// ${String(note).replace(/\s*\n\s*/g, ' ')}`,
-    box = /module\.exports\s*=\s*\{/.exec(source);
+  const comment = `// ${String(note).replace(/\s*\n\s*/g, ' ')}`;
+  const box = /module\.exports\s*=\s*\{/.exec(source);
   if (box) {
-    const at = box.index + box[0].length,
-      lead = source.slice(at).match(/^\s*?\n([ \t]+)/)?.[1] || '  ',
-      text = `\n${lead}${comment}\n${lead}${q(id)}: ${body.replace(/\n/g, `\n${lead.slice(2)}`)},`;
+    const at = box.index + box[0].length;
+    const lead = source.slice(at).match(/^\s*?\n([ \t]+)/)?.[1] || '  ';
+    const text = `\n${lead}${comment}\n${lead}${q(id)}: ${body.replace(/\n/g, `\n${lead.slice(2)}`)},`;
     return {
       text: source.slice(0, at) + text + source.slice(at).replace(/^(?!\s*\n)/, '\n'),
       at: at + text.indexOf('(ctx)')
     };
   }
-  const was = source.replace(/\s*$/, ''),
-    text = `${was ? '\n\n' : ''}${comment}\nWorkSpec.constraint(${q(id)}, ${body.replace(/\n {2}/g, '\n')});\n`;
+  const was = source.replace(/\s*$/, '');
+  const text = `${was ? '\n\n' : ''}${comment}\nWorkSpec.constraint(${q(id)}, ${body.replace(/\n {2}/g, '\n')});\n`;
   return { text: was + text, at: was.length + text.indexOf('(ctx)') };
 }
 function newRule() {
   const m = S.m;
   if (!m) return;
-  const first = m.byId.get(S.sel?.kind === 'object' ? S.sel.id : S.tracks[0]?.split(KEY)[0]) || m.objects[0],
-    r = {
-      group: 'run',
-      kind: m.objects.length ? 'limit' : 'write',
-      object: first?.id,
-      property: '',
-      limit: 'min',
-      value: '',
-      severity: 'error',
-      message: '',
-      template: 'timing'
-    };
+  const first = m.byId.get(S.sel?.kind === 'object' ? S.sel.id : S.tracks[0]?.split(KEY)[0]) || m.objects[0];
+  const r = {
+    group: 'run',
+    kind: m.objects.length ? 'limit' : 'write',
+    object: first?.id,
+    property: '',
+    limit: 'min',
+    value: '',
+    severity: 'error',
+    message: '',
+    template: 'timing'
+  };
   const settle = () => {
     if (!r.object) return;
     const list = propertiesOf(r.object, r.kind === 'limit');
@@ -211,9 +211,9 @@ function newRule() {
   };
   const body = () => {
     settle();
-    const list = r.object ? propertiesOf(r.object, r.kind === 'limit') : [],
-      known = r.property ? valuesOf(r.object, r.property) : [],
-      own = r.kind === 'write' || r.group === 'model';
+    const list = r.object ? propertiesOf(r.object, r.kind === 'limit') : [];
+    const known = r.property ? valuesOf(r.object, r.property) : [];
+    const own = r.kind === 'write' || r.group === 'model';
     return html`${group(
       'What should hold',
       html`<div class="choice">
@@ -328,20 +328,20 @@ function newRule() {
         }
       }
       const id = unique(
-          r.kind === 'write'
-            ? slug(message) || 'rule'
-            : `${r.object}.${r.kind === 'limit' ? r.limit : r.kind}_${slug(r.property)}`.replace(
-                /[^\w.-]/g,
-                '_'
-              ),
-          m.constraints.map((c) => c.id)
-        ),
-        { text, at } = insertConstraint(
-          S.project.files.constraints,
-          id,
-          message,
-          constraint(id, { ...r, message, severity: data.get('severity') })
-        );
+        r.kind === 'write'
+          ? slug(message) || 'rule'
+          : `${r.object}.${r.kind === 'limit' ? r.limit : r.kind}_${slug(r.property)}`.replace(
+              /[^\w.-]/g,
+              '_'
+            ),
+        m.constraints.map((c) => c.id)
+      );
+      const { text, at } = insertConstraint(
+        S.project.files.constraints,
+        id,
+        message,
+        constraint(id, { ...r, message, severity: data.get('severity') })
+      );
       change({ constraints: text }, { flash: true });
       recompute();
       if (r.kind === 'write') {
@@ -375,15 +375,15 @@ const camel = (t) => {
   return `validate${w.map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join('')}`;
 };
 function addCustom(name, severity, template) {
-  const { list, code, rules: have } = readRules(S.project.settings),
-    id = unique(
-      `custom.${slug(name)}`,
-      have.map((r) => r.id)
-    ),
-    fn = unique(
-      camel(name),
-      have.map((r) => r.function)
-    );
+  const { list, code, rules: have } = readRules(S.project.settings);
+  const id = unique(
+    `custom.${slug(name)}`,
+    have.map((r) => r.id)
+  );
+  const fn = unique(
+    camel(name),
+    have.map((r) => r.function)
+  );
   const entry = {
     id,
     name,
@@ -409,9 +409,9 @@ function addCustom(name, severity, template) {
   else toast('Added.');
 }
 function editCustom(id) {
-  const { list, code } = readRules(S.project.settings),
-    rule = list.find((r) => r?.id === id),
-    fn = findFunction(code, rule.function);
+  const { list, code } = readRules(S.project.settings);
+  const rule = list.find((r) => r?.id === id);
+  const fn = findFunction(code, rule.function);
   dialog({
     title: 'Edit rule',
     cls: 'wide',
@@ -436,13 +436,13 @@ function editCustom(id) {
         return false;
       }
       const next = {
-          ...rule,
-          name: String(data.get('name')).trim() || rule.name,
-          description: String(data.get('description')).trim(),
-          severity: data.get('severity') === 'info' ? 'suggestion' : data.get('severity'),
-          params
-        },
-        body = fn ? code.slice(0, fn.start) + text + code.slice(fn.end) : `${code.trim()}\n\n${text}\n`;
+        ...rule,
+        name: String(data.get('name')).trim() || rule.name,
+        description: String(data.get('description')).trim(),
+        severity: data.get('severity') === 'info' ? 'suggestion' : data.get('severity'),
+        params
+      };
+      const body = fn ? code.slice(0, fn.start) + text + code.slice(fn.end) : `${code.trim()}\n\n${text}\n`;
       configure({
         settings: writeRules(
           S.project.settings,
@@ -455,8 +455,8 @@ function editCustom(id) {
   });
 }
 function customMenu(id, e) {
-  const { list, code, rules: all } = readRules(S.project.settings),
-    rule = all.find((r) => r.id === id);
+  const { list, code, rules: all } = readRules(S.project.settings);
+  const rule = all.find((r) => r.id === id);
   menu(e, [
     { text: 'Edit', icon: 'code', run: () => editCustom(id) },
     {

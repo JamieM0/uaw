@@ -16,8 +16,8 @@ export const render = () => hooks.render();
 /* A project's timeline in a few numbers, so the list can draw it without reading the project. */
 export function summaryOf(m) {
   if (!m) return null;
-  const order = new Map(m.performers.map((p, i) => [p.id, i])),
-    step = Math.ceil(m.timed.length / 240);
+  const order = new Map(m.performers.map((p, i) => [p.id, i]));
+  const step = Math.ceil(m.timed.length / 240);
   return {
     tasks: m.tasks.length,
     performers: m.performers.length,
@@ -43,8 +43,8 @@ export const store = new ProjectStore({
 export const problems = () =>
   S.custom.problems.length ? [...(S.m?.problems || []), ...S.custom.problems] : S.m?.problems || [];
 export const openProblems = () => problems().filter((p) => p.severity !== 'info');
-let ruleTimer,
-  ruleRun = 0;
+let ruleTimer;
+let ruleRun = 0;
 function checkOwnRules() {
   clearTimeout(ruleTimer);
   const mine = ++ruleRun;
@@ -93,8 +93,8 @@ const settle = (files, o) => {
 };
 /* next: the files that change. key: edits with the same key close together count as one. */
 export function change(next, o = {}) {
-  const files = S.project.files,
-    entry = { files: {}, sel: S.sel, key: o.key, at: Date.now() };
+  const files = S.project.files;
+  const entry = { files: {}, sel: S.sel, key: o.key, at: Date.now() };
   for (const k in next)
     if (next[k] !== files[k]) {
       entry.files[k] = [files[k], next[k]];
@@ -124,8 +124,8 @@ export function edit(mutate, o = {}) {
     render();
     return undefined;
   }
-  const value = mutate(doc.simulation, doc),
-    sources = o.sources?.() || {};
+  const value = mutate(doc.simulation, doc);
+  const sources = o.sources?.() || {};
   if (change({ start: rewrite(S.project.files.start, doc), ...sources }, o)) recompute();
   render();
   return value;

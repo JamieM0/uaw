@@ -21,18 +21,18 @@ import { taskSource } from './model.js';
 import { item } from './edit.js';
 import { humanise } from './format.js';
 
-const AT = 'https://unpkg.com/monaco-editor@0.44.0/min/vs',
-  SCHEMA = '/packages/workspec/v2.2.schema.json',
-  TYPES = ['workspec-changes.d.ts', 'workspec-constraints.d.ts', 'workspec-generator.d.ts'];
+const AT = 'https://unpkg.com/monaco-editor@0.44.0/min/vs';
+const SCHEMA = '/packages/workspec/v2.2.schema.json';
+const TYPES = ['workspec-changes.d.ts', 'workspec-constraints.d.ts', 'workspec-generator.d.ts'];
 const LANGUAGE = {
-    start: 'json',
-    library: 'json',
-    changes: 'javascript',
-    generator: 'javascript',
-    constraints: 'javascript'
-  },
-  SOON = 80,
-  TYPING = 400;
+  start: 'json',
+  library: 'json',
+  changes: 'javascript',
+  generator: 'javascript',
+  constraints: 'javascript'
+};
+const SOON = 80;
+const TYPING = 400;
 export const nameOf = (id) => SOURCES.find((s) => s[0] === id)[1];
 export const textOf = (id) =>
   id === 'library'
@@ -40,13 +40,13 @@ export const textOf = (id) =>
     : S.project.files[id];
 
 /* ---------- Loading Monaco ---------- */
-let monaco = null,
-  loading = null,
-  plain = false;
+let monaco = null;
+let loading = null;
+let plain = false;
 function load() {
   return (loading ||= new Promise((ok, no) => {
-    const s = document.createElement('script'),
-      late = setTimeout(() => no(new Error('timeout')), 12000);
+    const s = document.createElement('script');
+    const late = setTimeout(() => no(new Error('timeout')), 12000);
     s.src = `${AT}/loader.js`;
     s.onerror = () => no(new Error('blocked'));
     s.onload = () => {
@@ -112,12 +112,12 @@ function colour(name) {
 }
 export function theme() {
   if (!monaco) return;
-  const c = colour,
-    dark = matchMedia('(prefers-color-scheme: dark)'),
-    isDark = document.documentElement.dataset.theme
-      ? document.documentElement.dataset.theme === 'dark'
-      : dark.matches,
-    h = (n, a = '') => `#${c(n)}${a}`;
+  const c = colour;
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+  const isDark = document.documentElement.dataset.theme
+    ? document.documentElement.dataset.theme === 'dark'
+    : dark.matches;
+  const h = (n, a = '') => `#${c(n)}${a}`;
   monaco.editor.defineTheme('studio', {
     base: isDark ? 'vs-dark' : 'vs',
     inherit: true,
@@ -207,9 +207,9 @@ function setup() {
       if (model !== models.start || !S.m) return none;
       return {
         actions: corrections().map(({ problem, text }) => {
-          const e = smallest(model.getValue(), text),
-            a = model.getPositionAt(e.start),
-            b = model.getPositionAt(e.end);
+          const e = smallest(model.getValue(), text);
+          const a = model.getPositionAt(e.start);
+          const b = model.getPositionAt(e.end);
           return {
             title: `Start it at ${show(problem.context.suggested_start)}, when it can start`,
             kind: 'quickfix',
@@ -251,8 +251,8 @@ const corrections = () =>
   S.m.problems.map((problem) => ({ problem, text: correct(problem) })).filter((x) => x.text);
 
 /* ---------- Text in and out ---------- */
-const models = {},
-  waiting = new Map();
+const models = {};
+const waiting = new Map();
 let quiet = false;
 function modelOf(id) {
   if (models[id]) return models[id];
@@ -316,31 +316,31 @@ hooks.text = (files, o = {}) => {
     waiting.delete(id);
     const m = models[id];
     if (!m) continue;
-    const next = textOf(id),
-      was = m.getValue();
+    const next = textOf(id);
+    const was = m.getValue();
     if (was === next) continue;
-    const e = smallest(was, next),
-      a = m.getPositionAt(e.start),
-      b = m.getPositionAt(e.end);
+    const e = smallest(was, next);
+    const a = m.getPositionAt(e.start);
+    const b = m.getPositionAt(e.end);
     quiet = true;
     m.pushEditOperations([], [{ range: monaco.Range.fromPositions(a, b), text: e.text }], () => null);
     quiet = false;
     if (o.flash) {
-      const l1 = a.lineNumber,
-        l2 = m.getPositionAt(e.start + e.text.length).lineNumber;
+      const l1 = a.lineNumber;
+      const l2 = m.getPositionAt(e.start + e.text.length).lineNumber;
       if (l2 - l1 < 60) flash(id, l1, l2);
     }
   }
 };
 function flash(id, l1, l2) {
-  const m = models[id],
-    ids = m.deltaDecorations(
-      [],
-      [{ range: new monaco.Range(l1, 1, l2, 1), options: { isWholeLine: true, className: 'changed-line' } }]
-    ),
-    t = setTimeout(() => {
-      if (!m.isDisposed()) m.deltaDecorations(ids, []);
-    }, 2200);
+  const m = models[id];
+  const ids = m.deltaDecorations(
+    [],
+    [{ range: new monaco.Range(l1, 1, l2, 1), options: { isWholeLine: true, className: 'changed-line' } }]
+  );
+  const t = setTimeout(() => {
+    if (!m.isDisposed()) m.deltaDecorations(ids, []);
+  }, 2200);
   flashes.push(t);
 }
 /* A different project: its text replaces everything, with nothing marked as changed. */
@@ -358,17 +358,17 @@ export function opened() {
 
 /* ---------- Editors in the page ---------- */
 const slots = {};
-let seen = '',
-  checked = null,
-  wanted = null,
-  cursor = null;
+let seen = '';
+let checked = null;
+let wanted = null;
+let cursor = null;
 function make(slot) {
   const host = document.createElement('div');
   host.className = 'code-host';
-  const ed = monaco.editor.create(host, { ...OPTIONS, model: null, ariaLabel: 'Source' }),
-    K = monaco.KeyMod,
-    C = monaco.KeyCode,
-    bind = (k, f) => ed.addCommand(k, () => f());
+  const ed = monaco.editor.create(host, { ...OPTIONS, model: null, ariaLabel: 'Source' });
+  const K = monaco.KeyMod;
+  const C = monaco.KeyCode;
+  const bind = (k, f) => ed.addCommand(k, () => f());
   bind(K.CtrlCmd | C.KeyZ, undo);
   bind(K.CtrlCmd | K.Shift | C.KeyZ, redo);
   bind(K.CtrlCmd | C.KeyY, redo);
@@ -399,8 +399,8 @@ export const redo = () => {
 function where(slot) {
   const s = slots[slot];
   if (!s.ed.getModel() || (s.file !== 'start' && s.file !== 'changes')) return;
-  const m = s.ed.getModel(),
-    at = m.getOffsetAt(s.ed.getPosition());
+  const m = s.ed.getModel();
+  const at = m.getOffsetAt(s.ed.getPosition());
   let thing = null;
   if (s.file === 'start') {
     try {
@@ -423,16 +423,17 @@ function where(slot) {
 }
 /* Lines that belong to what is selected, or null. */
 function linesFor(id) {
-  const s = S.sel,
-    m = models[id],
-    text = m.getValue();
+  const s = S.sel;
+  const m = models[id];
+  const text = m.getValue();
   if (!s) return null;
-  let a, b;
+  let a;
+  let b;
   if (id === 'start') {
     try {
-      const tree = parseTree(text),
-        path = pathOf(valueOf(tree), s),
-        node = path && nodeAt(tree, path);
+      const tree = parseTree(text);
+      const path = pathOf(valueOf(tree), s);
+      const node = path && nodeAt(tree, path);
       if (!node) return null;
       a = node.start;
       b = node.end;
@@ -460,8 +461,8 @@ export async function mount() {
     return render();
   }
   for (const box of boxes) {
-    const slot = box.dataset.code,
-      id = box.dataset.file;
+    const slot = box.dataset.code;
+    const id = box.dataset.file;
     if (plain) {
       fallback(box, id);
       continue;
@@ -478,9 +479,9 @@ export async function mount() {
       if (s.views?.[id]) s.ed.restoreViewState(s.views[id]);
       s.sig = '';
     }
-    const lines = linesFor(id),
-      only = lines && S.scope === 'part',
-      sig = JSON.stringify([S.sel, only, id]);
+    const lines = linesFor(id);
+    const only = lines && S.scope === 'part';
+    const sig = JSON.stringify([S.sel, only, id]);
     s.marks.set(
       lines
         ? [
@@ -545,22 +546,22 @@ function markers() {
   if (checked === S.m && seen === now) return;
   checked = S.m;
   seen = now;
-  const m = S.m,
-    E = monaco.MarkerSeverity,
-    level = { error: E.Error, warning: E.Warning, info: E.Info };
+  const m = S.m;
+  const E = monaco.MarkerSeverity;
+  const level = { error: E.Error, warning: E.Warning, info: E.Info };
   const put = (id, list) => {
-      if (models[id]) monaco.editor.setModelMarkers(models[id], 'workspec', list);
-    },
-    span = (model, a, b) => {
-      const p = model.getPositionAt(a),
-        q = model.getPositionAt(Math.max(a + 1, b));
-      return {
-        startLineNumber: p.lineNumber,
-        startColumn: p.column,
-        endLineNumber: q.lineNumber,
-        endColumn: q.column
-      };
+    if (models[id]) monaco.editor.setModelMarkers(models[id], 'workspec', list);
+  };
+  const span = (model, a, b) => {
+    const p = model.getPositionAt(a);
+    const q = model.getPositionAt(Math.max(a + 1, b));
+    return {
+      startLineNumber: p.lineNumber,
+      startColumn: p.column,
+      endLineNumber: q.lineNumber,
+      endColumn: q.column
     };
+  };
   if (!m || S.stale) return put('start', []);
   if (models.start) {
     let tree;
@@ -666,8 +667,8 @@ export function reveal() {
   if (!s) return;
   commitAll();
   try {
-    const tree = parseTree(S.project.files.start),
-      n = nodeAt(tree, pathOf(valueOf(tree), s));
+    const tree = parseTree(S.project.files.start);
+    const n = nodeAt(tree, pathOf(valueOf(tree), s));
     openAt('start', n?.start);
   } catch {
     openAt('start', S.fault?.offset);
@@ -675,25 +676,25 @@ export function reveal() {
 }
 /* To the code that says what a task changes, written first if there is none. */
 export function editChanges(id) {
-  const m = S.m,
-    t = m.taskById.get(id);
+  const m = S.m;
+  const t = m.taskById.get(id);
   if (!t) return;
   S.sel = { kind: 'task', id };
   if (t.source) {
     const inner = t.source.text.search(/=>\s*\{\s*\n?\s*/);
     return openAt('changes', t.source.at + Math.max(0, inner), { focus: true });
   }
-  const was = S.project.files.changes.replace(/\s*$/, ''),
-    stub = `${was ? '\n\n' : ''}WorkSpec.task('${id}', (task) => {\n  task.onComplete(() => {\n    `,
-    end = '\n  });\n});\n';
+  const was = S.project.files.changes.replace(/\s*$/, '');
+  const stub = `${was ? '\n\n' : ''}WorkSpec.task('${id}', (task) => {\n  task.onComplete(() => {\n    `;
+  const end = '\n  });\n});\n';
   change({ changes: was + stub + end }, { flash: true });
   recompute();
   openAt('changes', was.length + stub.length, { focus: true });
 }
 export function openProblem(p) {
-  const src = p.provenance?.source || '',
-    c = S.m?.constraints.find((x) => x.id === p.metric_id),
-    line = p.instance?.match(/^\/(?:changes|generator|constraints):(\d+):(\d+)/);
+  const src = p.provenance?.source || '';
+  const c = S.m?.constraints.find((x) => x.id === p.metric_id);
+  const line = p.instance?.match(/^\/(?:changes|generator|constraints):(\d+):(\d+)/);
   const at = (file, l, col) =>
     S.project.files[file]
       .split('\n')
@@ -722,12 +723,12 @@ export function openProblem(p) {
 const openFault = () => openAt('start', S.fault?.offset ?? 0, { editor: true });
 export async function format(at) {
   const slot = slots[at]
-      ? at
-      : S.screen === 'editor'
-        ? ['left', 'right'].find((s) => slots[s]?.ed.hasTextFocus()) ||
-          (slots.left?.file === S.file || !slots.right?.host.isConnected ? 'left' : 'right')
-        : 'side',
-    s = slots[slot];
+    ? at
+    : S.screen === 'editor'
+      ? ['left', 'right'].find((s) => slots[s]?.ed.hasTextFocus()) ||
+        (slots.left?.file === S.file || !slots.right?.host.isConnected ? 'left' : 'right')
+      : 'side';
+  const s = slots[slot];
   if (!s?.host.isConnected) return toast('Open a source file first.');
   await s.ed.getAction('editor.action.formatDocument').run();
   commitAll();
@@ -744,16 +745,16 @@ ${after}</textarea>`;
     return () => {};
   }
   box.replaceChildren();
-  const a = monaco.editor.createModel(before, language),
-    b = monaco.editor.createModel(after, language),
-    ed = monaco.editor.createDiffEditor(box, {
-      ...OPTIONS,
-      readOnly: true,
-      originalEditable: false,
-      renderSideBySide: box.clientWidth > 760,
-      hideUnchangedRegions: { enabled: true, contextLineCount: 3, minimumLineCount: 6 },
-      renderOverviewRuler: false
-    });
+  const a = monaco.editor.createModel(before, language);
+  const b = monaco.editor.createModel(after, language);
+  const ed = monaco.editor.createDiffEditor(box, {
+    ...OPTIONS,
+    readOnly: true,
+    originalEditable: false,
+    renderSideBySide: box.clientWidth > 760,
+    hideUnchangedRegions: { enabled: true, contextLineCount: 3, minimumLineCount: 6 },
+    renderOverviewRuler: false
+  });
   ed.setModel({ original: a, modified: b });
   return () => {
     ed.dispose();
@@ -769,14 +770,14 @@ function trail(id, slot) {
   if (S.fault && id === 'start')
     return html`<span class="bad cut">Line ${S.fault.line}: ${S.fault.message}</span>`;
   if (cursor?.slot === slot) {
-    const m = S.m,
-      name =
-        {
-          task: () => m.taskById.get(cursor.id)?.name,
-          object: () => m.nameOf(cursor.id),
-          location: () => m.place(cursor.id),
-          display: () => m.displays.find((d) => d.id === cursor.id)?.name
-        }[cursor.kind]?.() || humanise(cursor.id);
+    const m = S.m;
+    const name =
+      {
+        task: () => m.taskById.get(cursor.id)?.name,
+        object: () => m.nameOf(cursor.id),
+        location: () => m.place(cursor.id),
+        display: () => m.displays.find((d) => d.id === cursor.id)?.name
+      }[cursor.kind]?.() || humanise(cursor.id);
     bits.push(btn('show-thing', name, { cls: 'link here', title: 'Show it in the model' }));
   }
   return html`<span class="cut">${FILE[id] || 'Kept in this project’s settings'}</span
@@ -821,9 +822,9 @@ const unused = (id) =>
       </p>`
     : '';
 export function pane(i, only, narrow) {
-  const id = S.panes[i],
-    slot = i ? 'right' : 'left',
-    bad = (f) => (f === 'start' && S.fault ? '!' : '');
+  const id = S.panes[i];
+  const slot = i ? 'right' : 'left';
+  const bad = (f) => (f === 'start' && S.fault ? '!' : '');
   return html`<section class="pane" aria-label="${nameOf(id)}">
     <div class="bar">
       ${tabs(

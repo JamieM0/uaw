@@ -2,11 +2,11 @@
 import { FILE, extension } from './project-store.js';
 import { parseTree, valueOf, rewrite } from './source-tools.js';
 
-const MB = 1048576,
-  LIMIT = { file: 10 * MB, entries: 1000, entry: 25 * MB, total: 50 * MB };
-const MANIFEST = 'workspec.manifest.json',
-  CATALOG = 'metrics-catalog-custom.json',
-  VALIDATOR = 'simulation-validator-custom.js';
+const MB = 1048576;
+const LIMIT = { file: 10 * MB, entries: 1000, entry: 25 * MB, total: 50 * MB };
+const MANIFEST = 'workspec.manifest.json';
+const CATALOG = 'metrics-catalog-custom.json';
+const VALIDATOR = 'simulation-validator-custom.js';
 const TYPES = {
   png: 'image/png',
   jpg: 'image/jpeg',
@@ -67,8 +67,8 @@ export async function readImport(file) {
     throw new Error(`${file.name} is ${(file.size / MB).toFixed(1)} MB. The limit is 10 MB.`);
   const lower = file.name.toLowerCase();
   if (lower.endsWith('.json')) {
-    const start = await file.text(),
-      doc = readDocument(start, file.name);
+    const start = await file.text();
+    const doc = readDocument(start, file.name);
     return {
       name: doc.simulation.meta?.title || baseName(file.name),
       files: { start },
@@ -97,8 +97,8 @@ export async function readImport(file) {
   const text = async (name) => (zip.file(name) ? zip.file(name).async('text') : undefined);
   const start = await text(FILE.start);
   if (start === undefined) throw new Error(`The zip has no ${FILE.start} file.`);
-  const doc = readDocument(start, FILE.start),
-    files = { start };
+  const doc = readDocument(start, FILE.start);
+  const files = { start };
   for (const k of ['changes', 'generator', 'constraints']) files[k] = await text(FILE[k]);
   let manifest = {};
   try {
@@ -106,13 +106,13 @@ export async function readImport(file) {
   } catch {
     /* The files matter; the manifest only adds to them. */
   }
-  const listed = new Map((Array.isArray(manifest.assets) ? manifest.assets : []).map((a) => [a?.file, a])),
-    assets = [];
+  const listed = new Map((Array.isArray(manifest.assets) ? manifest.assets : []).map((a) => [a?.file, a]));
+  const assets = [];
   for (const e of entries)
     if (!e.dir && e.name.startsWith('assets/')) {
-      const n = e.name.split('/').pop(),
-        a = listed.get(e.name) || {},
-        mimeType = TYPES[n.split('.').pop().toLowerCase()] || 'application/octet-stream';
+      const n = e.name.split('/').pop();
+      const a = listed.get(e.name) || {};
+      const mimeType = TYPES[n.split('.').pop().toLowerCase()] || 'application/octet-stream';
       assets.push({
         id: typeof a.id === 'string' ? a.id : n.replace(/\.[^.]+$/, ''),
         name: typeof a.name === 'string' ? a.name : n,
@@ -120,8 +120,8 @@ export async function readImport(file) {
         data: new Blob([await e.async('uint8array')], { type: mimeType })
       });
     }
-  const catalog = await text(CATALOG),
-    validator = await text(VALIDATOR);
+  const catalog = await text(CATALOG);
+  const validator = await text(VALIDATOR);
   return {
     name:
       (typeof manifest.name === 'string' && manifest.name.trim().slice(0, 120)) ||
@@ -150,9 +150,9 @@ function withoutEmbedded(start) {
   return { start: rewrite(start, next), doc };
 }
 export async function exportZip(project, store, { rules = false } = {}) {
-  const zip = new (await zipLibrary())(),
-    { start, doc } = withoutEmbedded(project.files.start),
-    assets = [];
+  const zip = new (await zipLibrary())();
+  const { start, doc } = withoutEmbedded(project.files.start);
+  const assets = [];
   zip.file(FILE.start, start);
   for (const k of ['changes', 'generator', 'constraints']) zip.file(FILE[k], project.files[k]);
   for (const a of await store.assets(project)) {

@@ -69,8 +69,8 @@ ${(TEMPLATES[template] || TEMPLATES.custom)[1]}
 const NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 export function readRules(settings) {
   const box = settings?.customMetrics || {};
-  let list = [],
-    error = null;
+  let list = [];
+  let error = null;
   try {
     list = JSON.parse(box.catalog || '[]');
   } catch (e) {
@@ -98,8 +98,8 @@ export function writeRules(settings, list, code) {
   };
 }
 export function setOff(list, id, off) {
-  const box = list.find((x) => Array.isArray(x?.disabled_metrics)),
-    ids = new Set(box?.disabled_metrics || []);
+  const box = list.find((x) => Array.isArray(x?.disabled_metrics));
+  const ids = new Set(box?.disabled_metrics || []);
   if (off) ids.add(id);
   else ids.delete(id);
   return box
@@ -119,17 +119,17 @@ export function findFunction(code, name) {
     : -1;
   if (at < 0) return null;
   let i = code.indexOf(
-      '{',
+    '{',
+    code.indexOf(
+      '(',
       code.indexOf(
-        '(',
-        code.indexOf(
-          'function',
-          code.indexOf('*/', at) > at && code.startsWith('/**', at) ? code.indexOf('*/', at) : at
-        )
+        'function',
+        code.indexOf('*/', at) > at && code.startsWith('/**', at) ? code.indexOf('*/', at) : at
       )
-    ),
-    depth = 0,
-    quote = '';
+    )
+  );
+  let depth = 0;
+  let quote = '';
   for (; i < code.length; i++) {
     const c = code[i];
     if (quote) {
@@ -167,15 +167,18 @@ const WORKER = `
 function runOne(simulation, metric, code, limit = 5000) {
   if (!NAME.test(metric.function || '')) return Promise.resolve({ error: 'Its function name is not valid.' });
   return new Promise((ok) => {
-    const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })),
-      w = new Worker(url);
+    const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
+    const w = new Worker(url);
     const end = (r) => {
-        clearTimeout(timer);
-        w.terminate();
-        URL.revokeObjectURL(url);
-        ok(r);
-      },
-      timer = setTimeout(() => end({ error: 'It took longer than 5 seconds, so Studio stopped it.' }), limit);
+      clearTimeout(timer);
+      w.terminate();
+      URL.revokeObjectURL(url);
+      ok(r);
+    };
+    const timer = setTimeout(
+      () => end({ error: 'It took longer than 5 seconds, so Studio stopped it.' }),
+      limit
+    );
     w.onmessage = (e) => end(e.data);
     w.onerror = (e) => {
       e.preventDefault();
@@ -187,9 +190,9 @@ function runOne(simulation, metric, code, limit = 5000) {
 const SEVERITY = { error: 'error', warning: 'warning', suggestion: 'info', info: 'info' };
 /* Runs every custom rule that is on. Each result reads like any other problem. */
 export async function runRules(settings, simulation) {
-  const { rules, code, error } = readRules(settings),
-    problems = [],
-    passed = [];
+  const { rules, code, error } = readRules(settings);
+  const problems = [];
+  const passed = [];
   const add = (rule, severity, detail) =>
     problems.push({
       metric_id: rule.id,

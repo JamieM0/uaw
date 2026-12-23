@@ -14,9 +14,9 @@ const row = (title, hint, control) =>
     ${control}
   </div>`;
 function settings() {
-  const chosen = document.documentElement.dataset.theme || 'system',
-    p = S.project && !S.lesson && S.screen !== 'projects' ? S.project : null,
-    days = S.m?.multi;
+  const chosen = document.documentElement.dataset.theme || 'system';
+  const p = S.project && !S.lesson && S.screen !== 'projects' ? S.project : null;
+  const days = S.m?.multi;
   dialog({
     title: 'Settings',
     body: html`<section>

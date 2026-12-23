@@ -40,8 +40,8 @@ export const NOUN = {
 
 /* Set one field by path. An empty value removes the field rather than leaving "" or null behind. */
 export function put(target, path, value) {
-  const keys = Array.isArray(path) ? path : String(path).split('.'),
-    last = keys.pop();
+  const keys = Array.isArray(path) ? path : String(path).split('.');
+  const last = keys.pop();
   let at = target;
   for (const k of keys) {
     if (!plain(at[k]) && !Array.isArray(at[k])) {
@@ -143,22 +143,22 @@ const FIELDS = {
   ]
 };
 export const fieldsOf = (sim, type) => {
-  const base = baseType(sim, type),
-    known = FIELDS[base] || [],
-    extra = Object.entries(sim.type_definitions?.[type]?.additional_properties || {})
-      .filter(([k]) => !known.some((f) => f[0] === k))
-      .map(([k, d]) => [
-        k,
-        humanise(k),
-        d?.type === 'boolean' ? 'boolean' : /number|integer/.test(d?.type) ? 'number' : 'text'
-      ]);
+  const base = baseType(sim, type);
+  const known = FIELDS[base] || [];
+  const extra = Object.entries(sim.type_definitions?.[type]?.additional_properties || {})
+    .filter(([k]) => !known.some((f) => f[0] === k))
+    .map(([k, d]) => [
+      k,
+      humanise(k),
+      d?.type === 'boolean' ? 'boolean' : /number|integer/.test(d?.type) ? 'number' : 'text'
+    ]);
   return [...known, ...extra];
 };
-const STATEFUL = /^(actor|equipment|service|display|screen_element|digital_object)$/,
-  COUNTED = /^(resource|product|digital_object)$/;
+const STATEFUL = /^(actor|equipment|service|display|screen_element|digital_object)$/;
+const COUNTED = /^(resource|product|digital_object)$/;
 export function requiredProperties(sim, type) {
-  const base = baseType(sim, type),
-    out = {};
+  const base = baseType(sim, type);
+  const out = {};
   if (STATEFUL.test(base))
     out.state = base === 'service' ? 'running' : /display|screen_element/.test(base) ? 'active' : 'available';
   if (COUNTED.test(base)) out.quantity = 0;
@@ -170,14 +170,14 @@ export const isPerformer = (sim, type) =>
   /^(actor|equipment|service)$/.test(baseType(sim, type)) ||
   (sim.type_definitions?.[type]?.traits || []).some((t) => sim.type_traits?.[t]?.can_be_actor_id === true);
 export function defineType(sim, { name, base, properties = [] }) {
-  const defs = (sim.type_definitions ||= {}),
-    id = unique(slug(name) || 'custom_type', [
-      ...Object.keys(defs),
-      ...Object.keys(TYPE_GROUP),
-      'any',
-      'unknown',
-      'timeline_actors'
-    ]);
+  const defs = (sim.type_definitions ||= {});
+  const id = unique(slug(name) || 'custom_type', [
+    ...Object.keys(defs),
+    ...Object.keys(TYPE_GROUP),
+    'any',
+    'unknown',
+    'timeline_actors'
+  ]);
   const props = Object.fromEntries(
     properties.filter((p) => slug(p.name)).map((p) => [slug(p.name), { type: p.type }])
   );
@@ -206,9 +206,9 @@ export function addTask(
   { name, performer, start, duration = 30, after = [], location, emoji },
   afterId
 ) {
-  const items = tasksOf(sim),
-    id = newId(sim, name, 'task', items),
-    at = performer && objectsOf(sim).find((o) => o.id === performer)?.location;
+  const items = tasksOf(sim);
+  const id = newId(sim, name, 'task', items);
+  const at = performer && objectsOf(sim).find((o) => o.id === performer)?.location;
   return insertAfter(items, afterId, {
     id,
     ...(name && humanise(id) !== name ? { name } : {}),
@@ -221,8 +221,8 @@ export function addTask(
 }
 export function addObject(sim, { name, type, location, emoji }, settings) {
   ensureType(sim, type, settings);
-  const items = objectsOf(sim),
-    id = newId(sim, name, 'object', items);
+  const items = objectsOf(sim);
+  const id = newId(sim, name, 'object', items);
   items.push({
     id,
     type,
@@ -234,8 +234,8 @@ export function addObject(sim, { name, type, location, emoji }, settings) {
   return id;
 }
 export function addLocation(sim, { name, shape, parentId }) {
-  const items = locationsOf(sim),
-    id = newId(sim, name, 'location', items);
+  const items = locationsOf(sim);
+  const id = newId(sim, name, 'location', items);
   items.push({
     id,
     name: name || humanise(id),
@@ -254,8 +254,8 @@ const near = (items, w, h) => {
   };
 };
 export function addDigitalLocation(sim, { name, storage = 'file_system', ...box }) {
-  const items = digitalOf(sim, 'digital_locations'),
-    id = newId(sim, name, 'store', items);
+  const items = digitalOf(sim, 'digital_locations');
+  const id = newId(sim, name, 'store', items);
   items.push({
     id,
     name: name || humanise(id),
@@ -267,8 +267,8 @@ export function addDigitalLocation(sim, { name, storage = 'file_system', ...box 
   return id;
 }
 export function addDigitalObject(sim, { name, type = 'file', location, ...properties }) {
-  const items = digitalOf(sim, 'digital_objects'),
-    id = newId(sim, name, 'item', items);
+  const items = digitalOf(sim, 'digital_objects');
+  const id = newId(sim, name, 'item', items);
   items.push({
     id,
     name: name || humanise(id),
@@ -278,17 +278,17 @@ export function addDigitalObject(sim, { name, type = 'file', location, ...proper
   return id;
 }
 export function addConnection(sim, { from, to, type = 'data_flow', properties = {} }) {
-  const items = digitalOf(sim, 'connections'),
-    id = unique(
-      slug(`${from}_to_${to}`),
-      items.map((x) => x?.id)
-    );
+  const items = digitalOf(sim, 'connections');
+  const id = unique(
+    slug(`${from}_to_${to}`),
+    items.map((x) => x?.id)
+  );
   items.push({ id, from, to, type, properties });
   return id;
 }
 export function addDisplay(sim, { name, width = 1280, height = 800, rectangles = [], navigation }) {
-  const items = displaysOf(sim),
-    id = newId(sim, name, 'display', items);
+  const items = displaysOf(sim);
+  const id = newId(sim, name, 'display', items);
   items.push({
     id,
     name: name || humanise(id),
@@ -324,15 +324,15 @@ export const ELEMENT_SIZE = {
   list: [280, 240]
 };
 export function addElement(display, type, at = {}) {
-  const items = list(display, 'rectangles'),
-    id = unique(
-      type,
-      items.map((x) => x?.id)
-    ),
-    [w, h] = ELEMENT_SIZE[type] || [200, 60],
-    V = display.viewport || { width: 1280, height: 800 },
-    width = Math.min(at.width || w, V.width),
-    height = Math.min(at.height || h, V.height);
+  const items = list(display, 'rectangles');
+  const id = unique(
+    type,
+    items.map((x) => x?.id)
+  );
+  const [w, h] = ELEMENT_SIZE[type] || [200, 60];
+  const V = display.viewport || { width: 1280, height: 800 };
+  const width = Math.min(at.width || w, V.width);
+  const height = Math.min(at.height || h, V.height);
   items.push({
     id,
     type,
@@ -369,8 +369,8 @@ export function addElement(display, type, at = {}) {
 
 /* ---------- Copying and removing ---------- */
 export function duplicate(sim, kind, id, f) {
-  const items = itemsOf(sim, kind),
-    was = item(sim, kind, id);
+  const items = itemsOf(sim, kind);
+  const was = item(sim, kind, id);
   if (!was) return null;
   const copy = structuredClone(was);
   copy.id = unique(
@@ -411,15 +411,15 @@ export function setDependencies(task, { all = [], any = [] }) {
   if (plain(task.depends_on) && !task.depends_on.all?.length) delete task.depends_on.all;
 }
 export const dependencies = (task) => {
-  const d = task?.depends_on,
-    ids = (v) =>
-      (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []).filter((x) => typeof x === 'string');
+  const d = task?.depends_on;
+  const ids = (v) =>
+    (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []).filter((x) => typeof x === 'string');
   return plain(d) ? { all: ids(d.all), any: ids(d.any) } : { all: ids(d), any: [] };
 };
 /* m supplies the times, so work that waited for a removed task keeps its place. */
 export function remove(sim, kind, id, m) {
-  const items = itemsOf(sim, kind),
-    i = items.findIndex((x) => x?.id === id);
+  const items = itemsOf(sim, kind);
+  const i = items.findIndex((x) => x?.id === id);
   if (i < 0) return;
   items.splice(i, 1);
   if (kind === 'task')
@@ -504,8 +504,8 @@ const SKIP = {
 };
 /* Returns how many other places changed, in the document and in the three JavaScript files. */
 export function rename(sim, sources, kind, id, next) {
-  const it = item(sim, kind, id),
-    keys = new Set(REFERS[kind]);
+  const it = item(sim, kind, id);
+  const keys = new Set(REFERS[kind]);
   let n = 0;
   it.id = next;
   const swap = (v) => (v === id ? (n++, next) : v);
@@ -523,12 +523,12 @@ export function rename(sim, sources, kind, id, next) {
   };
   walk(sim, 0);
   const shared = Object.keys(LISTS).some(
-      (k) =>
-        k !== kind &&
-        !(k.startsWith('digital') || k === 'connection') &&
-        itemsOf(sim, k).some((x) => x?.id === id)
-    ),
-    out = {};
+    (k) =>
+      k !== kind &&
+      !(k.startsWith('digital') || k === 'connection') &&
+      itemsOf(sim, k).some((x) => x?.id === id)
+  );
+  const out = {};
   for (const [file, text] of Object.entries(sources))
     out[file] = shared
       ? text
@@ -571,15 +571,15 @@ export function dependents(sim, id) {
 }
 /* The earliest moment its dependencies allow, or null when it has none. */
 export function ready(m, task) {
-  const end = (id) => m.taskById.get(id)?.end,
-    all = task.all.map(end).filter(Number.isFinite),
-    any = task.any.map(end).filter(Number.isFinite);
+  const end = (id) => m.taskById.get(id)?.end;
+  const all = task.all.map(end).filter(Number.isFinite);
+  const any = task.any.map(end).filter(Number.isFinite);
   return all.length || any.length ? Math.max(...all, any.length ? Math.min(...any) : -Infinity) : null;
 }
 /* Dragged to the end of what it waits for, a task goes back to "as soon as possible". Later than that, it gets a time of its own. */
 export function moveTask(sim, m, id, start, performer) {
-  const raw = item(sim, 'task', id),
-    t = m.taskById.get(id);
+  const raw = item(sim, 'task', id);
+  const t = m.taskById.get(id);
   if (!raw || !t) return;
   if (Number.isFinite(start) && start !== t.start) {
     const from = ready(m, t);
@@ -600,8 +600,8 @@ export const setStart = (raw, f, t) => {
 export const librariesOf = (sim) =>
   sim.state_libraries && plain(sim.state_libraries) ? sim.state_libraries : {};
 export function addLibrary(sim, name) {
-  const box = (sim.state_libraries ||= {}),
-    id = unique(slug(name) || 'library', Object.keys(box));
+  const box = (sim.state_libraries ||= {});
+  const id = unique(slug(name) || 'library', Object.keys(box));
   box[id] = { states: ['available'], appearances: {} };
   return id;
 }

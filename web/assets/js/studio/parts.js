@@ -24,8 +24,8 @@ export const who = (p) => html`<i class="who ${hue(p)}" aria-hidden="true">${p?.
 export const glyph = (o) =>
   html`<span class="glyph" aria-hidden="true">${symbol(o?.emoji) || typeIcon(o?.type || 'location')}</span>`;
 export function ring(task, t) {
-  const s = status(task, t),
-    odd = !/upcoming|active|done/.test(s);
+  const s = status(task, t);
+  const odd = !/upcoming|active|done/.test(s);
   return html`<span
     class="ring ${s} ${odd ? 'odd' : ''} ${hue(task.who)}"
     data-ring="${task.id}"
@@ -62,10 +62,10 @@ export const token = (name) => {
 const MAX_ROWS = 5;
 function nameBars(tasks, ax, width, o = {}) {
   const place = (order) => {
-    const size = rem() * 0.8125,
-      X = (t) => (ax.x(t) / 100) * width,
-      out = new Map(),
-      flags = [];
+    const size = rem() * 0.8125;
+    const X = (t) => (ax.x(t) / 100) * width;
+    const out = new Map();
+    const flags = [];
     const free = (span, x, r) =>
       flags.every(
         (f) =>
@@ -74,10 +74,10 @@ function nameBars(tasks, ax, width, o = {}) {
           !(f.r >= r && f.x > span[0] && f.x < span[1])
       );
     for (const t of order) {
-      const x = Math.max(0, X(t.start)),
-        w = Math.min(width, X(t.end)) - x,
-        bare = textWidth(t.name, size),
-        long = t.emoji ? bare + size * 1.7 : bare;
+      const x = Math.max(0, X(t.start));
+      const w = Math.min(width, X(t.end)) - x;
+      const bare = textWidth(t.name, size);
+      const long = t.emoji ? bare + size * 1.7 : bare;
       if (long + 18 <= w) {
         out.set(t, { at: 'in', text: t.emoji ? `${t.emoji} ${t.name}` : t.name });
         continue;
@@ -91,9 +91,9 @@ function nameBars(tasks, ax, width, o = {}) {
         continue;
       }
       /* Right of its pole, or left of it, or across the top of it when neither side has room. */
-      const n = bare + 14,
-        over = x + n > width,
-        sides = !over ? [[x, x + n], x >= n && [x - n, x]] : x >= n ? [[x - n, x]] : [[width - n, width]];
+      const n = bare + 14;
+      const over = x + n > width;
+      const sides = !over ? [[x, x + n], x >= n && [x - n, x]] : x >= n ? [[x - n, x]] : [[width - n, width]];
       let found;
       for (const span of sides) {
         if (found || !span || span[0] < 0) continue;
@@ -119,22 +119,22 @@ function nameBars(tasks, ax, width, o = {}) {
     return { of: (t) => out.get(t), rows: flags.length ? Math.max(...flags.map((f) => f.r)) + 1 : 0 };
   };
   /* Names near the right edge fly to the left, so those poles read best in the opposite order. */
-  const late = [...tasks].sort((a, b) => b.start - a.start),
-    turns = (t) => (ax.x(t.start) / 100) * width + textWidth(t.name, rem() * 0.8125) + 14 > width;
-  const lost = (p) => late.filter((t) => p.of(t).at === 'none').length,
-    best = (orders) => {
-      let top;
-      for (const o of orders) {
-        const p = place(o),
-          n = lost(p);
-        if (!top || n < top.n || (n === top.n && p.rows < top.p.rows)) top = { p, n };
-        if (!n) break;
-      }
-      return top.p;
-    };
-  const early = late.filter(turns).reverse(),
-    rest = late.filter((t) => !turns(t)),
-    names = best([late, [...early, ...rest], [...rest, ...early]]);
+  const late = [...tasks].sort((a, b) => b.start - a.start);
+  const turns = (t) => (ax.x(t.start) / 100) * width + textWidth(t.name, rem() * 0.8125) + 14 > width;
+  const lost = (p) => late.filter((t) => p.of(t).at === 'none').length;
+  const best = (orders) => {
+    let top;
+    for (const o of orders) {
+      const p = place(o);
+      const n = lost(p);
+      if (!top || n < top.n || (n === top.n && p.rows < top.p.rows)) top = { p, n };
+      if (!n) break;
+    }
+    return top.p;
+  };
+  const early = late.filter(turns).reverse();
+  const rest = late.filter((t) => !turns(t));
+  const names = best([late, [...early, ...rest], [...rest, ...early]]);
   /* When there is no room for every name, the picked task keeps its own first, then those under way. */
   const rank = (t) => (picked('task', t.id) ? 0 : status(t, S.t) === 'active' ? 1 : 2);
   if (!late.some((t) => rank(t) < 2 && names.of(t).at === 'none')) return names;
@@ -144,10 +144,10 @@ function nameBars(tasks, ax, width, o = {}) {
 const when = (m, t) =>
   `${label(m, t.start)} to ${m.multi && Math.floor(t.end / DAY) !== Math.floor(t.start / DAY) ? label(m, t.end) : clockAt(m.frame, t.end)}`;
 export function bar(m, t, ax, name, o = {}) {
-  const left = ax.x(t.start),
-    w = ax.x(t.end) - left,
-    s = status(t, S.t),
-    text = name?.at === 'in' ? html`<b>${name.text}</b>` : '';
+  const left = ax.x(t.start);
+  const w = ax.x(t.end) - left;
+  const s = status(t, S.t);
+  const text = name?.at === 'in' ? html`<b>${name.text}</b>` : '';
   return html`<button
     type="button"
     class="task ${s} ${hue(t.who)}"
@@ -166,17 +166,17 @@ export function bar(m, t, ax, name, o = {}) {
   </button>`;
 }
 export const BAR = 1.75;
-const LINE = 1.25,
-  PAD = 0.5;
+const LINE = 1.25;
+const PAD = 0.5;
 /* One performer's work: overlapping tasks take rows of their own, each with room for its names. */
 export function lane(m, tasks, ax, width, o = {}) {
-  const { rows, count } = pack(tasks),
-    bars = [],
-    at = new Map();
+  const { rows, count } = pack(tasks);
+  const bars = [];
+  const at = new Map();
   let top = PAD;
   for (let r = 0; r < count; r++) {
-    const mine = tasks.filter((_, i) => rows[i] === r),
-      names = nameBars(mine, ax, width, { inside: o.inside || ax.step >= 360 });
+    const mine = tasks.filter((_, i) => rows[i] === r);
+    const names = nameBars(mine, ax, width, { inside: o.inside || ax.step >= 360 });
     top += names.rows * LINE;
     for (const t of mine) {
       bars.push(bar(m, t, ax, names.of(t), { top, drag: o.drag }));
@@ -229,18 +229,18 @@ const depth = (lanes) => {
   return { h, off: (100 - h * lanes) / 2 };
 };
 export function strip(m) {
-  const [a, b] = domain(m),
-    ax = axis(a, b, 1000),
-    order = new Map(m.performers.map((p, i) => [p.id, i])),
-    { h, off } = depth(m.performers.length || 1);
+  const [a, b] = domain(m);
+  const ax = axis(a, b, 1000);
+  const order = new Map(m.performers.map((p, i) => [p.id, i]));
+  const { h, off } = depth(m.performers.length || 1);
   return html`<div class="marks" aria-hidden="true">
     ${m.timed.map((t) => html`<i class="${hue(t.who)}" data-bar="${t.id}" style="left:${ax.x(t.start).toFixed(3)}%;width:max(2px, calc(${(ax.x(t.end) - ax.x(t.start)).toFixed(3)}% - 1px));top:${(off + (order.get(t.by) ?? 0) * h).toFixed(2)}%;height:calc(${h.toFixed(2)}% - 1.5px);--done:${(progress(t, S.t) * 100).toFixed(2)}"></i>`)}
   </div>`;
 }
 export function fingerprint(s, range) {
   if (!s?.marks?.length) return html`<div class="print none" aria-hidden="true"></div>`;
-  const [a, b] = range || s.range,
-    { h, off } = depth(s.performers || 1);
+  const [a, b] = range || s.range;
+  const { h, off } = depth(s.performers || 1);
   return html`<div class="print" aria-hidden="true">
     ${s.marks.filter((x) => x[1] > a && x[0] < b).map(([from, to, n, slot = n]) => html`<i class="${hue(slot < 0 ? null : { slot })}" style="left:${(((from - a) / (b - a)) * 100).toFixed(2)}%;width:max(2px, calc(${(((to - from) / (b - a)) * 100).toFixed(2)}% - 1px));top:${(off + Math.max(n, 0) * h).toFixed(2)}%;height:calc(${h.toFixed(2)}% - 1.5px)"></i>`)}
   </div>`;
@@ -248,17 +248,17 @@ export function fingerprint(s, range) {
 
 /* ---------- State over time ---------- */
 export function plot(s, ax, t) {
-  const all = s.points.filter((p) => typeof p.v === 'number'),
-    from = all.findLastIndex((p) => p.t <= ax.a),
-    pts = from > 0 ? all.slice(from) : all,
-    seen = pts.filter((p) => p.t <= ax.b),
-    vals = (seen.length ? seen : pts).map((p) => p.v),
-    lo = Math.min(...vals),
-    hi = Math.max(...vals),
-    y = (v) => 100 - ((v - lo) / (hi - lo || 1)) * 100;
+  const all = s.points.filter((p) => typeof p.v === 'number');
+  const from = all.findLastIndex((p) => p.t <= ax.a);
+  const pts = from > 0 ? all.slice(from) : all;
+  const seen = pts.filter((p) => p.t <= ax.b);
+  const vals = (seen.length ? seen : pts).map((p) => p.v);
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const y = (v) => 100 - ((v - lo) / (hi - lo || 1)) * 100;
   const line = (upto) => {
-    let d = '',
-      last = null;
+    let d = '';
+    let last = null;
     for (const p of pts) {
       if (p.t > upto) break;
       const x = Math.max(p.t === -Infinity ? 0 : ax.x(p.t), 0);
@@ -278,23 +278,23 @@ export function plot(s, ax, t) {
 }
 /* A value that cannot be read in the room it has is not shown. It is there on hover, focus and in History. */
 function bands(m, s, ax, t, width, text = show) {
-  const size = rem() * 0.8125,
-    all = s.points
-      .map((p, i) => ({
-        v: p.v,
-        from: p.t,
-        a: Math.max(p.t, ax.a),
-        e: Math.min(s.points[i + 1]?.t ?? ax.b, ax.b)
-      }))
-      .filter((p) => p.e > p.a),
-    few = all.length < 13;
+  const size = rem() * 0.8125;
+  const all = s.points
+    .map((p, i) => ({
+      v: p.v,
+      from: p.t,
+      a: Math.max(p.t, ax.a),
+      e: Math.min(s.points[i + 1]?.t ?? ax.b, ax.b)
+    }))
+    .filter((p) => p.e > p.a);
+  const few = all.length < 13;
   return all.map(({ v, from, a, e }) => {
-    const x = ax.x(a),
-      w = ax.x(e) - x,
-      on = t >= a && t < e,
-      words = text(v),
-      fits = textWidth(words, size) + 16 <= (w / 100) * width,
-      tip = `${words}, from ${from === -Infinity ? 'the start' : label(m, from)}`;
+    const x = ax.x(a);
+    const w = ax.x(e) - x;
+    const on = t >= a && t < e;
+    const words = text(v);
+    const fits = textWidth(words, size) + 16 <= (w / 100) * width;
+    const tip = `${words}, from ${from === -Infinity ? 'the start' : label(m, from)}`;
     return html`<button
       type="button"
       class="band ${on ? 'on' : e <= t ? 'past' : ''}"
