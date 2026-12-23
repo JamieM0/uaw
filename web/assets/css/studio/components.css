@@ -288,7 +288,7 @@ textarea.input {
   gap: var(--s2);
 }
 .with-start.tagged {
-  grid-template-columns: 1.5rem minmax(0, 1fr);
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
   align-items: center;
 }
 .form.snug {
@@ -659,6 +659,9 @@ textarea.input {
 }
 .dialog.wide {
   width: min(64rem, 100%);
+}
+.dialog.shortcuts {
+  width: min(50rem, 100%);
 }
 .dialog.tall {
   height: min(46rem, 100%);

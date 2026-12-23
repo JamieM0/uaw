@@ -67,7 +67,7 @@ export function taskPanel(model, task) {
         <div class="with-start">
           ${field('Icon', input('emoji', raw.emoji || '', { max: 8, label: 'Icon, one emoji' }))}${field('Name', input('name', task.name, { max: 200 }))}
         </div>
-        ${group('Performer', html`<div class="with-start tagged">${performerMark(task.performer)}${task.chosen ? html`<span class="soft">Chosen at run time. Edit the rule in the source.</span>` : select('give-performer', [['', 'Nobody yet'], ...(known ? [] : [[task.performerId, `${task.performerId} (missing)`]]), ...performerOptions(people)], task.performerId, { label: 'Performer', arg: task.id })}</div>`)}
+        ${group('Performer', html`<div class="with-start tagged">${performerMark(task.performer)}${task.chosen ? html`<span class="soft">Chosen at run time. Edit the rule in the source.</span>` : html`${select('give-performer', [['', 'Nobody yet'], ...(known ? [] : [[task.performerId, `${task.performerId} (missing)`]]), ...performerOptions(people)], task.performerId, { label: 'Performer', arg: task.id })}${btn('new-performer', '', { icon: 'plus', cls: 'icon', label: 'New performer', arg: task.id })}`}</div>`)}
         <div class="two">
           ${field('Duration', input('duration', task.scheduled ? minutes(task.end - task.start) : String(raw.duration ?? ''), {}))}${field('Ends', input('ends', task.scheduled ? clockAt(model.frame, task.end) : '', { disabled: !task.scheduled }))}
         </div>

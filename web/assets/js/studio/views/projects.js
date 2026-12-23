@@ -168,7 +168,8 @@ function hero(width) {
   const on = model.timed.filter((task) => status(task, studio.time) === 'active');
   let top = 0;
   const rows = model.performers.map((performer) => {
-    const lanes = lane(model, performer.tasks, timeAxis, trackWidth);
+    /* The sample's bars can be pressed, but Tab goes on to the button that opens it. */
+    const lanes = lane(model, performer.tasks, timeAxis, trackWidth, { skip: true });
     const at = top;
     top += lanes.height;
     return html`<div style="position:absolute;inset:${at}rem 0 auto;height:${lanes.height}rem">

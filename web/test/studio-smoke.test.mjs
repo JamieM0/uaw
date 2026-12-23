@@ -186,6 +186,74 @@ visit('a first task can name its performer, and one undo removes both', async (p
   await page.waitForFunction(() => /No problems/.test(document.querySelector('.health').textContent));
 });
 
+visit(
+  'every choice in a list of performers is a performer, and naming a new one is a button',
+  async (page) => {
+    await page.locator('[data-act=open-demo]').click();
+    await page.locator('.tl .task[data-bar="load_steriliser"]').click();
+    const list = page.locator('#side [data-set=give-performer]');
+    const values = await list.locator('option').evaluateAll((all) => all.map((option) => option.value));
+    for (const value of values.reverse()) {
+      await list.selectOption(value);
+      assert.equal(await page.locator('.dialog').count(), 0, `Choosing “${value}” opened a dialog`);
+    }
+    await page.locator('#side [data-act=new-performer]').click();
+    await page.locator('.dialog input').fill('Night Operator');
+    await page.locator('.dialog [type=submit]').click();
+    await page.waitForFunction(() =>
+      /"actor_id": "night_operator"/.test(WorkSpecStudio.studio.project.files.start)
+    );
+  }
+);
+
+visit('an empty project offers starting points that make a project with no problems', async (page) => {
+  await page.locator('[data-act=new]').first().click();
+  await page.locator('.dialog input').first().fill('Tea');
+  await page.locator('.dialog [type=submit]').click();
+  await page.waitForSelector('#head .crumb.name');
+  const before = await files(page);
+  await page.locator('[data-act=start-work]').nth(1).click();
+  await page.waitForSelector('.table .rowlink');
+  await page.locator('.bar [role=tab]').getByText('Physical').click();
+  await page.locator('[data-act=start-places]').first().click();
+  await page.waitForSelector('.room');
+  assert.match(await page.locator('.health').innerText(), /No problems/);
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.deepEqual(await files(page), before);
+});
+
+visit(
+  'a plan stays in sight when a panel opens beside it, and on a phone its list says what is where',
+  async (page) => {
+    const cut = () =>
+      page.evaluate(() => {
+        const floor = document.querySelector('.floor').getBoundingClientRect();
+        return [...document.querySelectorAll('.room')]
+          .filter((room) => {
+            const box = room.getBoundingClientRect();
+            return box.left < floor.left || box.right > floor.right + 1 || box.bottom > floor.bottom + 1;
+          })
+          .map((room) => room.dataset.box);
+      });
+    await page.locator('[data-act=open-demo]').click();
+    await go(page, 'Model');
+    await page.locator('.bar [role=tab]').getByText('Physical').click();
+    await page.locator('.outline [data-act=select-location]').last().click();
+    await page.waitForSelector('#side [data-set=name]');
+    await page.waitForTimeout(400);
+    assert.deepEqual(await cut(), []);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelector('.canvas.stacked .outline .numeral'));
+    await page.waitForTimeout(400);
+    assert.deepEqual(await cut(), []);
+    const numbers = (where) => page.locator(`${where} .numeral`).allInnerTexts();
+    assert.deepEqual((await numbers('.outline')).sort(), (await numbers('.floor')).sort());
+  }
+);
+
 visit('a click anywhere on a row opens its inspector, and a link in the row still works', async (page) => {
   await page.locator('[data-act=open-demo]').click();
   await go(page, 'Model');

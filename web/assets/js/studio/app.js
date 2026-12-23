@@ -237,7 +237,12 @@ hooks.render = () => {
     trouble = !trouble;
     if (trouble) $('#toast').textContent = '';
   }
-  if (studio.ready) draw();
+  if (!studio.ready) return;
+  const focused = document.activeElement;
+  draw();
+  /* When the control in use is gone, as after a fix, the next Tab starts from the work and not from the top. */
+  if (!focused?.isConnected && document.activeElement === document.body)
+    el.main.focus({ preventScroll: true });
 };
 hooks.place = place;
 hooks.trust = projects.trust;

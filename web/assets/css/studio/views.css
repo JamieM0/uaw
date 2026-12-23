@@ -802,6 +802,16 @@ button.tl-label:hover {
 .pdet .fix h3 {
   margin: 0;
 }
+.fix .choose {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  width: 100%;
+}
+.fix .choose select {
+  flex: 1 1 12rem;
+  width: auto;
+}
 .reports {
   max-width: 44rem;
   list-style: none;

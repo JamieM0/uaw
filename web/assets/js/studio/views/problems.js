@@ -194,7 +194,9 @@ function whoDoesIt(model, task) {
     </div>`;
   return html`<div class="fix">
     <h3>Who or what does it?</h3>
-    ${select('give-performer', [['', 'Choose a performer'], ...performerOptions(people)], '', { label: `Performer for ${task.name}`, arg: task.id })}
+    <div class="choose">
+      ${select('give-performer', [['', 'Choose a performer'], ...performerOptions(people)], '', { label: `Performer for ${task.name}`, arg: task.id })}${btn('new-performer', 'New performer', { cls: 'line', icon: 'plus', arg: task.id })}
+    </div>
   </div>`;
 }
 /* Every report behind this entry, as WorkSpec worded it. */

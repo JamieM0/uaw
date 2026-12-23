@@ -25,7 +25,7 @@ const KEYS = {
 export const keyText = (combo) =>
   (combo || '')
     .split('+')
-    .map((key) => KEYS[key] || key.toUpperCase())
+    .map((key) => KEYS[key] || (key.length > 1 ? key : key.toUpperCase()))
     .join('');
 export const here = () => Boolean(studio.project) && studio.screen !== 'projects';
 const model = () => here() && Boolean(studio.model);
@@ -222,7 +222,7 @@ function shortcuts() {
   const groups = ['Time', 'Edit', 'Go to', 'Project', 'Studio'];
   dialog({
     title: 'Keyboard shortcuts',
-    cls: 'wide',
+    cls: 'wide shortcuts',
     body: html`<div class="keys">
       ${groups.map(
         (group) =>

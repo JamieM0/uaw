@@ -153,6 +153,7 @@ export function taskBar(model, task, timeAxis, name, options = {}) {
     data-arg="${task.id}"
     data-bar="${task.id}"
     ${attr('data-drag', options.drag && 'task')}
+    ${attr('tabindex', options.skip && '-1')}
     aria-pressed="${String(picked('task', task.id))}"
     aria-label="${task.name}, ${task.performerName}, ${when(model, task)}, ${(STATUS_WORDS[state] || state).toLowerCase()}"
     data-tip="${name?.at === 'none' ? `${task.name}, ` : ''}${when(model, task)}"
@@ -196,6 +197,7 @@ export function planLane(model, tasks, timeAxis, width, options = {}) {
           taskBar(model, task, timeAxis, names.of(task), {
             top,
             drag: options.drag,
+            skip: options.skip,
             height: barHeight(spare)
           })
         );

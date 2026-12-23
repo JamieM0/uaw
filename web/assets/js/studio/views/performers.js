@@ -10,10 +10,7 @@ import { addObject, isPerformer, item, setAt } from '../edit.js';
 export const NEW = '+new';
 export const performersOf = (model) => model.objects.filter((object) => isPerformer(model.sim, object.type));
 const nameOf = (person) => person.name || humanise(person.id);
-export const performerOptions = (people) => [
-  ...people.map((person) => [person.id, nameOf(person)]),
-  [NEW, 'New performer…']
-];
+export const performerOptions = (people) => people.map((person) => [person.id, nameOf(person)]);
 
 /* Someone with this name, or a new actor. Works on the copy that an edit is changing, so the
    performer and the task that needs them are undone together. */
@@ -28,17 +25,21 @@ const nameField = (label, hint) =>
   field(label, input(null, '', { name: 'person', placeholder: 'For example, Baker', max: 120 }), { hint });
 export const performerFields = (people, chosen) =>
   people.length
-    ? html`${field('Performer', select(null, [['', 'Nobody yet'], ...performerOptions(people)], chosen, { name: 'performer' }))}`
+    ? html`${field('Performer', select(null, [['', 'Nobody yet'], ...performerOptions(people), [NEW, 'New performer…']], chosen, { name: 'performer' }))}`
     : nameField('Performer', 'Who or what does it. They are added to Objects as an actor.');
-/* Asks for a name as soon as someone new is chosen. */
+/* Asks for a name as soon as someone new is chosen. The cursor goes there only after a choice with the
+   pointer, because someone who moves through the list with the keyboard may only be passing. */
 export function watchPerformer(form) {
+  let pointed = false;
+  form.addEventListener('pointerdown', () => (pointed = true));
+  form.addEventListener('keydown', () => (pointed = false));
   $('[name=performer]', form)?.addEventListener('change', (event) => {
     const isNew = event.target.value === NEW;
     patch(
       $('[data-person]', form),
       isNew ? nameField('Name of the new performer', 'They are added to Objects as an actor.') : ''
     );
-    if (isNew) $('[name=person]', form).focus();
+    if (isNew && pointed) $('[name=person]', form).focus();
   });
 }
 /* What the form says about the performer: { id }, { name } for someone new, or { error }. */
@@ -52,6 +53,7 @@ export function performerFrom(data) {
 export const performerId = (sim, who) => (who.name ? hire(sim, who.name) : who.id);
 
 /* ---------- For a task that exists ---------- */
+/* A list changes the task at once, so naming someone new is a button beside it and never one of its options. */
 export const givePerformer = (taskId, id) =>
   edit((sim) => setAt(item(sim, 'task', taskId), 'actor_id', id), { flash: true });
 async function newPerformer(taskId) {
@@ -69,9 +71,5 @@ async function newPerformer(taskId) {
 }
 export const acts = { 'new-performer': newPerformer };
 export const sets = {
-  'give-performer': (value, el) => {
-    const taskId = el.dataset.arg;
-    if (value === NEW) return newPerformer(taskId);
-    givePerformer(taskId, value);
-  }
+  'give-performer': (value, el) => givePerformer(el.dataset.arg, value)
 };
