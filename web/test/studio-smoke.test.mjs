@@ -356,6 +356,18 @@ visit(
         WorkSpecStudio.studio.model &&
         !WorkSpecStudio.studio.stale
     );
+    /* An input method ends its composition before the input event in Firefox. The text must survive. */
+    await box.evaluate((area) => {
+      area.dispatchEvent(new CompositionEvent('compositionstart'));
+      area.setRangeText(
+        'Sauté',
+        area.value.indexOf('"title": "') + 10,
+        area.value.indexOf('"title": "') + 10
+      );
+      area.dispatchEvent(new CompositionEvent('compositionend'));
+    });
+    await page.waitForFunction(() => /"title": "Sauté/.test(WorkSpecStudio.studio.project.files.start));
+    assert.match(await box.inputValue(), /"title": "Sauté/);
     await saved(page, 'Saved in this browser');
   },
   /unpkg\.com/

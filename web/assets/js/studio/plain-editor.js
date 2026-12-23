@@ -86,9 +86,12 @@ export function plainEditor(on) {
   box.addEventListener('compositionstart', () => {
     view.composing = true;
   });
+  /* Firefox ends a composition before it reports the input. The text counts as typed from here, and the
+     redraw comes after both, so it cannot put the old text back. */
   box.addEventListener('compositionend', () => {
     view.composing = false;
-    on.composed();
+    on.typed();
+    setTimeout(on.composed);
   });
   box.addEventListener('keydown', (event) => {
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return;

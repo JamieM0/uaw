@@ -321,8 +321,8 @@ export function saved() {
   if (project.place === 'memory') return html`${text('problem', 'In this tab only')}${keep}`;
   const words = state === 'saving' ? 'Saving' : 'Saved';
   return project.place === 'browser'
-    ? kept('browser', state === 'saving' ? 'Saving' : 'Saved in this browser', 'Kept in this browser')
-    : kept('folder', words, `Kept in the folder “${project.dir.name}”`);
+    ? kept('browser', state === 'saving' ? words : 'Saved in this browser', `${words} in this browser`)
+    : kept('folder', words, `${words} in the folder “${project.dir.name}”`);
 }
 /* What the place means, and the ways to somewhere safer. */
 function placeMenu(_, el) {
