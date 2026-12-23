@@ -122,6 +122,7 @@ function inside(element, box) {
     ? html`<span>${String(element.state.value)}</span>`
     : words;
 }
+const VALIDITY = { invalid: 'wrong', warning: 'unsure' };
 export function element(element, scale, box, options) {
   const properties = element.properties || {};
   const state = element.state || {};
@@ -129,8 +130,31 @@ export function element(element, scale, box, options) {
   const line = colour(properties.border);
   const ink = colour(properties.text_color);
   const clear = properties.background === 'transparent';
-  const cls = `el ${LOOK[element.type] ?? 'edge'} ${{ center: 'center', right: 'right', left: 'left' }[element.content?.alignment] || ''} ${hidden(element) ? 'away' : ''} ${state.enabled === false ? 'off' : ''} ${state.selected ? 'chosen' : ''} ${state.validation_state === 'invalid' ? 'wrong' : state.validation_state === 'warning' ? 'unsure' : ''}`;
-  const css = `left:${fixed(box.x * scale)}px;top:${fixed(box.y * scale)}px;width:${fixed(box.width * scale)}px;height:${fixed(box.height * scale)}px${clear ? ';background:none' : background ? (element.type === 'progressbar' ? `;--fill:${background}` : `;background:${background}`) : ''}${properties.border === 'none' ? ';box-shadow:none' : line ? `;box-shadow:inset 0 0 0 1px ${line}` : ''}${ink ? `;color:${ink}` : ''}`;
+  const cls = [
+    'el',
+    LOOK[element.type] ?? 'edge',
+    /^(left|center|right)$/.test(element.content?.alignment) && element.content.alignment,
+    hidden(element) && 'away',
+    state.enabled === false && 'off',
+    state.selected && 'chosen',
+    VALIDITY[state.validation_state]
+  ]
+    .filter(Boolean)
+    .join(' ');
+  /* The project's own colours. A progress bar uses its background for the part that is done. */
+  const css = [
+    `left:${fixed(box.x * scale)}px`,
+    `top:${fixed(box.y * scale)}px`,
+    `width:${fixed(box.width * scale)}px`,
+    `height:${fixed(box.height * scale)}px`,
+    clear && 'background:none',
+    !clear && background && `${element.type === 'progressbar' ? '--fill' : 'background'}:${background}`,
+    properties.border === 'none' && 'box-shadow:none',
+    properties.border !== 'none' && line && `box-shadow:inset 0 0 0 1px ${line}`,
+    ink && `color:${ink}`
+  ]
+    .filter(Boolean)
+    .join(';');
   if (!options) return html`<span class="${cls}" style="${css}">${inside(element, box)}</span>`;
   return html`<button
     type="button"
