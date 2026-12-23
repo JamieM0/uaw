@@ -119,7 +119,9 @@ function place() {
   const line = $('[data-dayline]'); if (line) line.style.left = 'calc(var(--now) * 1%)';
   const g = $('[data-grip]'); if (g) { g.setAttribute('aria-valuenow', Math.round(t)); g.setAttribute('aria-valuetext', label(m, t)) }
 }
-hooks.render = () => { if (S.ready) draw() }; hooks.place = place; hooks.trust = projects.trust;
+/* A message about an earlier save must not outlast a save that failed. */
+let trouble = false; const failing = () => /failed|locked/.test(store.status.state);
+hooks.render = () => { if (failing() !== trouble) { trouble = !trouble; if (trouble) $('#toast').textContent = '' } if (S.ready) draw() }; hooks.place = place; hooks.trust = projects.trust;
 
 /* ---------- Actions ---------- */
 export const setTheme = (name) => { if (name === 'system') delete root.dataset.theme; else root.dataset.theme = name; try { name === 'system' ? localStorage.removeItem('workspec-docs-theme') : localStorage.setItem('workspec-docs-theme', name) } catch { /* Not remembered. */ } panels.themed?.(); render() };

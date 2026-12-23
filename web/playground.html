@@ -27,11 +27,11 @@
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#14182c">
   <link rel="icon" href="/assets/images/workspec-mark.svg">
   <link rel="preload" href="/assets/ClashGrotesk/WEB/fonts/ClashGrotesk-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/studio/tokens.css?v=20261223m">
-  <link rel="stylesheet" href="/assets/css/studio/base.css?v=20261223m">
-  <link rel="stylesheet" href="/assets/css/studio/components.css?v=20261223m">
-  <link rel="stylesheet" href="/assets/css/studio/frame.css?v=20261223m">
-  <link rel="stylesheet" href="/assets/css/studio/views.css?v=20261223m">
+  <link rel="stylesheet" href="/assets/css/studio/tokens.css?v=20261223n">
+  <link rel="stylesheet" href="/assets/css/studio/base.css?v=20261223n">
+  <link rel="stylesheet" href="/assets/css/studio/components.css?v=20261223n">
+  <link rel="stylesheet" href="/assets/css/studio/frame.css?v=20261223n">
+  <link rel="stylesheet" href="/assets/css/studio/views.css?v=20261223n">
   <script>
     try {
       const theme = localStorage.getItem('workspec-docs-theme');
@@ -40,60 +40,60 @@
   </script>
 
   <!-- The WorkSpec package decides every rule. Studio only shows the result. -->
-  <script src="/packages/workspec/workspec-runtime.js?v=20261223m" defer></script>
-  <script src="/packages/workspec/workspec-validator.js?v=20261223m" defer></script>
-  <script src="/packages/workspec/workspec-project-validator.js?v=20261223m" defer></script>
-  <script src="/packages/workspec/workspec-migrate-v1-to-v2.js?v=20261223m" defer></script>
-  <script src="/packages/workspec/playback-state.js?v=20261223m" defer></script>
-  <script src="/packages/workspec/state-visuals.js?v=20261223m" defer></script>
+  <script src="/packages/workspec/workspec-runtime.js?v=20261223n" defer></script>
+  <script src="/packages/workspec/workspec-validator.js?v=20261223n" defer></script>
+  <script src="/packages/workspec/workspec-project-validator.js?v=20261223n" defer></script>
+  <script src="/packages/workspec/workspec-migrate-v1-to-v2.js?v=20261223n" defer></script>
+  <script src="/packages/workspec/playback-state.js?v=20261223n" defer></script>
+  <script src="/packages/workspec/state-visuals.js?v=20261223n" defer></script>
 
   <!-- One version for each module, so a release never mixes old and new files. -->
   <script type="importmap">
   {
     "imports": {
-      "/assets/js/studio/app.js": "/assets/js/studio/app.js?v=20261223m",
-      "/assets/js/studio/calendar.js": "/assets/js/studio/calendar.js?v=20261223m",
-      "/assets/js/studio/canvas.js": "/assets/js/studio/canvas.js?v=20261223m",
-      "/assets/js/studio/clock.js": "/assets/js/studio/clock.js?v=20261223m",
-      "/assets/js/studio/commands.js": "/assets/js/studio/commands.js?v=20261223m",
-      "/assets/js/studio/custom-rules.js": "/assets/js/studio/custom-rules.js?v=20261223m",
-      "/assets/js/studio/edit.js": "/assets/js/studio/edit.js?v=20261223m",
-      "/assets/js/studio/format.js": "/assets/js/studio/format.js?v=20261223m",
-      "/assets/js/studio/icons.js": "/assets/js/studio/icons.js?v=20261223m",
-      "/assets/js/studio/model.js": "/assets/js/studio/model.js?v=20261223m",
-      "/assets/js/studio/parts.js": "/assets/js/studio/parts.js?v=20261223m",
-      "/assets/js/studio/pictures.js": "/assets/js/studio/pictures.js?v=20261223m",
-      "/assets/js/studio/project-store.js": "/assets/js/studio/project-store.js?v=20261223m",
-      "/assets/js/studio/run.js": "/assets/js/studio/run.js?v=20261223m",
-      "/assets/js/studio/session.js": "/assets/js/studio/session.js?v=20261223m",
-      "/assets/js/studio/source-tools.js": "/assets/js/studio/source-tools.js?v=20261223m",
-      "/assets/js/studio/source.js": "/assets/js/studio/source.js?v=20261223m",
-      "/assets/js/studio/state.js": "/assets/js/studio/state.js?v=20261223m",
-      "/assets/js/studio/transfer.js": "/assets/js/studio/transfer.js?v=20261223m",
-      "/assets/js/studio/ui.js": "/assets/js/studio/ui.js?v=20261223m",
-      "/assets/js/studio/upgrade.js": "/assets/js/studio/upgrade.js?v=20261223m",
-      "/assets/js/studio/views/agent.js": "/assets/js/studio/views/agent.js?v=20261223m",
-      "/assets/js/studio/views/assets.js": "/assets/js/studio/views/assets.js?v=20261223m",
-      "/assets/js/studio/views/digital.js": "/assets/js/studio/views/digital.js?v=20261223m",
-      "/assets/js/studio/views/display-panel.js": "/assets/js/studio/views/display-panel.js?v=20261223m",
-      "/assets/js/studio/views/displays.js": "/assets/js/studio/views/displays.js?v=20261223m",
-      "/assets/js/studio/views/editor.js": "/assets/js/studio/views/editor.js?v=20261223m",
-      "/assets/js/studio/views/inspector.js": "/assets/js/studio/views/inspector.js?v=20261223m",
-      "/assets/js/studio/views/objects.js": "/assets/js/studio/views/objects.js?v=20261223m",
-      "/assets/js/studio/views/panels.js": "/assets/js/studio/views/panels.js?v=20261223m",
-      "/assets/js/studio/views/physical.js": "/assets/js/studio/views/physical.js?v=20261223m",
-      "/assets/js/studio/views/problems.js": "/assets/js/studio/views/problems.js?v=20261223m",
-      "/assets/js/studio/views/process.js": "/assets/js/studio/views/process.js?v=20261223m",
-      "/assets/js/studio/views/projects.js": "/assets/js/studio/views/projects.js?v=20261223m",
-      "/assets/js/studio/views/rules.js": "/assets/js/studio/views/rules.js?v=20261223m",
-      "/assets/js/studio/views/settings.js": "/assets/js/studio/views/settings.js?v=20261223m",
-      "/assets/js/studio/views/timeline.js": "/assets/js/studio/views/timeline.js?v=20261223m",
-      "/assets/js/studio/views/tutorial.js": "/assets/js/studio/views/tutorial.js?v=20261223m",
-      "/assets/js/studio/views/version.js": "/assets/js/studio/views/version.js?v=20261223m"
+      "/assets/js/studio/app.js": "/assets/js/studio/app.js?v=20261223n",
+      "/assets/js/studio/calendar.js": "/assets/js/studio/calendar.js?v=20261223n",
+      "/assets/js/studio/canvas.js": "/assets/js/studio/canvas.js?v=20261223n",
+      "/assets/js/studio/clock.js": "/assets/js/studio/clock.js?v=20261223n",
+      "/assets/js/studio/commands.js": "/assets/js/studio/commands.js?v=20261223n",
+      "/assets/js/studio/custom-rules.js": "/assets/js/studio/custom-rules.js?v=20261223n",
+      "/assets/js/studio/edit.js": "/assets/js/studio/edit.js?v=20261223n",
+      "/assets/js/studio/format.js": "/assets/js/studio/format.js?v=20261223n",
+      "/assets/js/studio/icons.js": "/assets/js/studio/icons.js?v=20261223n",
+      "/assets/js/studio/model.js": "/assets/js/studio/model.js?v=20261223n",
+      "/assets/js/studio/parts.js": "/assets/js/studio/parts.js?v=20261223n",
+      "/assets/js/studio/pictures.js": "/assets/js/studio/pictures.js?v=20261223n",
+      "/assets/js/studio/project-store.js": "/assets/js/studio/project-store.js?v=20261223n",
+      "/assets/js/studio/run.js": "/assets/js/studio/run.js?v=20261223n",
+      "/assets/js/studio/session.js": "/assets/js/studio/session.js?v=20261223n",
+      "/assets/js/studio/source-tools.js": "/assets/js/studio/source-tools.js?v=20261223n",
+      "/assets/js/studio/source.js": "/assets/js/studio/source.js?v=20261223n",
+      "/assets/js/studio/state.js": "/assets/js/studio/state.js?v=20261223n",
+      "/assets/js/studio/transfer.js": "/assets/js/studio/transfer.js?v=20261223n",
+      "/assets/js/studio/ui.js": "/assets/js/studio/ui.js?v=20261223n",
+      "/assets/js/studio/upgrade.js": "/assets/js/studio/upgrade.js?v=20261223n",
+      "/assets/js/studio/views/agent.js": "/assets/js/studio/views/agent.js?v=20261223n",
+      "/assets/js/studio/views/assets.js": "/assets/js/studio/views/assets.js?v=20261223n",
+      "/assets/js/studio/views/digital.js": "/assets/js/studio/views/digital.js?v=20261223n",
+      "/assets/js/studio/views/display-panel.js": "/assets/js/studio/views/display-panel.js?v=20261223n",
+      "/assets/js/studio/views/displays.js": "/assets/js/studio/views/displays.js?v=20261223n",
+      "/assets/js/studio/views/editor.js": "/assets/js/studio/views/editor.js?v=20261223n",
+      "/assets/js/studio/views/inspector.js": "/assets/js/studio/views/inspector.js?v=20261223n",
+      "/assets/js/studio/views/objects.js": "/assets/js/studio/views/objects.js?v=20261223n",
+      "/assets/js/studio/views/panels.js": "/assets/js/studio/views/panels.js?v=20261223n",
+      "/assets/js/studio/views/physical.js": "/assets/js/studio/views/physical.js?v=20261223n",
+      "/assets/js/studio/views/problems.js": "/assets/js/studio/views/problems.js?v=20261223n",
+      "/assets/js/studio/views/process.js": "/assets/js/studio/views/process.js?v=20261223n",
+      "/assets/js/studio/views/projects.js": "/assets/js/studio/views/projects.js?v=20261223n",
+      "/assets/js/studio/views/rules.js": "/assets/js/studio/views/rules.js?v=20261223n",
+      "/assets/js/studio/views/settings.js": "/assets/js/studio/views/settings.js?v=20261223n",
+      "/assets/js/studio/views/timeline.js": "/assets/js/studio/views/timeline.js?v=20261223n",
+      "/assets/js/studio/views/tutorial.js": "/assets/js/studio/views/tutorial.js?v=20261223n",
+      "/assets/js/studio/views/version.js": "/assets/js/studio/views/version.js?v=20261223n"
     }
   }
   </script>
-  <script type="module" src="/assets/js/studio/app.js?v=20261223m"></script>
+  <script type="module" src="/assets/js/studio/app.js?v=20261223n"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the work area</a>
