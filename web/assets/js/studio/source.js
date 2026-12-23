@@ -11,7 +11,7 @@ import { item } from './edit.js';
 import { humanise } from './format.js';
 
 const AT = 'https://unpkg.com/monaco-editor@0.44.0/min/vs', SCHEMA = '/packages/workspec/v2.2.schema.json', TYPES = ['workspec-changes.d.ts', 'workspec-constraints.d.ts', 'workspec-generator.d.ts'];
-const LANGUAGE = { start: 'json', library: 'json', changes: 'javascript', generator: 'javascript', constraints: 'javascript' }, TYPING = 350;
+const LANGUAGE = { start: 'json', library: 'json', changes: 'javascript', generator: 'javascript', constraints: 'javascript' }, SOON = 80, TYPING = 400;
 export const nameOf = (id) => SOURCES.find((s) => s[0] === id)[1];
 export const textOf = (id) => id === 'library' ? S.project.settings.constraintLibrary ?? S.project.settings.customMetrics?.catalog ?? '[]' : S.project.files[id];
 
@@ -73,7 +73,9 @@ function modelOf(id) {
   const m = models[id] = monaco.editor.createModel(textOf(id), LANGUAGE[id], monaco.Uri.parse(`inmemory://studio/${FILE[id] || 'constraint-library.json'}`));
   m.onDidChangeContent(() => { if (!quiet) typed(id, () => m.getValue()) }); return m;
 }
-function typed(id, read) { clearTimeout(waiting.get(id)?.timer); waiting.set(id, { read, timer: setTimeout(() => commit(id), TYPING) }) }
+/* JSON that reads well is used at once. Text that may be half typed waits, so Studio does not report a mistake while it is being fixed. */
+const whole = (id, text) => { if (LANGUAGE[id] !== 'json') return false; try { parseTree(text); return true } catch { return false } };
+function typed(id, read) { clearTimeout(waiting.get(id)?.timer); const w = { read, timer: setTimeout(() => { if (whole(id, read())) return commit(id); w.timer = setTimeout(() => commit(id), TYPING - SOON) }, SOON) }; waiting.set(id, w) }
 /* What was typed becomes an edit to the project. Edits close together undo as one. */
 function commit(id) {
   const w = waiting.get(id); if (!w) return; clearTimeout(w.timer); waiting.delete(id); if (!S.project) return; const text = w.read(); if (text === textOf(id)) return;
