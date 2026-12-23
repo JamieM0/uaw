@@ -15,7 +15,7 @@ order: 50
 
 ## Read the timeline
 
-Each performer has a lane, and each task is a bar in that lane. The colour identifies the performer. A task fills with colour as the clock passes through it, so the page shows what is done, active, and still to come.
+Each performer has a lane, and each task is a bar in that lane. The colour identifies the performer, and stays with them when you edit the project. A task fills with colour as the clock passes through it, so the page shows what is done, active, and still to come.
 
 A task's name is inside its bar when it fits. Otherwise the name stands above the bar, tied to the bar's start.
 

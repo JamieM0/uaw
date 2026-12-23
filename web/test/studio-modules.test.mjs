@@ -71,3 +71,12 @@ test('ten thousand images draw one page of names, and none of their bytes', asyn
   const markup = String(assets.assets()); const cards = markup.match(/data-act="pick-asset"/g).length;
   assert.ok(cards > 20 && cards <= 60, `${cards} cards`); assert.match(markup, /of 10,?000/); assert.doesNotMatch(markup, /bytes-/);
 });
+
+test('a performer keeps their colour and initials when an edit changes who works first', async () => {
+  const { resolve } = await studio('run.js'), doc = document(), { objects } = doc.simulation.world, { tasks } = doc.simulation.process;
+  objects.push({ id: 'walker', type: 'actor', name: 'Walker', properties: { state: 'idle' } }); tasks.push({ id: 'carry', actor_id: 'walker', start: '09:00', duration: '10m', location: 'prep' });
+  const read = () => { const { performers } = resolve(files(doc)).m; return { lanes: performers.map((p) => p.id), marks: Object.fromEntries(performers.map((p) => [p.id, [p.slot, p.tag]])) } };
+  const before = read(); tasks[1].start = '08:00'; const after = read();
+  assert.deepEqual([before.lanes, after.lanes], [['worker', 'walker'], ['walker', 'worker']]);
+  assert.deepEqual(after.marks, before.marks);
+});

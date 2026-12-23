@@ -56,12 +56,13 @@ export function read({ doc, run, result, text, limit = null }) {
   tasks.sort((a, b) => (a.start ?? 1e15) - (b.start ?? 1e15) || a.end - b.end || a.i - b.i);
   const timed = tasks.filter((t) => t.ok), taskById = new Map(tasks.map((t) => [t.id, t]));
 
-  /* Performers take a colour in the order they first work, and keep it wherever they appear. */
-  const performers = [], tags = new Set();
-  for (const t of tasks) if (t.by && !performers.some((p) => p.id === t.by)) {
-    const name = nameOf(t.by); let tag = initials(name), n = 1; while (tags.has(tag)) tag = [...tag][0] + ++n; tags.add(tag);
-    performers.push({ id: t.by, name, tag, type: byId.get(t.by)?.type, slot: performers.length });
-  }
+  /* Lanes follow the order people first work. Colours and initials follow the order of the Starting
+     State, so moving a task never gives someone a new colour. */
+  const performers = [], tags = new Set(), order = [...byId.keys()], rank = (id) => (order.indexOf(id) + 1) || 1e9;
+  for (const t of tasks) if (t.by && !performers.some((p) => p.id === t.by)) performers.push({ id: t.by, name: nameOf(t.by), type: byId.get(t.by)?.type });
+  [...performers].sort((a, b) => rank(a.id) - rank(b.id)).forEach((p, slot) => {
+    let tag = initials(p.name), n = 1; while (tags.has(tag)) tag = [...tag][0] + ++n; tags.add(tag); Object.assign(p, { slot, tag });
+  });
   const slots = new Map(performers.map((p) => [p.id, p]));
   for (const p of performers) { p.tasks = timed.filter((t) => t.by === p.id); p.busy = union(p.tasks) }
   for (const t of tasks) t.who = slots.get(t.by);

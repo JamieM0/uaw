@@ -30,7 +30,7 @@ export const token = (name) => { const v = getComputedStyle(document.documentEle
 /* ---------- Naming bars ----------
    One rule. A name sits inside its bar when it fits. Otherwise it flies from a pole planted at the
    start of the bar, and poles are staggered so that no name covers another name or its pole. */
-const MAX_ROWS = 4;
+const MAX_ROWS = 5;
 function nameBars(tasks, ax, width, o = {}) {
   const place = (order) => {
     const size = rem() * .8125, X = (t) => ax.x(t) / 100 * width, out = new Map(), flags = [];
@@ -41,17 +41,21 @@ function nameBars(tasks, ax, width, o = {}) {
       if (bare + 18 <= w) { out.set(t, { at: 'in', text: t.name }); continue }
       if (o.inside || t.start < ax.a) { out.set(t, { at: 'none' }); continue }
       /* Right of its pole, or left of it, or across the top of it when neither side has room. */
-      const n = bare + 14, left = x + n > width, slide = left && x < n ? x + n - width : 0, span = slide ? [width - n, width] : left ? [x - n, x] : [x, x + n]; let r = 0; while (r < MAX_ROWS && !free(span, x, r)) r++;
-      if (r === MAX_ROWS || span[0] < 0) { out.set(t, { at: 'none' }); continue }
-      flags.push({ x, span, r }); out.set(t, { at: 'flag', text: t.name, r, left: left && !slide, slide });
+      const n = bare + 14, over = x + n > width, sides = !over ? [[x, x + n], x >= n && [x - n, x]] : x >= n ? [[x - n, x]] : [[width - n, width]]; let found;
+      for (const span of sides) { if (found || !span || span[0] < 0) continue; for (let r = 0; r < MAX_ROWS; r++) if (free(span, x, r)) { found = { x, span, r }; break } }
+      if (!found) { out.set(t, { at: 'none' }); continue }
+      flags.push(found); out.set(t, { at: 'flag', text: t.name, r: found.r, left: found.span[1] === x, slide: found.span[1] === x ? 0 : x - found.span[0] });
     }
     return { of: (t) => out.get(t), rows: flags.length ? Math.max(...flags.map((f) => f.r)) + 1 : 0 };
   };
-  const order = [...tasks].sort((a, b) => b.start - a.start), names = place(order);
+  /* Names near the right edge fly to the left, so those poles read best in the opposite order. */
+  const late = [...tasks].sort((a, b) => b.start - a.start), turns = (t) => ax.x(t.start) / 100 * width + textWidth(t.name, rem() * .8125) + 14 > width;
+  const lost = (p) => late.filter((t) => p.of(t).at === 'none').length, best = (orders) => { let top; for (const o of orders) { const p = place(o), n = lost(p); if (!top || n < top.n || n === top.n && p.rows < top.p.rows) top = { p, n }; if (!n) break } return top.p };
+  const early = late.filter(turns).reverse(), rest = late.filter((t) => !turns(t)), names = best([late, [...early, ...rest], [...rest, ...early]]);
   /* When there is no room for every name, the picked task keeps its own first, then those under way. */
   const rank = (t) => picked('task', t.id) ? 0 : status(t, S.t) === 'active' ? 1 : 2;
-  if (!order.some((t) => rank(t) < 2 && names.of(t).at === 'none')) return names;
-  const again = place([...order].sort((a, b) => rank(a) - rank(b)));
+  if (!late.some((t) => rank(t) < 2 && names.of(t).at === 'none')) return names;
+  const again = place([...late].sort((a, b) => rank(a) - rank(b)));
   return { of: again.of, rows: Math.max(names.rows, again.rows) };
 }
 const when = (m, t) => `${label(m, t.start)} to ${m.multi && Math.floor(t.end / DAY) !== Math.floor(t.start / DAY) ? label(m, t.end) : clockAt(m.frame, t.end)}`;

@@ -65,6 +65,7 @@ button.entry:hover { background: var(--hover) }
 .entry .ring, .entry > .i { margin: .15rem auto 0 }
 .entry .who { width: 1.375rem; margin: .1rem -.06rem 0 }
 .entry.bad { color: var(--bad) }
+.entry small { display: block; color: var(--soft); font-size: var(--t-13) }
 .entry .t { color: var(--soft); font-size: var(--t-13) }
 .entry .d { grid-column: 2 / -1; font-size: var(--t-13); color: var(--soft); overflow-wrap: anywhere }
 .entry .d b { font-weight: var(--medium); color: var(--ink) }
@@ -86,6 +87,7 @@ button.entry:hover { background: var(--hover) }
 .transport .steps { display: flex; grid-area: 1 / 3 }
 .transport .steps .btn { width: 1.75rem }
 .transport .steps .speed { width: auto; padding: 0 .4rem; color: var(--soft) }
+.transport .off { grid-row: 1 / 3 }
 .transport .doing { grid-area: 2 / 2 / 3 / -1; color: var(--soft); font-size: var(--t-13) }
 .playbtn { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--ink); color: var(--on-ink); transition: background var(--quick) }
 .playbtn:hover { background: var(--ink-hover) }
