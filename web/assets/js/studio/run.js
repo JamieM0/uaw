@@ -2,7 +2,7 @@
 import { parseTree, valueOf } from './source-tools.js';
 import { read } from './model.js';
 
-const RT = () => window.WorkSpecRuntime;
+const runtime = () => window.WorkSpecRuntime;
 const PROJECT = () => window.WorkSpecProjectValidator;
 const DOCUMENT = () => window.WorkSpecValidator;
 export const BLOCKING = 'temporal.scheduling.dependency_violation';
@@ -22,14 +22,20 @@ export const isValid = (start) => {
   }
 };
 
-/* files: the four sources. Returns { m } or, when the Starting State cannot be read, { fault }. */
+/* files: the four sources. Returns { model } or, when the Starting State cannot be read, { fault }. */
 export function resolve(files, { seed = 1 } = {}) {
   let doc;
   try {
     doc = valueOf(parseTree(files.start));
-  } catch (e) {
+  } catch (error) {
     return {
-      fault: { kind: 'syntax', line: e.line, column: e.column, offset: e.offset, message: e.message }
+      fault: {
+        kind: 'syntax',
+        line: error.line,
+        column: error.column,
+        offset: error.offset,
+        message: error.message
+      }
     };
   }
   const sim = doc?.simulation;
@@ -48,7 +54,7 @@ export function resolve(files, { seed = 1 } = {}) {
       },
       doc
     };
-  const run = attempt(() => RT().runProject(doc, files.changes, files.generator, { seed }));
+  const run = attempt(() => runtime().runProject(doc, files.changes, files.generator, { seed }));
   let result = null;
   /* Before 2.2 a project was one document, so only the document is checked. */
   if (sim.schema_version === '2.2')
@@ -85,12 +91,13 @@ export function resolve(files, { seed = 1 } = {}) {
         }
       ]
     };
-  const m = read({ doc, run, result, text: files });
-  m.blocked = m.problems.find((p) => p.metric_id === BLOCKING && p.severity === 'error') || null;
-  return { m };
+  const model = read({ doc, run, result, text: files });
+  model.blocked =
+    model.problems.find((problem) => problem.metric_id === BLOCKING && problem.severity === 'error') || null;
+  return { model };
 }
 export const analyse = (changes, taskIds) =>
-  attempt(() => RT().analyzeChanges(changes, { taskIds })) || {
+  attempt(() => runtime().analyzeChanges(changes, { taskIds })) || {
     diagnostics: [],
     taskReferences: [],
     handlers: [],

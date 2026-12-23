@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-const require = createRequire(import.meta.url),
-  studio = (name) => import(`../assets/js/studio/${name}`);
+const require = createRequire(import.meta.url);
+const studio = (name) => import(`../assets/js/studio/${name}`);
 globalThis.window = globalThis;
 globalThis.requestAnimationFrame = () => 0;
 globalThis.WorkSpecRuntime = require('../packages/workspec/workspec-runtime.js');
@@ -38,10 +38,10 @@ const files = (doc, more = {}) => ({
 });
 
 test('source text: finding things, and saying what differs', async () => {
-  const T = await studio('source-tools.js'),
-    doc = document(),
-    text = JSON.stringify(doc, null, 2),
-    tree = T.parseTree(text);
+  const T = await studio('source-tools.js');
+  const doc = document();
+  const text = JSON.stringify(doc, null, 2);
+  const tree = T.parseTree(text);
   assert.deepEqual(T.findPath(doc, 'object', 'oven'), ['simulation', 'world', 'objects', 1]);
   assert.deepEqual(T.findPath(doc, 'location', 'prep'), ['simulation', 'world', 'layout', 'locations', 0]);
   assert.deepEqual(T.findPath(doc, 'task', 'mix'), ['simulation', 'process', 'tasks', 0]);
@@ -63,16 +63,16 @@ test('source text: finding things, and saying what differs', async () => {
 });
 
 test('every template survives an edit and an undo of it, byte for byte', async () => {
-  const T = await studio('source-tools.js'),
-    library = JSON.parse(
-      readFileSync(new URL('../assets/static/simulation-library.json', import.meta.url), 'utf8')
-    ).simulations;
+  const T = await studio('source-tools.js');
+  const library = JSON.parse(
+    readFileSync(new URL('../assets/static/simulation-library.json', import.meta.url), 'utf8')
+  ).simulations;
   for (const s of library) {
-    const text = JSON.stringify({ simulation: s.simulation }, null, 2),
-      doc = T.parse(text);
+    const text = JSON.stringify({ simulation: s.simulation }, null, 2);
+    const doc = T.parse(text);
     assert.equal(T.rewrite(text, doc), text);
-    const task = doc.simulation.process.tasks[1],
-      was = task.duration;
+    const task = doc.simulation.process.tasks[1];
+    const was = task.duration;
     task.duration = '7m';
     const edited = T.rewrite(text, doc);
     assert.equal(
@@ -86,18 +86,18 @@ test('every template survives an edit and an undo of it, byte for byte', async (
 });
 
 test('time: a clock-only project has no date, a dated one shows its own zone', async () => {
-  const { resolve } = await studio('run.js'),
-    { label, status, beat } = await studio('model.js'),
-    { readDuration } = await studio('calendar.js');
-  const { m } = resolve(files(document()));
-  assert.equal(m.frame.dated, false);
-  assert.equal(label(m, 510), '08:30');
-  const task = m.taskById.get('mix');
+  const { resolve } = await studio('run.js');
+  const { label, status, beatAt } = await studio('model.js');
+  const { readDuration } = await studio('calendar.js');
+  const { model } = resolve(files(document()));
+  assert.equal(model.frame.dated, false);
+  assert.equal(label(model, 510), '08:30');
+  const task = model.taskById.get('mix');
   assert.deepEqual(
     [509, 510, 524, 525].map((t) => status(task, t)),
     ['upcoming', 'active', 'active', 'done']
   );
-  assert.ok(beat(m, 509) < beat(m, 510), 'The page is not redrawn when a task starts');
+  assert.ok(beatAt(model, 509) < beatAt(model, 510), 'The page is not redrawn when a task starts');
   const dated = document({
     config: { time_unit: 'minutes', start_time: '2027-03-14T08:00:00Z', timezone: 'UTC' },
     schema_version: '2.1'
@@ -106,25 +106,25 @@ test('time: a clock-only project has no date, a dated one shows its own zone', a
     { id: 'setup', actor_id: 'worker', start: '2027-03-14T08:30:00Z', duration: 60 },
     { id: 'report', actor_id: 'worker', start: '2027-04-15T10:32:00Z', duration: '2h' }
   ];
-  const d = resolve(files(dated)).m;
-  assert.equal(d.frame.dated, true);
-  assert.equal(d.multi, true);
-  const report = d.taskById.get('report');
+  const april = resolve(files(dated)).model;
+  assert.equal(april.frame.dated, true);
+  assert.equal(april.multi, true);
+  const report = april.taskById.get('report');
   assert.equal(report.end - report.start, 120);
-  assert.match(label(d, report.start), /15 Apr|Apr 15/);
-  assert.match(label(d, report.start), /10:32$/);
+  assert.match(label(april, report.start), /15 Apr|Apr 15/);
+  assert.match(label(april, report.start), /10:32$/);
   assert.deepEqual(['30m', '2h', '1h 30m', '90'].map(readDuration), [30, 120, 90, 90]);
 });
 
 test('an update from WorkSpec 1 changes no outcome', async () => {
   globalThis.WorkSpecMigration = require('../packages/workspec/workspec-migrate-v1-to-v2.js');
-  const { upgrade } = await studio('upgrade.js'),
-    old = document({ schema_version: '2.1', config: { time_unit: 'minutes', start_time: '08:00' } });
+  const { upgrade } = await studio('upgrade.js');
+  const old = document({ schema_version: '2.1', config: { time_unit: 'minutes', start_time: '08:00' } });
   old.simulation.process.tasks[0].interactions = [
     { target_id: 'oven', property_changes: { state: { from: 'cold', to: 'hot' } } }
   ];
-  const got = upgrade({ ...files(old), seed: 1 }),
-    next = JSON.parse(got.start);
+  const got = upgrade({ ...files(old), seed: 1 });
+  const next = JSON.parse(got.start);
   assert.equal(next.simulation.schema_version, '2.2');
   assert.equal(next.simulation.process.tasks[0].interactions, undefined);
   assert.match(got.changes, /oven/);
@@ -137,13 +137,13 @@ test('an update from WorkSpec 1 changes no outcome', async () => {
 });
 
 test('ten thousand images draw one page of names, and none of their bytes', async () => {
-  const { S } = await studio('state.js'),
-    { resolve } = await studio('run.js'),
-    assets = await studio('views/assets.js');
-  S.m = resolve(files(document())).m;
-  S.project = { files: files(document()), settings: {} };
-  S.view.assets = 'images';
-  S.assets = Array.from({ length: 10000 }, (_, i) => ({
+  const { studio: state } = await studio('state.js');
+  const { resolve } = await studio('run.js');
+  const assets = await studio('views/assets.js');
+  state.model = resolve(files(document())).model;
+  state.project = { files: files(document()), settings: {} };
+  state.view.assets = 'images';
+  state.assets = Array.from({ length: 10000 }, (_, i) => ({
     id: `asset_${i}`,
     name: `Asset ${i}`,
     mimeType: 'image/png',
@@ -157,14 +157,14 @@ test('ten thousand images draw one page of names, and none of their bytes', asyn
 });
 
 test('a performer keeps their colour and initials when an edit changes who works first', async () => {
-  const { resolve } = await studio('run.js'),
-    doc = document(),
-    { objects } = doc.simulation.world,
-    { tasks } = doc.simulation.process;
+  const { resolve } = await studio('run.js');
+  const doc = document();
+  const { objects } = doc.simulation.world;
+  const { tasks } = doc.simulation.process;
   objects.push({ id: 'walker', type: 'actor', name: 'Walker', properties: { state: 'idle' } });
   tasks.push({ id: 'carry', actor_id: 'walker', start: '09:00', duration: '10m', location: 'prep' });
   const read = () => {
-    const { performers } = resolve(files(doc)).m;
+    const { performers } = resolve(files(doc)).model;
     return {
       lanes: performers.map((p) => p.id),
       marks: Object.fromEntries(performers.map((p) => [p.id, [p.slot, p.tag]]))
@@ -184,9 +184,9 @@ test('a performer keeps their colour and initials when an edit changes who works
 });
 
 test('template layout never reaches the page, and spaces between words do', async () => {
-  const { html } = await studio('ui.js'),
-    name = 'A & B',
-    on = true;
+  const { html } = await studio('ui.js');
+  const name = 'A & B';
+  const on = true;
   assert.equal(
     String(html`
       <p class="x">

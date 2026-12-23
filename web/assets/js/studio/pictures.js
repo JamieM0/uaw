@@ -1,5 +1,5 @@
 /* The images in a project, as addresses the page can draw. Each file is read once, when first needed. */
-import { S, store, render } from './session.js';
+import { studio, store, render } from './session.js';
 import { embeddedAssets } from './transfer.js';
 
 const urls = new Map();
@@ -13,23 +13,24 @@ export const onReady = (f) => {
   return () => waiting.delete(f);
 };
 export function clear() {
-  for (const v of urls.values()) if (typeof v === 'string' && v.startsWith('blob:')) URL.revokeObjectURL(v);
+  for (const value of urls.values())
+    if (typeof value === 'string' && value.startsWith('blob:')) URL.revokeObjectURL(value);
   urls.clear();
-  owner = S.project;
+  owner = studio.project;
 }
 export const drop = (id) => {
-  const v = urls.get(id);
-  if (typeof v === 'string' && v.startsWith('blob:')) URL.revokeObjectURL(v);
+  const value = urls.get(id);
+  if (typeof value === 'string' && value.startsWith('blob:')) URL.revokeObjectURL(value);
   urls.delete(id);
 };
 /* An address, '' while it is being read, or null when the project has no such image. */
 export function picture(ref) {
-  if (owner !== S.project) clear();
+  if (owner !== studio.project) clear();
   const id = plain(ref);
   if (!id) return null;
   if (urls.has(id)) return urls.get(id);
-  const item = S.assets.find((a) => a.id === id);
-  const inside = !item && S.m && embeddedAssets(S.m.doc).find((a) => a.id === id);
+  const item = studio.assets.find((asset) => asset.id === id);
+  const inside = !item && studio.model && embeddedAssets(studio.model.doc).find((a) => a.id === id);
   if (inside) {
     urls.set(id, /^data:image\//.test(inside.data) ? inside.data : null);
     return urls.get(id);
@@ -58,8 +59,9 @@ export function picture(ref) {
   return '';
 }
 /* The picture for an object in the state it is in now, chosen by the package. */
-export function artFor(o, state) {
+export function artFor(object, state) {
   const id =
-    o?.state_library && globalThis.WorkSpecStateVisuals?.resolveStateVisualAssetId(S.m.doc, o, state);
+    object?.state_library &&
+    globalThis.WorkSpecStateVisuals?.resolveStateVisualAssetId(studio.model.doc, object, state);
   return id ? picture(id) : null;
 }

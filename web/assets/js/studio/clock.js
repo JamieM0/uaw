@@ -1,8 +1,8 @@
 /* One clock for the whole of Studio: playing, scrubbing, stepping and the window of time in view. */
-import { S } from './state.js';
+import { studio } from './state.js';
 import { hooks, render } from './session.js';
 import { clamp } from './format.js';
-import { beat, dayRange, domain, DAY } from './model.js';
+import { beatAt, dayRange, domain, DAY } from './model.js';
 
 const RATE = 5;
 const LONG_RATE = 12; /* Minutes of the run per second, and the extra speed for runs of many days. */
@@ -10,129 +10,145 @@ let raf = 0;
 let stamp = 0;
 let drawn = -1;
 /* The first screen plays a sample that is not open. Everything here works on whichever run is on show. */
-export const showing = () => (S.screen === 'projects' ? S.demo : S.m);
-export const range = (m) => (S.screen === 'projects' ? domain(m) : S.range || domain(m));
+export const showing = () => (studio.screen === 'projects' ? studio.demo : studio.model);
+export const range = (model) =>
+  studio.screen === 'projects' ? domain(model) : studio.timeRange || domain(model);
 
-export function setTime(t, o = {}) {
-  const m = showing();
-  if (!m) return;
-  S.t = clamp(t, m.t0, m.t1);
-  const [a, b] = range(m);
+export function setTime(time, options = {}) {
+  const model = showing();
+  if (!model) return;
+  studio.time = clamp(time, model.start, model.end);
+  const [from, to] = range(model);
   let paged = false;
-  if (S.screen !== 'projects' && S.range && (S.t < a || (S.t >= b && S.t < domain(m)[1])) && !o.still) {
-    S.range = follow(m, a, b);
+  if (
+    studio.screen !== 'projects' &&
+    studio.timeRange &&
+    (studio.time < from || (studio.time >= to && studio.time < domain(model)[1])) &&
+    !options.still
+  ) {
+    studio.timeRange = follow(model, from, to);
     paged = true;
   }
-  const now = beat(m, S.t);
-  if (now !== drawn || paged || o.force) {
+  const now = beatAt(model, studio.time);
+  if (now !== drawn || paged || options.force) {
     drawn = now;
     render();
   } else hooks.place();
 }
 export const drew = () => {
-  const m = showing();
-  drawn = m ? beat(m, S.t) : -1;
+  const model = showing();
+  drawn = model ? beatAt(model, studio.time) : -1;
 };
 /* The playhead left the window: turn the page rather than let it run off the edge. */
-function follow(m, a, b) {
-  if (m.multi && S.period !== 'free' && S.period !== 'month')
-    return dayRange(m, Math.floor(S.t / DAY), S.period);
-  const [lo, hi] = domain(m);
-  const w = b - a;
-  const at = clamp(S.t - w * 0.08, lo, Math.max(lo, hi - w));
-  return [at, at + w];
+function follow(model, from, to) {
+  if (model.multi && studio.period !== 'free' && studio.period !== 'month')
+    return dayRange(model, Math.floor(studio.time / DAY), studio.period);
+  const [low, high] = domain(model);
+  const length = to - from;
+  const at = clamp(studio.time - length * 0.08, low, Math.max(low, high - length));
+  return [at, at + length];
 }
 function tick(now) {
-  if (!S.playing) return;
-  const m = showing();
-  const dt = Math.min(0.1, (now - stamp) / 1000);
+  if (!studio.playing) return;
+  const model = showing();
+  const elapsed = Math.min(0.1, (now - stamp) / 1000);
   stamp = now;
-  let next = S.t + dt * RATE * S.speed * (m.multi ? LONG_RATE : 1);
+  let next = studio.time + elapsed * RATE * studio.speed * (model.multi ? LONG_RATE : 1);
   /* Nights and closed days pass quickly: nothing happens in them. */
-  if (m.multi) {
-    const i = beat(m, S.t);
-    const on = m.timed.some((t) => t.start <= S.t && t.end > S.t);
-    const to = m.beats[i];
-    if (!on && to - S.t > 90) next = Math.min(to - 30, S.t + dt * (to - S.t + 240));
+  if (model.multi) {
+    const i = beatAt(model, studio.time);
+    const on = model.timed.some((task) => task.start <= studio.time && task.end > studio.time);
+    const to = model.beats[i];
+    if (!on && to - studio.time > 90)
+      next = Math.min(to - 30, studio.time + elapsed * (to - studio.time + 240));
   }
-  if (next >= m.t1) {
-    S.playing = false;
-    setTime(m.t1, { force: true });
+  if (next >= model.end) {
+    studio.playing = false;
+    setTime(model.end, { force: true });
     return;
   }
   setTime(next);
   raf = requestAnimationFrame(tick);
 }
-export function play(on = !S.playing) {
-  const m = showing();
-  if (!m || m.blocked || !m.timed.length) return;
-  if (on && S.t >= m.t1) {
-    S.t = m.t0;
-    setTime(m.t0);
+export function play(on = !studio.playing) {
+  const model = showing();
+  if (!model || model.blocked || !model.timed.length) return;
+  if (on && studio.time >= model.end) {
+    studio.time = model.start;
+    setTime(model.start);
   }
-  S.playing = on;
+  studio.playing = on;
   stamp = performance.now();
   cancelAnimationFrame(raf);
   if (on) raf = requestAnimationFrame(tick);
   render();
 }
 export const pause = () => {
-  if (S.playing) play(false);
+  if (studio.playing) play(false);
 };
 /* To the next moment when something starts, ends or changes state. */
-export function step(d) {
-  const m = showing();
-  if (!m) return;
+export function step(direction) {
+  const model = showing();
+  if (!model) return;
   pause();
-  const M = m.moments;
-  setTime(d > 0 ? (M.find((x) => x > S.t + 0.01) ?? m.t1) : (M.findLast((x) => x < S.t - 0.01) ?? m.t0), {
-    force: true
-  });
+  const moments = model.moments;
+  setTime(
+    direction > 0
+      ? (moments.find((x) => x > studio.time + 0.01) ?? model.end)
+      : (moments.findLast((x) => x < studio.time - 0.01) ?? model.start),
+    {
+      force: true
+    }
+  );
 }
 
 /* ---------- The window of time ---------- */
-export function zoom(factor, about = S.t) {
-  const m = S.m;
-  if (!m) return;
-  const [lo, hi] = domain(m);
-  const [a, b] = range(m);
-  const w = clamp((b - a) / factor, 8, hi - lo);
-  about = clamp(about, a, b);
-  const start = clamp(about - ((about - a) / (b - a)) * w, lo, hi - w);
-  S.range = w >= hi - lo - 1e-6 ? null : [start, start + w];
-  if (m.multi) S.period = 'free';
+export function zoom(factor, about = studio.time) {
+  const model = studio.model;
+  if (!model) return;
+  const [low, high] = domain(model);
+  const [from, to] = range(model);
+  const length = clamp((to - from) / factor, 8, high - low);
+  about = clamp(about, from, to);
+  const start = clamp(about - ((about - from) / (to - from)) * length, low, high - length);
+  studio.timeRange = length >= high - low - 1e-6 ? null : [start, start + length];
+  if (model.multi) studio.period = 'free';
   render();
 }
 export function pan(by) {
-  const m = S.m;
-  const [lo, hi] = domain(m);
-  const [a, b] = range(m);
-  const at = clamp(a + by, lo, hi - (b - a));
-  if (at === a) return;
-  S.range = [at, at + b - a];
-  if (m.multi) S.period = 'free';
+  const model = studio.model;
+  const [low, high] = domain(model);
+  const [from, to] = range(model);
+  const at = clamp(from + by, low, high - (to - from));
+  if (at === from) return;
+  studio.timeRange = [at, at + to - from];
+  if (model.multi) studio.period = 'free';
   render();
 }
 export function fit() {
-  S.range = null;
-  if (S.m.multi) S.period = 'free';
+  studio.timeRange = null;
+  if (studio.model.multi) studio.period = 'free';
   render();
 }
 export function period(name) {
-  S.period = name;
-  S.range = name === 'month' ? null : dayRange(S.m, Math.floor(S.t / DAY), name);
+  studio.period = name;
+  studio.timeRange = name === 'month' ? null : dayRange(studio.model, Math.floor(studio.time / DAY), name);
   render();
 }
 /* The previous or next day or week that has work in it. */
-export function turn(d) {
-  const m = S.m;
-  const size = S.period === 'week' ? 7 : 1;
-  const first = Math.floor(m.t0 / DAY);
-  const last = Math.floor((m.t1 - 1) / DAY);
-  const day = Math.floor((S.range?.[0] ?? S.t) / DAY);
-  const to = clamp(day + d * size, first, last);
-  S.range = dayRange(m, to, S.period);
-  const [a, b] = S.range;
-  S.t = clamp(m.timed.find((t) => t.start >= a && t.start < b)?.start ?? a, m.t0, m.t1);
+export function turn(direction) {
+  const model = studio.model;
+  const size = studio.period === 'week' ? 7 : 1;
+  const first = Math.floor(model.start / DAY);
+  const last = Math.floor((model.end - 1) / DAY);
+  const day = Math.floor((studio.timeRange?.[0] ?? studio.time) / DAY);
+  const to = clamp(day + direction * size, first, last);
+  studio.timeRange = dayRange(model, to, studio.period);
+  const [from, until] = studio.timeRange;
+  studio.time = clamp(
+    model.timed.find((task) => task.start >= from && task.start < until)?.start ?? from,
+    model.start,
+    model.end
+  );
   render();
 }

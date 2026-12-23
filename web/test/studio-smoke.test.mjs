@@ -9,8 +9,8 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as playwright from 'playwright';
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url)),
-  NAME = process.env.STUDIO_BROWSER || 'chromium';
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const NAME = process.env.STUDIO_BROWSER || 'chromium';
 const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -20,9 +20,13 @@ const TYPES = {
   '.woff2': 'font/woff2',
   '.png': 'image/png'
 };
-const ENGINE = NAME === 'chrome' ? playwright.chromium : playwright[NAME],
-  OPTIONS = { viewport: { width: 1440, height: 900 }, ...(NAME === 'chrome' ? { channel: 'chrome' } : {}) };
-let server, url;
+const ENGINE = NAME === 'chrome' ? playwright.chromium : playwright[NAME];
+const OPTIONS = {
+  viewport: { width: 1440, height: 900 },
+  ...(NAME === 'chrome' ? { channel: 'chrome' } : {})
+};
+let server;
+let url;
 before(async () => {
   server = createServer(async (q, r) => {
     const path = normalize(join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname)));
@@ -47,9 +51,9 @@ after(() => {
 /* A fresh visitor with a profile on disk (private windows keep nothing), and a test that fails on any error the page reports. */
 const visit = (name, run, blocked) =>
   test(name, { timeout: 60000 }, async () => {
-    const profile = await mkdtemp(join(tmpdir(), 'studio-smoke-')),
-      context = await ENGINE.launchPersistentContext(profile, OPTIONS),
-      errors = [];
+    const profile = await mkdtemp(join(tmpdir(), 'studio-smoke-'));
+    const context = await ENGINE.launchPersistentContext(profile, OPTIONS);
+    const errors = [];
     await context.route(/googletagmanager|google-analytics/, (r) =>
       r.fulfill({ status: 200, contentType: 'text/javascript', body: '' })
     );
@@ -74,17 +78,17 @@ const load = async (page) => {
   await page.goto(url);
   await page.waitForFunction(() => document.body.dataset.ready);
 };
-const files = (page) => page.evaluate(() => ({ ...WorkSpecStudio.S.project.files })),
-  clock = (page) => page.evaluate(() => WorkSpecStudio.S.t);
-const go = (page, name) => page.locator('#head nav').getByText(name, { exact: true }).click(),
-  saved = (page, words) =>
-    page.waitForFunction((w) => document.querySelector('.saved')?.textContent.includes(w), words);
+const files = (page) => page.evaluate(() => ({ ...WorkSpecStudio.studio.project.files }));
+const clock = (page) => page.evaluate(() => WorkSpecStudio.studio.time);
+const go = (page, name) => page.locator('#head nav').getByText(name, { exact: true }).click();
+const saved = (page, words) =>
+  page.waitForFunction((w) => document.querySelector('.saved')?.textContent.includes(w), words);
 
 visit('a first visit plays a sample in two clicks, with one playhead', async (page) => {
   await page.locator('[data-act=open-demo]').click();
   await page.locator('.playbtn').click();
   const from = await clock(page);
-  await page.waitForFunction((t) => WorkSpecStudio.S.t > t + 2, from);
+  await page.waitForFunction((t) => WorkSpecStudio.studio.time > t + 2, from);
   await page.locator('.playbtn').click();
   const [above, below] = await page.evaluate(() =>
     ['.tl .head-line', '.strip .head-line'].map((q) => document.querySelector(q).getBoundingClientRect().left)
@@ -127,38 +131,38 @@ visit('work kept in the browser is there after a reload', async (page) => {
 });
 
 visit('project text is never markup, and a file asks for trust before it runs', async (page) => {
-  const hostile = '<img src=x onerror="window.__hit=1">',
-    doc = {
-      simulation: {
-        schema_version: '2.2',
-        meta: { title: hostile, description: hostile, domain: hostile },
-        world: {
-          objects: [
-            {
-              id: 'a',
-              type: 'actor',
-              name: hostile,
-              emoji: hostile,
-              properties: { role: hostile, state: hostile }
-            }
-          ],
-          layout: { locations: [{ id: 'l', name: hostile, x: 0, y: 0, width: 4, depth: 3 }] }
-        },
-        process: {
-          tasks: [
-            {
-              id: 't',
-              name: hostile,
-              description: hostile,
-              actor_id: 'a',
-              start: '08:00',
-              duration: '30m',
-              location: 'l'
-            }
-          ]
-        }
+  const hostile = '<img src=x onerror="window.__hit=1">';
+  const doc = {
+    simulation: {
+      schema_version: '2.2',
+      meta: { title: hostile, description: hostile, domain: hostile },
+      world: {
+        objects: [
+          {
+            id: 'a',
+            type: 'actor',
+            name: hostile,
+            emoji: hostile,
+            properties: { role: hostile, state: hostile }
+          }
+        ],
+        layout: { locations: [{ id: 'l', name: hostile, x: 0, y: 0, width: 4, depth: 3 }] }
+      },
+      process: {
+        tasks: [
+          {
+            id: 't',
+            name: hostile,
+            description: hostile,
+            actor_id: 'a',
+            start: '08:00',
+            duration: '30m',
+            location: 'l'
+          }
+        ]
       }
-    };
+    }
+  };
   const chosen = page.waitForEvent('filechooser');
   await page.locator('[data-act=import]').first().click();
   await (
@@ -169,7 +173,7 @@ visit('project text is never markup, and a file asks for trust before it runs', 
     buffer: Buffer.from(JSON.stringify(doc))
   });
   await page.waitForSelector('dialog[open], .dialog');
-  assert.equal(await page.evaluate(() => WorkSpecStudio.S.project?.files?.start), undefined);
+  assert.equal(await page.evaluate(() => WorkSpecStudio.studio.project?.files?.start), undefined);
   await page.locator('.dialog [type=submit]').click();
   await page.waitForSelector('#head .crumb.name');
   for (const screen of ['Model', 'Simulate', 'Assets']) {
@@ -197,7 +201,9 @@ visit(
     await box.fill(text.replace('"duration": "20m"', '"duration": "21m"'));
     await page.waitForFunction(
       () =>
-        /"21m"/.test(WorkSpecStudio.S.project.files.start) && WorkSpecStudio.S.m && !WorkSpecStudio.S.stale
+        /"21m"/.test(WorkSpecStudio.studio.project.files.start) &&
+        WorkSpecStudio.studio.model &&
+        !WorkSpecStudio.studio.stale
     );
     await saved(page, 'Saved in this browser');
   },

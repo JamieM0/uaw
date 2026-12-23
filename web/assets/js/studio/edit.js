@@ -3,15 +3,15 @@
 import { DAY, writeStart, writeDuration } from './calendar.js';
 import { humanise, slug, unique } from './format.js';
 
-const list = (box, key) => (Array.isArray(box[key]) ? box[key] : (box[key] = []));
-const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
+const list = (holder, key) => (Array.isArray(holder[key]) ? holder[key] : (holder[key] = []));
+const plain = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const tasksOf = (sim) => list((sim.process ||= {}), 'tasks');
 export const objectsOf = (sim) => list((sim.world ||= {}), 'objects');
 const locationsOf = (sim) => {
-  const w = (sim.world ||= {});
-  return !w.layout?.locations && Array.isArray(w.locations)
-    ? w.locations
-    : list((w.layout ||= {}), 'locations');
+  const model = (sim.world ||= {});
+  return !model.layout?.locations && Array.isArray(model.locations)
+    ? model.locations
+    : list((model.layout ||= {}), 'locations');
 };
 export const digitalOf = (sim, key) => list((sim.digital_space ||= {}), key);
 const displaysOf = (sim) =>
@@ -39,16 +39,16 @@ export const NOUN = {
 };
 
 /* Set one field by path. An empty value removes the field rather than leaving "" or null behind. */
-export function put(target, path, value) {
+export function setAt(target, path, value) {
   const keys = Array.isArray(path) ? path : String(path).split('.');
   const last = keys.pop();
   let at = target;
-  for (const k of keys) {
-    if (!plain(at[k]) && !Array.isArray(at[k])) {
+  for (const key of keys) {
+    if (!plain(at[key]) && !Array.isArray(at[key])) {
       if (value === undefined || value === '') return;
-      at[k] = {};
+      at[key] = {};
     }
-    at = at[k];
+    at = at[key];
   }
   if (value === undefined || value === '') delete at[last];
   else at[last] = value;
@@ -87,28 +87,28 @@ export const TYPE_GROUP = {
 };
 export function baseType(sim, type) {
   const seen = new Set();
-  let t = type;
-  while (sim.type_definitions?.[t]?.extends && !seen.has(t) && !TYPE_GROUP[t]) {
-    seen.add(t);
-    t = sim.type_definitions[t].extends;
+  let base = type;
+  while (sim.type_definitions?.[base]?.extends && !seen.has(base) && !TYPE_GROUP[base]) {
+    seen.add(base);
+    base = sim.type_definitions[base].extends;
   }
-  return t;
+  return base;
 }
 export function typesOf(sim, settings) {
   const own = Object.keys(sim.type_definitions || {})
-    .filter((t) => !TYPE_GROUP[t])
-    .map((t) => [
-      t,
-      sim.type_definitions[t]?.name || humanise(t),
-      `Based on ${humanise(baseType(sim, t)).toLowerCase()}`
+    .filter((key) => !TYPE_GROUP[key])
+    .map((key) => [
+      key,
+      sim.type_definitions[key]?.name || humanise(key),
+      `Based on ${humanise(baseType(sim, key)).toLowerCase()}`
     ]);
   const saved = (Array.isArray(settings?.customObjectTypes) ? settings.customObjectTypes : [])
     .filter((t) => t?.id && t.label && !TYPE_GROUP[t.id] && !own.some((o) => o[0] === t.id))
-    .map((t) => [
-      t.id,
-      t.label,
-      `Based on ${humanise(t.baseType || 'resource').toLowerCase()}`,
-      t.baseType || 'resource'
+    .map((type) => [
+      type.id,
+      type.label,
+      `Based on ${humanise(type.baseType || 'resource').toLowerCase()}`,
+      type.baseType || 'resource'
     ]);
   return [...TYPES, ...own, ...saved];
 }
@@ -146,11 +146,11 @@ export const fieldsOf = (sim, type) => {
   const base = baseType(sim, type);
   const known = FIELDS[base] || [];
   const extra = Object.entries(sim.type_definitions?.[type]?.additional_properties || {})
-    .filter(([k]) => !known.some((f) => f[0] === k))
-    .map(([k, d]) => [
-      k,
-      humanise(k),
-      d?.type === 'boolean' ? 'boolean' : /number|integer/.test(d?.type) ? 'number' : 'text'
+    .filter(([key]) => !known.some((f) => f[0] === key))
+    .map(([key, definition]) => [
+      key,
+      humanise(key),
+      definition?.type === 'boolean' ? 'boolean' : /number|integer/.test(definition?.type) ? 'number' : 'text'
     ]);
   return [...known, ...extra];
 };
@@ -162,8 +162,9 @@ export function requiredProperties(sim, type) {
   if (STATEFUL.test(base))
     out.state = base === 'service' ? 'running' : /display|screen_element/.test(base) ? 'active' : 'available';
   if (COUNTED.test(base)) out.quantity = 0;
-  for (const [k, d] of Object.entries(sim.type_definitions?.[type]?.additional_properties || {}))
-    out[k] ??= d?.default ?? { number: 0, integer: 0, boolean: false, array: [], object: {} }[d?.type] ?? '';
+  for (const [key, d] of Object.entries(sim.type_definitions?.[type]?.additional_properties || {}))
+    out[key] ??=
+      d?.default ?? { number: 0, integer: 0, boolean: false, array: [], object: {} }[d?.type] ?? '';
   return out;
 }
 export const isPerformer = (sim, type) =>
@@ -191,18 +192,18 @@ export function defineType(sim, { name, base, properties = [] }) {
 /* A type kept as a project preset by an earlier version becomes a real definition when it is first used. */
 const ensureType = (sim, type, settings) => {
   if (TYPE_GROUP[type] || sim.type_definitions?.[type]) return;
-  const t = (settings?.customObjectTypes || []).find((x) => x?.id === type);
-  if (t)
+  const custom = (settings?.customObjectTypes || []).find((x) => x?.id === type);
+  if (custom)
     (sim.type_definitions ||= {})[type] = {
-      extends: TYPE_GROUP[t.baseType] ? t.baseType : 'resource',
-      name: t.label
+      extends: TYPE_GROUP[custom.baseType] ? custom.baseType : 'resource',
+      name: custom.label
     };
 };
 
 /* ---------- Adding ---------- */
 export function addTask(
   sim,
-  f,
+  fields,
   { name, performer, start, duration = 30, after = [], location, emoji },
   afterId
 ) {
@@ -214,7 +215,7 @@ export function addTask(
     ...(name && humanise(id) !== name ? { name } : {}),
     ...(emoji ? { emoji } : {}),
     ...(performer ? { actor_id: performer } : {}),
-    ...(after.length ? { depends_on: after } : { start: writeStart(f, start ?? 480) }),
+    ...(after.length ? { depends_on: after } : { start: writeStart(fields, start ?? 480) }),
     duration: writeDuration(duration),
     ...(location || at ? { location: location || at } : {})
   });
@@ -244,13 +245,13 @@ export function addLocation(sim, { name, shape, parentId }) {
   });
   return id;
 }
-const near = (items, w, h) => {
+const near = (items, width, height) => {
   const right = Math.max(0, ...items.map((l) => (l.x || 0) + (l.width || 0)));
   return {
     x: items.length ? right + 6 : 4,
     y: items.length ? Math.min(...items.map((l) => l.y || 0)) : 4,
-    width: w,
-    height: h
+    width,
+    height
   };
 };
 export function addDigitalLocation(sim, { name, storage = 'file_system', ...box }) {
@@ -329,16 +330,16 @@ export function addElement(display, type, at = {}) {
     type,
     items.map((x) => x?.id)
   );
-  const [w, h] = ELEMENT_SIZE[type] || [200, 60];
-  const V = display.viewport || { width: 1280, height: 800 };
-  const width = Math.min(at.width || w, V.width);
-  const height = Math.min(at.height || h, V.height);
+  const [wide, high] = ELEMENT_SIZE[type] || [200, 60];
+  const viewport = display.viewport || { width: 1280, height: 800 };
+  const width = Math.min(at.width || wide, viewport.width);
+  const height = Math.min(at.height || high, viewport.height);
   items.push({
     id,
     type,
     bounds: {
-      x: Math.max(0, Math.min(V.width - width, Math.round(at.x ?? (V.width - width) / 2))),
-      y: Math.max(0, Math.min(V.height - height, Math.round(at.y ?? (V.height - height) / 2))),
+      x: Math.max(0, Math.min(viewport.width - width, Math.round(at.x ?? (viewport.width - width) / 2))),
+      y: Math.max(0, Math.min(viewport.height - height, Math.round(at.y ?? (viewport.height - height) / 2))),
       width: Math.round(width),
       height: Math.round(height)
     },
@@ -394,7 +395,7 @@ export function duplicate(sim, kind, id, f) {
   }
   return insertAfter(items, id, copy);
 }
-const without = (v, id) => (Array.isArray(v) ? v.filter((x) => x !== id) : v);
+const without = (value, id) => (Array.isArray(value) ? value.filter((x) => x !== id) : value);
 export function setDependencies(task, { all = [], any = [] }) {
   if (!all.length && !any.length) delete task.depends_on;
   else if (any.length)
@@ -411,24 +412,27 @@ export function setDependencies(task, { all = [], any = [] }) {
   if (plain(task.depends_on) && !task.depends_on.all?.length) delete task.depends_on.all;
 }
 export const dependencies = (task) => {
-  const d = task?.depends_on;
-  const ids = (v) =>
-    (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []).filter((x) => typeof x === 'string');
-  return plain(d) ? { all: ids(d.all), any: ids(d.any) } : { all: ids(d), any: [] };
+  const waits = task?.depends_on;
+  const ids = (value) =>
+    (Array.isArray(value) ? value : typeof value === 'string' ? [value] : []).filter(
+      (x) => typeof x === 'string'
+    );
+  return plain(waits) ? { all: ids(waits.all), any: ids(waits.any) } : { all: ids(waits), any: [] };
 };
 /* m supplies the times, so work that waited for a removed task keeps its place. */
-export function remove(sim, kind, id, m) {
+export function remove(sim, kind, id, model) {
   const items = itemsOf(sim, kind);
   const i = items.findIndex((x) => x?.id === id);
   if (i < 0) return;
   items.splice(i, 1);
   if (kind === 'task')
-    for (const t of items) {
-      const d = dependencies(t);
-      if (!d.all.includes(id) && !d.any.includes(id)) continue;
-      setDependencies(t, { all: without(d.all, id), any: without(d.any, id) });
-      const at = m?.taskById.get(t.id)?.start;
-      if (!t.depends_on && t.start == null && Number.isFinite(at)) t.start = writeStart(m.frame, at);
+    for (const item of items) {
+      const waits = dependencies(item);
+      if (!waits.all.includes(id) && !waits.any.includes(id)) continue;
+      setDependencies(item, { all: without(waits.all, id), any: without(waits.any, id) });
+      const start = model?.taskById.get(item.id)?.start;
+      if (!item.depends_on && item.start == null && Number.isFinite(start))
+        item.start = writeStart(model.frame, start);
     }
   if (kind === 'location') {
     for (const x of [...objectsOf(sim), ...tasksOf(sim)]) if (x?.location === id) delete x.location;
@@ -438,8 +442,8 @@ export function remove(sim, kind, id, m) {
     }
   }
   if (kind === 'digital-location')
-    for (const o of digitalOf(sim, 'digital_objects'))
-      if (o?.properties?.location_id === id) delete o.properties.location_id;
+    for (const object of digitalOf(sim, 'digital_objects'))
+      if (object?.properties?.location_id === id) delete object.properties.location_id;
   if (/^digital/.test(kind)) {
     const c = digitalOf(sim, 'connections');
     for (let n = c.length - 1; n >= 0; n--) if (c[n].from === id || c[n].to === id) c.splice(n, 1);
@@ -449,13 +453,13 @@ export function removeElements(display, ids) {
   const gone = new Set(ids);
   for (let grew = true; grew;) {
     grew = false;
-    for (const e of display.rectangles)
-      if (gone.has(e.parent_id) && !gone.has(e.id)) {
-        gone.add(e.id);
+    for (const element of display.rectangles)
+      if (gone.has(element.parent_id) && !gone.has(element.id)) {
+        gone.add(element.id);
         grew = true;
       }
   }
-  display.rectangles = display.rectangles.filter((e) => !gone.has(e.id));
+  display.rectangles = display.rectangles.filter((element) => !gone.has(element.id));
   for (const s of display.navigation?.screens || [])
     if (Array.isArray(s.elements)) s.elements = s.elements.filter((x) => !gone.has(x));
   if (Array.isArray(display.navigation?.transitions))
@@ -504,52 +508,55 @@ const SKIP = {
 };
 /* Returns how many other places changed, in the document and in the three JavaScript files. */
 export function rename(sim, sources, kind, id, next) {
-  const it = item(sim, kind, id);
+  const entry = item(sim, kind, id);
   const keys = new Set(REFERS[kind]);
-  let n = 0;
-  it.id = next;
-  const swap = (v) => (v === id ? (n++, next) : v);
-  const walk = (v, depth) => {
-    if (Array.isArray(v)) return v.forEach((x) => walk(x, depth + 1));
-    if (!plain(v)) return;
-    for (const k in v) {
-      if (!depth && SKIP[kind].includes(k)) continue;
-      if (keys.has(k)) {
-        if (typeof v[k] === 'string') v[k] = swap(v[k]);
-        else if (Array.isArray(v[k])) v[k] = v[k].map(swap);
+  let count = 0;
+  entry.id = next;
+  const swap = (value) => (value === id ? (count++, next) : value);
+  const walk = (value, depth) => {
+    if (Array.isArray(value)) return value.forEach((x) => walk(x, depth + 1));
+    if (!plain(value)) return;
+    for (const key in value) {
+      if (!depth && SKIP[kind].includes(key)) continue;
+      if (keys.has(key)) {
+        if (typeof value[key] === 'string') value[key] = swap(value[key]);
+        else if (Array.isArray(value[key])) value[key] = value[key].map(swap);
       }
-      walk(v[k], depth + 1);
+      walk(value[key], depth + 1);
     }
   };
   walk(sim, 0);
   const shared = Object.keys(LISTS).some(
-    (k) =>
-      k !== kind &&
-      !(k.startsWith('digital') || k === 'connection') &&
-      itemsOf(sim, k).some((x) => x?.id === id)
+    (key) =>
+      key !== kind &&
+      !(key.startsWith('digital') || key === 'connection') &&
+      itemsOf(sim, key).some((x) => x?.id === id)
   );
   const out = {};
   for (const [file, text] of Object.entries(sources))
     out[file] = shared
       ? text
-      : text.replace(new RegExp(`(['"\`])${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\1`, 'g'), (_, q) => {
-          n++;
-          return q + next + q;
-        });
-  return { count: n, sources: out };
+      : text.replace(
+          new RegExp(`(['"\`])${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\1`, 'g'),
+          (_, quote) => {
+            count++;
+            return quote + next + quote;
+          }
+        );
+  return { count, sources: out };
 }
 export function renameElement(display, id, next) {
-  const e = display.rectangles.find((x) => x.id === id);
-  if (!e) return;
-  e.id = next;
-  for (const x of display.rectangles) {
-    if (x.parent_id === id) x.parent_id = next;
-    for (const i of x.interactions || []) if (i.target === id) i.target = next;
+  const renamed = display.rectangles.find((element) => element.id === id);
+  if (!renamed) return;
+  renamed.id = next;
+  for (const element of display.rectangles) {
+    if (element.parent_id === id) element.parent_id = next;
+    for (const i of element.interactions || []) if (i.target === id) i.target = next;
   }
   for (const s of display.navigation?.screens || [])
     if (Array.isArray(s.elements)) s.elements = s.elements.map((x) => (x === id ? next : x));
-  for (const t of display.navigation?.transitions || [])
-    if (t.trigger_element === id) t.trigger_element = next;
+  for (const transition of display.navigation?.transitions || [])
+    if (transition.trigger_element === id) transition.trigger_element = next;
 }
 
 /* ---------- When a task happens ---------- */
@@ -558,11 +565,11 @@ export function dependents(sim, id) {
   const out = new Set([id]);
   for (let grew = true; grew;) {
     grew = false;
-    for (const t of tasksOf(sim)) {
-      if (out.has(t.id)) continue;
-      const d = dependencies(t);
-      if ([...d.all, ...d.any].some((x) => out.has(x))) {
-        out.add(t.id);
+    for (const task of tasksOf(sim)) {
+      if (out.has(task.id)) continue;
+      const waits = dependencies(task);
+      if ([...waits.all, ...waits.any].some((x) => out.has(x))) {
+        out.add(task.id);
         grew = true;
       }
     }
@@ -570,48 +577,50 @@ export function dependents(sim, id) {
   return out;
 }
 /* The earliest moment its dependencies allow, or null when it has none. */
-export function ready(m, task) {
-  const end = (id) => m.taskById.get(id)?.end;
+export function ready(model, task) {
+  const end = (id) => model.taskById.get(id)?.end;
   const all = task.all.map(end).filter(Number.isFinite);
   const any = task.any.map(end).filter(Number.isFinite);
   return all.length || any.length ? Math.max(...all, any.length ? Math.min(...any) : -Infinity) : null;
 }
 /* Dragged to the end of what it waits for, a task goes back to "as soon as possible". Later than that, it gets a time of its own. */
-export function moveTask(sim, m, id, start, performer) {
+export function moveTask(sim, model, id, start, performer) {
   const raw = item(sim, 'task', id);
-  const t = m.taskById.get(id);
-  if (!raw || !t) return;
-  if (Number.isFinite(start) && start !== t.start) {
-    const from = ready(m, t);
+  const task = model.taskById.get(id);
+  if (!raw || !task) return;
+  if (Number.isFinite(start) && start !== task.start) {
+    const from = ready(model, task);
     if (from != null && start <= from) delete raw.start;
-    else raw.start = writeStart(m.frame, Math.max(0, start), raw.start);
+    else raw.start = writeStart(model.frame, Math.max(0, start), raw.start);
   }
-  if (performer !== undefined && performer !== t.by) put(raw, 'actor_id', performer);
+  if (performer !== undefined && performer !== task.performerId) setAt(raw, 'actor_id', performer);
 }
-export const setDuration = (raw, m) => {
-  raw.duration = writeDuration(m, raw.duration);
+export const setDuration = (raw, model) => {
+  raw.duration = writeDuration(model, raw.duration);
 };
-export const setStart = (raw, f, t) => {
-  if (t == null) delete raw.start;
-  else raw.start = writeStart(f, t, raw.start);
+export const setStart = (raw, f, time) => {
+  if (time == null) delete raw.start;
+  else raw.start = writeStart(f, time, raw.start);
 };
 
 /* ---------- State Libraries ---------- */
 export const librariesOf = (sim) =>
   sim.state_libraries && plain(sim.state_libraries) ? sim.state_libraries : {};
 export function addLibrary(sim, name) {
-  const box = (sim.state_libraries ||= {});
-  const id = unique(slug(name) || 'library', Object.keys(box));
-  box[id] = { states: ['available'], appearances: {} };
+  const libraries = (sim.state_libraries ||= {});
+  const id = unique(slug(name) || 'library', Object.keys(libraries));
+  libraries[id] = { states: ['available'], appearances: {} };
   return id;
 }
 /* States that objects start in or that the run reaches, so they cannot be removed from under it. */
-export function usedStates(m, id) {
+export function usedStates(model, id) {
   const out = new Map();
-  for (const o of m.objects)
-    if (o.state_library === id)
-      for (const p of m.series.get(`${o.id}\u0000state`)?.points || [{ v: o.properties?.state }])
-        if (p.v) out.set(p.v, o.name || o.id);
+  for (const object of model.objects)
+    if (object.state_library === id)
+      for (const p of model.series.get(`${object.id}\u0000state`)?.points || [
+        { value: object.properties?.state }
+      ])
+        if (p.value) out.set(p.value, object.name || object.id);
   return out;
 }
 export { DAY };

@@ -68,13 +68,13 @@ ${(TEMPLATES[template] || TEMPLATES.custom)[1]}
 }
 const NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 export function readRules(settings) {
-  const box = settings?.customMetrics || {};
+  const metrics = settings?.customMetrics || {};
   let list = [];
   let error = null;
   try {
-    list = JSON.parse(box.catalog || '[]');
-  } catch (e) {
-    error = `The custom rule list is not valid JSON: ${e.message}`;
+    list = JSON.parse(metrics.catalog || '[]');
+  } catch (fault) {
+    error = `The custom rule list is not valid JSON: ${fault.message}`;
   }
   if (!Array.isArray(list)) {
     list = [];
@@ -86,7 +86,7 @@ export function readRules(settings) {
   return {
     rules: list.filter((x) => x?.id && x.source === 'custom').map((x) => ({ ...x, off: disabled.has(x.id) })),
     list,
-    code: box.validator || '',
+    code: metrics.validator || '',
     error
   };
 }
@@ -98,12 +98,12 @@ export function writeRules(settings, list, code) {
   };
 }
 export function setOff(list, id, off) {
-  const box = list.find((x) => Array.isArray(x?.disabled_metrics));
-  const ids = new Set(box?.disabled_metrics || []);
+  const holder = list.find((x) => Array.isArray(x?.disabled_metrics));
+  const ids = new Set(holder?.disabled_metrics || []);
   if (off) ids.add(id);
   else ids.delete(id);
-  return box
-    ? list.map((x) => (x === box ? { ...x, disabled_metrics: [...ids] } : x))
+  return holder
+    ? list.map((x) => (x === holder ? { ...x, disabled_metrics: [...ids] } : x))
     : ids.size
       ? [...list, { disabled_metrics: [...ids] }]
       : list;
@@ -131,24 +131,24 @@ export function findFunction(code, name) {
   let depth = 0;
   let quote = '';
   for (; i < code.length; i++) {
-    const c = code[i];
+    const char = code[i];
     if (quote) {
-      if (c === '\\') i++;
-      else if (c === quote) quote = '';
+      if (char === '\\') i++;
+      else if (char === quote) quote = '';
       continue;
     }
-    if (c === '/' && code[i + 1] === '/') {
+    if (char === '/' && code[i + 1] === '/') {
       i = code.indexOf('\n', i);
       if (i < 0) break;
       continue;
     }
-    if (c === '/' && code[i + 1] === '*') {
+    if (char === '/' && code[i + 1] === '*') {
       i = code.indexOf('*/', i) + 1;
       continue;
     }
-    if (c === "'" || c === '"' || c === '`') quote = c;
-    else if (c === '{') depth++;
-    else if (c === '}' && !--depth) return { start: at, end: i + 1, text: code.slice(at, i + 1) };
+    if (char === "'" || char === '"' || char === '`') quote = char;
+    else if (char === '{') depth++;
+    else if (char === '}' && !--depth) return { start: at, end: i + 1, text: code.slice(at, i + 1) };
   }
   return null;
 }
@@ -166,25 +166,25 @@ const WORKER = `
   };`;
 function runOne(simulation, metric, code, limit = 5000) {
   if (!NAME.test(metric.function || '')) return Promise.resolve({ error: 'Its function name is not valid.' });
-  return new Promise((ok) => {
+  return new Promise((resolve) => {
     const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
-    const w = new Worker(url);
-    const end = (r) => {
+    const worker = new Worker(url);
+    const end = (outcome) => {
       clearTimeout(timer);
-      w.terminate();
+      worker.terminate();
       URL.revokeObjectURL(url);
-      ok(r);
+      resolve(outcome);
     };
     const timer = setTimeout(
       () => end({ error: 'It took longer than 5 seconds, so Studio stopped it.' }),
       limit
     );
-    w.onmessage = (e) => end(e.data);
-    w.onerror = (e) => {
-      e.preventDefault();
-      end({ error: e.message || 'It could not start.' });
+    worker.onmessage = (event) => end(event.data);
+    worker.onerror = (event) => {
+      event.preventDefault();
+      end({ error: event.message || 'It could not start.' });
     };
-    w.postMessage({ simulation, metric, code, functionName: metric.function });
+    worker.postMessage({ simulation, metric, code, functionName: metric.function });
   });
 }
 const SEVERITY = { error: 'error', warning: 'warning', suggestion: 'info', info: 'info' };
@@ -211,14 +211,15 @@ export async function runRules(settings, simulation) {
   if (error) add({ id: 'custom.catalog', name: 'Custom rules' }, 'error', error);
   await Promise.all(
     rules
-      .filter((r) => !r.off)
+      .filter((rule) => !rule.off)
       .map(async (rule) => {
-        const r = await runOne(simulation, rule, code);
-        if (r.error)
-          return add(rule, 'error', `The rule “${rule.name || rule.id}” could not run. ${r.error}`);
-        const bad = (r.results || []).filter((x) => x && x.status !== 'success');
+        const outcome = await runOne(simulation, rule, code);
+        if (outcome.error)
+          return add(rule, 'error', `The rule “${rule.name || rule.id}” could not run. ${outcome.error}`);
+        const bad = (outcome.results || []).filter((x) => x && x.status !== 'success');
         if (!bad.length) passed.push(rule.id);
-        for (const x of bad) add(rule, SEVERITY[x.status] || 'warning', String(x.message || rule.name));
+        for (const error of bad)
+          add(rule, SEVERITY[error.status] || 'warning', String(error.message || rule.name));
       })
   );
   return { problems, passed };

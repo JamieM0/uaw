@@ -17,11 +17,11 @@ import {
   empty,
   raw
 } from './ui.js';
-import { S, SCREENS, VIEWS, SPEEDS, restorePrefs, savePrefs } from './state.js';
+import { studio, SCREENS, VIEWS, SPEEDS, restorePrefs, savePrefs } from './state.js';
 import {
   hooks,
   store,
-  go,
+  goTo,
   select,
   problems,
   openProblems,
@@ -33,7 +33,7 @@ import {
   enter
 } from './session.js';
 import { play, pause, setTime, range, showing, drew, step, pan } from './clock.js';
-import { DAY, axis, beat, domain, label, progress, status, value, KEY } from './model.js';
+import { DAY, axis, beatAt, domain, label, progress, status, value, SEPARATOR } from './model.js';
 import { clockAt } from './calendar.js';
 import { clamp, plural, showAs } from './format.js';
 import { clockFace, flags, strip, tickText, ticksOf } from './parts.js';
@@ -77,16 +77,16 @@ const logo = raw($('#mark').innerHTML);
 function head() {
   const end = (inside) =>
     html`<div class="end">
-      ${inside}${btn('search', 'Search', { icon: 'search', cls: 'searchbtn', title: 'Search', after: html`<kbd>${commands.keyText('mod+k')}</kbd>` })}${inside ? btn('agent', '', { icon: 'agent', cls: 'icon wide', label: 'Agent', pressed: S.side === 'agent' }) : ''}${btn('theme', '', { icon: dark() ? 'sun' : 'moon', cls: 'icon wide', label: dark() ? 'Use the light theme' : 'Use the dark theme' })}${btn('app-menu', '', { icon: 'help', cls: 'icon', label: 'Help and settings', menu: true })}
+      ${inside}${btn('search', 'Search', { icon: 'search', cls: 'searchbtn', title: 'Search', after: html`<kbd>${commands.keyText('mod+k')}</kbd>` })}${inside ? btn('agent', '', { icon: 'agent', cls: 'icon wide', label: 'Agent', pressed: studio.sidePanel === 'agent' }) : ''}${btn('theme', '', { icon: dark() ? 'sun' : 'moon', cls: 'icon wide', label: dark() ? 'Use the light theme' : 'Use the dark theme' })}${btn('app-menu', '', { icon: 'help', cls: 'icon', label: 'Help and settings', menu: true })}
     </div>`;
-  if (S.screen === 'projects' || !S.project)
+  if (studio.screen === 'projects' || !studio.project)
     return html`<div>
         <a class="mark" href="/" title="WorkSpec">${logo}<span>WorkSpec Studio</span></a>
       </div>
       <nav></nav>
       ${end('')}`;
-  const n = openProblems().length;
-  const known = S.m && !S.behind;
+  const count = openProblems().length;
+  const known = studio.model && !studio.needsCheck;
   return html`<div>
       <button type="button" class="mark" data-act="screen" data-arg="projects" aria-label="Projects">
         ${logo}</button
@@ -99,89 +99,93 @@ function head() {
         class="crumb name"
         data-act="name-menu"
         aria-haspopup="menu"
-        ${S.lesson ? html`disabled` : ''}
+        ${studio.lesson ? html`disabled` : ''}
       >
-        <span class="cut">${S.project.name}</span>${icon('down')}</button
+        <span class="cut">${studio.project.name}</span>${icon('down')}</button
       >${projects.saved()}
     </div>
     <nav class="tabs" aria-label="Workspaces">
-      ${SCREENS.map(([id, t]) => html`<button type="button" class="tab" data-act="screen" data-arg="${id}" ${id === S.screen ? html`aria-current="page"` : ''}><span class="grow" data-text="${t}">${t}</span></button>`)}
+      ${SCREENS.map(([id, t]) => html`<button type="button" class="tab" data-act="screen" data-arg="${id}" ${id === studio.screen ? html`aria-current="page"` : ''}><span class="grow" data-text="${t}">${t}</span></button>`)}
     </nav>
-    ${end(btn(S.behind ? 'check' : 'view-simulate', S.fault ? 'Cannot run' : S.behind ? 'Check now' : n ? plural(n, 'problem') : 'No problems', { arg: S.behind ? null : 'problems', icon: S.fault || (known && n) ? 'problem' : S.behind ? 'refresh' : 'check', cls: `health ${S.fault || (known && n) ? 'broken' : 'ok'}`, title: S.fault ? S.fault.message : 'Show problems' }))}`;
+    ${end(btn(studio.needsCheck ? 'check' : 'view-simulate', studio.fault ? 'Cannot run' : studio.needsCheck ? 'Check now' : count ? plural(count, 'problem') : 'No problems', { arg: studio.needsCheck ? null : 'problems', icon: studio.fault || (known && count) ? 'problem' : studio.needsCheck ? 'refresh' : 'check', cls: `health ${studio.fault || (known && count) ? 'broken' : 'ok'}`, title: studio.fault ? studio.fault.message : 'Show problems' }))}`;
 }
 
 /* ---------- Dock ---------- */
-const doing = (m) => {
-  const on = m.timed.filter((t) => status(t, S.t) === 'active');
-  return !m.timed.length
+const doing = (model) => {
+  const on = model.timed.filter((task) => status(task, studio.time) === 'active');
+  return !model.timed.length
     ? 'Nothing to run yet'
-    : S.t >= m.t1
+    : studio.time >= model.end
       ? 'Finished'
       : on.length > 1
         ? `${on.length} tasks active`
-        : on[0]?.name || (S.t <= m.t0 ? 'Ready' : 'Between tasks');
+        : on[0]?.name || (studio.time <= model.start ? 'Ready' : 'Between tasks');
 };
 function dock() {
-  const m = S.m;
-  if (!m)
+  const model = studio.model;
+  if (!model)
     return html`<div class="transport">
         <button type="button" class="playbtn" disabled aria-label="Play">${icon('play')}</button>
       </div>
       <div class="blocked">
         <p class="soft">There is nothing to play until the Starting State can be read.</p>
       </div>`;
-  if (m.blocked)
+  if (model.blocked)
     return html`<div class="transport">
         <button type="button" class="playbtn" disabled aria-label="Play">${icon('play')}</button
         ><span class="soft off">Playback is off</span>
       </div>
       <div class="blocked" role="status">
         ${icon('problem')}
-        <p class="cut" title="${m.blocked.said}">${m.blocked.said}</p>
-        ${btn('problem', 'Show the problem', { cls: 'line', arg: m.blocked.key })}
+        <p class="cut" title="${model.blocked.message}">${model.blocked.message}</p>
+        ${btn('problem', 'Show the problem', { cls: 'line', arg: model.blocked.key })}
       </div>`;
   const W = 1000;
-  const [a, b] = domain(m);
-  const ax = axis(a, b, el.dock.clientWidth - 300 || W);
-  const [r0, r1] = range(m);
-  const part = S.screen === 'simulate' && S.view.simulate === 'timeline' && (r0 > a + 1e-6 || r1 < b - 1e-6);
-  ax.dense = ax.step >= DAY && (DAY / (b - a)) * (el.dock.clientWidth - 300) < 56;
+  const [runStart, runEnd] = domain(model);
+  const timeAxis = axis(runStart, runEnd, el.dock.clientWidth - 300 || W);
+  const [viewStart, viewEnd] = range(model);
+  const part =
+    studio.screen === 'simulate' &&
+    studio.view.simulate === 'timeline' &&
+    (viewStart > runStart + 1e-6 || viewEnd < runEnd - 1e-6);
+  timeAxis.dense = timeAxis.step >= DAY && (DAY / (runEnd - runStart)) * (el.dock.clientWidth - 300) < 56;
   return html`<div class="transport">
       <button
         type="button"
         class="playbtn"
         data-act="play"
-        aria-label="${S.playing ? 'Pause' : 'Play'}"
-        ${m.timed.length ? '' : html`disabled`}
+        aria-label="${studio.playing ? 'Pause' : 'Play'}"
+        ${model.timed.length ? '' : html`disabled`}
       >
-        ${icon(S.playing ? 'pause' : 'play')}
+        ${icon(studio.playing ? 'pause' : 'play')}
       </button>
-      <div class="clock ${m.multi ? 'long' : ''}" data-clock>${face(m)}</div>
-      <span class="doing cut">${doing(m)}</span>
+      <div class="clock ${model.multi ? 'long' : ''}" data-clock>${face(model)}</div>
+      <span class="doing cut">${doing(model)}</span>
       <div class="steps">
-        ${btn('step', '', { icon: 'back', cls: 'icon', label: 'Previous change', arg: -1 })}${btn('step', '', { icon: 'fwd', cls: 'icon', label: 'Next change', arg: 1 })}${btn('speed', `${S.speed}×`, { cls: 'speed', label: `Playback speed, ${S.speed} times`, title: 'Playback speed', menu: true })}
+        ${btn('step', '', { icon: 'back', cls: 'icon', label: 'Previous change', arg: -1 })}${btn('step', '', { icon: 'fwd', cls: 'icon', label: 'Next change', arg: 1 })}${btn('speed', `${studio.speed}×`, { cls: 'speed', label: `Playback speed, ${studio.speed} times`, title: 'Playback speed', menu: true })}
       </div>
     </div>
-    <div class="strip" data-scrub="all" data-axis="${a},${b}">
-      ${strip(m)}${part ? html`<i class="window" style="left:${ax.x(r0).toFixed(3)}%;width:${(ax.x(r1) - ax.x(r0)).toFixed(3)}%" data-tip="The part of the run shown above. Drag to move it."></i>` : ''}
+    <div class="strip" data-scrub="all" data-axis="${runStart},${runEnd}">
+      ${strip(model)}${part ? html`<i class="window" style="left:${timeAxis.percentAt(viewStart).toFixed(3)}%;width:${(timeAxis.percentAt(viewEnd) - timeAxis.percentAt(viewStart)).toFixed(3)}%" data-tip="The part of the run shown above. Drag to move it."></i>` : ''}
       <div class="ticks" aria-hidden="true">
-        ${ticksOf(m, ax).map((t) => html`<span style="left:${ax.x(t)}%">${tickText(m, ax, t)}</span>`)}
+        ${ticksOf(model, timeAxis).map((t) => html`<span style="left:${timeAxis.percentAt(t)}%">${tickText(model, timeAxis, t)}</span>`)}
       </div>
-      ${flags(m, ax, openProblems())}<i class="head-line"></i
+      ${flags(model, timeAxis, openProblems())}<i class="head-line"></i
       ><button
         type="button"
         class="grip"
         role="slider"
         aria-label="Time"
-        aria-valuemin="${Math.round(a)}"
-        aria-valuemax="${Math.round(b)}"
-        aria-valuenow="${Math.round(S.t)}"
-        aria-valuetext="${label(m, S.t)}"
+        aria-valuemin="${Math.round(runStart)}"
+        aria-valuemax="${Math.round(runEnd)}"
+        aria-valuenow="${Math.round(studio.time)}"
+        aria-valuetext="${label(model, studio.time)}"
         data-grip
       ></button>
     </div>`;
 }
-const face = (m) => (m.multi ? html`${label(m, S.t)}` : clockFace(clockAt(m.frame, S.t)));
+const face = (model) =>
+  model.multi ? html`${label(model, studio.time)}` : clockFace(clockAt(model.frame, studio.time));
 
 /* ---------- Main ---------- */
 const VIEW = {
@@ -194,87 +198,91 @@ const VIEW = {
   problems: [problemsView.problems],
   rules: [rules.rules, rules.tools]
 };
-const counts = (m) => ({
-  process: m.tasks.length,
-  objects: m.objects.length,
-  physical: m.locations.length,
-  digital: m.digital.locations.length,
-  displays: m.displays.length
+const counts = (model) => ({
+  process: model.tasks.length,
+  objects: model.objects.length,
+  physical: model.locations.length,
+  digital: model.digital.locations.length,
+  displays: model.displays.length
 });
-function bar(m) {
-  const on = S.view[S.screen];
-  const n = S.screen === 'model' ? counts(m) : {};
+function bar(model) {
+  const on = studio.view[studio.screen];
+  const tally = studio.screen === 'model' ? counts(model) : {};
   const bad = openProblems().length;
   return html`<div class="bar">
     ${tabs(
-      S.screen === 'model' ? 'Model views' : 'Simulate views',
-      VIEWS[S.screen].map(([id, t]) => [
+      studio.screen === 'model' ? 'Model views' : 'Simulate views',
+      VIEWS[studio.screen].map(([id, time]) => [
         id,
-        t,
-        id === 'problems' ? count(bad, bad > 0) : id === 'rules' ? count(m.constraints.length) : count(n[id])
+        time,
+        id === 'problems'
+          ? count(bad, bad > 0)
+          : id === 'rules'
+            ? count(model.constraints.length)
+            : count(tally[id])
       ]),
       on,
-      `view-${S.screen}`
+      `view-${studio.screen}`
     )}
     <div class="tools">
-      ${VIEW[on]?.[1]?.(m) || ''}${btn('source', 'Source', { icon: 'code', cls: 'opt', pressed: S.side === 'source', title: `Show the source beside this, ${commands.keyText('mod+e')}` })}
+      ${VIEW[on]?.[1]?.(model) || ''}${btn('source', 'Source', { icon: 'code', cls: 'opt', pressed: studio.sidePanel === 'source', title: `Show the source beside this, ${commands.keyText('mod+e')}` })}
     </div>
   </div>`;
 }
 function fault() {
-  const f = S.fault;
-  if (f.kind === 'version')
+  const error = studio.fault;
+  if (error.kind === 'version')
     return html`<div class="work">
       ${empty('This project needs updating', 'It is written for WorkSpec 1. Studio can convert it to WorkSpec 2.2, and shows you every change before anything is replaced.', html`${btn('update-version', 'Review the update', { cls: 'main' })}${btn('open-fault', 'Open in the editor', { cls: 'line' })}`)}
     </div>`;
   return html`<div class="work">
-    ${empty('The Starting State cannot be read', `Line ${f.line}: ${f.message}`, html`${btn('open-fault', `Open line ${f.line}`, { cls: 'main' })}${btn('checkpoints', 'Restore a checkpoint', { cls: 'line' })}`)}
+    ${empty('The Starting State cannot be read', `Line ${error.line}: ${error.message}`, html`${btn('open-fault', `Open line ${error.line}`, { cls: 'main' })}${btn('checkpoints', 'Restore a checkpoint', { cls: 'line' })}`)}
   </div>`;
 }
 function banners() {
-  const m = S.m;
+  const model = studio.model;
   const out = projects.banners();
-  if (S.screen === 'projects') return '';
-  if (S.stale)
+  if (studio.screen === 'projects') return '';
+  if (studio.stale)
     out.push(
       html`<div class="banner bad" role="alert">
         ${icon('problem')}
         <p>
-          Line ${S.fault.line} of the Starting State has a mistake: ${S.fault.message} Everything else shows
-          the last version that worked.
+          Line ${studio.fault.line} of the Starting State has a mistake: ${studio.fault.message} Everything
+          else shows the last version that worked.
         </p>
-        ${btn('open-fault', `Open line ${S.fault.line}`, { cls: 'line' })}
+        ${btn('open-fault', `Open line ${studio.fault.line}`, { cls: 'line' })}
       </div>`
     );
-  else if (m && m.version !== '2.2' && !S.lesson)
+  else if (model && model.version !== '2.2' && !studio.lesson)
     out.push(
       html`<div class="banner">
         ${icon('info')}
-        <p>This project uses WorkSpec ${m.version || '2.0'}. Constraints and some checks need 2.2.</p>
+        <p>This project uses WorkSpec ${model.version || '2.0'}. Constraints and some checks need 2.2.</p>
         ${btn('update-version', 'Review the update', { cls: 'line' })}
       </div>`
     );
   return out;
 }
-const wide = () => !['projects', 'editor', 'assets'].includes(S.screen);
+const wide = () => !['projects', 'editor', 'assets'].includes(studio.screen);
 function sideShown() {
-  if (S.screen === 'projects' || !S.project) return false;
-  if (S.side === 'agent') return true;
-  if (!wide() || (S.fault && !S.m)) return false;
-  if (S.side === 'source') return true;
-  return S.screen === 'simulate' ? S.view.simulate === 'timeline' : Boolean(S.sel);
+  if (studio.screen === 'projects' || !studio.project) return false;
+  if (studio.sidePanel === 'agent') return true;
+  if (!wide() || (studio.fault && !studio.model)) return false;
+  if (studio.sidePanel === 'source') return true;
+  return studio.screen === 'simulate' ? studio.view.simulate === 'timeline' : Boolean(studio.selection);
 }
 
 /* ---------- Render ---------- */
 let queued = false;
 function draw() {
-  if (S.screen !== 'projects' && !S.project) S.screen = 'projects';
-  const m = S.m;
-  const home = S.screen === 'projects';
+  if (studio.screen !== 'projects' && !studio.project) studio.screen = 'projects';
+  const model = studio.model;
+  const home = studio.screen === 'projects';
   const side = sideShown();
-  const dockOn = !home && S.screen !== 'assets';
-  const below = side && S.side === 'source' && S.dock === 'bottom';
-  const before = side && S.side === 'source' && S.dock === 'left';
+  const dockOn = !home && studio.screen !== 'assets';
+  const below = side && studio.sidePanel === 'source' && studio.dock === 'bottom';
+  const before = side && studio.sidePanel === 'source' && studio.dock === 'left';
   el.app.className = [
     home && 'at-home',
     !dockOn && 'no-dock',
@@ -286,22 +294,22 @@ function draw() {
     .join(' ');
   root.style.setProperty(
     below ? '--low' : '--side',
-    `${Math.min(S.sideWidth[below ? 'low' : S.side] || 320, below ? innerHeight * 0.6 : innerWidth * 0.6)}px`
+    `${Math.min(studio.sideWidth[below ? 'low' : studio.sidePanel] || 320, below ? innerHeight * 0.6 : innerWidth * 0.6)}px`
   );
   patch(el.head, head());
-  el.side.className = S.side === 'inspector' ? (S.sel ? '' : 'moment') : 'code-side';
+  el.side.className = studio.sidePanel === 'inspector' ? (studio.selection ? '' : 'moment') : 'code-side';
   el.main.classList.toggle('home-ground', home);
   if (dockOn) patch(el.dock, dock());
-  const w = el.main.clientWidth;
-  const h = el.main.clientHeight - 44;
-  const on = S.view[S.screen];
+  const width = el.main.clientWidth;
+  const height = el.main.clientHeight - 44;
+  const on = studio.view[studio.screen];
   patch(
     el.main,
     home
-      ? projects.projects(w)
-      : html`${S.lesson ? panels.lesson() : ''}${banners()}${!m && S.screen !== 'editor' ? fault() : S.screen === 'editor' ? panels.editor(w) : S.screen === 'assets' ? panels.assets(w) : html`${bar(m)}${VIEW[on][0](m, w, h)}`}`
+      ? projects.projects(width)
+      : html`${studio.lesson ? panels.lesson() : ''}${banners()}${!model && studio.screen !== 'editor' ? fault() : studio.screen === 'editor' ? panels.editor(width) : studio.screen === 'assets' ? panels.assets(width) : html`${bar(model)}${VIEW[on][0](model, width, height)}`}`
   );
-  if (side) patch(el.side, inspector.side(m));
+  if (side) patch(el.side, inspector.side(model));
   patch(el.notice, projects.notice());
   $$('.bar').forEach(fitBar);
   drew();
@@ -329,65 +337,65 @@ document.fonts?.ready.then(() => {
 });
 /* Moves the playhead and fills the bars. Runs on every frame of playback and rebuilds nothing. */
 function place() {
-  const m = showing();
-  if (!m) return;
-  const t = S.t;
+  const model = showing();
+  if (!model) return;
+  const time = studio.time;
   for (const n of $$('[data-axis]')) {
     const [a, b] = n.dataset.axis.split(',').map(Number);
-    n.style.setProperty('--now', (((t - a) / (b - a)) * 100).toFixed(4));
+    n.style.setProperty('--now', (((time - a) / (b - a)) * 100).toFixed(4));
   }
   const tl = $('.tl-in');
   if (tl) tl.style.setProperty('--now', tl.parentNode.style.getPropertyValue('--now'));
-  for (const n of $$('[data-bar]')) {
-    const k = m.taskById.get(n.dataset.bar);
-    if (!k) continue;
-    const d = (progress(k, t) * 100).toFixed(2);
-    if (n.dataset.done !== d) {
-      n.dataset.done = d;
-      n.style.setProperty('--done', d);
+  for (const node of $$('[data-bar]')) {
+    const task = model.taskById.get(node.dataset.bar);
+    if (!task) continue;
+    const done = (progress(task, time) * 100).toFixed(2);
+    if (node.dataset.done !== done) {
+      node.dataset.done = done;
+      node.style.setProperty('--done', done);
     }
   }
   for (const n of $$('[data-meter], [data-fill]')) {
-    const k = m.taskById.get(n.dataset.meter || n.dataset.fill);
-    if (k) n.style.setProperty('--done', (progress(k, t) * 100).toFixed(1));
+    const task = model.taskById.get(n.dataset.meter || n.dataset.fill);
+    if (task) n.style.setProperty('--done', (progress(task, time) * 100).toFixed(1));
   }
   for (const n of $$('[data-band]')) {
-    const [a, e] = n.dataset.band.split(',').map(Number);
-    n.style.setProperty('--done', (clamp((t - a) / (e - a), 0, 1) * 100).toFixed(1));
+    const [from, until] = n.dataset.band.split(',').map(Number);
+    n.style.setProperty('--done', (clamp((time - from) / (until - from), 0, 1) * 100).toFixed(1));
   }
   for (const n of $$('[data-clock]')) {
-    const f = face(m).s;
+    const f = face(model).s;
     if (n.innerHTML !== f) n.innerHTML = f;
   }
-  for (const n of $$('[data-moment]')) n.textContent = label(m, t);
-  for (const n of $$('[data-now]')) {
-    n.textContent = clockAt(m.frame, t);
-    const at = n.offsetLeft;
-    const half = n.offsetWidth / 2 + 6;
-    for (const k of $$('.tick', n.parentElement))
-      k.style.visibility = Math.abs(k.offsetLeft - at) < half + k.offsetWidth / 2 ? 'hidden' : '';
+  for (const n of $$('[data-moment]')) n.textContent = label(model, time);
+  for (const node of $$('[data-now]')) {
+    node.textContent = clockAt(model.frame, time);
+    const at = node.offsetLeft;
+    const half = node.offsetWidth / 2 + 6;
+    for (const tick of $$('.tick', node.parentElement))
+      tick.style.visibility = Math.abs(tick.offsetLeft - at) < half + tick.offsetWidth / 2 ? 'hidden' : '';
   }
-  for (const n of $$('.strip .ticks span')) {
-    const row = n.parentElement;
+  for (const node of $$('.strip .ticks span')) {
+    const row = node.parentElement;
     const now = +row.parentElement.style.getPropertyValue('--now');
-    const at = (parseFloat(n.style.left) / 100) * row.clientWidth;
-    const half = n.offsetWidth / 2;
-    n.style.visibility =
+    const at = (parseFloat(node.style.left) / 100) * row.clientWidth;
+    const half = node.offsetWidth / 2;
+    node.style.visibility =
       at < half + 4 || Math.abs(at - (now / 100) * row.clientWidth) < half + 3 ? 'hidden' : '';
   }
-  for (const n of $$('.flag')) n.classList.toggle('here', Math.abs(+n.dataset.t - t) < 0.5);
+  for (const n of $$('.flag')) n.classList.toggle('here', Math.abs(+n.dataset.t - time) < 0.5);
   const heat = $('[data-value]');
   if (heat) {
     const [object, property] = heat.dataset.value.split(' ');
-    const v = value(m, object, property, t);
-    if (v != null) heat.textContent = showAs(property, v);
+    const now = value(model, object, property, time);
+    if (now != null) heat.textContent = showAs(property, now);
   }
   const line = $('[data-dayline]');
   if (line) line.style.left = 'calc(var(--now) * 1%)';
-  const g = $('[data-grip]');
-  if (g) {
-    g.setAttribute('aria-valuenow', Math.round(t));
-    g.setAttribute('aria-valuetext', label(m, t));
+  const grip = $('[data-grip]');
+  if (grip) {
+    grip.setAttribute('aria-valuenow', Math.round(time));
+    grip.setAttribute('aria-valuetext', label(model, time));
   }
 }
 /* A message about an earlier save must not outlast a save that failed. */
@@ -398,7 +406,7 @@ hooks.render = () => {
     trouble = !trouble;
     if (trouble) $('#toast').textContent = '';
   }
-  if (S.ready) draw();
+  if (studio.ready) draw();
 };
 hooks.place = place;
 hooks.trust = projects.trust;
@@ -418,30 +426,30 @@ export const setTheme = (name) => {
 };
 const acts = Object.assign(
   {
-    screen: (id) => go(id),
-    'view-model': (id) => go('model', id),
+    screen: (id) => goTo(id),
+    'view-model': (id) => goTo('model', id),
     'view-simulate': (id) => {
-      if (S.sel?.kind !== 'task' && S.sel?.kind !== 'object') S.sel = null;
-      go('simulate', id);
+      if (studio.selection?.kind !== 'task' && studio.selection?.kind !== 'object') studio.selection = null;
+      goTo('simulate', id);
     },
     'select-task': (id) => select('task', id),
-    'select-object': (id) => select('object', id, { inspect: S.inspect }),
+    'select-object': (id) => select('object', id, { inspect: studio.inspect }),
     'select-location': (id) => select('location', id),
     deselect: () => select(null),
-    'go-time': (t) => {
+    'go-time': (time) => {
       pause();
-      setTime(+t, { force: true });
+      setTime(+time, { force: true });
     },
     theme: () => setTheme(dark() ? 'light' : 'dark'),
-    'clear-find': (v) => {
-      S.find[v] = '';
-      S.types[v] = '';
+    'clear-find': (value) => {
+      studio.search[value] = '';
+      studio.typeFilter[value] = '';
       render();
     },
     docs: () => window.open('/docs/studio/overview/', '_blank', 'noopener'),
-    'app-menu': (_, e) =>
+    'app-menu': (_, event) =>
       menu(
-        e,
+        event,
         [
           { text: 'Start the tutorial', icon: 'play', run: () => run('tutorial') },
           { text: 'Documentation', icon: 'open', run: () => run('docs') },
@@ -488,14 +496,14 @@ const acts = Object.assign(
     )
   }
 );
-acts.speed = (_, e) =>
+acts.speed = (_, event) =>
   menu(
-    e,
-    SPEEDS.map((n) => ({
-      text: `${n}×`,
-      checked: n === S.speed,
+    event,
+    SPEEDS.map((speed) => ({
+      text: `${speed}×`,
+      checked: speed === studio.speed,
       run: () => {
-        S.speed = n;
+        studio.speed = speed;
         savePrefs();
         render();
       }
@@ -504,12 +512,12 @@ acts.speed = (_, e) =>
   );
 const sets = Object.assign(
   {
-    find: (v, e) => {
-      S.find[e.dataset.arg] = v;
+    find: (value, el) => {
+      studio.search[el.dataset.arg] = value;
       render();
     },
-    filter: (v, e) => {
-      S.types[e.dataset.arg] = v;
+    filter: (value, el) => {
+      studio.typeFilter[el.dataset.arg] = value;
       render();
     }
   },
@@ -544,7 +552,7 @@ Object.assign(panels, {
   duplicateElements: displays.duplicateElements,
   extras: (kind) => (kind === 'element' ? displays.elementMenu() : []),
   pointer: canvas.pointer,
-  keys: (e) => agent.keys(e) || displays.keys(e) || canvas.keys(e)
+  keys: (event) => agent.keys(event) || displays.keys(event) || canvas.keys(event)
 });
 displays.onUndo(source.undo);
 assets.onUndo(source.undo);
@@ -559,10 +567,10 @@ hooks.entered = () => {
   refreshAssets();
 };
 panels.settings = settings.acts.settings;
-panels.goto = (t) => {
-  S.screen = 'simulate';
-  S.view.simulate = 'timeline';
-  setTime(t, { force: true });
+panels.goto = (time) => {
+  studio.screen = 'simulate';
+  studio.view.simulate = 'timeline';
+  setTime(time, { force: true });
 };
 commands.onRun((c) => run(c.act, c.arg));
 
@@ -578,11 +586,11 @@ const PARTS = [
 const CAN =
   'button:not([disabled], [tabindex="-1"]), a[href], input:not([disabled]), select, textarea, [tabindex="0"]';
 function nextPart(back) {
-  const now = PARTS.findIndex(([q]) => $(q)?.contains(document.activeElement));
+  const now = PARTS.findIndex(([selector]) => $(selector)?.contains(document.activeElement));
   const n = PARTS.length;
   for (let i = 1; i <= n; i++) {
-    const [q, best] = PARTS[((now < 0 && back ? 0 : now) + (back ? -i : i) + 2 * n) % n];
-    const part = $(q);
+    const [selector, best] = PARTS[((now < 0 && back ? 0 : now) + (back ? -i : i) + 2 * n) % n];
+    const part = $(selector);
     const shown = (x) => x.checkVisibility();
     if (!part || !shown(part)) continue;
     const to = [
@@ -594,88 +602,93 @@ function nextPart(back) {
   }
   return undefined;
 }
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'F6' && !layerOpen()) {
-    e.preventDefault();
-    return nextPart(e.shiftKey);
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'F6' && !layerOpen()) {
+    event.preventDefault();
+    return nextPart(event.shiftKey);
   }
-  if (layerKeys(e) || tabKeys(e) || timeline.keys(e) || panels.keys?.(e)) return;
-  if (e.key === 'Escape' && !e.target.closest?.('.monaco-editor')) {
-    if (e.target.matches?.('input, textarea')) return e.target.blur();
-    if (S.sel && S.screen !== 'projects') return select(null);
+  if (layerKeys(event) || tabKeys(event) || timeline.keys(event) || panels.keys?.(event)) return;
+  if (event.key === 'Escape' && !event.target.closest?.('.monaco-editor')) {
+    if (event.target.matches?.('input, textarea')) return event.target.blur();
+    if (studio.selection && studio.screen !== 'projects') return select(null);
     return undefined;
   }
-  const split = e.target.closest?.('[data-split]');
-  if (split && /^Arrow/.test(e.key)) {
-    e.preventDefault();
-    return resizeBy(split, /Left|Up/.test(e.key) ? -16 : 16);
+  const split = event.target.closest?.('[data-split]');
+  if (split && /^Arrow/.test(event.key)) {
+    event.preventDefault();
+    return resizeBy(split, /Left|Up/.test(event.key) ? -16 : 16);
   }
-  commands.shortcut(e, (c) => run(c.act, c.arg));
+  commands.shortcut(event, (c) => run(c.act, c.arg));
 });
-document.addEventListener('pointerdown', (e) => {
+document.addEventListener('pointerdown', (event) => {
   if (layerOpen()) return;
-  const split = e.target.closest?.('[data-split]');
-  if (split && !e.button) return dragSplit(e, split);
-  if (panels.pointer?.(e)) return;
-  timeline.pointer(e);
+  const split = event.target.closest?.('[data-split]');
+  if (split && !event.button) return dragSplit(event, split);
+  if (panels.pointer?.(event)) return;
+  timeline.pointer(event);
 });
 document.addEventListener(
   'wheel',
-  (e) => {
-    if (!layerOpen() && !canvas.wheel(e)) timeline.wheel(e);
+  (event) => {
+    if (!layerOpen() && !canvas.wheel(event)) timeline.wheel(event);
   },
   { passive: false }
 );
-for (const k of ['dragover', 'dragleave', 'drop'])
-  document.addEventListener(k, (e) => {
-    if (!assets.files(e) && k !== 'dragleave' && e.dataTransfer?.types?.includes('Files')) {
-      e.preventDefault();
-      if (k === 'drop') projects.dropped?.([...e.dataTransfer.files]);
+for (const type of ['dragover', 'dragleave', 'drop'])
+  document.addEventListener(type, (event) => {
+    if (!assets.files(event) && type !== 'dragleave' && event.dataTransfer?.types?.includes('Files')) {
+      event.preventDefault();
+      if (type === 'drop') projects.dropped?.([...event.dataTransfer.files]);
     }
   });
 /* The same menu as the one in the side panel, where the pointer is. */
-document.addEventListener('contextmenu', (e) => {
-  const x = e.target.closest?.('#main [data-act^="select-"]');
-  if (!x || layerOpen() || S.screen === 'projects') return;
-  e.preventDefault();
-  const kind = x.dataset.act.slice(7);
-  if (!(S.sel?.kind === kind && (S.sel.ids || [S.sel.id]).includes(x.dataset.arg))) {
-    select(kind, x.dataset.arg);
+document.addEventListener('contextmenu', (event) => {
+  const row = event.target.closest?.('#main [data-act^="select-"]');
+  if (!row || layerOpen() || studio.screen === 'projects') return;
+  event.preventDefault();
+  const kind = row.dataset.act.slice(7);
+  if (!(
+    studio.selection?.kind === kind &&
+    (studio.selection.ids || [studio.selection.id]).includes(row.dataset.arg)
+  )) {
+    select(kind, row.dataset.arg);
   }
-  const r = x.getBoundingClientRect();
-  if (S.sel)
+  const box = row.getBoundingClientRect();
+  if (studio.selection)
     inspector.itemMenu(
       null,
-      e.clientX || e.clientY ? { x: e.clientX, y: e.clientY - 6 } : { x: r.left, y: r.bottom }
+      event.clientX || event.clientY
+        ? { x: event.clientX, y: event.clientY - 6 }
+        : { x: box.left, y: box.bottom }
     );
 });
 
 /* ---------- Resizing ---------- */
-function resizeBy(split, d) {
-  if (split.dataset.split === 'panes') S.ratio = clamp(S.ratio + (d / 16) * 2, 20, 80);
+function resizeBy(split, delta) {
+  if (split.dataset.split === 'panes') studio.paneRatio = clamp(studio.paneRatio + (delta / 16) * 2, 20, 80);
   else {
-    const low = S.side === 'source' && S.dock === 'bottom';
-    const k = low ? 'low' : S.side;
-    const sign = S.side === 'source' && S.dock === 'left' ? 1 : -1;
-    S.sideWidth[k] = clamp(
-      (S.sideWidth[k] || 320) + sign * d,
-      low ? 160 : S.side === 'inspector' ? 280 : 340,
+    const low = studio.sidePanel === 'source' && studio.dock === 'bottom';
+    const panel = low ? 'low' : studio.sidePanel;
+    const sign = studio.sidePanel === 'source' && studio.dock === 'left' ? 1 : -1;
+    studio.sideWidth[panel] = clamp(
+      (studio.sideWidth[panel] || 320) + sign * delta,
+      low ? 160 : studio.sidePanel === 'inspector' ? 280 : 340,
       low ? innerHeight * 0.6 : innerWidth * 0.6
     );
   }
   savePrefs();
   render();
 }
-function dragSplit(e, split) {
-  e.preventDefault();
+function dragSplit(event, split) {
+  event.preventDefault();
   split.classList.add('on');
-  const low = S.side === 'source' && S.dock === 'bottom' && split.dataset.split === 'side';
+  const low = studio.sidePanel === 'source' && studio.dock === 'bottom' && split.dataset.split === 'side';
   const panes = split.dataset.split === 'panes';
-  let at = low ? e.clientY : e.clientX;
-  const move = (v) => {
-    const now = low ? v.clientY : v.clientX;
+  let at = low ? event.clientY : event.clientX;
+  const move = (event) => {
+    const now = low ? event.clientY : event.clientX;
     if (panes) {
-      S.ratio = clamp(S.ratio + ((now - at) / el.main.clientWidth) * 100, 20, 80);
+      studio.paneRatio = clamp(studio.paneRatio + ((now - at) / el.main.clientWidth) * 100, 20, 80);
       render();
     } else resizeBy(split, now - at);
     at = now;
@@ -712,10 +725,10 @@ document.addEventListener('visibilitychange', () => {
     store.flush().catch(() => {});
   }
 });
-addEventListener('beforeunload', (e) => {
-  if (store.atRisk && !S.lesson) {
-    e.preventDefault();
-    e.returnValue = '';
+addEventListener('beforeunload', (event) => {
+  if (store.atRisk && !studio.lesson) {
+    event.preventDefault();
+    event.returnValue = '';
   }
 });
 
@@ -725,33 +738,35 @@ async function start() {
   await Promise.all([
     document.fonts.load('500 13px "Clash Grotesk"').catch(() => {}),
     projects.loadSamples().catch(() => {
-      S.samples = [];
+      studio.samples = [];
     }),
     refreshRows()
   ]);
   const last = store.last();
-  S.ready = true;
+  studio.ready = true;
   if (last?.startsWith('sample:') && projects.sample(last.slice(7))) await projects.openSample(last.slice(7));
-  else if (S.rows.some((r) => r.id === last && !r.gone && !r.locked && store.isTrusted(r.id)))
+  else if (
+    studio.projectRows.some((row) => row.id === last && !row.gone && !row.locked && store.isTrusted(row.id))
+  )
     await projects.openProject(last, { ask: false, quiet: true });
-  if (!S.project) {
+  if (!studio.project) {
     projects.readyDemo();
-    S.screen = 'projects';
+    studio.screen = 'projects';
   }
   draw();
   document.body.dataset.ready = 'true';
   projects.drawSamples();
 }
 window.WorkSpecStudio = {
-  S,
+  studio,
   store,
   run,
   render,
   enter,
   problems,
-  beat,
+  beat: beatAt,
   DAY,
-  KEY,
+  KEY: SEPARATOR,
   pan,
   step,
   play,

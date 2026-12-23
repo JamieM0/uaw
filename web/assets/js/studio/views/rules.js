@@ -17,8 +17,8 @@ import {
   toast,
   $
 } from '../ui.js';
-import { S, change, configure, recompute, render } from '../session.js';
-import { KEY, isNumber, label } from '../model.js';
+import { studio, change, configure, recompute, render } from '../session.js';
+import { SEPARATOR, isNumber, label } from '../model.js';
 import { openAt } from '../source.js';
 import { open as showProblem } from './problems.js';
 import { TEMPLATES, fromTemplate, findFunction, readRules, setOff, writeRules } from '../custom-rules.js';
@@ -31,22 +31,22 @@ const SEVERITY = [
   ['info', 'Suggestion']
 ];
 export const tools = () => btn('add-rule', 'New rule', { icon: 'plus', cls: 'line' });
-export function rules(m) {
-  const own = readRules(S.project.settings);
-  if (!m.constraints.length && !own.rules.length)
+export function rules(model) {
+  const own = readRules(studio.project.settings);
+  if (!model.constraints.length && !own.rules.length)
     return html`<div class="work">
       ${empty('What must always be true?', 'A rule is tested against every moment of the run. “Flour never runs out” or “the oven is clean by the end” are rules. When one breaks, Studio shows you the minute it happened.', html`${btn('add-rule', 'New rule', { icon: 'plus', cls: 'main' })}${btn('open-file', 'Write one in Constraints', { cls: 'line', arg: 'constraints' })}`)}
     </div>`;
-  const result = (p, off) =>
+  const result = (event, off) =>
     off
       ? html`<span class="result off">Off</span>`
-      : p
-        ? html`<button type="button" class="result bad" data-act="problem" data-arg="${p.key}">
+      : event
+        ? html`<button type="button" class="result bad" data-act="problem" data-arg="${event.key}">
             ${icon('problem')}<span class="link"
-              >${p.time != null ? `Breaks at ${label(m, p.time)}` : 'Broken'}</span
+              >${event.time != null ? `Breaks at ${label(model, event.time)}` : 'Broken'}</span
             >
           </button>`
-        : S.behind || !m.run
+        : studio.needsCheck || !model.run
           ? html`<span class="result off">Not checked</span>`
           : html`<span class="result">${icon('check')}Holds</span>`;
   const row = (id, note, res, file, act, more) =>
@@ -93,14 +93,14 @@ export function rules(m) {
         </tr>
       </thead>
       <tbody>
-        ${m.constraints.map((c) => row(c.id, c.note, result(c.problem), 'Constraints', 'open-rule', 'rule-menu'))}${own.rules.map(
-          (r) =>
+        ${model.constraints.map((constraint) => row(constraint.id, constraint.note, result(constraint.problem), 'Constraints', 'open-rule', 'rule-menu'))}${own.rules.map(
+          (rule) =>
             row(
-              r.id,
-              r.description || r.name,
+              rule.id,
+              rule.description || rule.name,
               result(
-                S.custom.problems.find((p) => p.metric_id === r.id),
-                r.off
+                studio.ownRules.problems.find((problem) => problem.metric_id === rule.id),
+                rule.off
               ),
               'Project settings',
               'edit-rule',
@@ -124,71 +124,77 @@ const LIMITS = [
   ['min', 'At least'],
   ['max', 'At most']
 ];
-const q = (v) => `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, ' ')}'`;
-const literal = (v) => (typeof v === 'string' ? q(v) : JSON.stringify(v));
-const thing = (id) => S.m.nameOf(id);
+const quoted = (value) =>
+  `'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, ' ')}'`;
+const literal = (value) => (typeof value === 'string' ? quoted(value) : JSON.stringify(value));
+const thing = (id) => studio.model.nameOf(id);
 function propertiesOf(id, numbers) {
-  const o = S.m.byId.get(id);
-  const all = [...S.m.series.values()]
-    .filter((s) => s.object === id && s.property !== 'location' && (!numbers || isNumber(s)))
-    .map((s) => s.property);
-  for (const [k, v] of Object.entries(o?.properties || {}))
-    if (!all.includes(k) && (!numbers || typeof v === 'number')) all.push(k);
+  const object = studio.model.byId.get(id);
+  const all = [...studio.model.series.values()]
+    .filter(
+      (series) => series.object === id && series.property !== 'location' && (!numbers || isNumber(series))
+    )
+    .map((series) => series.property);
+  for (const [key, value] of Object.entries(object?.properties || {}))
+    if (!all.includes(key) && (!numbers || typeof value === 'number')) all.push(key);
   return all.sort((a, b) => (b === 'state') - (a === 'state') || (b === 'quantity') - (a === 'quantity'));
 }
-const valuesOf = (id, p) => [
+const valuesOf = (id, property) => [
   ...new Set(
-    (S.m.series.get(id + KEY + p)?.points || [])
-      .map((x) => x.v)
-      .concat(S.m.byId.get(id)?.properties?.[p])
-      .filter((v) => v != null && typeof v !== 'object')
+    (studio.model.series.get(id + SEPARATOR + property)?.points || [])
+      .map((point) => point.value)
+      .concat(studio.model.byId.get(id)?.properties?.[property])
+      .filter((value) => value != null && typeof value !== 'object')
   )
 ];
-const words = (r) => {
-  const what = `${thing(r.object)} ${prop(r.property).name.toLowerCase()}`;
-  return r.kind === 'limit'
-    ? `${what} ${r.limit === 'min' ? 'never drops below' : 'never goes above'} ${show(r.value)}`
-    : r.kind === 'end'
-      ? `${what} is ${show(r.value)} at the end`
-      : `${what} is never ${show(r.value)}`;
+const words = (rule) => {
+  const what = `${thing(rule.object)} ${prop(rule.property).name.toLowerCase()}`;
+  return rule.kind === 'limit'
+    ? `${what} ${rule.limit === 'min' ? 'never drops below' : 'never goes above'} ${show(rule.value)}`
+    : rule.kind === 'end'
+      ? `${what} is ${show(rule.value)} at the end`
+      : `${what} is never ${show(rule.value)}`;
 };
 /* The Constraint as code, in the form its file already uses. */
-export function constraint(id, r) {
-  const at = `${q(r.object)}, ${q(r.property)}`;
-  const tail = `objects: [${q(r.object)}], property: ${q(r.property)}, observed: value, expected: ${r.kind === 'limit' ? `{ ${r.limit}: ${literal(r.value)} }` : r.kind === 'end' ? literal(r.value) : `{ not: ${literal(r.value)} }`}, message: ${q(`${r.message}.`)}${r.severity === 'error' ? '' : `, severity: ${q(r.severity)}`} }`;
-  if (r.kind === 'write')
+export function constraint(id, rule) {
+  const at = `${quoted(rule.object)}, ${quoted(rule.property)}`;
+  const tail = `objects: [${quoted(rule.object)}], property: ${quoted(rule.property)}, observed: value, expected: ${rule.kind === 'limit' ? `{ ${rule.limit}: ${literal(rule.value)} }` : rule.kind === 'end' ? literal(rule.value) : `{ not: ${literal(rule.value)} }`}, message: ${quoted(`${rule.message}.`)}${rule.severity === 'error' ? '' : `, severity: ${quoted(rule.severity)}`} }`;
+  if (rule.kind === 'write')
     return `(ctx) => {\n    // Return null while the rule holds, or an object that says what broke.\n    // For example: ctx.getAt(time, 'object_id', 'quantity') for each time in ctx.times().\n    return null;\n  }`;
-  if (r.kind === 'end')
-    return `(ctx) => {\n    const value = ctx.get(${at});\n    return value === ${literal(r.value)} ? null : { ${tail};\n  }`;
+  if (rule.kind === 'end')
+    return `(ctx) => {\n    const value = ctx.get(${at});\n    return value === ${literal(rule.value)} ? null : { ${tail};\n  }`;
   const holds =
-    r.kind === 'limit'
-      ? `typeof value !== 'number' || value ${r.limit === 'min' ? '>=' : '<='} ${literal(r.value)}`
-      : `value !== ${literal(r.value)}`;
+    rule.kind === 'limit'
+      ? `typeof value !== 'number' || value ${rule.limit === 'min' ? '>=' : '<='} ${literal(rule.value)}`
+      : `value !== ${literal(rule.value)}`;
   return `(ctx) => {\n    for (const time of ctx.times()) {\n      const value = ctx.getAt(time, ${at});\n      if (${holds}) continue;\n      return { time, ${tail};\n    }\n    return null;\n  }`;
 }
 function insertConstraint(source, id, note, body) {
   const comment = `// ${String(note).replace(/\s*\n\s*/g, ' ')}`;
-  const box = /module\.exports\s*=\s*\{/.exec(source);
-  if (box) {
-    const at = box.index + box[0].length;
+  const opening = /module\.exports\s*=\s*\{/.exec(source);
+  if (opening) {
+    const at = opening.index + opening[0].length;
     const lead = source.slice(at).match(/^\s*?\n([ \t]+)/)?.[1] || '  ';
-    const text = `\n${lead}${comment}\n${lead}${q(id)}: ${body.replace(/\n/g, `\n${lead.slice(2)}`)},`;
+    const text = `\n${lead}${comment}\n${lead}${quoted(id)}: ${body.replace(/\n/g, `\n${lead.slice(2)}`)},`;
     return {
       text: source.slice(0, at) + text + source.slice(at).replace(/^(?!\s*\n)/, '\n'),
       at: at + text.indexOf('(ctx)')
     };
   }
   const was = source.replace(/\s*$/, '');
-  const text = `${was ? '\n\n' : ''}${comment}\nWorkSpec.constraint(${q(id)}, ${body.replace(/\n {2}/g, '\n')});\n`;
+  const text = `${was ? '\n\n' : ''}${comment}\nWorkSpec.constraint(${quoted(id)}, ${body.replace(/\n {2}/g, '\n')});\n`;
   return { text: was + text, at: was.length + text.indexOf('(ctx)') };
 }
 function newRule() {
-  const m = S.m;
-  if (!m) return;
-  const first = m.byId.get(S.sel?.kind === 'object' ? S.sel.id : S.tracks[0]?.split(KEY)[0]) || m.objects[0];
-  const r = {
+  const model = studio.model;
+  if (!model) return;
+  const first =
+    model.byId.get(
+      studio.selection?.kind === 'object' ? studio.selection.id : studio.tracks[0]?.split(SEPARATOR)[0]
+    ) || model.objects[0];
+  const draft = {
     group: 'run',
-    kind: m.objects.length ? 'limit' : 'write',
+    kind: model.objects.length ? 'limit' : 'write',
     object: first?.id,
     property: '',
     limit: 'min',
@@ -198,43 +204,48 @@ function newRule() {
     template: 'timing'
   };
   const settle = () => {
-    if (!r.object) return;
-    const list = propertiesOf(r.object, r.kind === 'limit');
-    if (!list.includes(r.property)) {
-      r.property = list[0] || '';
-      r.value = '';
+    if (!draft.object) return;
+    const list = propertiesOf(draft.object, draft.kind === 'limit');
+    if (!list.includes(draft.property)) {
+      draft.property = list[0] || '';
+      draft.value = '';
     }
-    if (r.value === '' && r.property) {
-      const v = valuesOf(r.object, r.property);
-      r.value = r.kind === 'limit' ? 0 : r.kind === 'end' ? (v.at(-1) ?? '') : (v[0] ?? '');
+    if (draft.value === '' && draft.property) {
+      const value = valuesOf(draft.object, draft.property);
+      draft.value =
+        draft.kind === 'limit' ? 0 : draft.kind === 'end' ? (value.at(-1) ?? '') : (value[0] ?? '');
     }
   };
   const body = () => {
     settle();
-    const list = r.object ? propertiesOf(r.object, r.kind === 'limit') : [];
-    const known = r.property ? valuesOf(r.object, r.property) : [];
-    const own = r.kind === 'write' || r.group === 'model';
+    const list = draft.object ? propertiesOf(draft.object, draft.kind === 'limit') : [];
+    const known = draft.property ? valuesOf(draft.object, draft.property) : [];
+    const own = draft.kind === 'write' || draft.group === 'model';
     return html`${group(
       'What should hold',
       html`<div class="choice">
-        ${KINDS.map(([id, t, hint]) => html`<label><input type="radio" name="kind" value="${id}" ${r.group === 'run' && r.kind === id ? html`checked` : ''} ${id !== 'write' && !m.objects.length ? html`disabled` : ''} /><span>${t}</span><small>${hint}</small></label>`)}<label
-          ><input type="radio" name="kind" value="model" ${r.group === 'model' ? html`checked` : ''} /><span
-            >The Starting State is complete</span
+        ${KINDS.map(([id, t, hint]) => html`<label><input type="radio" name="kind" value="${id}" ${draft.group === 'run' && draft.kind === id ? html`checked` : ''} ${id !== 'write' && !model.objects.length ? html`disabled` : ''} /><span>${t}</span><small>${hint}</small></label>`)}<label
+          ><input
+            type="radio"
+            name="kind"
+            value="model"
+            ${draft.group === 'model' ? html`checked` : ''}
+          /><span>The Starting State is complete</span
           ><small>A ready-made check of the project itself, before it runs.</small></label
         >
       </div>`
     )}
     ${
-      r.group === 'model'
+      draft.group === 'model'
         ? field(
             'Check',
             select(
               null,
               Object.entries(TEMPLATES)
-                .filter(([k]) => k !== 'custom')
-                .map(([k, [t]]) => [k, t])
+                .filter(([key]) => key !== 'custom')
+                .map(([key, [t]]) => [key, t])
                 .concat([['custom', TEMPLATES.custom[0]]]),
-              r.template,
+              draft.template,
               { name: 'template' }
             )
           )
@@ -245,137 +256,137 @@ function newRule() {
                   'Object',
                   select(
                     null,
-                    m.objects.map((o) => [o.id, o.name || humanise(o.id)]),
-                    r.object,
+                    model.objects.map((object) => [object.id, object.name || humanise(object.id)]),
+                    draft.object,
                     { name: 'object' }
                   )
-                )}${field('Property', select(null, list.length ? list.map((k) => [k, prop(k).name]) : [['', r.kind === 'limit' ? 'It has no numbers' : 'It has no properties']], r.property, { name: 'property', disabled: !list.length }))}
+                )}${field('Property', select(null, list.length ? list.map((key) => [key, prop(key).name]) : [['', draft.kind === 'limit' ? 'It has no numbers' : 'It has no properties']], draft.property, { name: 'property', disabled: !list.length }))}
               </div>
               <div class="two">
-                ${r.kind === 'limit' ? field('Limit', select(null, LIMITS, r.limit, { name: 'limit' })) : ''}${field(
-                  r.kind === 'limit' ? 'Amount' : r.kind === 'end' ? 'Must be' : 'Must never be',
-                  r.kind === 'limit' || !known.length || known.length > 12
-                    ? input(null, r.value, {
+                ${draft.kind === 'limit' ? field('Limit', select(null, LIMITS, draft.limit, { name: 'limit' })) : ''}${field(
+                  draft.kind === 'limit' ? 'Amount' : draft.kind === 'end' ? 'Must be' : 'Must never be',
+                  draft.kind === 'limit' || !known.length || known.length > 12
+                    ? input(null, draft.value, {
                         name: 'value',
-                        number: r.kind === 'limit',
+                        number: draft.kind === 'limit',
                         unit:
-                          r.kind === 'limit'
-                            ? prop(r.property).unit || m.byId.get(r.object)?.properties?.unit
+                          draft.kind === 'limit'
+                            ? prop(draft.property).unit || model.byId.get(draft.object)?.properties?.unit
                             : ''
                       })
                     : select(
                         null,
-                        known.map((v) => [v, show(v)]),
-                        r.value,
+                        known.map((value) => [value, show(value)]),
+                        draft.value,
                         { name: 'value' }
                       )
                 )}
               </div>`
     }
-    ${field('Name', input(null, r.message || (own ? (r.group === 'model' ? TEMPLATES[r.template][0] : '') : r.property ? words(r) : ''), { name: 'message', max: 160, placeholder: own ? 'For example, No tray is lost' : '' }), { hint: 'Shown when the rule breaks.' })}${field('When it breaks', select(null, SEVERITY, r.severity, { name: 'severity' }))}`;
+    ${field('Name', input(null, draft.message || (own ? (draft.group === 'model' ? TEMPLATES[draft.template][0] : '') : draft.property ? words(draft) : ''), { name: 'message', max: 160, placeholder: own ? 'For example, No tray is lost' : '' }), { hint: 'Shown when the rule breaks.' })}${field('When it breaks', select(null, SEVERITY, draft.severity, { name: 'severity' }))}`;
   };
   dialog({
     title: 'New rule',
     body: body(),
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add rule', { cls: 'main', type: 'submit' })}`,
-    ready: (d) =>
-      d.form.addEventListener('change', (e) => {
-        const { name, value } = e.target;
+    ready: (handle) =>
+      handle.form.addEventListener('change', (event) => {
+        const { name, value } = event.target;
         if (name === 'kind') {
-          r.group = value === 'model' ? 'model' : 'run';
+          draft.group = value === 'model' ? 'model' : 'run';
           if (value !== 'model') {
-            r.kind = value;
-            r.value = '';
+            draft.kind = value;
+            draft.value = '';
           }
         } else if (name === 'object') {
-          r.object = value;
-          r.value = '';
+          draft.object = value;
+          draft.value = '';
         } else if (name === 'property') {
-          r.property = value;
-          r.value = '';
-        } else if (name === 'value') r.value = cast(value);
-        else r[name] = value;
+          draft.property = value;
+          draft.value = '';
+        } else if (name === 'value') draft.value = cast(value);
+        else draft[name] = value;
         const was = document.activeElement?.name;
         document.activeElement?.blur?.();
-        d.update(body());
-        $(`[name="${was}"]${was === 'kind' ? ':checked' : ''}`, d.form)?.focus();
+        handle.update(body());
+        $(`[name="${was}"]${was === 'kind' ? ':checked' : ''}`, handle.form)?.focus();
       }),
-    submit: (data, d) => {
+    submit: (data, handle) => {
       const message = String(data.get('message') || '')
         .trim()
         .replace(/\.$/, '');
       if (!message) {
-        d.error('Give the rule a name, so people know what broke.');
+        handle.error('Give the rule a name, so people know what broke.');
         return false;
       }
-      if (r.group === 'model') {
+      if (draft.group === 'model') {
         addCustom(message, data.get('severity'), data.get('template'));
         return true;
       }
-      if (r.kind !== 'write') {
-        r.value = cast(data.get('value') ?? '');
-        if (!r.property) {
-          d.error('Choose an object that has something to test.');
+      if (draft.kind !== 'write') {
+        draft.value = cast(data.get('value') ?? '');
+        if (!draft.property) {
+          handle.error('Choose an object that has something to test.');
           return false;
         }
-        if (r.kind === 'limit' && typeof r.value !== 'number') {
-          d.error('A limit needs a number.');
+        if (draft.kind === 'limit' && typeof draft.value !== 'number') {
+          handle.error('A limit needs a number.');
           return false;
         }
-        if (r.value === '') {
-          d.error('Say what the value must be.');
+        if (draft.value === '') {
+          handle.error('Say what the value must be.');
           return false;
         }
       }
       const id = unique(
-        r.kind === 'write'
+        draft.kind === 'write'
           ? slug(message) || 'rule'
-          : `${r.object}.${r.kind === 'limit' ? r.limit : r.kind}_${slug(r.property)}`.replace(
+          : `${draft.object}.${draft.kind === 'limit' ? draft.limit : draft.kind}_${slug(draft.property)}`.replace(
               /[^\w.-]/g,
               '_'
             ),
-        m.constraints.map((c) => c.id)
+        model.constraints.map((constraint) => constraint.id)
       );
       const { text, at } = insertConstraint(
-        S.project.files.constraints,
+        studio.project.files.constraints,
         id,
         message,
-        constraint(id, { ...r, message, severity: data.get('severity') })
+        constraint(id, { ...draft, message, severity: data.get('severity') })
       );
       change({ constraints: text }, { flash: true });
       recompute();
-      if (r.kind === 'write') {
+      if (draft.kind === 'write') {
         openAt('constraints', at, { editor: true });
         return true;
       }
-      S.screen = 'simulate';
-      S.view.simulate = 'rules';
+      studio.screen = 'simulate';
+      studio.view.simulate = 'rules';
       render();
-      const c = S.m?.constraints.find((x) => x.id === id);
-      toast(c?.problem ? 'Added. It breaks in this run.' : 'Added. It holds for the whole run.', {
+      const found = studio.model?.constraints.find((x) => x.id === id);
+      toast(found?.problem ? 'Added. It breaks in this run.' : 'Added. It holds for the whole run.', {
         text: 'See the code',
-        run: () => openAt('constraints', c?.at ?? at, { editor: true })
+        run: () => openAt('constraints', found?.at ?? at, { editor: true })
       });
       return true;
     }
   });
 }
-const cast = (v) =>
-  typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v)
-    ? +v
-    : v === 'true'
+const cast = (value) =>
+  typeof value === 'string' && value.trim() !== '' && Number.isFinite(+value)
+    ? +value
+    : value === 'true'
       ? true
-      : v === 'false'
+      : value === 'false'
         ? false
-        : v;
+        : value;
 
 /* ---------- Checks kept in settings ---------- */
-const camel = (t) => {
-  const w = slug(t).split('_');
-  return `validate${w.map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join('')}`;
+const camel = (text) => {
+  const words = slug(text).split('_');
+  return `validate${words.map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join('')}`;
 };
 function addCustom(name, severity, template) {
-  const { list, code, rules: have } = readRules(S.project.settings);
+  const { list, code, rules: have } = readRules(studio.project.settings);
   const id = unique(
     `custom.${slug(name)}`,
     have.map((r) => r.id)
@@ -397,19 +408,19 @@ function addCustom(name, severity, template) {
   };
   configure({
     settings: writeRules(
-      S.project.settings,
+      studio.project.settings,
       [...list, entry],
       `${code.trim() ? `${code.trim()}\n\n` : ''}${fromTemplate(fn, template, name)}\n`
     )
   });
-  S.screen = 'simulate';
-  S.view.simulate = 'rules';
+  studio.screen = 'simulate';
+  studio.view.simulate = 'rules';
   render();
   if (template === 'custom') editCustom(id);
   else toast('Added.');
 }
 function editCustom(id) {
-  const { list, code } = readRules(S.project.settings);
+  const { list, code } = readRules(studio.project.settings);
   const rule = list.find((r) => r?.id === id);
   const fn = findFunction(code, rule.function);
   dialog({
@@ -421,18 +432,18 @@ function editCustom(id) {
       ${field('Description', input(null, rule.description || '', { name: 'description' }))}
       ${field('Rule logic', area(null, fn?.text || '', { name: 'code', mono: true, rows: 16 }), { hint: 'JavaScript. It reads this.simulation and reports with this.addResult. It runs by itself, without the network.' })}${field('Settings, as JSON', input(null, JSON.stringify(rule.params ?? {}), { name: 'params', mono: true }), { hint: 'The rule reads these as metric.params.' })}`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Save rule', { cls: 'main', type: 'submit' })}`,
-    submit: (data, d) => {
+    submit: (data, handle) => {
       let params;
       try {
         params = JSON.parse(data.get('params') || '{}');
         if (!params || typeof params !== 'object' || Array.isArray(params)) throw 0;
       } catch {
-        d.error('The settings must be a JSON object, such as {"minimum": 5}.');
+        handle.error('The settings must be a JSON object, such as {"minimum": 5}.');
         return false;
       }
       const text = String(data.get('code')).trim();
       if (text && !findFunction(text, rule.function)) {
-        d.error(`Keep the function name ${rule.function}, so Studio can find it.`);
+        handle.error(`Keep the function name ${rule.function}, so Studio can find it.`);
         return false;
       }
       const next = {
@@ -445,7 +456,7 @@ function editCustom(id) {
       const body = fn ? code.slice(0, fn.start) + text + code.slice(fn.end) : `${code.trim()}\n\n${text}\n`;
       configure({
         settings: writeRules(
-          S.project.settings,
+          studio.project.settings,
           list.map((r) => (r === rule ? next : r)),
           body
         )
@@ -454,15 +465,16 @@ function editCustom(id) {
     }
   });
 }
-function customMenu(id, e) {
-  const { list, code, rules: all } = readRules(S.project.settings);
+function customMenu(id, event) {
+  const { list, code, rules: all } = readRules(studio.project.settings);
   const rule = all.find((r) => r.id === id);
-  menu(e, [
+  menu(event, [
     { text: 'Edit', icon: 'code', run: () => editCustom(id) },
     {
       text: rule.off ? 'Turn on' : 'Turn off',
       icon: rule.off ? 'check' : 'minus',
-      run: () => configure({ settings: writeRules(S.project.settings, setOff(list, id, !rule.off), code) })
+      run: () =>
+        configure({ settings: writeRules(studio.project.settings, setOff(list, id, !rule.off), code) })
     },
     '-',
     {
@@ -480,7 +492,7 @@ function customMenu(id, e) {
         const fn = findFunction(code, rule.function);
         configure({
           settings: writeRules(
-            S.project.settings,
+            studio.project.settings,
             setOff(list, id, false).filter((r) => r?.id !== id),
             fn ? (code.slice(0, fn.start) + code.slice(fn.end)).replace(/\n{3,}/g, '\n\n').trim() : code
           )
@@ -489,22 +501,26 @@ function customMenu(id, e) {
     }
   ]);
 }
-const at = (id) => S.m.constraints.find((c) => c.id === id);
+const at = (id) => studio.model.constraints.find((constraint) => constraint.id === id);
 export const acts = {
   'add-rule': newRule,
   'open-rule': (id) => openAt('constraints', at(id)?.at ?? 0, { editor: true }),
   'edit-rule': editCustom,
   'custom-menu': customMenu,
   'open-file': (file) => openAt(file, 0, { editor: true }),
-  'rule-menu': (id, e) => {
-    const c = at(id);
-    menu(e, [
+  'rule-menu': (id, event) => {
+    const constraint = at(id);
+    menu(event, [
       {
         text: `Open in ${FILE.constraints}`,
         icon: 'code',
-        run: () => openAt('constraints', c.at, { editor: true })
+        run: () => openAt('constraints', constraint.at, { editor: true })
       },
-      c.problem && { text: 'Show the problem', icon: 'problem', run: () => showProblem(c.problem.key) }
+      constraint.problem && {
+        text: 'Show the problem',
+        icon: 'problem',
+        run: () => showProblem(constraint.problem.key)
+      }
     ]);
   }
 };

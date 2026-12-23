@@ -6,7 +6,7 @@ import { hhmm } from './format.js';
 export const DAY = 1440;
 const MINUTE = 60000;
 const ISO = /^\d{4}-\d{2}-\d{2}T/;
-const isIso = (v) => typeof v === 'string' && ISO.test(v.trim());
+const isIso = (value) => typeof value === 'string' && ISO.test(value.trim());
 
 function zonedMidnight(date, zone) {
   const wanted = Date.UTC(date.y, date.m - 1, date.d);
@@ -19,7 +19,7 @@ function zonedMidnight(date, zone) {
   return guess;
 }
 function parts(millis, zone) {
-  const f = new Intl.DateTimeFormat('en-GB', {
+  const formatter = new Intl.DateTimeFormat('en-GB', {
     timeZone: zone,
     year: 'numeric',
     month: '2-digit',
@@ -28,7 +28,7 @@ function parts(millis, zone) {
     minute: '2-digit',
     hourCycle: 'h23'
   });
-  const p = Object.fromEntries(f.formatToParts(new Date(millis)).map((x) => [x.type, +x.value]));
+  const p = Object.fromEntries(formatter.formatToParts(new Date(millis)).map((x) => [x.type, +x.value]));
   return { y: p.year, m: p.month, d: p.day, h: p.hour, min: p.minute };
 }
 function zoneOf(simulation) {
@@ -44,9 +44,9 @@ function zoneOf(simulation) {
 export function frame(simulation) {
   const stamps = [
     simulation?.config?.start_time,
-    ...(simulation?.process?.tasks || []).map((t) => t?.start)
+    ...(simulation?.process?.tasks || []).map((task) => task?.start)
   ].filter(isIso);
-  const times = stamps.map((s) => Date.parse(s)).filter(Number.isFinite);
+  const times = stamps.map((words) => Date.parse(words)).filter(Number.isFinite);
   if (!times.length) return { dated: false, offset: 0 };
   const zone = zoneOf(simulation);
   const first = parts(Math.min(...times), zone);
@@ -59,62 +59,65 @@ export function frame(simulation) {
     offset: midnight / MINUTE,
     date: (t) => new Date(midnight + t * MINUTE),
     /* Write a start the way this project already writes them. */
-    iso(t) {
-      const at = Math.round(midnight / MINUTE + t) * MINUTE;
+    iso(time) {
+      const at = Math.round(midnight / MINUTE + time) * MINUTE;
       if (suffix === 'Z') return new Date(at).toISOString().replace('.000Z', 'Z');
       const shift = (suffix[0] === '-' ? -1 : 1) * (+suffix.slice(1, 3) * 60 + +suffix.slice(4, 6));
       return new Date(at + shift * MINUTE).toISOString().slice(0, 19) + suffix;
     }
   };
 }
-const wall = (f, t) =>
+const wall = (formatter, time) =>
   new Intl.DateTimeFormat('en-GB', {
-    timeZone: f.zone,
+    timeZone: formatter.zone,
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23'
-  }).format(f.date(t));
-export const clockAt = (f, t) => (f.dated ? wall(f, t) : hhmm(t));
-export const dayName = (f, day, style = 'short') =>
-  f.dated
-    ? new Intl.DateTimeFormat([], { timeZone: f.zone, weekday: style, day: 'numeric', month: style }).format(
-        f.date(day * DAY + 720)
-      )
+  }).format(formatter.date(time));
+export const clockAt = (frame, t) => (frame.dated ? wall(frame, t) : hhmm(t));
+export const dayName = (frame, day, style = 'short') =>
+  frame.dated
+    ? new Intl.DateTimeFormat([], {
+        timeZone: frame.zone,
+        weekday: style,
+        day: 'numeric',
+        month: style
+      }).format(frame.date(day * DAY + 720))
     : `Day ${day + 1}`;
 
 /* A start in the form the document uses: a clock time, a day and time, or a date-time. */
-export function writeStart(f, t, previous) {
-  t = Math.round(t);
-  if (f.dated) return f.iso(t);
+export function writeStart(frame, time, previous) {
+  time = Math.round(time);
+  if (frame.dated) return frame.iso(time);
   if (previous && typeof previous === 'object')
-    return { ...previous, day: Math.floor(t / DAY) + 1, time: hhmm(t) };
-  return t >= DAY ? { day: Math.floor(t / DAY) + 1, time: hhmm(t) } : hhmm(t);
+    return { ...previous, day: Math.floor(time / DAY) + 1, time: hhmm(time) };
+  return time >= DAY ? { day: Math.floor(time / DAY) + 1, time: hhmm(time) } : hhmm(time);
 }
 /* Keep the form of the previous duration: "30m" stays shorthand, "PT30M" stays ISO, 30 stays a number. */
-export function writeDuration(m, previous, unit = 'minutes') {
+export function writeDuration(minutes, previous, unit = 'minutes') {
   if (typeof previous === 'number') {
-    const n = unit === 'hours' ? m / 60 : unit === 'seconds' ? m * 60 : m;
+    const n = unit === 'hours' ? minutes / 60 : unit === 'seconds' ? minutes * 60 : minutes;
     if (Number.isInteger(n)) return n;
   }
   if (typeof previous === 'string' && /^P/i.test(previous.trim())) {
-    const h = Math.floor(m / 60);
-    const r = m % 60;
-    return `PT${h ? h + 'H' : ''}${r || !h ? (Number.isInteger(r) ? r + 'M' : `${Math.round(r * 60)}S`) : ''}`;
+    const height = Math.floor(minutes / 60);
+    const r = minutes % 60;
+    return `PT${height ? height + 'H' : ''}${r || !height ? (Number.isInteger(r) ? r + 'M' : `${Math.round(r * 60)}S`) : ''}`;
   }
   const was = typeof previous === 'string' && previous.match(/^\d+(?:\.\d+)?([smhdwM])$/)?.[1];
   const size = { h: 60, d: DAY }[was];
-  if (size && Number.isInteger(m / size)) return `${m / size}${was}`;
-  return Number.isInteger(m) ? `${m}m` : `${Math.round(m * 60)}s`;
+  if (size && Number.isInteger(minutes / size)) return `${minutes / size}${was}`;
+  return Number.isInteger(minutes) ? `${minutes}m` : `${Math.round(minutes * 60)}s`;
 }
 /* "30", "30m", "1h 30m", "1:30" or "90 min", as minutes. */
 export function readDuration(text) {
-  const s = String(text).trim().toLowerCase();
-  if (!s) return null;
-  if (/^\d+(\.\d+)?$/.test(s)) return +s;
-  const c = s.match(/^(\d+):(\d{2})$/);
-  if (c) return +c[1] * 60 + +c[2];
+  const words = String(text).trim().toLowerCase();
+  if (!words) return null;
+  if (/^\d+(\.\d+)?$/.test(words)) return +words;
+  const match = words.match(/^(\d+):(\d{2})$/);
+  if (match) return +match[1] * 60 + +match[2];
   let total = 0;
-  const rest = s.replace(
+  const rest = words.replace(
     /(\d+(?:\.\d+)?)\s*(d|days?|h|hrs?|hours?|m|mins?|minutes?|s|secs?|seconds?)(?![a-z])/g,
     (_, n, u) => {
       total += +n * (u[0] === 'd' ? DAY : u[0] === 'h' ? 60 : u[0] === 's' ? 1 / 60 : 1);

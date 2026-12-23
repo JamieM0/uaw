@@ -1,51 +1,58 @@
 /* Objects: people, equipment, materials and everything else the work touches. */
 import { html, btn, icon, select, empty, dialog, field, group, input, patch, $ } from '../ui.js';
-import { S, edit, select as choose } from '../session.js';
+import { studio, edit, select as choose } from '../session.js';
 import { label, value, whereIs } from '../model.js';
-import { glyph, picked, who } from '../parts.js';
+import { glyph, picked, performerMark } from '../parts.js';
 import { TYPE_GROUP, TYPES, addObject, defineType, typesOf } from '../edit.js';
 import { humanise, plural, show } from '../format.js';
 import { findBox } from './process.js';
 
-const groupName = (m, type) => TYPE_GROUP[type] || m.sim.type_definitions?.[type]?.name || humanise(type);
-export const tools = (m) => {
-  const types = [...new Set(m.objects.map((o) => o.type))];
-  return html`${findBox('objects', 'an object')}${types.length > 1 ? select('filter', [['', 'All types'], ...types.map((t) => [t, groupName(m, t)])], S.types.objects, { arg: 'objects', label: 'Type' }) : ''}${btn('add-object', 'Add object', { icon: 'plus', cls: 'line' })}`;
+const groupName = (model, type) =>
+  TYPE_GROUP[type] || model.sim.type_definitions?.[type]?.name || humanise(type);
+export const tools = (model) => {
+  const types = [...new Set(model.objects.map((object) => object.type))];
+  return html`${findBox('objects', 'an object')}${types.length > 1 ? select('filter', [['', 'All types'], ...types.map((t) => [t, groupName(model, t)])], studio.typeFilter.objects, { arg: 'objects', label: 'Type' }) : ''}${btn('add-object', 'Add object', { icon: 'plus', cls: 'line' })}`;
 };
-export function objects(m) {
-  if (!m.objects.length)
+export function objects(model) {
+  if (!model.objects.length)
     return html`<div class="work">
       ${empty('Who and what is involved?', 'Add the people who do the work, the equipment they use, and the materials that go in and come out. Each keeps a state that tasks can change.', html`${btn('add-object', 'Add a person', { icon: 'actor', cls: 'main', arg: 'actor' })}${btn('add-object', 'Add equipment', { icon: 'equipment', cls: 'line', arg: 'equipment' })}${btn('add-object', 'Add a resource', { icon: 'resource', cls: 'line', arg: 'resource' })}`)}
     </div>`;
-  const q = S.find.objects.trim().toLowerCase();
-  const list = m.objects.filter(
-    (o) =>
-      (!q || `${o.name} ${o.id} ${o.type} ${m.place(o.location || '')}`.toLowerCase().includes(q)) &&
-      (!S.types.objects || o.type === S.types.objects)
+  const query = studio.search.objects.trim().toLowerCase();
+  const list = model.objects.filter(
+    (object) =>
+      (!query ||
+        `${object.name} ${object.id} ${object.type} ${model.place(object.location || '')}`
+          .toLowerCase()
+          .includes(query)) &&
+      (!studio.typeFilter.objects || object.type === studio.typeFilter.objects)
   );
-  const t = S.t;
+  const time = studio.time;
   if (!list.length)
     return html`<div class="work">
-      ${empty('No objects match', `Nothing here is called “${S.find.objects.trim()}”.`, btn('clear-find', 'Show all objects', { cls: 'line', arg: 'objects' }))}
+      ${empty('No objects match', `Nothing here is called “${studio.search.objects.trim()}”.`, btn('clear-find', 'Show all objects', { cls: 'line', arg: 'objects' }))}
     </div>`;
   const quoted = new Map(
-    m.objects.map((o) => [o.id, new RegExp(`['"\`]${o.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"\`]`)])
+    model.objects.map((object) => [
+      object.id,
+      new RegExp(`['"\`]${object.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"\`]`)
+    ])
   );
-  const used = (o) =>
-    m.tasks.filter(
-      (x) =>
-        x.by === o.id ||
-        x.reservations.some((r) => r.resource === o.id) ||
-        (x.source && quoted.get(o.id).test(x.source.text))
+  const used = (object) =>
+    model.tasks.filter(
+      (task) =>
+        task.performerId === object.id ||
+        task.reservations.some((reservation) => reservation.resource === object.id) ||
+        (task.source && quoted.get(object.id).test(task.source.text))
     ).length;
   const order = Object.keys(TYPE_GROUP);
   const rank = (type) => (order.indexOf(type) + 99) % 99;
   const groups = [...new Set(list.map((o) => o.type))].sort((a, b) => rank(a) - rank(b));
-  const slot = new Map(m.performers.map((p) => [p.id, p]));
+  const slot = new Map(model.performers.map((performer) => [performer.id, performer]));
   return html`<div class="work">
     <table class="table">
       <caption class="sr">
-        Objects, with their state at ${label(m, t)}
+        Objects, with their state at ${label(model, time)}
       </caption>
       <colgroup>
         <col />
@@ -58,42 +65,44 @@ export function objects(m) {
         <tr>
           <th scope="col">Object</th>
           <th scope="col">Location</th>
-          <th scope="col">State at ${label(m, t)}</th>
+          <th scope="col">State at ${label(model, time)}</th>
           <th scope="col" class="opt fold">Quantity</th>
           <th scope="col" class="opt">Used by</th>
         </tr>
       </thead>
-      ${groups.map((g) => {
-        const mine = list.filter((o) => o.type === g);
-        return html`<tbody data-key="${g}">
+      ${groups.map((group) => {
+        const mine = list.filter((o) => o.type === group);
+        return html`<tbody data-key="${group}">
           <tr class="group">
-            <th scope="rowgroup">${groupName(m, g)} <span>${mine.length}</span></th>
+            <th scope="rowgroup">${groupName(model, group)} <span>${mine.length}</span></th>
             <td></td>
             <td></td>
             <td class="opt fold"></td>
             <td class="opt"></td>
           </tr>
-          ${mine.map((o) => {
-            const n = value(m, o.id, 'quantity', t) ?? o.properties?.quantity;
-            const st = value(m, o.id, 'state', t) ?? o.properties?.state;
-            const first = m.series.get(`${o.id}\u0000state`)?.points[0]?.v;
-            const at = whereIs(m, o.id, t);
-            const jobs = used(o);
-            const p = slot.get(o.id);
-            return html`<tr data-key="${o.id}" aria-selected="${String(picked('object', o.id))}">
+          ${mine.map((object) => {
+            const quantity = value(model, object.id, 'quantity', time) ?? object.properties?.quantity;
+            const state = value(model, object.id, 'state', time) ?? object.properties?.state;
+            const first = model.series.get(`${object.id}\u0000state`)?.points[0]?.value;
+            const at = whereIs(model, object.id, time);
+            const jobs = used(object);
+            const performer = slot.get(object.id);
+            return html`<tr data-key="${object.id}" aria-selected="${String(picked('object', object.id))}">
               <td>
-                <button type="button" class="rowlink" data-act="select-object" data-arg="${o.id}">
-                  ${p ? who(p) : glyph(o)}<span class="cut" title="${o.name || o.id}"
-                    >${o.name || humanise(o.id)}</span
+                <button type="button" class="rowlink" data-act="select-object" data-arg="${object.id}">
+                  ${performer ? performerMark(performer) : glyph(object)}<span
+                    class="cut"
+                    title="${object.name || object.id}"
+                    >${object.name || humanise(object.id)}</span
                   >
                 </button>
               </td>
-              <td class="soft">${at ? m.place(at) : html`<span class="faint">None</span>`}</td>
-              <td class="${m.run && st !== first ? 'changed' : ''}">
-                ${st === undefined ? html`<span class="faint">No state</span>` : show(st)}
+              <td class="soft">${at ? model.place(at) : html`<span class="faint">None</span>`}</td>
+              <td class="${model.run && state !== first ? 'changed' : ''}">
+                ${state === undefined ? html`<span class="faint">No state</span>` : show(state)}
               </td>
               <td class="opt fold">
-                ${typeof n === 'number' ? `${show(n)} ${o.properties?.unit || ''}` : ''}
+                ${typeof quantity === 'number' ? `${show(quantity)} ${object.properties?.unit || ''}` : ''}
               </td>
               <td class="opt soft">
                 ${jobs ? plural(jobs, 'task') : html`<span class="faint">Nothing</span>`}
@@ -107,19 +116,19 @@ export function objects(m) {
   </div>`;
 }
 function newObject(type, at) {
-  const m = S.m;
-  if (!m) return;
-  const types = typesOf(m.sim, S.project.settings);
-  const d = dialog({
+  const model = studio.model;
+  if (!model) return;
+  const types = typesOf(model.sim, studio.project.settings);
+  const handle = dialog({
     title: 'New object',
-    body: html`${field('Name', input(null, '', { name: 'name', focus: true, placeholder: type === 'actor' ? 'For example, Baker' : 'For example, Oven', max: 120 }))}${group('Type', typeList(types, type || 'actor'))}${field('Location', select(null, [['', 'Nowhere in particular'], ...m.locations.map((l) => [l.id, l.name || humanise(l.id)])], at || (S.sel?.kind === 'location' && S.sel.id) || '', { name: 'location' }))}`,
+    body: html`${field('Name', input(null, '', { name: 'name', focus: true, placeholder: type === 'actor' ? 'For example, Baker' : 'For example, Oven', max: 120 }))}${group('Type', typeList(types, type || 'actor'))}${field('Location', select(null, [['', 'Nowhere in particular'], ...model.locations.map((location) => [location.id, location.name || humanise(location.id)])], at || (studio.selection?.kind === 'location' && studio.selection.id) || '', { name: 'location' }))}`,
     foot: html`<span class="start">${btn('define', 'Define a type')}</span
       >${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add object', { cls: 'main', type: 'submit' })}`,
-    on: { define: () => newType(d) },
-    submit: (data, x) => {
+    on: { define: () => newType(handle) },
+    submit: (data, handle) => {
       const name = String(data.get('name')).trim();
       if (!name) {
-        x.error('Give the object a name.');
+        handle.error('Give the object a name.');
         return false;
       }
       const id = edit(
@@ -127,14 +136,14 @@ function newObject(type, at) {
           addObject(
             sim,
             { name, type: data.get('type'), location: data.get('location') },
-            S.project.settings
+            studio.project.settings
           ),
         { flash: true }
       );
       if (id)
         choose('object', id, {
           inspect: 'start',
-          stay: S.screen === 'model' && S.view.model === 'physical'
+          stay: studio.screen === 'model' && studio.view.model === 'physical'
         });
       return true;
     }
@@ -145,9 +154,9 @@ const typeList = (types, on) =>
     ${types.map(([id, name, hint]) => html`<label><input type="radio" name="type" value="${id}" ${id === on ? html`checked` : ''} /><span>${name}</span><small>${hint}</small></label>`)}
   </div>`;
 function newType(parent) {
-  const line = (i) =>
+  const line = (index) =>
     html`<div class="two">
-      ${input(null, '', { name: `p${i}`, label: `Property ${i + 1}`, placeholder: 'Property, such as Temperature' })}${select(
+      ${input(null, '', { name: `p${index}`, label: `Property ${index + 1}`, placeholder: 'Property, such as Temperature' })}${select(
         null,
         [
           ['number', 'Number'],
@@ -155,7 +164,7 @@ function newType(parent) {
           ['boolean', 'Yes or no']
         ],
         'number',
-        { name: `t${i}`, label: `Type of property ${i + 1}` }
+        { name: `t${index}`, label: `Type of property ${index + 1}` }
       )}
     </div>`;
   dialog({
@@ -177,10 +186,10 @@ function newType(parent) {
       </div>
       ${group('Properties, if it needs any', html`<div class="form">${[0, 1, 2].map(line)}</div>`)}`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Define type', { cls: 'main', type: 'submit' })}`,
-    submit: (data, d) => {
+    submit: (data, handle) => {
       const name = String(data.get('name')).trim();
       if (!name) {
-        d.error('Give the type a name.');
+        handle.error('Give the type a name.');
         return false;
       }
       const id = edit(
@@ -197,7 +206,10 @@ function newType(parent) {
       if (!id) return false;
       patch(
         $('[data-types]', parent.form),
-        typeList(typesOf(S.m.sim, S.project.settings), id).s.replace(/^<div[^>]*>|<\/div>$/g, '')
+        typeList(typesOf(studio.model.sim, studio.project.settings), id).s.replace(
+          /^<div[^>]*>|<\/div>$/g,
+          ''
+        )
       );
       const box = $(`[name=type][value="${id}"]`, parent.form);
       if (box) box.checked = true;

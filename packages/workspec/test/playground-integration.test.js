@@ -192,7 +192,7 @@ test('A project that nobody edited is written back byte for byte', async () => {
 
 const RAW_ALLOWED = [
     'icons.js: `<svg class="i', "app.js: $('#mark').innerHTML", 'ui.js: name) : html`', "ui.js: '<hr>'",
-    'ui.js: name)}=', 'tutorial.js: s.instructions)', 'digital.js: `<${tag} `)', 'digital.js: `</${tag}>`)'
+    'ui.js: name)}=', 'tutorial.js: current.instructions)', 'digital.js: `<${tag} `)', 'digital.js: `</${tag}>`)'
 ];
 
 test('Studio escapes every value it puts in markup, and is safe inside attributes', async () => {
@@ -208,7 +208,7 @@ test('Studio escapes every value it puts in markup, and is safe inside attribute
     // raw() is the only way past that, so each use must be one of these: the logo in the page, the
     // icon set, names of attributes written in Studio, and the tutorial's own text.
     const files = require(path.join(repoRoot, 'web', 'scripts', 'studio-version.js')).modules();
-    const uses = files.flatMap((file) => [...readText(path.join(repoRoot, 'web', file)).matchAll(/(?<![.\w])raw\(([^;,]{0,40})/g)].map((match) => `${path.basename(file)}: ${match[1]}`));
+    const uses = files.flatMap((file) => [...readText(path.join(repoRoot, 'web', file)).matchAll(/(?<![.\w])raw\(\s*([^;,]{0,40})/g)].map((match) => `${path.basename(file)}: ${match[1]}`));
     assert.deepEqual(uses.filter((use) => !RAW_ALLOWED.some((allowed) => use.startsWith(allowed))), []);
     for (const file of files) assert.doesNotMatch(readText(path.join(repoRoot, 'web', file)), /insertAdjacentHTML|document\.write\(|\.outerHTML\s*=/, `${file} writes markup around the escaping`);
 });

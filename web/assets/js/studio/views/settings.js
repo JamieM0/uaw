@@ -1,6 +1,6 @@
 /* Settings, for Studio and for the open project, and the feedback form. */
 import { html, btn, dialog, field, input, area, pick, select, check, toast, download } from '../ui.js';
-import { S, recompute, render } from '../session.js';
+import { studio, recompute, render } from '../session.js';
 import { SPEEDS, savePrefs } from '../state.js';
 
 const FEEDBACK = 'https://4hmwnax7r1.execute-api.us-east-1.amazonaws.com/default/uaw-feedback-handler';
@@ -15,8 +15,8 @@ const row = (title, hint, control) =>
   </div>`;
 function settings() {
   const chosen = document.documentElement.dataset.theme || 'system';
-  const p = S.project && !S.lesson && S.screen !== 'projects' ? S.project : null;
-  const days = S.m?.multi;
+  const project = studio.project && !studio.lesson && studio.screen !== 'projects' ? studio.project : null;
+  const days = studio.model?.multi;
   dialog({
     title: 'Settings',
     body: html`<section>
@@ -36,22 +36,22 @@ function settings() {
             'wide'
           )
         )}
-        ${row('Run while I type', 'Off, Studio waits until you select Check now.', check('auto-check', 'On', S.autoCheck))}${row(
+        ${row('Run while I type', 'Off, Studio waits until you select Check now.', check('auto-check', 'On', studio.autoCheck))}${row(
           'Playback speed',
           days ? 'Nights and closed days pass faster.' : '',
           select(
             'speed',
             SPEEDS.map((n) => [n, `${n}×`]),
-            S.speed,
+            studio.speed,
             { label: 'Playback speed' }
           )
-        )}${row('Snap to the grid', 'When you move things in Physical, Digital and Displays.', check('snap', 'On', S.snap))}
+        )}${row('Snap to the grid', 'When you move things in Physical, Digital and Displays.', check('snap', 'On', studio.snapping))}
       </section>
       ${
-        p
+        project
           ? html`<section>
-              <h3>${p.name}</h3>
-              ${row('Seed', 'The same seed gives the Generator the same random values.', input('seed', p.seed, { number: true, label: 'Seed' }))}${row('Agent', p.settings.agentEndpoint || 'On this computer', btn('agent-address', 'Change the address', { cls: 'line' }))}${row('Older rules', 'Checks from before Constraints. They run apart from the page, without the network.', btn('view-simulate', 'Open Rules', { cls: 'line', arg: 'rules' }))}
+              <h3>${project.name}</h3>
+              ${row('Seed', 'The same seed gives the Generator the same random values.', input('seed', project.seed, { number: true, label: 'Seed' }))}${row('Agent', project.settings.agentEndpoint || 'On this computer', btn('agent-address', 'Change the address', { cls: 'line' }))}${row('Older rules', 'Checks from before Constraints. They run apart from the page, without the network.', btn('view-simulate', 'Open Rules', { cls: 'line', arg: 'rules' }))}
             </section>`
           : ''
       }`,
@@ -65,7 +65,7 @@ function settings() {
   });
 }
 function feedback() {
-  const d = dialog({
+  const handle = dialog({
     title: 'Send feedback',
     body: html`<p>
         What were you trying to do, and what happened? This goes to the people who make WorkSpec, with the
@@ -79,27 +79,27 @@ function feedback() {
       >${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Send feedback', { cls: 'main', type: 'submit' })}`,
     on: {
       'keep-feedback': () => {
-        const x = read(new FormData(d.form));
+        const error = read(new FormData(handle.form));
         download(
-          `${x.message}\n\n${[x.name, x.email].filter(Boolean).join(', ')}\n`,
+          `${error.message}\n\n${[error.name, error.email].filter(Boolean).join(', ')}\n`,
           'workspec-feedback.txt',
           'text/plain'
         );
       }
     },
     submit: async (data) => {
-      const x = read(data);
+      const answer = read(data);
       if (!data.get('subject').trim() || !data.get('body').trim()) {
-        d.error('Write a subject and a message.');
+        handle.error('Write a subject and a message.');
         return false;
       }
-      const r = await fetch(FEEDBACK, {
+      const response = await fetch(FEEDBACK, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(x)
+        body: JSON.stringify(answer)
       }).catch(() => null);
-      if (!r?.ok) {
-        d.error(
+      if (!response?.ok) {
+        handle.error(
           'It could not be sent. Check the connection and try again, or download it and send it later.'
         );
         return false;
@@ -118,20 +118,20 @@ const read = (data) => ({
 export const acts = { settings, feedback };
 export const sets = {
   'auto-check': (on) => {
-    S.autoCheck = on;
+    studio.autoCheck = on;
     savePrefs();
-    if (on && S.behind) {
+    if (on && studio.needsCheck) {
       recompute();
       render();
     }
   },
-  speed: (v) => {
-    S.speed = +v;
+  speed: (value) => {
+    studio.speed = +value;
     savePrefs();
     render();
   },
   snap: (on) => {
-    S.snap = on;
+    studio.snapping = on;
     savePrefs();
     render();
   }

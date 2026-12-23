@@ -3,7 +3,7 @@
    memory in this tab. All three answer to the same small directory interface, so one set of code
    reads, writes, copies and restores them. Nothing here touches the page. */
 
-const DB = 'uaw-playground-v2';
+const DATABASE = 'uaw-playground-v2';
 const DB_VERSION = 4;
 const REGISTRY = 'project-registry';
 const OLD_PROJECTS = 'projects';
@@ -55,14 +55,14 @@ export const blank = {
   constraints: () =>
     '// WorkSpec 2 Constraints\n// Rules inspect the resolved simulation with ctx.state(), ctx.stateAt(), ctx.get(), ctx.getAt(), and ctx.times().\n'
 };
-const complete = (files = {}) => Object.fromEntries(PARTS.map((k) => [k, files[k] ?? blank[k]()]));
-const missing = (e) => e?.name === 'NotFoundError';
-const aborted = (e) => e?.name === 'AbortError';
-const refused = (e) => e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
+const complete = (files = {}) => Object.fromEntries(PARTS.map((key) => [key, files[key] ?? blank[key]()]));
+const missing = (event) => event?.name === 'NotFoundError';
+const aborted = (event) => event?.name === 'AbortError';
+const refused = (event) => event?.name === 'NotAllowedError' || event?.name === 'SecurityError';
 const wait = (request) =>
-  new Promise((ok, no) => {
-    request.onsuccess = () => ok(request.result);
-    request.onerror = () => no(request.error);
+  new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
   });
 
 /* ---------- A directory in memory ---------- */
@@ -79,8 +79,8 @@ class MemoryFile {
   async createWritable() {
     let next = [];
     return {
-      write: async (v) => {
-        next.push(v);
+      write: async (value) => {
+        next.push(value);
       },
       close: async () => {
         this.parts = next;
@@ -103,11 +103,11 @@ export class MemoryDirectory {
     this.children.set(name, made);
     return made;
   }
-  getDirectoryHandle(name, o = {}) {
-    return this.#get(name, 'directory', () => new MemoryDirectory(name), o.create);
+  getDirectoryHandle(name, options = {}) {
+    return this.#get(name, 'directory', () => new MemoryDirectory(name), options.create);
   }
-  getFileHandle(name, o = {}) {
-    return this.#get(name, 'file', () => new MemoryFile(name), o.create);
+  getFileHandle(name, options = {}) {
+    return this.#get(name, 'file', () => new MemoryFile(name), options.create);
   }
   async removeEntry(name) {
     if (!this.children.delete(name)) throw gone(name);
@@ -121,9 +121,9 @@ export class MemoryDirectory {
 const readText = async (dir, name) => {
   try {
     return await (await (await dir.getFileHandle(name)).getFile()).text();
-  } catch (e) {
-    if (missing(e)) return null;
-    throw e;
+  } catch (error) {
+    if (missing(error)) return null;
+    throw error;
   }
 };
 async function readJson(dir, name, fallback) {
@@ -131,26 +131,26 @@ async function readJson(dir, name, fallback) {
   if (text === null) return fallback;
   try {
     return JSON.parse(text);
-  } catch (e) {
-    throw new Error(`${name} is not valid JSON: ${e.message}`);
+  } catch (error) {
+    throw new Error(`${name} is not valid JSON: ${error.message}`);
   }
 }
 async function write(dir, name, data) {
-  const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+  const writer = await (await dir.getFileHandle(name, { create: true })).createWritable();
   try {
-    await w.write(data);
-    await w.close();
-  } catch (e) {
-    await w.abort?.().catch(() => {});
-    throw e;
+    await writer.write(data);
+    await writer.close();
+  } catch (error) {
+    await writer.abort?.().catch(() => {});
+    throw error;
   }
 }
 const subdir = async (dir, name) => {
   try {
     return await dir.getDirectoryHandle(name);
-  } catch (e) {
-    if (missing(e)) return null;
-    throw e;
+  } catch (error) {
+    if (missing(error)) return null;
+    throw error;
   }
 };
 async function copyDirectory(from, to) {
@@ -174,8 +174,8 @@ async function freshDirectory(parent, name) {
       try {
         await parent[get](at);
         free = false;
-      } catch (e) {
-        if (!missing(e)) free = false;
+      } catch (error) {
+        if (!missing(error)) free = false;
       }
     }
     if (free) return parent.getDirectoryHandle(at, { create: true });
@@ -195,11 +195,11 @@ const EXTENSION = {
 export const extension = (type) => EXTENSION[type] || 'bin';
 function toBlob(data) {
   if (data instanceof Blob) return data;
-  const m = String(data || '').match(/^data:([^;,]+)?(;base64)?,(.*)$/s);
-  if (!m) return new Blob([data || '']);
-  const s = m[2] ? atob(m[3]) : decodeURIComponent(m[3]);
-  const out = m[2] ? Uint8Array.from(s, (c) => c.charCodeAt(0)) : s;
-  return new Blob([out], { type: m[1] || 'application/octet-stream' });
+  const match = String(data || '').match(/^data:([^;,]+)?(;base64)?,(.*)$/s);
+  if (!match) return new Blob([data || '']);
+  const s = match[2] ? atob(match[3]) : decodeURIComponent(match[3]);
+  const out = match[2] ? Uint8Array.from(s, (c) => c.charCodeAt(0)) : s;
+  return new Blob([out], { type: match[1] || 'application/octet-stream' });
 }
 
 /* place: 'folder' (on the computer), 'browser' (private storage), 'memory' (this tab), 'sample' (not kept yet). */
@@ -235,17 +235,17 @@ export class ProjectStore {
 
   /* ---------- What this browser remembers ---------- */
   #openDatabase() {
-    return new Promise((ok) => {
+    return new Promise((resolve) => {
       if (!this.env.indexedDB) {
         this.remembers = false;
-        return ok();
+        return resolve();
       }
       let request;
       try {
-        request = this.env.indexedDB.open(DB, DB_VERSION);
+        request = this.env.indexedDB.open(DATABASE, DB_VERSION);
       } catch {
         this.remembers = false;
-        return ok();
+        return resolve();
       }
       request.onupgradeneeded = () => {
         if (!request.result.objectStoreNames.contains(REGISTRY))
@@ -253,11 +253,11 @@ export class ProjectStore {
       };
       request.onsuccess = () => {
         this.db = request.result;
-        ok();
+        resolve();
       };
       request.onerror = () => {
         this.remembers = false;
-        ok();
+        resolve();
       };
     });
   }
@@ -272,29 +272,29 @@ export class ProjectStore {
   record(id) {
     return this.#registry('readonly', (s) => (s ? s.get(id) : this.memory.get(id)));
   }
-  async #remember(p) {
-    if (p.place === 'sample') return;
-    const r = {
-      id: p.id,
-      name: p.name,
-      place: p.place,
-      updatedAt: p.updatedAt,
-      summary: p.summary || null,
-      ...(p.place === 'browser' ? { path: p.dir.name } : { directoryHandle: p.dir })
+  async #remember(project) {
+    if (project.place === 'sample') return;
+    const record = {
+      id: project.id,
+      name: project.name,
+      place: project.place,
+      updatedAt: project.updatedAt,
+      summary: project.summary || null,
+      ...(project.place === 'browser' ? { path: project.dir.name } : { directoryHandle: project.dir })
     };
-    if (p.place === 'memory' || (!this.db && (await this.ready, !this.db))) {
-      this.memory.set(r.id, r);
+    if (project.place === 'memory' || (!this.db && (await this.ready, !this.db))) {
+      this.memory.set(record.id, record);
       return;
     }
-    await this.#registry('readwrite', (s) => s.put(r));
+    await this.#registry('readwrite', (s) => s.put(record));
   }
   /* A project that was only opened has not been saved, so the list learns its shape here. */
   async note() {
-    const p = this.current;
-    const s = p && p.place !== 'sample' && !this.paused && this.summary(p);
+    const project = this.current;
+    const s = project && project.place !== 'sample' && !this.paused && this.summary(project);
     if (s) {
-      p.summary = s;
-      await this.#remember(p);
+      project.summary = s;
+      await this.#remember(project);
     }
   }
   async #forget(id) {
@@ -328,9 +328,9 @@ export class ProjectStore {
       );
     try {
       return await this.env.showDirectoryPicker({ id, mode: 'readwrite', startIn: 'documents' });
-    } catch (e) {
-      if (aborted(e)) return null;
-      throw e;
+    } catch (error) {
+      if (aborted(error)) return null;
+      throw error;
     }
   }
   /* The browser's private storage, or null when it is missing or cannot be written. */
@@ -359,27 +359,27 @@ export class ProjectStore {
   async allowed(dir, ask = false) {
     if (!dir) return false;
     if (typeof dir.queryPermission !== 'function') return true;
-    const o = { mode: 'readwrite' };
-    if ((await dir.queryPermission(o)) === 'granted') return true;
+    const access = { mode: 'readwrite' };
+    if ((await dir.queryPermission(access)) === 'granted') return true;
     return ask && typeof dir.requestPermission === 'function'
-      ? (await dir.requestPermission(o)) === 'granted'
+      ? (await dir.requestPermission(access)) === 'granted'
       : false;
   }
-  async #locate(r) {
-    if (r.directoryHandle) return r.directoryHandle;
+  async #locate(record) {
+    if (record.directoryHandle) return record.directoryHandle;
     const root = await this.browserStorage();
-    return root && r.path ? subdir(root, r.path) : null;
+    return root && record.path ? subdir(root, record.path) : null;
   }
 
   /* ---------- Reading and writing ---------- */
-  async read(dir, r = {}) {
+  async read(dir, project = {}) {
     const inner = await subdir(dir, META_DIR);
     const meta = inner ? await readJson(inner, META, {}) : {};
     const files = {};
     const disk = {};
-    for (const k of PARTS) {
-      disk[k] = await readText(dir, FILE[k]);
-      files[k] = disk[k] ?? blank[k]();
+    for (const key of PARTS) {
+      disk[key] = await readText(dir, FILE[key]);
+      files[key] = disk[key] ?? blank[key]();
     }
     if (disk.start === null)
       throw new Error(`The folder “${dir.name}” has no ${FILE.start} file, so it is not a WorkSpec project.`);
@@ -388,8 +388,8 @@ export class ProjectStore {
     disk.lastValid = lastValid;
     return {
       ...meta,
-      id: meta.id || r.id || this.id(),
-      name: meta.name || r.name || dir.name || 'Untitled project',
+      id: meta.id || project.id || this.id(),
+      name: meta.name || project.name || dir.name || 'Untitled project',
       settings: meta.settings || {},
       createdAt: meta.createdAt || null,
       updatedAt: meta.updatedAt || null,
@@ -398,51 +398,51 @@ export class ProjectStore {
       files,
       lastValid,
       dir,
-      place: r.place || 'folder',
-      summary: r.summary || null,
+      place: project.place || 'folder',
+      summary: project.summary || null,
       meta
     };
   }
-  #metadata(p) {
-    const { checkpoints, ...rest } = p.meta || {};
+  #metadata(project) {
+    const { checkpoints, ...rest } = project.meta || {};
     return {
       ...rest,
       formatVersion: 2,
-      id: p.id,
-      name: p.name,
-      description: p.description || '',
-      createdAt: p.createdAt,
-      updatedAt: p.updatedAt,
-      archived: Boolean(p.archived),
-      agentThreadId: p.agentThreadId || null,
-      settings: p.settings || {},
-      seed: p.seed,
-      checkpoints: p.checkpoints.map(({ id, label, createdAt }) => ({ id, label, createdAt }))
+      id: project.id,
+      name: project.name,
+      description: project.description || '',
+      createdAt: project.createdAt,
+      updatedAt: project.updatedAt,
+      archived: Boolean(project.archived),
+      agentThreadId: project.agentThreadId || null,
+      settings: project.settings || {},
+      seed: project.seed,
+      checkpoints: project.checkpoints.map(({ id, label, createdAt }) => ({ id, label, createdAt }))
     };
   }
-  async #write(p) {
-    if (!(await this.allowed(p.dir)))
-      throw Object.assign(new Error(`Studio no longer has access to the folder “${p.dir?.name}”.`), {
+  async #write(project) {
+    if (!(await this.allowed(project.dir)))
+      throw Object.assign(new Error(`Studio no longer has access to the folder “${project.dir?.name}”.`), {
         name: 'NotAllowedError'
       });
-    p.updatedAt = new Date().toISOString();
-    p.createdAt ||= p.updatedAt;
-    const inner = await p.dir.getDirectoryHandle(META_DIR, { create: true });
-    const disk = this.written.get(p.dir) || {};
-    this.written.set(p.dir, disk);
-    for (const k of PARTS)
-      if (disk[k] !== p.files[k]) {
-        const text = p.files[k];
-        await write(p.dir, FILE[k], text);
-        disk[k] = text;
+    project.updatedAt = new Date().toISOString();
+    project.createdAt ||= project.updatedAt;
+    const inner = await project.dir.getDirectoryHandle(META_DIR, { create: true });
+    const disk = this.written.get(project.dir) || {};
+    this.written.set(project.dir, disk);
+    for (const part of PARTS)
+      if (disk[part] !== project.files[part]) {
+        const text = project.files[part];
+        await write(project.dir, FILE[part], text);
+        disk[part] = text;
       }
-    if (p.lastValid && disk.lastValid !== p.lastValid) {
-      await write(inner, LAST_VALID, p.lastValid);
-      disk.lastValid = p.lastValid;
+    if (project.lastValid && disk.lastValid !== project.lastValid) {
+      await write(inner, LAST_VALID, project.lastValid);
+      disk.lastValid = project.lastValid;
     }
-    await write(inner, META, JSON.stringify(this.#metadata(p), null, 2));
-    p.summary = this.summary(p) || p.summary;
-    await this.#remember(p);
+    await write(inner, META, JSON.stringify(this.#metadata(project), null, 2));
+    project.summary = this.summary(project) || project.summary;
+    await this.#remember(project);
   }
 
   /* ---------- Trust ----------
@@ -450,8 +450,8 @@ export class ProjectStore {
      trusted in this browser before any of its text reaches an editor, the runtime or the page. */
   trusted() {
     try {
-      const v = JSON.parse(this.env.localStorage.getItem(TRUSTED) || '[]');
-      return new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+      const value = JSON.parse(this.env.localStorage.getItem(TRUSTED) || '[]');
+      return new Set(Array.isArray(value) ? value.filter((x) => typeof x === 'string') : []);
     } catch {
       return new Set();
     }
@@ -480,36 +480,36 @@ export class ProjectStore {
   /* Everything the list needs without reading whole projects. */
   async list() {
     const all = await Promise.all(
-      [...(await this.records()), ...(this.db ? this.memory.values() : [])].map(async (r) => {
-        const place = r.place || 'folder';
+      [...(await this.records()), ...(this.db ? this.memory.values() : [])].map(async (project) => {
+        const place = project.place || 'folder';
         const row = {
-          id: r.id,
-          name: r.name,
+          id: project.id,
+          name: project.name,
           place,
-          folder: r.directoryHandle?.name || r.path,
-          updatedAt: r.updatedAt || null,
-          summary: r.summary
+          folder: project.directoryHandle?.name || project.path,
+          updatedAt: project.updatedAt || null,
+          summary: project.summary
         };
         try {
-          const dir = await this.#locate(r);
+          const dir = await this.#locate(project);
           if (!dir) return { ...row, gone: true };
           if (!(await this.allowed(dir))) return { ...row, locked: true };
           const inner = await subdir(dir, META_DIR);
           const meta = inner ? await readJson(inner, META, {}) : {};
           if (!inner) await dir.getFileHandle(FILE.start);
           return { ...row, name: meta.name || row.name, updatedAt: meta.updatedAt || row.updatedAt };
-        } catch (e) {
-          return { ...row, gone: true, error: e.message };
+        } catch (error) {
+          return { ...row, gone: true, error: error.message };
         }
       })
     );
     return all.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
   }
-  #install(p) {
-    this.current = p;
-    this.setLast(p.id);
-    this.#say(p.place === 'sample' ? 'sample' : 'saved', { at: p.updatedAt });
-    return p;
+  #install(project) {
+    this.current = project;
+    this.setLast(project.id);
+    this.#say(project.place === 'sample' ? 'sample' : 'saved', { at: project.updatedAt });
+    return project;
   }
   openSample(sample) {
     return this.flush()
@@ -539,30 +539,31 @@ export class ProjectStore {
       /* A folder that cannot be written must not stop someone leaving it. */
     }
     if (this.current?.id === id) return this.current;
-    const r = this.memory.get(id) || (await this.record(id));
-    if (!r) return null;
-    const dir = await this.#locate(r);
-    if (!dir) throw new Error(`Studio cannot find “${r.name}”. Its files may have been moved or cleared.`);
-    if (!(await this.allowed(dir, ask))) return { locked: true, name: r.name, id };
-    let p;
+    const record = this.memory.get(id) || (await this.record(id));
+    if (!record) return null;
+    const dir = await this.#locate(record);
+    if (!dir)
+      throw new Error(`Studio cannot find “${record.name}”. Its files may have been moved or cleared.`);
+    if (!(await this.allowed(dir, ask))) return { locked: true, name: record.name, id };
+    let project;
     try {
-      p = await this.read(dir, r);
-    } catch (e) {
-      if (missing(e))
+      project = await this.read(dir, record);
+    } catch (error) {
+      if (missing(error))
         throw new Error(
           `Studio cannot find the folder “${dir.name}”. It may have been moved, renamed or deleted.`
         );
-      throw e;
+      throw error;
     }
-    if (!this.isTrusted(p.id)) {
-      if (!(await this.trust({ name: p.name, folder: dir.name }))) return null;
-      this.setTrusted(p.id);
+    if (!this.isTrusted(project.id)) {
+      if (!(await this.trust({ name: project.name, folder: dir.name }))) return null;
+      this.setTrusted(project.id);
     }
-    if (p.id !== id) {
+    if (project.id !== id) {
       await this.#forget(id);
-      await this.#remember(p);
+      await this.#remember(project);
     }
-    return this.#install(p);
+    return this.#install(project);
   }
   /* A listed project's files, to export without opening it. Nothing in them is run or shown. */
   async peek(id) {
@@ -575,30 +576,30 @@ export class ProjectStore {
     const dir = picked || (await this.pickFolder('uaw-open-project'));
     if (!dir) return null;
     if (!(await this.allowed(dir, true))) return { locked: true, name: dir.name };
-    const p = await this.read(dir);
-    const had = await this.record(p.id);
+    const project = await this.read(dir);
+    const had = await this.record(project.id);
     const same = had?.directoryHandle
       ? ((await had.directoryHandle.isSameEntry?.(dir).catch(() => false)) ?? had.directoryHandle === dir)
       : false;
     if (had && !same) {
       /* A copied folder carries the original's id. Give the copy its own, so neither replaces the other. */
-      if (!(await this.trust({ name: p.name, folder: dir.name, copy: had.name }))) return null;
-      p.id = this.id();
-      p.meta = { ...p.meta, id: p.id };
-      this.setTrusted(p.id);
-      await this.#write(p);
-      p.copied = true;
-    } else if (!this.isTrusted(p.id)) {
-      if (!(await this.trust({ name: p.name, folder: dir.name }))) return null;
-      this.setTrusted(p.id);
+      if (!(await this.trust({ name: project.name, folder: dir.name, copy: had.name }))) return null;
+      project.id = this.id();
+      project.meta = { ...project.meta, id: project.id };
+      this.setTrusted(project.id);
+      await this.#write(project);
+      project.copied = true;
+    } else if (!this.isTrusted(project.id)) {
+      if (!(await this.trust({ name: project.name, folder: dir.name }))) return null;
+      this.setTrusted(project.id);
     }
     try {
       await this.flush();
     } catch {
       /* As in open(). */
     }
-    await this.#remember(p);
-    return this.#install(p);
+    await this.#remember(project);
+    return this.#install(project);
   }
   /* parent: a directory the person chose. Without one the project stays in this browser. */
   async create({
@@ -614,7 +615,7 @@ export class ProjectStore {
   }) {
     const title = String(name || '').trim() || 'Untitled project';
     const now = new Date().toISOString();
-    const p = {
+    const project = {
       id: this.id(),
       name: title,
       description: '',
@@ -628,80 +629,80 @@ export class ProjectStore {
       archived: false,
       ...extra
     };
-    if (this.validate(p.files.start)) p.lastValid = p.files.start;
-    await this.#house(p, parent);
-    await this.#write(p);
-    if (trusted) this.setTrusted(p.id);
-    for (const a of assets) await this.putAsset(a, p);
-    if (!open) return p;
+    if (this.validate(project.files.start)) project.lastValid = project.files.start;
+    await this.#house(project, parent);
+    await this.#write(project);
+    if (trusted) this.setTrusted(project.id);
+    for (const asset of assets) await this.putAsset(asset, project);
+    if (!open) return project;
     try {
       await this.flush();
     } catch {
       /* As in open(). */
     }
-    return this.#install(p);
+    return this.#install(project);
   }
-  async #house(p, parent) {
+  async #house(project, parent) {
     if (parent) {
       if (!(await this.allowed(parent, true)))
         throw new Error(`Studio was not given access to “${parent.name}”.`);
-      p.place = 'folder';
-      p.dir = await freshDirectory(parent, p.name);
+      project.place = 'folder';
+      project.dir = await freshDirectory(parent, project.name);
       return;
     }
     const root = await this.browserStorage();
     if (root) {
-      p.place = 'browser';
-      p.dir = await root.getDirectoryHandle(p.id, { create: true });
+      project.place = 'browser';
+      project.dir = await root.getDirectoryHandle(project.id, { create: true });
     } else {
-      p.place = 'memory';
-      p.dir = new MemoryDirectory(p.id);
+      project.place = 'memory';
+      project.dir = new MemoryDirectory(project.id);
     }
   }
   /* Put the open project in a folder, with its checkpoints, images, seed and settings. */
   async saveToFolder(parent) {
-    const p = this.current;
-    if (!p) return null;
+    const project = this.current;
+    if (!project) return null;
     const dir = parent || (await this.pickFolder('uaw-new-project'));
     if (!dir) return null;
-    if (p.place !== 'sample') await this.flush();
-    const was = { place: p.place, dir: p.dir };
+    if (project.place !== 'sample') await this.flush();
+    const was = { place: project.place, dir: project.dir };
     if (!(await this.allowed(dir, true))) throw new Error(`Studio was not given access to “${dir.name}”.`);
-    const target = await freshDirectory(dir, p.name);
+    const target = await freshDirectory(dir, project.name);
     if (was.dir) await copyDirectory(was.dir, target);
-    if (p.place === 'sample') {
-      p.id = this.id();
-      delete p.sample;
-      this.setTrusted(p.id);
+    if (project.place === 'sample') {
+      project.id = this.id();
+      delete project.sample;
+      this.setTrusted(project.id);
     }
     this.written.delete(target);
-    p.dir = target;
-    p.place = 'folder';
+    project.dir = target;
+    project.place = 'folder';
     try {
-      await this.#write(p);
-    } catch (e) {
-      Object.assign(p, was);
-      throw e;
+      await this.#write(project);
+    } catch (error) {
+      Object.assign(project, was);
+      throw error;
     }
     if (was.place === 'browser')
       await (await this.browserStorage())?.removeEntry(was.dir.name, { recursive: true }).catch(() => {});
-    if (was.place === 'memory' && this.db) this.memory.delete(p.id);
-    return this.#install(p);
+    if (was.place === 'memory' && this.db) this.memory.delete(project.id);
+    return this.#install(project);
   }
   async duplicate(id, parent) {
     const open = this.current?.id === id;
     if (open) await this.flush().catch(() => {});
-    const r = open ? null : (await this.record(id)) || this.memory.get(id);
-    const dir = open ? this.current.dir : await this.#locate(r);
+    const record = open ? null : (await this.record(id)) || this.memory.get(id);
+    const dir = open ? this.current.dir : await this.#locate(record);
     if (!dir) throw new Error('Open the project before duplicating it.');
     if (!(await this.allowed(dir, true))) return null;
-    const p = await this.read(dir, r || {});
-    const copy = { ...p, id: this.id(), name: `${p.name} copy`, meta: { ...p.meta } };
+    const project = await this.read(dir, record || {});
+    const copy = { ...project, id: this.id(), name: `${project.name} copy`, meta: { ...project.meta } };
     copy.createdAt = new Date().toISOString();
     await this.#house(copy, parent);
     await copyDirectory(dir, copy.dir);
     await this.#write(copy);
-    if (this.isTrusted(p.id)) this.setTrusted(copy.id);
+    if (this.isTrusted(project.id)) this.setTrusted(copy.id);
     return copy;
   }
   async rename(id, name) {
@@ -710,17 +711,17 @@ export class ProjectStore {
       if (this.current.place === 'sample') await this.#adopt(this.current);
       return this.save();
     }
-    const r = (await this.record(id)) || this.memory.get(id);
-    const dir = r && (await this.#locate(r));
+    const record = (await this.record(id)) || this.memory.get(id);
+    const dir = record && (await this.#locate(record));
     if (!dir || !(await this.allowed(dir, true))) return null;
-    const p = await this.read(dir, r);
-    p.name = name;
-    await this.#write(p);
-    return p;
+    const project = await this.read(dir, record);
+    project.name = name;
+    await this.#write(project);
+    return project;
   }
   /* Forgets a folder. Deletes a project that lives in this browser. */
   async remove(id) {
-    const r = (await this.record(id)) || this.memory.get(id);
+    const project = (await this.record(id)) || this.memory.get(id);
     if (this.current?.id === id) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -729,9 +730,9 @@ export class ProjectStore {
     }
     await this.#forget(id);
     this.setTrusted(id, false);
-    if (r?.place === 'browser')
-      await (await this.browserStorage())?.removeEntry(r.path, { recursive: true }).catch((e) => {
-        if (!missing(e)) throw e;
+    if (project?.place === 'browser')
+      await (await this.browserStorage())?.removeEntry(project.path, { recursive: true }).catch((event) => {
+        if (!missing(event)) throw event;
       });
     if (this.last() === id) this.setLast('');
   }
@@ -739,8 +740,8 @@ export class ProjectStore {
   /* ---------- Saving ---------- */
   /* Call after any change to current.files, seed or settings. A sample becomes a project on its first edit. */
   touch({ quiet = false } = {}) {
-    const p = this.current;
-    if (!p || this.paused || (quiet && p.place === 'sample')) return;
+    const project = this.current;
+    if (!project || this.paused || (quiet && project.place === 'sample')) return;
     clearTimeout(this.timer);
     this.dirty = true;
     if (this.status.state !== 'failed' && this.status.state !== 'locked') this.#say('saving');
@@ -756,32 +757,32 @@ export class ProjectStore {
       (this.current?.place === 'memory' && Boolean(this.current.updatedAt))
     );
   }
-  async #adopt(p) {
-    p.id = this.id();
-    delete p.sample;
-    await this.#house(p, null);
-    p.createdAt = new Date().toISOString();
-    this.setTrusted(p.id);
-    this.setLast(p.id);
-    p.adopted = true;
+  async #adopt(project) {
+    project.id = this.id();
+    delete project.sample;
+    await this.#house(project, null);
+    project.createdAt = new Date().toISOString();
+    this.setTrusted(project.id);
+    this.setLast(project.id);
+    project.adopted = true;
   }
   save() {
     clearTimeout(this.timer);
     this.timer = null;
-    const p = this.current;
-    if (this.paused || !p) return Promise.resolve(null);
+    const project = this.current;
+    if (this.paused || !project) return Promise.resolve(null);
     const run = async () => {
-      if (this.paused || this.current !== p) return p;
+      if (this.paused || this.current !== project) return project;
       try {
         this.dirty = false;
-        if (p.place === 'sample') await this.#adopt(p);
-        if (this.validate(p.files.start)) p.lastValid = p.files.start;
-        await this.#write(p);
-        if (this.current === p && !this.timer) this.#say('saved', { at: p.updatedAt });
-        return p;
+        if (project.place === 'sample') await this.#adopt(project);
+        if (this.validate(project.files.start)) project.lastValid = project.files.start;
+        await this.#write(project);
+        if (this.current === project && !this.timer) this.#say('saved', { at: project.updatedAt });
+        return project;
       } catch (error) {
         this.dirty = true;
-        if (this.current === p) this.#say(refused(error) ? 'locked' : 'failed', { error });
+        if (this.current === project) this.#say(refused(error) ? 'locked' : 'failed', { error });
         throw error;
       }
     };
@@ -800,21 +801,21 @@ export class ProjectStore {
 
   /* ---------- Checkpoints ---------- */
   async checkpoint(label = 'Checkpoint') {
-    const p = this.current;
-    if (!p || this.paused) return null;
+    const project = this.current;
+    if (!project || this.paused) return null;
     await this.save();
-    const c = { id: this.id(), label, createdAt: new Date().toISOString() };
+    const checkpoint = { id: this.id(), label, createdAt: new Date().toISOString() };
     const dir = await (
-      await p.dir.getDirectoryHandle(META_DIR, { create: true })
+      await project.dir.getDirectoryHandle(META_DIR, { create: true })
     ).getDirectoryHandle(CHECKPOINTS, { create: true });
-    for (const k of PARTS) await write(dir, `${c.id}.${FILE[k]}`, p.files[k]);
-    const all = [...p.checkpoints, c];
+    for (const key of PARTS) await write(dir, `${checkpoint.id}.${FILE[key]}`, project.files[key]);
+    const all = [...project.checkpoints, checkpoint];
     const dropped = all.slice(0, -KEPT_CHECKPOINTS);
-    p.checkpoints = all.slice(-KEPT_CHECKPOINTS);
+    project.checkpoints = all.slice(-KEPT_CHECKPOINTS);
     await this.save();
     for (const d of dropped)
-      for (const k of PARTS) await dir.removeEntry(`${d.id}.${FILE[k]}`).catch(() => {});
-    return c;
+      for (const key of PARTS) await dir.removeEntry(`${d.id}.${FILE[key]}`).catch(() => {});
+    return checkpoint;
   }
   async readCheckpoint(id) {
     const p = this.current;
@@ -822,17 +823,17 @@ export class ProjectStore {
     const dir = inner && (await subdir(inner, CHECKPOINTS));
     if (!dir) return null;
     const files = {};
-    for (const k of PARTS) files[k] = await readText(dir, `${id}.${FILE[k]}`);
+    for (const key of PARTS) files[key] = await readText(dir, `${id}.${FILE[key]}`);
     return files.start === null ? null : complete(files);
   }
   /* The caller applies the returned files. The state being replaced is kept as a checkpoint first. */
   async restoreCheckpoint(id) {
-    const p = this.current;
-    if (!p || this.paused) return null;
+    const project = this.current;
+    if (!project || this.paused) return null;
     const files = await this.readCheckpoint(id);
     if (!files) throw new Error('The files for this checkpoint are missing.');
     await this.checkpoint('Before checkpoint restore');
-    return this.current === p ? files : null;
+    return this.current === project ? files : null;
   }
 
   /* ---------- Images ---------- */
@@ -850,22 +851,22 @@ export class ProjectStore {
     try {
       const f = await (await dir.getFileHandle(item.fileName)).getFile();
       return f.type === item.mimeType ? f : new Blob([f], { type: item.mimeType });
-    } catch (e) {
-      if (missing(e)) return null;
-      throw e;
+    } catch (error) {
+      if (missing(error)) return null;
+      throw error;
     }
   }
-  async putAsset({ id, name, mimeType, data }, p = this.current) {
-    if (p.place === 'sample') {
-      await this.#adopt(p);
-      await this.#write(p);
+  async putAsset({ id, name, mimeType, data }, project = this.current) {
+    if (project.place === 'sample') {
+      await this.#adopt(project);
+      await this.#write(project);
     }
     const blob = toBlob(data);
     const type = mimeType || blob.type || 'application/octet-stream';
     const fileName = `${String(id).replace(/[^a-zA-Z0-9_-]/g, '_')}.${extension(type)}`;
-    const old = await this.#assetList(p);
+    const old = await this.#assetList(project);
     const was = old.find((x) => x.id === id);
-    const dir = await p.dir.getDirectoryHandle(ASSET_DIR, { create: true });
+    const dir = await project.dir.getDirectoryHandle(ASSET_DIR, { create: true });
     await write(dir, fileName, blob);
     if (was && was.fileName !== fileName) await dir.removeEntry(was.fileName).catch(() => {});
     const item = {
@@ -877,21 +878,21 @@ export class ProjectStore {
       updatedAt: new Date().toISOString()
     };
     await write(
-      await p.dir.getDirectoryHandle(META_DIR, { create: true }),
+      await project.dir.getDirectoryHandle(META_DIR, { create: true }),
       ASSET_META,
       JSON.stringify([...old.filter((x) => x.id !== id), item], null, 2)
     );
     return item;
   }
-  async removeAsset(id, p = this.current) {
-    const list = await this.#assetList(p);
+  async removeAsset(id, project = this.current) {
+    const list = await this.#assetList(project);
     const item = list.find((x) => x.id === id);
     if (!item) return;
-    await (await subdir(p.dir, ASSET_DIR))?.removeEntry(item.fileName).catch((e) => {
-      if (!missing(e)) throw e;
+    await (await subdir(project.dir, ASSET_DIR))?.removeEntry(item.fileName).catch((event) => {
+      if (!missing(event)) throw event;
     });
     await write(
-      await p.dir.getDirectoryHandle(META_DIR, { create: true }),
+      await project.dir.getDirectoryHandle(META_DIR, { create: true }),
       ASSET_META,
       JSON.stringify(
         list.filter((x) => x.id !== id),
@@ -944,24 +945,28 @@ export class ProjectStore {
     const found = (await this.#oldStore(OLD_PROJECTS))
       .filter((p) => p?.workSpecDraft || p?.lastValidWorkSpec)
       .map((p) => ({ ...p, from: 'database' }));
-    const L = this.env.localStorage;
+    const event = this.env.localStorage;
     try {
       const settings = {};
-      const catalog = L.getItem(OLD_CATALOG);
-      const validator = L.getItem(OLD_VALIDATOR);
+      const catalog = event.getItem(OLD_CATALOG);
+      const validator = event.getItem(OLD_VALIDATOR);
       if (catalog || validator) settings.customMetrics = { catalog, validator };
       try {
-        const types = JSON.parse(L.getItem(OLD_TYPES) || '[]');
+        const types = JSON.parse(event.getItem(OLD_TYPES) || '[]');
         if (Array.isArray(types) && types.length) settings.customObjectTypes = types;
       } catch {
         /* Left where it is. */
       }
-      const list = JSON.parse(L.getItem(OLD_LIST) || '[]');
+      const list = JSON.parse(event.getItem(OLD_LIST) || '[]');
       if (Array.isArray(list))
         found.push(
-          ...list.map((p) => ({ ...p, settings: { ...settings, ...(p.settings || {}) }, from: 'list' }))
+          ...list.map((project) => ({
+            ...project,
+            settings: { ...settings, ...(project.settings || {}) },
+            from: 'list'
+          }))
         );
-      const draft = L.getItem(OLD_DOCUMENT);
+      const draft = event.getItem(OLD_DOCUMENT);
       if (draft)
         found.push({
           id: 'legacy-editor-draft',
@@ -970,19 +975,19 @@ export class ProjectStore {
           settings,
           from: 'draft'
         });
-      for (let i = 0; i < L.length; i++) {
-        const k = L.key(i);
-        if (!k?.startsWith(OLD_SHARE)) continue;
+      for (let i = 0; i < event.length; i++) {
+        const key = event.key(i);
+        if (!key?.startsWith(OLD_SHARE)) continue;
         try {
-          const v = JSON.parse(L.getItem(k));
-          if (v?.payload)
+          const value = JSON.parse(event.getItem(key));
+          if (value?.payload)
             found.push({
-              id: `legacy-share-${k.slice(OLD_SHARE.length)}`,
+              id: `legacy-share-${key.slice(OLD_SHARE.length)}`,
               name: 'Recovered browser snapshot',
-              workSpecDraft: JSON.stringify(v.payload, null, 2),
+              workSpecDraft: JSON.stringify(value.payload, null, 2),
               settings,
               from: 'share',
-              key: k
+              key
             });
         } catch {
           /* Left for manual recovery. */
@@ -998,40 +1003,43 @@ export class ProjectStore {
     });
     return this.old;
   }
-  async #dropOld(p) {
-    const L = this.env.localStorage;
-    if (p.from === 'database' && this.db) {
+  async #dropOld(event) {
+    const storage = this.env.localStorage;
+    if (event.from === 'database' && this.db) {
       const stores = [OLD_PROJECTS, OLD_ASSETS].filter((s) => this.db.objectStoreNames.contains(s));
-      await new Promise((ok, no) => {
-        const x = this.db.transaction(stores, 'readwrite');
-        x.objectStore(OLD_PROJECTS).delete(p.id);
+      await new Promise((resolve, reject) => {
+        const transaction = this.db.transaction(stores, 'readwrite');
+        transaction.objectStore(OLD_PROJECTS).delete(event.id);
         if (stores.includes(OLD_ASSETS)) {
-          const q = x.objectStore(OLD_ASSETS).index('projectId').openCursor(this.env.IDBKeyRange.only(p.id));
-          q.onsuccess = () => {
-            if (q.result) {
-              q.result.delete();
-              q.result.continue();
+          const request = transaction
+            .objectStore(OLD_ASSETS)
+            .index('projectId')
+            .openCursor(this.env.IDBKeyRange.only(event.id));
+          request.onsuccess = () => {
+            if (request.result) {
+              request.result.delete();
+              request.result.continue();
             }
           };
         }
-        x.oncomplete = ok;
-        x.onerror = () => no(x.error);
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error);
       });
     }
-    if (p.from === 'list') {
-      L.removeItem(OLD_ASSET_LIST + p.id);
+    if (event.from === 'list') {
+      storage.removeItem(OLD_ASSET_LIST + event.id);
       try {
-        const rest = JSON.parse(L.getItem(OLD_LIST) || '[]').filter((x) => x?.id !== p.id);
-        if (rest.length) L.setItem(OLD_LIST, JSON.stringify(rest));
-        else L.removeItem(OLD_LIST);
+        const rest = JSON.parse(storage.getItem(OLD_LIST) || '[]').filter((x) => x?.id !== event.id);
+        if (rest.length) storage.setItem(OLD_LIST, JSON.stringify(rest));
+        else storage.removeItem(OLD_LIST);
       } catch {
         /* Left for manual recovery. */
       }
     }
-    if (p.from === 'draft') L.removeItem(OLD_DOCUMENT);
-    if (p.from === 'share') L.removeItem(p.key);
-    this.old = this.old.filter((x) => x !== p);
-    if (!this.old.length) for (const k of [OLD_CATALOG, OLD_VALIDATOR, OLD_TYPES]) L.removeItem(k);
+    if (event.from === 'draft') storage.removeItem(OLD_DOCUMENT);
+    if (event.from === 'share') storage.removeItem(event.key);
+    this.old = this.old.filter((x) => x !== event);
+    if (!this.old.length) for (const key of [OLD_CATALOG, OLD_VALIDATOR, OLD_TYPES]) storage.removeItem(key);
   }
   async removeOld(id) {
     const p = this.old.find((x) => x.id === id);
@@ -1039,53 +1047,56 @@ export class ProjectStore {
   }
   /* The old copy is deleted only after the new one is written. */
   async bringForward(id, parent) {
-    const o = this.old.find((x) => x.id === id);
-    if (!o) return null;
+    const old = this.old.find((x) => x.id === id);
+    if (!old) return null;
     let assets = [];
-    if (o.from === 'database')
-      assets = (await this.#oldStore(OLD_ASSETS)).filter((a) => a.projectId === o.id);
-    else if (o.from === 'list')
+    if (old.from === 'database')
+      assets = (await this.#oldStore(OLD_ASSETS)).filter((a) => a.projectId === old.id);
+    else if (old.from === 'list')
       try {
-        assets = JSON.parse(this.env.localStorage.getItem(OLD_ASSET_LIST + o.id) || '[]');
+        assets = JSON.parse(this.env.localStorage.getItem(OLD_ASSET_LIST + old.id) || '[]');
       } catch {
         /* No images. */
       }
-    const checkpoints = (Array.isArray(o.checkpoints) ? o.checkpoints : []).filter((c) => c.id && c.workSpec);
-    const p = await this.create({
-      name: o.name,
+    const checkpoints = (Array.isArray(old.checkpoints) ? old.checkpoints : []).filter(
+      (c) => c.id && c.workSpec
+    );
+    const project = await this.create({
+      name: old.name,
       files: {
-        start: o.workSpecDraft || o.lastValidWorkSpec,
-        changes: o.changesDraft,
-        generator: o.generatorDraft,
-        constraints: o.constraintsDraft
+        start: old.workSpecDraft || old.lastValidWorkSpec,
+        changes: old.changesDraft,
+        generator: old.generatorDraft,
+        constraints: old.constraintsDraft
       },
-      seed: Number.isInteger(o.seed) ? o.seed : 1,
-      settings: o.settings || {},
+      seed: Number.isInteger(old.seed) ? old.seed : 1,
+      settings: old.settings || {},
       assets,
       parent,
       open: false,
       extra: {
-        ...(o.id ? { id: o.id } : {}),
-        description: o.description || '',
-        ...(o.createdAt ? { createdAt: o.createdAt } : {}),
-        agentThreadId: o.agentThreadId || null,
+        ...(old.id ? { id: old.id } : {}),
+        description: old.description || '',
+        ...(old.createdAt ? { createdAt: old.createdAt } : {}),
+        agentThreadId: old.agentThreadId || null,
         checkpoints
       }
     });
     if (checkpoints.length) {
       const dir = await (
-        await p.dir.getDirectoryHandle(META_DIR, { create: true })
+        await project.dir.getDirectoryHandle(META_DIR, { create: true })
       ).getDirectoryHandle(CHECKPOINTS, { create: true });
-      for (const c of checkpoints)
-        for (const [k, was] of [
+      for (const checkpoint of checkpoints)
+        for (const [part, was] of [
           ['start', 'workSpec'],
           ['changes', 'changes'],
           ['generator', 'generator'],
           ['constraints', 'constraints']
         ])
-          if (typeof c[was] === 'string') await write(dir, `${c.id}.${FILE[k]}`, c[was]);
+          if (typeof checkpoint[was] === 'string')
+            await write(dir, `${checkpoint.id}.${FILE[part]}`, checkpoint[was]);
     }
-    await this.#dropOld(o);
-    return p;
+    await this.#dropOld(old);
+    return project;
   }
 }

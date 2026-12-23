@@ -1,9 +1,9 @@
 /* The side panels for a display and for the elements on it. */
 import { html, btn, area, select, field, group, input, check, toast, menu, dialog } from '../ui.js';
-import { S, render } from '../session.js';
-import * as E from '../edit.js';
+import { studio, render } from '../session.js';
+import * as edits from '../edit.js';
 import { humanise, plural } from '../format.js';
-import { head, idField, set, typed } from './inspector.js';
+import { head, idField, setField, typed } from './inspector.js';
 import {
   TYPES,
   aligner,
@@ -26,22 +26,22 @@ const SIZES = [
   ['1280x800', 'Laptop'],
   ['1920x1080', 'Desktop or television']
 ];
-const list = (v) => (Array.isArray(v) ? v : []);
+const list = (value) => (Array.isArray(value) ? value : []);
 const screenName = (s) => s.name || humanise(s.id);
 const HOLDERS = /^(window|panel|menu|dialog|table|tabs|accordion|modal|navbar|sidebar|card|list)$/;
 
-export function display(m, s) {
-  const d = m.displays.find((x) => x.id === s.id);
-  if (!d) return null;
-  const v = viewOf(d);
-  const all = screensOf(d);
-  const size = `${v.width}x${v.height}`;
-  return html`${head(nameOf(d), `Display, ${plural(list(d.rectangles).length, 'element')}`)}
+export function display(model, s) {
+  const display = model.displays.find((display) => display.id === s.id);
+  if (!display) return null;
+  const viewport = viewOf(display);
+  const all = screensOf(display);
+  const size = `${viewport.width}x${viewport.height}`;
+  return html`${head(nameOf(display), `Display, ${plural(list(display.rectangles).length, 'element')}`)}
     <div class="side-body">
       <div class="sec form">
-        ${field('Name', input('name', d.name || '', { max: 200 }))}${field('Size', select('display-size', [...SIZES, ...(SIZES.some((x) => x[0] === size) ? [] : [[size, 'Another size']])], size))}
+        ${field('Name', input('name', display.name || '', { max: 200 }))}${field('Size', select('display-size', [...SIZES, ...(SIZES.some((x) => x[0] === size) ? [] : [[size, 'Another size']])], size))}
         <div class="two">
-          ${field('Width', input('viewport', v.width, { arg: 'width', number: true, unit: 'px' }))}${field('Height', input('viewport', v.height, { arg: 'height', number: true, unit: 'px' }))}
+          ${field('Width', input('viewport', viewport.width, { arg: 'width', number: true, unit: 'px' }))}${field('Height', input('viewport', viewport.height, { arg: 'height', number: true, unit: 'px' }))}
         </div>
       </div>
       <div class="sec">
@@ -52,7 +52,8 @@ export function display(m, s) {
                   ${all.map((x) => html`<li class="with-end">${input('screen-name', screenName(x), { arg: x.id, label: `Name of ${screenName(x)}` })}${btn('screen-menu', '', { icon: 'more', cls: 'icon', label: `More for ${screenName(x)}`, arg: x.id, menu: true })}</li>`)}
                 </ul>
                 <p class="soft">
-                  It opens on ${screenName(all.find((x) => x.id === d.navigation.initial_screen) || all[0])}.
+                  It opens on
+                  ${screenName(all.find((x) => x.id === display.navigation.initial_screen) || all[0])}.
                 </p>`
             : html`<p class="soft">
                 A display with one layout needs no screens. Add them when pressing something shows a different
@@ -60,13 +61,13 @@ export function display(m, s) {
               </p>`
         }
       </div>
-      <div class="sec form">${idField(d.id)}</div>
+      <div class="sec form">${idField(display.id)}</div>
     </div>`;
 }
-const swatch = (k, text, e, none) => {
-  const v = e.properties?.[k];
-  const hex = /^#[0-9a-f]{6}$/i.test(v || '') ? v : null;
-  const off = v === none;
+const swatch = (key, text, element, none) => {
+  const value = element.properties?.[key];
+  const hex = /^#[0-9a-f]{6}$/i.test(value || '') ? value : null;
+  const off = value === none;
   return group(
     text,
     html`<div class="swatch">
@@ -74,20 +75,20 @@ const swatch = (k, text, e, none) => {
         class="input"
         type="color"
         data-set="colour"
-        data-arg="${k}"
+        data-arg="${key}"
         value="${hex || '#ffffff'}"
         aria-label="${text}"
-      /><span class="soft">${hex ? hex : off ? 'None' : v || 'Automatic'}</span
-      >${v ? btn('colour-off', '', { icon: 'x', cls: 'icon', label: `Clear ${text.toLowerCase()}`, arg: k }) : ''}
+      /><span class="soft">${hex ? hex : off ? 'None' : value || 'Automatic'}</span
+      >${value ? btn('colour-off', '', { icon: 'x', cls: 'icon', label: `Clear ${text.toLowerCase()}`, arg: key }) : ''}
     </div>`
   );
 };
-export function element(m, s) {
-  const d = current();
+export function element(model, selection) {
+  const display = current();
   const ids = chosenIds();
-  if (!d) return null;
+  if (!display) return null;
   if (ids.length > 1)
-    return html`${head(plural(ids.length, 'element'), `On ${nameOf(d)}`)}
+    return html`${head(plural(ids.length, 'element'), `On ${nameOf(display)}`)}
       <div class="side-body">
         <div class="sec">${aligner()}</div>
         <div class="sec">
@@ -97,35 +98,36 @@ export function element(m, s) {
           </div>
         </div>
       </div>`;
-  const e = list(d.rectangles).find((x) => x.id === s.id);
-  if (!e) return null;
-  const b = boundsOf(e);
-  const p = e.properties || {};
-  const st = e.state || {};
-  const kind = e.content?.type || 'text';
-  const screens = screensOf(d);
-  const on = screens.filter((x) => list(x.elements).includes(e.id));
-  const leads = list(d.navigation?.transitions).filter((t) => t.trigger_element === e.id);
-  const inner = new Set([e.id]);
+  const element = list(display.rectangles).find((element) => element.id === selection.id);
+  if (!element) return null;
+  const box = boundsOf(element);
+  const properties = element.properties || {};
+  const state = element.state || {};
+  const kind = element.content?.type || 'text';
+  const screens = screensOf(display);
+  const on = screens.filter((x) => list(x.elements).includes(element.id));
+  const leads = list(display.navigation?.transitions).filter((t) => t.trigger_element === element.id);
+  const inner = new Set([element.id]);
   for (let grew = true; grew;) {
     grew = false;
-    for (const x of d.rectangles)
-      if (inner.has(x.parent_id) && !inner.has(x.id)) {
-        inner.add(x.id);
+    for (const element of display.rectangles)
+      if (inner.has(element.parent_id) && !inner.has(element.id)) {
+        inner.add(element.id);
         grew = true;
       }
   }
-  const n = (k, text) => field(text, input('bounds', Math.round(b[k] * 100) / 100, { arg: k, number: true }));
-  const images = S.assets.filter((a) => a.mimeType.startsWith('image/'));
-  const at = textOf(e);
-  const holders = d.rectangles.filter(
-    (x) => !inner.has(x.id) && (HOLDERS.test(x.type) || x.id === e.parent_id)
+  const sizeField = (key, text) =>
+    field(text, input('bounds', Math.round(box[key] * 100) / 100, { arg: key, number: true }));
+  const images = studio.assets.filter((asset) => asset.mimeType.startsWith('image/'));
+  const at = textOf(element);
+  const holders = display.rectangles.filter(
+    (other) => !inner.has(other.id) && (HOLDERS.test(other.type) || other.id === element.parent_id)
   );
-  return html`${head(title(e), `${humanise(e.type)} on ${nameOf(d)}`)}
+  return html`${head(title(element), `${humanise(element.type)} on ${nameOf(display)}`)}
     <div class="side-body">
       <div class="sec form">
         <div class="two">
-          ${field('Element', select('element-type', [...TYPES.map((t) => [t, humanise(t)]), ...(TYPES.includes(e.type) ? [] : [[e.type, humanise(e.type)]])], e.type))}${field(
+          ${field('Element', select('element-type', [...TYPES.map((t) => [t, humanise(t)]), ...(TYPES.includes(element.type) ? [] : [[element.type, humanise(element.type)]])], element.type))}${field(
             'Shows',
             select(
               'element-put',
@@ -154,13 +156,13 @@ export function element(m, s) {
                         ['none', 'Actual size'],
                         ['center', 'Centred']
                       ],
-                      p.layout || 'contain',
+                      properties.layout || 'contain',
                       { arg: 'properties.layout' }
                     )
                   )}
                 </div>`
             : kind === 'text'
-              ? html`${field('Text', area('element-put', at, { arg: 'content.value', rows: /list|menu|accordion|table|tabs/.test(e.type) ? 4 : 2 }), { hint: { list: 'One line for each item.', menu: 'One line for each item.', accordion: 'One line for each heading.', tabs: 'Separate the tabs with commas.', table: 'Separate the column names with | signs.' }[e.type] })}${group(
+              ? html`${field('Text', area('element-put', at, { arg: 'content.value', rows: /list|menu|accordion|table|tabs/.test(element.type) ? 4 : 2 }), { hint: { list: 'One line for each item.', menu: 'One line for each item.', accordion: 'One line for each heading.', tabs: 'Separate the tabs with commas.', table: 'Separate the column names with | signs.' }[element.type] })}${group(
                   'Text position',
                   html`<div class="pick wide" role="group" aria-label="Text position">
                     ${[
@@ -173,7 +175,7 @@ export function element(m, s) {
                           type="button"
                           data-act="text-align"
                           data-arg="${id}"
-                          aria-pressed="${String((e.content?.alignment || 'left') === id)}"
+                          aria-pressed="${String((element.content?.alignment || 'left') === id)}"
                         >
                           ${text}
                         </button>`
@@ -185,17 +187,17 @@ export function element(m, s) {
       </div>
       <div class="sec form">
         <div class="four">
-          ${n('x', 'Left')}${n('y', 'Top')}${n('width', 'Width')}${n('height', 'Height')}
+          ${sizeField('x', 'Left')}${sizeField('y', 'Top')}${sizeField('width', 'Width')}${sizeField('height', 'Height')}
         </div>
         ${aligner()}
       </div>
       <div class="sec form">
-        ${swatch('background', 'Fill', e, 'transparent')}${swatch('border', 'Outline', e, 'none')}${swatch('text_color', 'Text colour', e)}
+        ${swatch('background', 'Fill', element, 'transparent')}${swatch('border', 'Outline', element, 'none')}${swatch('text_color', 'Text colour', element)}
       </div>
       <div class="sec form">
-        ${check('element-shown', 'Shown when the run starts', p.visible !== false && st.visible !== false)}${check('element-flag', 'Can be pressed', p.clickable === true, { arg: 'properties.clickable' })}${check('element-flag', 'Turned on', st.enabled !== false, { arg: 'state.enabled', hint: 'When off, it is greyed out.' })}${check('element-flag', 'Selected', st.selected === true, { arg: 'state.selected' })}
+        ${check('element-shown', 'Shown when the run starts', properties.visible !== false && state.visible !== false)}${check('element-flag', 'Can be pressed', properties.clickable === true, { arg: 'properties.clickable' })}${check('element-flag', 'Turned on', state.enabled !== false, { arg: 'state.enabled', hint: 'When off, it is greyed out.' })}${check('element-flag', 'Selected', state.selected === true, { arg: 'state.selected' })}
         <div class="two">
-          ${field('Value', input('element-value', st.value ?? ''))}${field(
+          ${field('Value', input('element-value', state.value ?? ''))}${field(
             'Entry is',
             select(
               'element-put',
@@ -204,7 +206,7 @@ export function element(m, s) {
                 ['warning', 'Doubtful'],
                 ['invalid', 'Not valid']
               ],
-              st.validation_state || 'valid',
+              state.validation_state || 'valid',
               { arg: 'state.validation_state' }
             )
           )}
@@ -214,15 +216,20 @@ export function element(m, s) {
         screens.length
           ? html`<div class="sec form">
               ${group('Appears on', html`${screens.map((x) => check('on-screen', screenName(x), on.includes(x), { arg: x.id }))}`)}${on.map(
-                (x) => {
-                  const t = leads.find((q) => q.from === x.id);
+                (screen) => {
+                  const lead = leads.find((candidate) => candidate.from === screen.id);
                   return field(
-                    on.length > 1 ? `Pressing it on ${screenName(x)} opens` : 'Pressing it opens',
+                    on.length > 1 ? `Pressing it on ${screenName(screen)} opens` : 'Pressing it opens',
                     select(
                       'leads-to',
-                      [['', 'Nothing'], ...screens.filter((q) => q !== x).map((q) => [q.id, screenName(q)])],
-                      t?.to || '',
-                      { arg: x.id }
+                      [
+                        ['', 'Nothing'],
+                        ...screens
+                          .filter((other) => other !== screen)
+                          .map((other) => [other.id, screenName(other)])
+                      ],
+                      lead?.to || '',
+                      { arg: screen.id }
                     )
                   );
                 }
@@ -233,19 +240,19 @@ export function element(m, s) {
       <div class="sec">
         <h3>Interactions${btn('add-interaction', 'Add', { cls: 'link' })}</h3>
         ${
-          list(e.interactions).length
+          list(element.interactions).length
             ? html`<ul class="list">
-                ${e.interactions.map((x, i) => html`<li class="with-end"><span>${describe(m, d, x)}</span>${btn('drop-interaction', '', { icon: 'x', cls: 'icon', label: 'Remove this interaction', arg: i })}</li>`)}
+                ${element.interactions.map((x, index) => html`<li class="with-end"><span>${describe(model, display, x)}</span>${btn('drop-interaction', '', { icon: 'x', cls: 'icon', label: 'Remove this interaction', arg: index })}</li>`)}
               </ul>`
             : html`<p class="soft">Nothing else happens when someone uses it.</p>`
         }
       </div>
       <div class="sec form">
-        ${field('Inside', select('element-put', [['', 'The display itself'], ...holders.map((x) => [x.id, title(x)])], e.parent_id || '', { arg: 'parent_id' }), { hint: 'It moves with what it is inside.' })}
+        ${field('Inside', select('element-put', [['', 'The display itself'], ...holders.map((x) => [x.id, title(x)])], element.parent_id || '', { arg: 'parent_id' }), { hint: 'It moves with what it is inside.' })}
         <div class="acts">
           ${btn('stack', 'Bring to front', { cls: 'line', arg: 'front' })}${btn('stack', 'Send to back', { cls: 'line', arg: 'back' })}
         </div>
-        ${idField(e.id)}
+        ${idField(element.id)}
       </div>
     </div>`;
 }
@@ -262,19 +269,19 @@ const DOES = [
   ['start_task', 'Start a task']
 ];
 const wordFor = (l, id) => l.find((x) => x[0] === id)?.[1] || humanise(id || '');
-const describe = (m, d, x) => {
-  const to = screensOf(d).find((s) => s.id === x.target);
-  const el = list(d.rectangles).find((e) => e.id === x.target);
-  const task = m.taskById.get(x.task_id);
-  const what = to ? screenName(to) : el ? title(el) : task ? task.name : x.target || '';
-  return `${wordFor(WHEN, x.trigger)}: ${wordFor(DOES, x.action).toLowerCase()}${what ? `, ${what}` : ''}`;
+const describe = (model, display, lead) => {
+  const to = screensOf(display).find((s) => s.id === lead.target);
+  const el = list(display.rectangles).find((element) => element.id === lead.target);
+  const task = model.taskById.get(lead.task_id);
+  const what = to ? screenName(to) : el ? title(el) : task ? task.name : lead.target || '';
+  return `${wordFor(WHEN, lead.trigger)}: ${wordFor(DOES, lead.action).toLowerCase()}${what ? `, ${what}` : ''}`;
 };
 function newInteraction() {
-  const m = S.m;
-  const d = current();
+  const model = studio.model;
+  const display = current();
   const targets = [
-    ...screensOf(d).map((s) => [s.id, `Screen: ${screenName(s)}`]),
-    ...list(d.rectangles).map((e) => [e.id, title(e)])
+    ...screensOf(display).map((s) => [s.id, `Screen: ${screenName(s)}`]),
+    ...list(display.rectangles).map((element) => [element.id, title(element)])
   ];
   dialog({
     title: 'New interaction',
@@ -282,16 +289,16 @@ function newInteraction() {
         ${field('When', select(null, WHEN, 'click', { name: 'trigger' }))}${field('What happens', select(null, DOES, 'navigate', { name: 'action' }))}
       </div>
       <div class="two">
-        ${field('To what', select(null, [['', 'Nothing in particular'], ...targets], '', { name: 'target' }))}${field('Task it belongs to', select(null, [['', 'None'], ...m.tasks.filter((t) => !t.made).map((t) => [t.id, t.name])], '', { name: 'task' }))}
+        ${field('To what', select(null, [['', 'Nothing in particular'], ...targets], '', { name: 'target' }))}${field('Task it belongs to', select(null, [['', 'None'], ...model.tasks.filter((task) => !task.made).map((task) => [task.id, task.name])], '', { name: 'task' }))}
       </div>`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add interaction', { cls: 'main', type: 'submit' })}`,
-    submit: (f) => {
-      onThis((e) => {
-        (Array.isArray(e.interactions) ? e.interactions : (e.interactions = [])).push({
-          trigger: f.get('trigger'),
-          action: f.get('action'),
-          target: f.get('target'),
-          task_id: f.get('task') || null
+    submit: (form) => {
+      onThis((element) => {
+        (Array.isArray(element.interactions) ? element.interactions : (element.interactions = [])).push({
+          trigger: form.get('trigger'),
+          action: form.get('action'),
+          target: form.get('target'),
+          task_id: form.get('task') || null
         });
       });
       return true;
@@ -299,59 +306,59 @@ function newInteraction() {
   });
 }
 const onThis = (f) =>
-  onDisplay((d) =>
+  onDisplay((display) =>
     f(
-      d.rectangles.find((e) => e.id === S.sel.id),
-      d
+      display.rectangles.find((element) => element.id === studio.selection.id),
+      display
     )
   );
-const put = (path, v) => onThis((e) => E.put(e, path, v));
+const put = (path, value) => onThis((element) => edits.setAt(element, path, value));
 const refuse = (text) => {
   toast(text);
   render();
 };
-const screenAct = (id, f) =>
-  onDisplay((d) => {
-    const nav = d.navigation;
+const screenAct = (id, change) =>
+  onDisplay((display) => {
+    const nav = display.navigation;
     const i = nav.screens.findIndex((s) => s.id === id);
-    f(nav, i, d);
+    change(nav, i, display);
   });
 export const acts = {
-  'screen-menu': (id, e) => {
-    const d = current();
-    const all = screensOf(d);
-    const i = all.findIndex((s) => s.id === id);
-    menu(e, [
+  'screen-menu': (id, event) => {
+    const display = current();
+    const all = screensOf(display);
+    const index = all.findIndex((s) => s.id === id);
+    menu(event, [
       {
         text: 'Show it',
         icon: 'eye',
         run: () => {
-          S.displayScreen = id;
+          studio.displayScreen = id;
           render();
         }
       },
       {
         text: 'Open the display on this screen',
         icon: 'display',
-        disabled: (d.navigation.initial_screen || all[0].id) === id,
+        disabled: (display.navigation.initial_screen || all[0].id) === id,
         run: () =>
           screenAct(id, (nav) => {
             nav.initial_screen = id;
           })
       },
-      i > 0 && {
+      index > 0 && {
         text: 'Move up',
         icon: 'up',
-        run: () => screenAct(id, (nav) => nav.screens.splice(i - 1, 0, nav.screens.splice(i, 1)[0]))
+        run: () => screenAct(id, (nav) => nav.screens.splice(index - 1, 0, nav.screens.splice(index, 1)[0]))
       },
       '-',
       {
         text: 'Delete the screen',
         icon: 'trash',
         run: () => {
-          S.displayScreen = '';
+          studio.displayScreen = '';
           screenAct(id, (nav) => {
-            nav.screens.splice(i, 1);
+            nav.screens.splice(index, 1);
             if (Array.isArray(nav.transitions))
               nav.transitions = nav.transitions.filter((t) => t.from !== id && t.to !== id);
             if (nav.initial_screen === id) {
@@ -364,83 +371,83 @@ export const acts = {
       }
     ]);
   },
-  'colour-off': (k) =>
-    onThis((e) => {
-      const none = { background: 'transparent', border: 'none' }[k];
-      E.put(e, ['properties', k], none && e.properties[k] !== none ? none : undefined);
+  'colour-off': (key) =>
+    onThis((element) => {
+      const none = { background: 'transparent', border: 'none' }[key];
+      edits.setAt(element, ['properties', key], none && element.properties[key] !== none ? none : undefined);
     }),
-  'text-align': (v) => put('content.alignment', v),
+  'text-align': (value) => put('content.alignment', value),
   stack: (to) => elementMenu()[to === 'front' ? 2 : 3].run(),
   'add-interaction': newInteraction,
   'drop-interaction': (i) =>
-    onThis((e) => {
-      e.interactions.splice(+i, 1);
+    onThis((element) => {
+      element.interactions.splice(+i, 1);
     })
 };
 export const sets = {
-  'display-size': (v) => {
-    const [width, height] = v.split('x').map(Number);
-    set('viewport', { ...current().viewport, width, height });
+  'display-size': (value) => {
+    const [width, height] = value.split('x').map(Number);
+    setField('viewport', { ...current().viewport, width, height });
   },
-  viewport: (v, el) =>
-    +v >= 100
-      ? set(['viewport', el.dataset.arg], Math.round(+v))
+  viewport: (value, el) =>
+    +value >= 100
+      ? setField(['viewport', el.dataset.arg], Math.round(+value))
       : refuse('A display is at least 100 pixels each way.'),
-  'screen-name': (v, el) =>
-    v.trim()
+  'screen-name': (value, el) =>
+    value.trim()
       ? screenAct(el.dataset.arg, (nav, i) => {
-          nav.screens[i].name = v.trim();
+          nav.screens[i].name = value.trim();
         })
       : refuse('It needs a name.'),
-  'element-type': (v) => put('type', v),
-  'element-put': (v, el) =>
+  'element-type': (value) => put('type', value),
+  'element-put': (value, el) =>
     el.dataset.arg === 'parent_id'
-      ? onThis((e) => {
-          e.parent_id = v || null;
+      ? onThis((element) => {
+          element.parent_id = value || null;
         })
       : el.dataset.arg === 'content.value'
-        ? onThis((e) => {
-            (e.content ||= { type: 'text' }).value = v;
+        ? onThis((element) => {
+            (element.content ||= { type: 'text' }).value = value;
           })
-        : put(el.dataset.arg, v),
+        : put(el.dataset.arg, value),
   'element-flag': (yes, el) => put(el.dataset.arg, yes),
   'element-shown': (yes) =>
-    onThis((e) => {
-      E.put(e, 'properties.visible', yes);
-      if (e.state) e.state.visible = yes;
+    onThis((element) => {
+      edits.setAt(element, 'properties.visible', yes);
+      if (element.state) element.state.visible = yes;
     }),
-  'element-value': (v) =>
-    onThis((e) => {
-      (e.state ||= {}).value = v === '' ? null : (typed(v, e.state.value) ?? null);
+  'element-value': (value) =>
+    onThis((element) => {
+      (element.state ||= {}).value = value === '' ? null : (typed(value, element.state.value) ?? null);
     }),
-  colour: (v, el) => put(['properties', el.dataset.arg], v),
-  bounds: (v, el) => {
-    const k = el.dataset.arg;
-    const x = Number(v);
-    if (v.trim() === '' || !Number.isFinite(x) || (/width|height/.test(k) && x < 1))
+  colour: (value, el) => put(['properties', el.dataset.arg], value),
+  bounds: (value, el) => {
+    const side = el.dataset.arg;
+    const number = Number(value);
+    if (value.trim() === '' || !Number.isFinite(number) || (/width|height/.test(side) && number < 1))
       return refuse('Enter a number of pixels.');
-    onDisplay((d) => {
-      const e = d.rectangles.find((q) => q.id === S.sel.id);
-      place(d, [[e.id, { ...boundsOf(e), [k]: x }]]);
+    onDisplay((display) => {
+      const element = display.rectangles.find((element) => element.id === studio.selection.id);
+      place(display, [[element.id, { ...boundsOf(element), [side]: number }]]);
     });
   },
   'on-screen': (yes, el) =>
     screenAct(el.dataset.arg, (nav, i) => {
       const s = nav.screens[i];
-      const have = list(s.elements).filter((x) => x !== S.sel.id);
-      s.elements = yes ? [...have, S.sel.id] : have;
+      const have = list(s.elements).filter((x) => x !== studio.selection.id);
+      s.elements = yes ? [...have, studio.selection.id] : have;
     }),
   'leads-to': (to, el) =>
-    onThis((e, d) => {
+    onThis((element, display) => {
       const from = el.dataset.arg;
-      const nav = d.navigation;
-      const had = list(nav.transitions).find((t) => t.trigger_element === e.id && t.from === from);
+      const nav = display.navigation;
+      const had = list(nav.transitions).find((t) => t.trigger_element === element.id && t.from === from);
       if (had && to) had.to = to;
       else
         nav.transitions = [
           ...list(nav.transitions).filter((t) => t !== had),
-          ...(to ? [{ from, to, trigger_element: e.id }] : [])
+          ...(to ? [{ from, to, trigger_element: element.id }] : [])
         ];
-      if (to) E.put(e, 'properties.clickable', true);
+      if (to) edits.setAt(element, 'properties.clickable', true);
     })
 };

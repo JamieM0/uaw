@@ -1,11 +1,11 @@
 /* Words and numbers for people. Pure functions, no DOM. */
-export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+export const clamp = (value, a, b) => Math.min(b, Math.max(a, value));
 export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 export const humanise = (id) => {
-  const s = String(id ?? '')
+  const words = String(id ?? '')
     .replace(/[_.-]+/g, ' ')
     .trim();
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  return words.charAt(0).toUpperCase() + words.slice(1);
 };
 export const lower = (s) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 export const sentence = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
@@ -13,10 +13,10 @@ export const listed = (items) =>
   items.length < 3 ? items.join(' and ') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 const round = (n, d = 2) => Number(n.toFixed(d));
 
-export function minutes(m) {
-  if (!Number.isFinite(m)) return '';
-  if (m > 0 && m < 1) return `${round(m * 60, 0)} s`;
-  const whole = round(m, 1);
+export function minutes(length) {
+  if (!Number.isFinite(length)) return '';
+  if (length > 0 && length < 1) return `${round(length * 60, 0)} s`;
+  const whole = round(length, 1);
   const days = Math.floor(whole / 1440);
   const hours = Math.floor((whole % 1440) / 60);
   const rest = round(whole % 60, 1);
@@ -24,16 +24,16 @@ export function minutes(m) {
     .filter(Boolean)
     .join(' ');
 }
-export const hhmm = (t) => {
-  const m = ((Math.floor(t + 1e-6) % 1440) + 1440) % 1440;
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+export const hhmm = (time) => {
+  const minute = ((Math.floor(time + 1e-6) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 };
 /* "7:05", "07:05", "0705" and "705" are all five past seven. */
 export function parseClock(text) {
-  const m = String(text)
+  const match = String(text)
     .trim()
     .match(/^(\d{1,2})[:.]?(\d{2})$/);
-  return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
+  return match && +match[1] < 24 && +match[2] < 60 ? +match[1] * 60 + +match[2] : null;
 }
 
 const UNITS = {
@@ -62,46 +62,50 @@ const UNITS = {
 };
 /* chamber_temperature_c reads as "Chamber temperature", with its values in °C. */
 export function prop(id) {
-  const m = String(id).match(/^(.{2,})_([a-z]+)$/);
-  return m && UNITS[m[2]] ? { name: humanise(m[1]), unit: UNITS[m[2]] } : { name: humanise(id), unit: '' };
+  const match = String(id).match(/^(.{2,})_([a-z]+)$/);
+  return match && UNITS[match[2]]
+    ? { name: humanise(match[1]), unit: UNITS[match[2]] }
+    : { name: humanise(id), unit: '' };
 }
-export const show = (v) =>
-  v === undefined
+export const show = (value) =>
+  value === undefined
     ? 'not set'
-    : v === null
+    : value === null
       ? 'none'
-      : typeof v === 'boolean'
-        ? v
+      : typeof value === 'boolean'
+        ? value
           ? 'yes'
           : 'no'
-        : typeof v === 'number'
-          ? String(round(v))
-          : Array.isArray(v) && v.every((x) => x === null || typeof x !== 'object')
-            ? v.length
-              ? v.map(show).join(', ')
+        : typeof value === 'number'
+          ? String(round(value))
+          : Array.isArray(value) && value.every((x) => x === null || typeof x !== 'object')
+            ? value.length
+              ? value.map(show).join(', ')
               : 'none'
-            : typeof v === 'object'
-              ? JSON.stringify(v)
-              : v === ''
+            : typeof value === 'object'
+              ? JSON.stringify(value)
+              : value === ''
                 ? 'empty'
-                : String(v).replace(/_/g, ' ');
-export const showAs = (id, v) =>
-  typeof v === 'number' && prop(id).unit ? `${show(v)} ${prop(id).unit}`.replace(' %', '%') : show(v);
+                : String(value).replace(/_/g, ' ');
+export const showAs = (id, value) =>
+  typeof value === 'number' && prop(id).unit
+    ? `${show(value)} ${prop(id).unit}`.replace(' %', '%')
+    : show(value);
 export const initials = (name) => {
-  const w = String(name).trim().split(/\s+/).filter(Boolean);
+  const words = String(name).trim().split(/\s+/).filter(Boolean);
   return (
-    w.length > 1 ? [...w[0]][0] + [...w.at(-1)][0] : [...(w[0] || '?')].slice(0, 2).join('')
+    words.length > 1 ? [...words[0]][0] + [...words.at(-1)][0] : [...(words[0] || '?')].slice(0, 2).join('')
   ).toUpperCase();
 };
 export const slug = (text) => {
-  const s = String(text)
+  const words = String(text)
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '')
     .slice(0, 200);
-  return !s ? '' : /^[a-z]/.test(s) ? s : 'x_' + s;
+  return !words ? '' : /^[a-z]/.test(words) ? words : 'x_' + words;
 };
 export const unique = (id, taken) => {
   const used = taken instanceof Set ? taken : new Set(taken);
@@ -110,24 +114,25 @@ export const unique = (id, taken) => {
   while (used.has(`${id}_${n}`)) n++;
   return `${id}_${n}`;
 };
-export const ID = /^[a-z][a-z0-9_]{0,249}$/;
+export const ID_PATTERN = /^[a-z][a-z0-9_]{0,249}$/;
 export const bytes = (n) =>
   n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${round(n / 1048576, 1)} MB`;
 export function ago(when, now = Date.now()) {
-  const d = new Date(when);
-  const s = (now - d) / 1000;
-  if (!when || Number.isNaN(+d)) return '';
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400 && d.getDate() === new Date(now).getDate())
-    return `today at ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-  if (s < 172800) return 'yesterday';
-  return d.toLocaleDateString([], {
+  const date = new Date(when);
+  const seconds = (now - date) / 1000;
+  if (!when || Number.isNaN(+date)) return '';
+  if (seconds < 60) return 'just now';
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 86400 && date.getDate() === new Date(now).getDate())
+    return `today at ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  if (seconds < 172800) return 'yesterday';
+  return date.toLocaleDateString([], {
     day: 'numeric',
     month: 'long',
-    ...(d.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' })
+    ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' })
   });
 }
 
 /* An icon someone chose. Anything that is not a short symbol is left out rather than drawn over its neighbours. */
-export const symbol = (v) => (typeof v === 'string' && v.length <= 12 && !/[\w<>&]/.test(v) ? v.trim() : '');
+export const symbol = (value) =>
+  typeof value === 'string' && value.length <= 12 && !/[\w<>&]/.test(value) ? value.trim() : '';

@@ -147,29 +147,29 @@ async function assertStudioRunsThePackage() {
     globalThis.WorkSpecRuntime = { ...globalThis.WorkSpecRuntime, runProject: (...args) => { runs += 1; return real(...args); } };
     globalThis.WorkSpecProjectValidator = { ...globalThis.WorkSpecProjectValidator, validateProject: (...args) => { checks += 1; return realCheck(...args); } };
     const files = projectFiles();
-    const { m } = resolve(files);
+    const { model } = resolve(files);
     assert.equal(checks, 1, 'Studio validation must call the project validator once for each edit');
     assert.equal(runs, 1, 'Studio validation does not reuse the shared run');
     loadPackageGlobals();
 
     // Nothing the package reports is filtered out or renamed.
     const direct = globalThis.WorkSpecProjectValidator.validateProject(JSON.parse(files.start), { changesSource: files.changes, generatorSource: '', constraintsSource: files.constraints, seed: 1 });
-    assert.deepEqual(m.problems.map((p) => p.metric_id).sort(), direct.problems.map((p) => p.metric_id).sort(), 'Studio does not show every problem the package reports');
+    assert.deepEqual(model.problems.map((p) => p.metric_id).sort(), direct.problems.map((p) => p.metric_id).sort(), 'Studio does not show every problem the package reports');
 
     // A violation carries the moment and the objects that Studio jumps to.
-    const violation = m.problems.find((p) => p.metric_id === 'parts.never_negative');
+    const violation = model.problems.find((p) => p.metric_id === 'parts.never_negative');
     assert.ok(violation, 'A failing Constraint does not reach Studio');
-    assert.equal(label(m, violation.time), '09:10', 'Runtime violations cannot move the Studio clock');
+    assert.equal(label(model, violation.time), '09:10', 'Runtime violations cannot move the Studio clock');
     assert.deepEqual([...violation.violation.objects], ['parts'], 'Runtime violations cannot identify affected Studio objects');
-    assert.equal(status(m.taskById.get('seal'), 551), 'active', 'A dependent task is not scheduled by the package');
+    assert.equal(status(model.taskById.get('seal'), 551), 'active', 'A dependent task is not scheduled by the package');
 
     // A schedule the package rejects blocks playback, and says which problem did it.
     const late = JSON.parse(files.start);
     late.simulation.process.tasks[1].start = '09:05';
-    const blocked = resolve({ ...files, start: JSON.stringify(late) }).m;
+    const blocked = resolve({ ...files, start: JSON.stringify(late) }).model;
     assert.equal(blocked.blocked?.metric_id, BLOCKING, 'A dependency violation does not block playback');
     assert.equal(BLOCKING, 'temporal.scheduling.dependency_violation');
-    assert.equal(m.blocked, null, 'Playback is blocked without a dependency violation');
+    assert.equal(model.blocked, null, 'Playback is blocked without a dependency violation');
 
     // A file that cannot be read is a fault with a place, not a crash.
     assert.deepEqual([resolve({ ...files, start: '{ "simulation": ' }).fault.kind, resolve({ ...files, start: '{}' }).fault.kind], ['syntax', 'shape']);
@@ -185,6 +185,26 @@ async function assertStudioEditsWorkSpec() {
     assert.deepEqual(saved.depends_on, { any: ['pack'] }, 'Task dependencies are not persisted from Model');
     setDependencies(item(document.simulation, 'task', 'seal'), { all: ['pack'], any: [] });
     assert.equal(rewrite(files.start, document), files.start, 'Setting a dependency back does not give the same file');
+}
+
+// Check now, for people who turn automatic checking off, must find exactly what an edit would.
+async function assertManualCheckMatchesAutomatic() {
+    loadPackageGlobals();
+    const { studio } = await studioModule('state.js');
+    const { change } = await studioModule('session.js');
+    const { resolve, BLOCKING } = await studioModule('run.js');
+    const { checkNow } = await studioModule('source.js');
+    const files = projectFiles();
+    const late = JSON.parse(files.start);
+    late.simulation.process.tasks[1].start = '09:05';
+    const edited = { ...files, start: JSON.stringify(late) };
+    Object.assign(studio, { project: { id: 'check', place: 'sample', seed: 1, settings: {}, files }, model: resolve(files).model, tracks: [], autoCheck: false });
+    change({ start: edited.start });
+    assert.equal(studio.model.blocked, null, 'An edit was checked although automatic checking is off');
+    checkNow();
+    assert.equal(studio.model.blocked?.metric_id, BLOCKING, 'Manual validation does not use the automatic validation path');
+    assert.deepEqual(studio.model.problems.map((p) => p.key), resolve(edited).model.problems.map((p) => p.key), 'Manual validation does not use the automatic validation path');
+    Object.assign(studio, { project: null, model: null, tracks: null, autoCheck: true });
 }
 
 async function run() {
@@ -243,10 +263,10 @@ async function run() {
     assert.equal((everything.match(/\.validateProject\(/g) || []).length, 1, 'Studio validation must call the project validator from one place');
     // upgrade.js runs a project that is not open yet, to prove an update changes no outcome.
     assert.deepEqual(Object.keys(sources).filter((name) => /\.runProject\(/.test(sources[name])).sort(), ['run.js', 'upgrade.js'], 'Studio must run the open project from one place');
-    assert.match(sources['source.js'], /check: \(\) => \{\s*commitAll\(\);\s*recompute\(\);/, 'Manual validation does not use the automatic validation path');
     assert.doesNotMatch(everything, /problems\.filter\([^\n]{0,40}metric_id\.startsWith/, 'Studio filters problems by metric prefix');
     await assertStudioRunsThePackage();
     await assertStudioEditsWorkSpec();
+    await assertManualCheckMatchesAutomatic();
 
     // Rules kept in project settings still run. A built-in entry in an old catalogue does not.
     const { readRules } = await studioModule('custom-rules.js');

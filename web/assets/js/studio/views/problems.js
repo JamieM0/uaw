@@ -1,8 +1,8 @@
 /* Problems: what is wrong, when it starts, the values that show it, and the way to its source. */
 import { html, btn, icon, select, empty } from '../ui.js';
-import { S, change, problems as all, recompute, render, select as choose } from '../session.js';
+import { studio, change, problems as all, recompute, render, select as choose } from '../session.js';
 import { pause, setTime } from '../clock.js';
-import { KEY, axis, domain, label } from '../model.js';
+import { SEPARATOR, axis, domain, label } from '../model.js';
 import { ring, ticksOf, tickText, track, token } from '../parts.js';
 import { correct, openProblem } from '../source.js';
 import { readRules } from '../custom-rules.js';
@@ -17,16 +17,16 @@ const LAYER = {
   constraint: 'constraints',
   custom: 'custom'
 };
-export const origin = (p) =>
-  /^changes\.|^\/changes/.test(p.metric_id + p.instance)
+export const origin = (problem) =>
+  /^changes\.|^\/changes/.test(problem.metric_id + problem.instance)
     ? 'changes'
-    : /^generator\./.test(p.metric_id)
+    : /^generator\./.test(problem.metric_id)
       ? 'generator'
-      : p.scope === 'custom'
+      : problem.scope === 'custom'
         ? 'custom'
-        : /constraint/.test(p.scope + p.metric_id)
+        : /constraint/.test(problem.scope + problem.metric_id)
           ? 'constraints'
-          : LAYER[p.provenance?.layer] || 'start';
+          : LAYER[problem.provenance?.layer] || 'start';
 const FROM = [
   ['all', 'From anywhere'],
   ['start', 'Starting State'],
@@ -44,50 +44,54 @@ const WHERE = {
   run: 'during the run',
   custom: 'from a custom rule'
 };
-const mark = (p) =>
+const mark = (problem) =>
   icon(
-    p.severity === 'info' ? 'info' : 'problem',
-    p.severity === 'warning' ? 'warn' : p.severity === 'info' ? 'fine' : ''
+    problem.severity === 'info' ? 'info' : 'problem',
+    problem.severity === 'warning' ? 'warn' : problem.severity === 'info' ? 'fine' : ''
   );
-const passes = (m) => [
-  ...m.constraints.filter((c) => !c.problem).map((c) => ({ id: c.id, note: c.note, from: 'constraints' })),
-  ...readRules(S.project.settings)
-    .rules.filter((r) => S.custom.passed.includes(r.id))
-    .map((r) => ({ id: r.id, note: r.description || r.name, from: 'custom' }))
+const passes = (model) => [
+  ...model.constraints
+    .filter((constraint) => !constraint.problem)
+    .map((constraint) => ({ id: constraint.id, note: constraint.note, from: 'constraints' })),
+  ...readRules(studio.project.settings)
+    .rules.filter((rule) => studio.ownRules.passed.includes(rule.id))
+    .map((rule) => ({ id: rule.id, note: rule.description || rule.name, from: 'custom' }))
 ];
 
-export function problems(m, width) {
+export function problems(model, width) {
   const list = all();
-  const n = (s) => list.filter((p) => p.severity === s).length;
-  const good = passes(m);
+  const countOf = (s) => list.filter((problem) => problem.severity === s).length;
+  const good = passes(model);
   const kinds = [
-    ['all', `All problems (${n('error') + n('warning')})`],
-    ['error', `Errors (${n('error')})`],
-    ['warning', `Warnings (${n('warning')})`],
-    ['info', `Suggestions (${n('info')})`],
+    ['all', `All problems (${countOf('error') + countOf('warning')})`],
+    ['error', `Errors (${countOf('error')})`],
+    ['warning', `Warnings (${countOf('warning')})`],
+    ['info', `Suggestions (${countOf('info')})`],
     ['passed', `Passed (${good.length})`]
   ];
-  const passed = S.kind === 'passed';
+  const passed = studio.problemKind === 'passed';
   const shown = passed
-    ? good.filter((g) => S.from === 'all' || g.from === S.from)
+    ? good.filter((g) => studio.problemSource === 'all' || g.from === studio.problemSource)
     : list.filter(
-        (p) =>
-          (S.kind === 'all' ? p.severity !== 'info' : p.severity === S.kind) &&
-          (S.from === 'all' || origin(p) === S.from)
+        (problem) =>
+          (studio.problemKind === 'all'
+            ? problem.severity !== 'info'
+            : problem.severity === studio.problemKind) &&
+          (studio.problemSource === 'all' || origin(problem) === studio.problemSource)
       );
-  const now = passed ? null : shown.find((p) => p.key === S.problem) || shown[0];
+  const now = passed ? null : shown.find((event) => event.key === studio.problemKey) || shown[0];
   if (!list.length && !passed)
     return html`<div class="work">
-      ${empty('Nothing is broken', m.constraints.length ? `Studio read the project, ran it, and tested ${plural(m.constraints.length, 'constraint')} against every moment of it.` : 'Studio read the project and ran it. Add a rule and it is tested against every moment of the run.', html`${btn('add-rule', 'New rule', { cls: 'main', icon: 'plus' })}${m.constraints.length ? btn('view-simulate', 'See what was tested', { cls: 'line', arg: 'rules' }) : ''}`)}
+      ${empty('Nothing is broken', model.constraints.length ? `Studio read the project, ran it, and tested ${plural(model.constraints.length, 'constraint')} against every moment of it.` : 'Studio read the project and ran it. Add a rule and it is tested against every moment of the run.', html`${btn('add-rule', 'New rule', { cls: 'main', icon: 'plus' })}${model.constraints.length ? btn('view-simulate', 'See what was tested', { cls: 'line', arg: 'rules' }) : ''}`)}
     </div>`;
   return html`<div class="probs">
     <div class="plist">
       <div class="filter two">
-        ${select('problem-kind', kinds, S.kind, { label: 'Which results' })}${select('problem-from', FROM, S.from, { label: 'Where they come from' })}
+        ${select('problem-kind', kinds, studio.problemKind, { label: 'Which results' })}${select('problem-from', FROM, studio.problemSource, { label: 'Where they come from' })}
       </div>
-      ${!shown.length ? html`<p class="soft none">Nothing here with these filters. ${btn('all-problems', 'Show all problems', { cls: 'link' })}</p>` : passed ? shown.map((g) => html`<button type="button" class="pitem" data-act="open-pass" data-arg="${g.id}">${icon('check', 'fine')}<b>${g.note || humanise(g.id)}</b><span></span><small>${g.id}</small></button>`) : folded(shown, now).map((p) => (p.fold ? html`<button type="button" class="pitem fold" data-key="fold-${p.fold}" data-act="unfold" data-arg="${p.fold}">${icon('down')}<b>${p.many} more like this</b></button>` : html`<button type="button" class="pitem" data-key="${p.key}" data-act="problem" data-arg="${p.key}" aria-current="${String(p === now)}">${mark(p)}<b>${p.said}</b><time>${p.time != null ? label(m, p.time) : ''}</time><small>${sentence(WHERE[origin(p)])}${p.times.length > 1 ? `, ${p.times.length} times` : ''}</small></button>`))}
+      ${!shown.length ? html`<p class="soft none">Nothing here with these filters. ${btn('all-problems', 'Show all problems', { cls: 'link' })}</p>` : passed ? shown.map((g) => html`<button type="button" class="pitem" data-act="open-pass" data-arg="${g.id}">${icon('check', 'fine')}<b>${g.note || humanise(g.id)}</b><span></span><small>${g.id}</small></button>`) : folded(shown, now).map((problem) => (problem.fold ? html`<button type="button" class="pitem fold" data-key="fold-${problem.fold}" data-act="unfold" data-arg="${problem.fold}">${icon('down')}<b>${problem.many} more like this</b></button>` : html`<button type="button" class="pitem" data-key="${problem.key}" data-act="problem" data-arg="${problem.key}" aria-current="${String(problem === now)}">${mark(problem)}<b>${problem.message}</b><time>${problem.time != null ? label(model, problem.time) : ''}</time><small>${sentence(WHERE[origin(problem)])}${problem.times.length > 1 ? `, ${problem.times.length} times` : ''}</small></button>`))}
     </div>
-    <div class="pdet">${now ? detail(m, now, width) : ''}</div>
+    <div class="pdet">${now ? detail(model, now, width) : ''}</div>
   </div>`;
 }
 /* One cause often stops many tasks. The first few say so, and the rest stay folded away. */
@@ -95,116 +99,118 @@ const open_ = new Set();
 function folded(list, now) {
   const out = [];
   const same = new Map();
-  for (const p of list) {
-    const k = p.time == null ? p.metric_id : p.key;
-    if (!same.has(k)) same.set(k, []);
-    same.get(k).push(p);
+  for (const problem of list) {
+    const key = problem.time == null ? problem.metric_id : problem.key;
+    if (!same.has(key)) same.set(key, []);
+    same.get(key).push(problem);
   }
   const shown = new Set();
-  for (const p of list) {
-    const k = p.time == null ? p.metric_id : p.key;
-    const all = same.get(k);
-    if (all.length < 6 || open_.has(k)) {
-      out.push(p);
+  for (const problem of list) {
+    const key = problem.time == null ? problem.metric_id : problem.key;
+    const all = same.get(key);
+    if (all.length < 6 || open_.has(key)) {
+      out.push(problem);
       continue;
     }
-    if (shown.has(k)) continue;
-    shown.add(k);
+    if (shown.has(key)) continue;
+    shown.add(key);
     const first = all.slice(0, 3);
     if (all.includes(now) && !first.includes(now)) first.push(now);
-    out.push(...first, { fold: k, many: all.length - first.length });
+    out.push(...first, { fold: key, many: all.length - first.length });
   }
   return out;
 }
-const bound = (v) => {
-  const k = v && typeof v === 'object' && Object.keys(v);
-  return k?.length === 1 && /^(min|max|not)$/.test(k[0]) ? k[0] : '';
+const bound = (value) => {
+  const key = value && typeof value === 'object' && Object.keys(value);
+  return key?.length === 1 && /^(min|max|not)$/.test(key[0]) ? key[0] : '';
 };
 /* A number named only as a bound or an amount is in the unit of the property. Any other name says its own unit, or has none. */
 const OWN = /^(min|max|value|amount|quantity|actual|limit|from|to)$/;
-const value = (id, v, unit = '') =>
-  bound(v)
+const value = (id, value, unit = '') =>
+  bound(value)
     ? html`<strong
-        >${{ min: 'At least', max: 'At most', not: 'Anything but' }[bound(v)]}
-        ${showAs(id || '', v[bound(v)])}${unit ? ` ${unit}` : ''}</strong
+        >${{ min: 'At least', max: 'At most', not: 'Anything but' }[bound(value)]}
+        ${showAs(id || '', value[bound(value)])}${unit ? ` ${unit}` : ''}</strong
       >`
-    : v && typeof v === 'object'
+    : value && typeof value === 'object'
       ? html`<dl class="facts">
-          ${Object.entries(v)
+          ${Object.entries(value)
             .slice(0, 14)
             .map(
-              ([k, x]) =>
+              ([key, shownValue]) =>
                 html`<dt>
-                    ${{ min: 'At least', max: 'At most' }[k] || (typeof x === 'number' ? prop(k).name : humanise(k))}
+                    ${{ min: 'At least', max: 'At most' }[key] || (typeof shownValue === 'number' ? prop(key).name : humanise(key))}
                   </dt>
                   <dd>
-                    ${typeof x !== 'number' ? show(x) : OWN.test(k) ? `${showAs(id || '', x)}${unit ? ` ${unit}` : ''}` : showAs(k, x)}
+                    ${typeof shownValue !== 'number' ? show(shownValue) : OWN.test(key) ? `${showAs(id || '', shownValue)}${unit ? ` ${unit}` : ''}` : showAs(key, shownValue)}
                   </dd>`
             )}
         </dl>`
-      : html`<strong>${showAs(id || '', v)}${unit && typeof v === 'number' ? ` ${unit}` : ''}</strong>`;
-function detail(m, p, width) {
-  const v = p.violation;
-  const fix = correct(p);
-  const objects = (p.objects || []).filter((id) => m.byId.has(id));
-  const task = m.taskById.get(p.context?.task_id);
-  const at = p.times.length > 1 ? moments(m, p) : [];
-  const unit = v?.property === 'quantity' ? m.byId.get(objects[0])?.properties?.unit : '';
-  const tidy = (p.suggestions || []).filter((s) => typeof s === 'string');
-  const id = v?.property || p.context?.property;
+      : html`<strong
+          >${showAs(id || '', value)}${unit && typeof value === 'number' ? ` ${unit}` : ''}</strong
+        >`;
+function detail(model, problem, width) {
+  const violation = problem.violation;
+  const fix = correct(problem);
+  const objects = (problem.objects || []).filter((id) => model.byId.has(id));
+  const task = model.taskById.get(problem.context?.task_id);
+  const at = problem.times.length > 1 ? moments(model, problem) : [];
+  const unit = violation?.property === 'quantity' ? model.byId.get(objects[0])?.properties?.unit : '';
+  const tidy = (problem.suggestions || []).filter((s) => typeof s === 'string');
+  const id = violation?.property || problem.context?.property;
   const tracks = objects
-    .map((o) => m.series.get(`${o}${KEY}${id}`))
+    .map((objectId) => model.series.get(`${objectId}${SEPARATOR}${id}`))
     .filter(Boolean)
     .slice(0, 6);
-  const rule = m.constraints.find((c) => c.id === p.metric_id);
-  return html`<h2>${p.said}</h2>
+  const rule = model.constraints.find((constraint) => constraint.id === problem.metric_id);
+  return html`<h2>${problem.message}</h2>
     <p class="by">
-      ${rule?.note && same(rule.note) !== same(p.said) ? `${sentence(rule.note).replace(/\.$/, '')}. ` : ''}Found
-      ${WHERE[origin(p)]} by
-      <b>${p.metric_id}</b
-      >${p.time != null ? html`, ${p.times.length > 1 ? 'first ' : ''}at <b>${label(m, p.time)}</b>` : ''}.
+      ${rule?.note && same(rule.note) !== same(problem.message) ? `${sentence(rule.note).replace(/\.$/, '')}. ` : ''}Found
+      ${WHERE[origin(problem)]} by
+      <b>${problem.metric_id}</b
+      >${problem.time != null ? html`, ${problem.times.length > 1 ? 'first ' : ''}at <b>${label(model, problem.time)}</b>` : ''}.
     </p>
     <div class="acts">
-      ${fix ? btn('apply-fix', `Start it at ${typeof p.context.suggested_start === 'string' ? p.context.suggested_start : p.context.suggested_start.time}`, { cls: 'main', arg: p.key }) : ''}${p.time != null ? btn('go-problem', `Go to ${label(m, moment(m, p))}`, { cls: fix ? 'line' : 'main', icon: 'clock', arg: p.key }) : ''}${btn('open-problem', p.scope === 'custom' ? 'Open the rule' : 'Open the source', { cls: fix || p.time != null ? 'line' : 'main', icon: 'code', arg: p.key })}${task ? btn('open-task', task.name, { cls: 'line', icon: 'task', arg: task.id }) : ''}${objects.slice(0, 3).map((o) => btn('open-object', m.nameOf(o), { cls: 'line', icon: m.byId.get(o)?.type, arg: o }))}
+      ${fix ? btn('apply-fix', `Start it at ${typeof problem.context.suggested_start === 'string' ? problem.context.suggested_start : problem.context.suggested_start.time}`, { cls: 'main', arg: problem.key }) : ''}${problem.time != null ? btn('go-problem', `Go to ${label(model, moment(model, problem))}`, { cls: fix ? 'line' : 'main', icon: 'clock', arg: problem.key }) : ''}${btn('open-problem', problem.scope === 'custom' ? 'Open the rule' : 'Open the source', { cls: fix || problem.time != null ? 'line' : 'main', icon: 'code', arg: problem.key })}${task ? btn('open-task', task.name, { cls: 'line', icon: 'task', arg: task.id }) : ''}${objects.slice(0, 3).map((object) => btn('open-object', model.nameOf(object), { cls: 'line', icon: model.byId.get(object)?.type, arg: object }))}
     </div>
     ${
-      v && (v.observed !== undefined || v.expected !== undefined)
+      violation && (violation.observed !== undefined || violation.expected !== undefined)
         ? html`<div class="versus">
             <div class="got">
               <h4>What happened</h4>
-              ${value(id, v.observed, unit)}
+              ${value(id, violation.observed, unit)}
             </div>
             <div>
               <h4>What the rule expects</h4>
-              ${value(id, v.expected, unit)}
+              ${value(id, violation.expected, unit)}
             </div>
           </div>`
         : ''
     }
-    ${tracks.length ? evidence(m, p, tracks, width) : ''}
+    ${tracks.length ? evidence(model, problem, tracks, width) : ''}
     ${
       at.length
         ? html`<h3>Every time it happens</h3>
             <div class="tokens">
-              ${at.slice(0, 40).map((t) => btn('go-time', label(m, t), { cls: 'line', arg: t }))}${at.length > 40 ? html`<p class="soft">and ${at.length - 40} more</p>` : ''}
+              ${at.slice(0, 40).map((time) => btn('go-time', label(model, time), { cls: 'line', arg: time }))}${at.length > 40 ? html`<p class="soft">and ${at.length - 40} more</p>` : ''}
             </div>`
         : ''
     }
     ${
-      task && !task.ok && task.all.length + task.any.length
+      task && !task.scheduled && task.all.length + task.any.length
         ? html`<h3>What it waits for</h3>
             <ul class="list">
               ${[...task.all, ...task.any].map((id) => {
-                const w = m.taskById.get(id);
+                const task = model.taskById.get(id);
                 return html`<li>
-                  ${w ? html`<button type="button" class="entry" data-act="open-task" data-arg="${id}">${ring(w, S.t)}<span>${w.name}</span><span class="t">${w.ok ? `ends ${label(m, w.end)}` : 'has no time either'}</span></button>` : html`<span class="bad">${id} does not exist</span>`}
+                  ${task ? html`<button type="button" class="entry" data-act="open-task" data-arg="${id}">${ring(task, studio.time)}<span>${task.name}</span><span class="t">${task.scheduled ? `ends ${label(model, task.end)}` : 'has no time either'}</span></button>` : html`<span class="bad">${id} does not exist</span>`}
                 </li>`;
               })}
             </ul>`
         : ''
     }
     ${
-      idle(p)
+      idle(problem)
         ? html`<h3>What you can do</h3>
             <p>
               The Generator has no code, only comments, but it still runs for every minute. Empty the file and
@@ -223,82 +229,87 @@ function detail(m, p, width) {
     }`;
 }
 /* The values the rule read, on the same clock as everything else. */
-function evidence(m, p, tracks, width) {
-  const [a, b] = domain(m);
-  const W = Math.max(240, Math.min(width, 1328) - 368 - 64 - 224 - token('--gutter') - 2);
-  const ax = axis(a, b, W);
+function evidence(model, problem, tracks, width) {
+  const [from, to] = domain(model);
+  const trackWidth = Math.max(240, Math.min(width, 1328) - 368 - 64 - 224 - token('--gutter') - 2);
+  const timeAxis = axis(from, to, trackWidth);
   return html`<h3>What it read</h3>
-    <div class="evidence" data-axis="${a},${b}">
+    <div class="evidence" data-axis="${from},${to}">
       ${tracks.map(
-        (s) =>
+        (series) =>
           html`<div
-            class="tl-row state ${s.points.length > 6 && typeof s.points.at(-1).v === 'number' ? 'num' : ''}"
+            class="tl-row state ${series.points.length > 6 && typeof series.points.at(-1).value === 'number' ? 'num' : ''}"
           >
-            <button type="button" class="tl-label" data-act="open-object" data-arg="${s.object}">
+            <button type="button" class="tl-label" data-act="open-object" data-arg="${series.object}">
               <span class="name"
-                ><span class="cut">${m.nameOf(s.object)}</span
-                ><small class="cut">${prop(s.property).name}</small></span
+                ><span class="cut">${model.nameOf(series.object)}</span
+                ><small class="cut">${prop(series.property).name}</small></span
               >
             </button>
-            <div class="tl-track" data-scrub="view" data-axis="${a},${b}">
-              ${track(m, s, ax, S.t, W, s.property === 'location' ? (x) => (x ? m.place(x) : 'nowhere') : show)}
+            <div class="tl-track" data-scrub="view" data-axis="${from},${to}">
+              ${track(model, series, timeAxis, studio.time, trackWidth, series.property === 'location' ? (x) => (x ? model.place(x) : 'nowhere') : show)}
             </div>
           </div>`
       )}
       <div class="ticks" aria-hidden="true">
-        ${ticksOf(m, ax).map((t) => html`<span style="left:${ax.x(t)}%">${tickText(m, ax, t)}</span>`)}
+        ${ticksOf(model, timeAxis).map((t) => html`<span style="left:${timeAxis.percentAt(t)}%">${tickText(model, timeAxis, t)}</span>`)}
       </div>
       <div class="over" aria-hidden="true">
-        ${p.times.slice(0, 60).map((t) => html`<i style="left:${ax.x(t)}%"></i>`)}<i class="head-line"></i>
+        ${problem.times.slice(0, 60).map((t) => html`<i style="left:${timeAxis.percentAt(t)}%"></i>`)}<i
+          class="head-line"
+        ></i>
       </div>
     </div>`;
 }
 const same = (s) => String(s).toLowerCase().replace(/\W+/g, ' ').trim();
 /* A Generator can fail before the first task, where the clock does not go. */
-const moments = (m, p) => p.times.filter((t) => t >= m.t0 - 1e-6);
+const moments = (model, problem) => problem.times.filter((t) => t >= model.start - 1e-6);
 const moment = (m, p) => moments(m, p)[0] ?? p.time;
-const idle = (p) =>
-  p.metric_id === 'runtime.execution.event_limit' &&
-  S.project.files.generator.trim() &&
-  !S.project.files.generator.replace(/\/\*[^]*?\*\/|\/\/.*/g, '').trim();
-const find = (key) => all().find((p) => p.key === key);
+const idle = (problem) =>
+  problem.metric_id === 'runtime.execution.event_limit' &&
+  studio.project.files.generator.trim() &&
+  !studio.project.files.generator.replace(/\/\*[^]*?\*\/|\/\/.*/g, '').trim();
+const find = (key) => all().find((event) => event.key === key);
 /* From anywhere: show the problem and move the clock to the moment it starts. */
 export function open(key) {
-  const p = find(key);
-  if (!p) return;
-  S.problem = key;
-  S.screen = 'simulate';
-  S.view.simulate = 'problems';
-  S.sel = null;
-  if (S.kind !== 'all' && S.kind !== p.severity) S.kind = p.severity === 'info' ? 'info' : 'all';
-  if (S.from !== 'all' && origin(p) !== S.from) S.from = 'all';
+  const problem = find(key);
+  if (!problem) return;
+  studio.problemKey = key;
+  studio.screen = 'simulate';
+  studio.view.simulate = 'problems';
+  studio.selection = null;
+  if (studio.problemKind !== 'all' && studio.problemKind !== problem.severity)
+    studio.problemKind = problem.severity === 'info' ? 'info' : 'all';
+  if (studio.problemSource !== 'all' && origin(problem) !== studio.problemSource)
+    studio.problemSource = 'all';
   pause();
-  if (p.time != null && S.m) return setTime(moment(S.m, p), { force: true });
+  if (problem.time != null && studio.model) return setTime(moment(studio.model, problem), { force: true });
   return render();
 }
 export const acts = {
   problem: open,
   'open-problem': (key) => openProblem(find(key)),
   'all-problems': () => {
-    S.kind = 'all';
-    S.from = 'all';
+    studio.problemKind = 'all';
+    studio.problemSource = 'all';
     render();
   },
   'go-problem': (key) => {
-    const p = find(key);
-    const o = p.objects?.find((id) => S.m.byId.has(id));
-    S.screen = 'simulate';
-    S.view.simulate = 'timeline';
-    S.sel = o
-      ? { kind: 'object', id: o }
-      : S.m.taskById.has(p.context?.task_id)
-        ? { kind: 'task', id: p.context.task_id }
+    const problem = find(key);
+    const objectId = problem.objects?.find((id) => studio.model.byId.has(id));
+    studio.screen = 'simulate';
+    studio.view.simulate = 'timeline';
+    studio.selection = objectId
+      ? { kind: 'object', id: objectId }
+      : studio.model.taskById.has(problem.context?.task_id)
+        ? { kind: 'task', id: problem.context.task_id }
         : null;
-    S.inspect = 'now';
-    const k = o && `${o}${KEY}${p.violation?.property}`;
-    if (k && S.m.series.has(k) && !S.tracks.includes(k)) S.tracks = [k, ...S.tracks];
+    studio.inspect = 'now';
+    const track = objectId && `${objectId}${SEPARATOR}${problem.violation?.property}`;
+    if (track && studio.model.series.has(track) && !studio.tracks.includes(track))
+      studio.tracks = [track, ...studio.tracks];
     pause();
-    setTime(moment(S.m, p), { force: true });
+    setTime(moment(studio.model, problem), { force: true });
   },
   'apply-fix': (key) => {
     const text = correct(find(key));
@@ -308,17 +319,17 @@ export const acts = {
     }
   },
   'open-task': (id) => {
-    S.screen = 'simulate';
-    S.view.simulate = 'timeline';
+    studio.screen = 'simulate';
+    studio.view.simulate = 'timeline';
     choose('task', id);
   },
   'open-object': (id) => {
-    S.screen = 'simulate';
-    S.view.simulate = 'timeline';
+    studio.screen = 'simulate';
+    studio.view.simulate = 'timeline';
     choose('object', id, { inspect: 'now' });
   },
-  unfold: (k) => {
-    open_.add(k);
+  unfold: (key) => {
+    open_.add(key);
     render();
   },
   'empty-generator': () => {
@@ -328,20 +339,20 @@ export const acts = {
     }
   },
   'open-pass': (id) => {
-    S.screen = 'simulate';
-    S.view.simulate = 'rules';
+    studio.screen = 'simulate';
+    studio.view.simulate = 'rules';
     render();
   }
 };
 export const sets = {
-  'problem-kind': (v) => {
-    S.kind = v;
-    S.problem = null;
+  'problem-kind': (value) => {
+    studio.problemKind = value;
+    studio.problemKey = null;
     render();
   },
-  'problem-from': (v) => {
-    S.from = v;
-    S.problem = null;
+  'problem-from': (value) => {
+    studio.problemSource = value;
+    studio.problemKey = null;
     render();
   }
 };

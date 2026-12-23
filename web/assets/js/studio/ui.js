@@ -11,19 +11,19 @@ export class Raw {
   }
 }
 export const raw = (s) => new Raw(s);
-export const esc = (v) =>
-  String(v ?? '').replace(
+export const esc = (value) =>
+  String(value ?? '').replace(
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
-const put = (v) =>
-  v == null || v === false || v === true
+const put = (value) =>
+  value == null || value === false || value === true
     ? ''
-    : Array.isArray(v)
-      ? v.map(put).join('')
-      : v instanceof Raw
-        ? v.s
-        : esc(v);
+    : Array.isArray(value)
+      ? value.map(put).join('')
+      : value instanceof Raw
+        ? value.s
+        : esc(value);
 /* Templates are laid out over many lines so they can be read. This removes the line breaks and
    indentation between tags again, so layout in the source never adds text to the page. A break inside
    running text, or between two values, stays as one space. Strings of one template are cleaned once. */
@@ -34,16 +34,16 @@ export function withoutLayout(markup) {
   let inTag = false;
   let quoted = false;
   for (let i = 0; i < markup.length; i++) {
-    const c = markup[i];
+    const char = markup[i];
     if (inTag) {
-      out += c;
-      if (c === '"') quoted = !quoted;
-      else if (c === '>' && !quoted) inTag = false;
+      out += char;
+      if (char === '"') quoted = !quoted;
+      else if (char === '>' && !quoted) inTag = false;
       continue;
     }
-    if (!/\s/.test(c)) {
-      if (c === '<') inTag = true;
-      out += c;
+    if (!/\s/.test(char)) {
+      if (char === '<') inTag = true;
+      out += char;
       continue;
     }
     let end = i;
@@ -83,8 +83,8 @@ export const html = (strings, ...values) =>
   );
 export const attr = (name, value) =>
   value == null || value === false ? '' : value === true ? raw(name) : html`${raw(name)}="${value}"`;
-export const $ = (q, r = document) => r.querySelector(q);
-export const $$ = (q, r = document) => [...r.querySelectorAll(q)];
+export const $ = (selector, root = document) => root.querySelector(selector);
+export const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 /* ---------- In-place update ----------
    Changes only what differs, so a control never disappears under the pointer, focus and scroll
@@ -99,77 +99,78 @@ const same = (a, b) =>
   a.dataset?.act === b.dataset?.act &&
   a.dataset?.arg === b.dataset?.arg;
 export function patch(root, markup) {
-  const t = document.createElement('template');
-  t.innerHTML = markup;
-  children(root, t.content);
+  const template = document.createElement('template');
+  template.innerHTML = markup;
+  children(root, template.content);
 }
-function children(a, b) {
-  const next = [...b.childNodes];
+function children(current, wanted) {
+  const next = [...wanted.childNodes];
   const keyed = new Map();
-  if (next.some(key)) for (const n of a.childNodes) if (key(n)) keyed.set(key(n), n);
-  let o = a.firstChild;
-  for (const n of next) {
-    const k = key(n);
-    const held = k && keyed.get(k);
-    if (held && same(held, n)) {
-      if (held !== o) a.insertBefore(held, o);
-      else o = o.nextSibling;
-      keyed.delete(k);
-      element(held, n);
+  if (next.some(key)) for (const n of current.childNodes) if (key(n)) keyed.set(key(n), n);
+  let old = current.firstChild;
+  for (const node of next) {
+    const nodeKey = key(node);
+    const held = nodeKey && keyed.get(nodeKey);
+    if (held && same(held, node)) {
+      if (held !== old) current.insertBefore(held, old);
+      else old = old.nextSibling;
+      keyed.delete(nodeKey);
+      element(held, node);
       continue;
     }
-    if (!o) {
-      a.append(n);
+    if (!old) {
+      current.append(node);
       continue;
     }
-    const following = o.nextSibling;
-    if (k || (key(o) && keyed.has(key(o)) && next.some((x) => key(x) === key(o)))) {
-      a.insertBefore(n, o);
+    const following = old.nextSibling;
+    if (nodeKey || (key(old) && keyed.has(key(old)) && next.some((x) => key(x) === key(old)))) {
+      current.insertBefore(node, old);
       continue;
     }
-    if (!same(o, n)) o.replaceWith(n);
-    else if (n.nodeType === 3) {
-      if (o.data !== n.data) o.data = n.data;
-    } else if (n.nodeType === 1) element(o, n);
-    o = following;
+    if (!same(old, node)) old.replaceWith(node);
+    else if (node.nodeType === 3) {
+      if (old.data !== node.data) old.data = node.data;
+    } else if (node.nodeType === 1) element(old, node);
+    old = following;
   }
-  while (o) {
-    const following = o.nextSibling;
-    o.remove();
-    o = following;
+  while (old) {
+    const following = old.nextSibling;
+    old.remove();
+    old = following;
   }
 }
-function element(o, n) {
-  for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name);
-  for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
-  if (o.hasAttribute('data-keep')) return;
-  children(o, n);
-  if (o === document.activeElement) return;
-  if (o.nodeName === 'INPUT') {
-    if (/radio|checkbox/.test(o.type)) o.checked = n.hasAttribute('checked');
-    else if (o.value !== (n.getAttribute('value') ?? '')) o.value = n.getAttribute('value') ?? '';
-  } else if (o.nodeName === 'TEXTAREA') {
-    if (o.value !== n.value) o.value = n.value;
-  } else if (o.nodeName === 'SELECT') {
-    const s = o.querySelector('option[selected]');
-    if (s && o.value !== s.value) o.value = s.value;
+function element(old, next) {
+  for (const { name } of [...old.attributes]) if (!next.hasAttribute(name)) old.removeAttribute(name);
+  for (const { name, value } of next.attributes)
+    if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+  if (old.hasAttribute('data-keep')) return;
+  children(old, next);
+  if (old === document.activeElement) return;
+  if (old.nodeName === 'INPUT') {
+    if (/radio|checkbox/.test(old.type)) old.checked = next.hasAttribute('checked');
+    else if (old.value !== (next.getAttribute('value') ?? '')) old.value = next.getAttribute('value') ?? '';
+  } else if (old.nodeName === 'TEXTAREA') {
+    if (old.value !== next.value) old.value = next.value;
+  } else if (old.nodeName === 'SELECT') {
+    const s = old.querySelector('option[selected]');
+    if (s && old.value !== s.value) old.value = s.value;
   }
 }
 
 /* ---------- Controls ---------- */
-export const btn = (act, text, o = {}) =>
+export const btn = (act, text, options = {}) =>
   html`<button
-    type="${o.type || 'button'}"
-    class="btn${o.cls ? ' ' + o.cls : ''}"
+    type="${options.type || 'button'}"
+    class="btn${options.cls ? ' ' + options.cls : ''}"
     ${attr('data-act', act)}
-    ${attr('data-arg', o.arg)}
-    ${attr('aria-pressed', o.pressed == null ? null : String(o.pressed))}
-    ${o.label ? html`aria-label="${o.label}" title="${o.title || o.label}"` : attr('title', o.title)}
-    ${attr('aria-haspopup', o.menu && 'menu')}
-    ${attr('disabled', !!o.disabled)}
-    ${attr('data-focus', !!o.focus)}
+    ${attr('data-arg', options.arg)}
+    ${attr('aria-pressed', options.pressed == null ? null : String(options.pressed))}
+    ${options.label ? html`aria-label="${options.label}" title="${options.title || options.label}"` : attr('title', options.title)}
+    ${attr('aria-haspopup', options.menu && 'menu')}
+    ${attr('disabled', !!options.disabled)}
+    ${attr('data-focus', !!options.focus)}
   >
-    ${o.icon ? icon(o.icon) : ''}${text ? html`<span>${text}</span>` : ''}${o.after || ''}
+    ${options.icon ? icon(options.icon) : ''}${text ? html`<span>${text}</span>` : ''}${options.after || ''}
   </button>`;
 export const tabs = (name, items, on, act) =>
   html`<div class="tabs" role="tablist" aria-label="${name}">
@@ -180,71 +181,71 @@ export const pick = (name, items, on, act, cls = '') =>
     ${items.map(([id, text]) => html`<button type="button" data-act="${act}" data-arg="${id}" aria-pressed="${String(id === on)}">${text}</button>`)}
   </div>`;
 export const count = (n, bad) => (n ? html`<span class="count${bad ? ' bad' : ''}">${n}</span>` : '');
-export const field = (label, control, o = {}) =>
+export const field = (label, control, options = {}) =>
   html`<label class="field"
     ><span>${label}</span
-    >${control}${o.hint ? html`<span class="hint">${o.hint}</span>` : ''}${o.error ? html`<span class="error" role="alert">${o.error}</span>` : ''}</label
+    >${control}${options.hint ? html`<span class="hint">${options.hint}</span>` : ''}${options.error ? html`<span class="error" role="alert">${options.error}</span>` : ''}</label
   >`;
-export const group = (label, control, o = {}) =>
+export const group = (label, control, options = {}) =>
   html`<fieldset class="field">
     <legend>${label}</legend>
-    ${control}${o.hint ? html`<span class="hint">${o.hint}</span>` : ''}
+    ${control}${options.hint ? html`<span class="hint">${options.hint}</span>` : ''}
   </fieldset>`;
 /* set: the name of the setter that receives the value on change. */
-export const input = (set, value, o = {}) => {
+export const input = (set, value, options = {}) => {
   const box = html`<input
-    class="input${o.mono ? ' mono' : ''}"
-    ${attr('type', o.type)}
+    class="input${options.mono ? ' mono' : ''}"
+    ${attr('type', options.type)}
     ${attr('data-set', set)}
-    ${attr('data-arg', o.arg)}
-    ${attr('name', o.name)}
+    ${attr('data-arg', options.arg)}
+    ${attr('name', options.name)}
     value="${value ?? ''}"
-    ${attr('placeholder', o.placeholder)}
-    ${attr('aria-label', o.label)}
-    ${attr('inputmode', o.number ? 'decimal' : null)}
-    ${attr('list', o.list)}
-    ${attr('maxlength', o.max)}
-    ${attr('required', !!o.required)}
-    ${attr('disabled', !!o.disabled)}
-    ${attr('data-focus', !!o.focus)}
+    ${attr('placeholder', options.placeholder)}
+    ${attr('aria-label', options.label)}
+    ${attr('inputmode', options.number ? 'decimal' : null)}
+    ${attr('list', options.list)}
+    ${attr('maxlength', options.max)}
+    ${attr('required', !!options.required)}
+    ${attr('disabled', !!options.disabled)}
+    ${attr('data-focus', !!options.focus)}
     autocomplete="off"
     spellcheck="false"
   />`;
-  return o.unit ? html`<span class="unit">${box}<i>${o.unit}</i></span>` : box;
+  return options.unit ? html`<span class="unit">${box}<i>${options.unit}</i></span>` : box;
 };
-export const area = (set, value, o = {}) =>
+export const area = (set, value, options = {}) =>
   html`<textarea
-    class="input${o.mono ? ' mono' : ''}"
-    rows="${o.rows || 3}"
+    class="input${options.mono ? ' mono' : ''}"
+    rows="${options.rows || 3}"
     ${attr('data-set', set)}
-    ${attr('data-arg', o.arg)}
-    ${attr('name', o.name)}
-    ${attr('aria-label', o.label)}
-    ${attr('placeholder', o.placeholder)}
-    ${attr('required', !!o.required)}
-    spellcheck="${String(!o.mono)}"
+    ${attr('data-arg', options.arg)}
+    ${attr('name', options.name)}
+    ${attr('aria-label', options.label)}
+    ${attr('placeholder', options.placeholder)}
+    ${attr('required', !!options.required)}
+    spellcheck="${String(!options.mono)}"
   >
 ${value ?? ''}</textarea>`;
-export const select = (set, options, on, o = {}) =>
+export const select = (set, options, on, extra = {}) =>
   html`<select
     class="input"
     ${attr('data-set', set)}
-    ${attr('data-arg', o.arg)}
-    ${attr('name', o.name)}
-    ${attr('aria-label', o.label)}
-    ${attr('disabled', !!o.disabled)}
+    ${attr('data-arg', extra.arg)}
+    ${attr('name', extra.name)}
+    ${attr('aria-label', extra.label)}
+    ${attr('disabled', !!extra.disabled)}
   >
-    ${options.map(([v, text]) => html`<option value="${v ?? ''}" ${attr('selected', String(v ?? '') === String(on ?? ''))}>${text}</option>`)}
+    ${options.map(([value, text]) => html`<option value="${value ?? ''}" ${attr('selected', String(value ?? '') === String(on ?? ''))}>${text}</option>`)}
   </select>`;
-export const check = (set, text, on, o = {}) =>
+export const check = (set, text, on, options = {}) =>
   html`<label class="check"
     ><input
       type="checkbox"
       ${attr('data-set', set)}
-      ${attr('data-arg', o.arg)}
-      ${attr('name', o.name)}
+      ${attr('data-arg', options.arg)}
+      ${attr('name', options.name)}
       ${attr('checked', !!on)}
-    /><span>${text}${o.hint ? html`<small>${o.hint}</small>` : ''}</span></label
+    /><span>${text}${options.hint ? html`<small>${options.hint}</small>` : ''}</span></label
   >`;
 export const empty = (title, text, actions) =>
   html`<div class="empty">
@@ -257,15 +258,15 @@ export const empty = (title, text, actions) =>
 const stack = [];
 export const layerOpen = () => stack.length > 0;
 const root = () => $('#layer');
-function open(markup, o) {
+function open(markup, options) {
   const node = document.createElement('div');
   node.innerHTML = markup;
   const layer = {
     node,
-    on: o.on || {},
-    modal: o.modal,
-    from: o.from || document.activeElement,
-    dismiss: o.dismiss !== false,
+    on: options.on || {},
+    modal: options.modal,
+    from: options.from || document.activeElement,
+    dismiss: options.dismiss !== false,
     value: undefined
   };
   layer.done = new Promise((ok) => {
@@ -282,7 +283,7 @@ function open(markup, o) {
     else if (!stack.length) $('#main')?.focus({ preventScroll: true });
     layer.finish(value);
   };
-  if (o.modal) {
+  if (options.modal) {
     if (stack.at(-1)) stack.at(-1).node.inert = true;
     $('#app').inert = true;
   }
@@ -298,107 +299,116 @@ export const closeAll = () => {
 };
 
 /* items: [text, icon, act, arg, shortcut] | '-' | {text, icon, run, key, disabled} */
-export function menu(anchor, items, o = {}) {
+export function menu(anchor, items, options = {}) {
   closeMenus();
   const runs = [];
   const on = { run: (i) => runs[+i]() };
-  const row = (i) =>
-    i === '-'
+  const row = (event) =>
+    event === '-'
       ? raw('<hr>')
       : html`<button
           type="button"
-          role="${i.checked == null ? 'menuitem' : 'menuitemradio'}"
-          ${attr('aria-checked', i.checked == null ? null : String(i.checked))}
+          role="${event.checked == null ? 'menuitem' : 'menuitemradio'}"
+          ${attr('aria-checked', event.checked == null ? null : String(event.checked))}
           data-act="run"
-          data-arg="${runs.push(i.run) - 1}"
-          ${attr('disabled', !!i.disabled)}
+          data-arg="${runs.push(event.run) - 1}"
+          ${attr('disabled', !!event.disabled)}
         >
-          ${icon(i.checked ? 'check' : i.icon || 'blank')}<span>${i.text}</span>${i.key ? html`<kbd>${i.key}</kbd>` : ''}
+          ${icon(event.checked ? 'check' : event.icon || 'blank')}<span>${event.text}</span>${event.key ? html`<kbd>${event.key}</kbd>` : ''}
         </button>`;
   const at =
     anchor instanceof Element
       ? anchor.getBoundingClientRect()
       : { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y };
-  const l = open(
-    html`<div class="menu" role="menu" aria-label="${o.label || 'Menu'}">
+  const layer = open(
+    html`<div class="menu" role="menu" aria-label="${options.label || 'Menu'}">
       ${items.filter(Boolean).map(row)}
     </div>`,
     { on, from: anchor instanceof Element ? anchor : undefined }
   );
-  const n = $('.menu', l.node);
+  const menuNode = $('.menu', layer.node);
   const below = at.bottom + 6;
-  n.style.left = clamp(at.left, 8, Math.max(8, innerWidth - n.offsetWidth - 8)) + 'px';
-  n.style.top =
+  menuNode.style.left = clamp(at.left, 8, Math.max(8, innerWidth - menuNode.offsetWidth - 8)) + 'px';
+  menuNode.style.top =
     clamp(
-      below + n.offsetHeight > innerHeight - 8 ? at.top - n.offsetHeight - 6 : below,
+      below + menuNode.offsetHeight > innerHeight - 8 ? at.top - menuNode.offsetHeight - 6 : below,
       8,
-      Math.max(8, innerHeight - n.offsetHeight - 8)
+      Math.max(8, innerHeight - menuNode.offsetHeight - 8)
     ) + 'px';
-  $('button:not(:disabled)', n)?.focus();
-  return l;
+  $('button:not(:disabled)', menuNode)?.focus();
+  return layer;
 }
 
 let ids = 0;
 /* body: markup. foot: markup. submit(data, dialog): return false to stay open, or a value to close with. */
-export function dialog(o) {
+export function dialog(options) {
   $('#toast').replaceChildren();
   const id = 'd' + ++ids;
-  const l = open(
+  const layer = open(
     html`<div class="scrim">
       <form
-        class="dialog ${o.cls || ''}"
-        role="${o.alert ? 'alertdialog' : 'dialog'}"
+        class="dialog ${options.cls || ''}"
+        role="${options.alert ? 'alertdialog' : 'dialog'}"
         aria-modal="true"
         aria-labelledby="${id}"
         novalidate
       >
         <header>
-          <h2 id="${id}">${o.title}</h2>
+          <h2 id="${id}">${options.title}</h2>
           ${btn('dismiss', '', { icon: 'x', cls: 'icon', label: 'Close' })}
         </header>
-        <div class="body">${o.body}</div>
-        ${o.foot ? html`<footer>${o.foot}</footer>` : ''}
+        <div class="body">${options.body}</div>
+        ${options.foot ? html`<footer>${options.foot}</footer>` : ''}
       </form>
     </div>`,
-    { modal: true, on: { dismiss: () => l.close(), ...o.on }, from: o.from, dismiss: o.dismiss }
-  );
-  l.form = $('form', l.node);
-  l.body = $('.body', l.node);
-  l.update = (body) => patch(l.body, body);
-  l.error = (text) => {
-    let e = $('.dialog-error', l.form);
-    if (!e) {
-      e = document.createElement('p');
-      e.className = 'dialog-error';
-      e.setAttribute('role', 'alert');
-      l.body.prepend(e);
+    {
+      modal: true,
+      on: { dismiss: () => layer.close(), ...options.on },
+      from: options.from,
+      dismiss: options.dismiss
     }
-    e.textContent = text;
-    l.body.scrollTop = 0;
+  );
+  layer.form = $('form', layer.node);
+  layer.body = $('.body', layer.node);
+  layer.update = (body) => patch(layer.body, body);
+  layer.error = (text) => {
+    let message = $('.dialog-error', layer.form);
+    if (!message) {
+      message = document.createElement('p');
+      message.className = 'dialog-error';
+      message.setAttribute('role', 'alert');
+      layer.body.prepend(message);
+    }
+    message.textContent = text;
+    layer.body.scrollTop = 0;
   };
   let busy = false;
-  l.form.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  layer.form.addEventListener('submit', async (event) => {
+    event.preventDefault();
     if (busy) return;
     busy = true;
     try {
-      const value = await o.submit?.(new FormData(l.form, e.submitter), l, e.submitter?.value);
-      if (value !== false) l.close(value ?? true);
+      const value = await options.submit?.(
+        new FormData(layer.form, event.submitter),
+        layer,
+        event.submitter?.value
+      );
+      if (value !== false) layer.close(value ?? true);
     } catch (error) {
-      l.error(error.message || String(error));
+      layer.error(error.message || String(error));
     } finally {
       busy = false;
     }
   });
   const first =
-    $('[data-focus]', l.form) ||
-    $('input:not([type=radio]), select, textarea', l.body) ||
-    $('footer .btn', l.form) ||
-    $('button', l.form);
+    $('[data-focus]', layer.form) ||
+    $('input:not([type=radio]), select, textarea', layer.body) ||
+    $('footer .btn', layer.form) ||
+    $('button', layer.form);
   first?.focus();
   if (first?.select) first.select();
-  o.ready?.(l);
-  return l;
+  options.ready?.(layer);
+  return layer;
 }
 /* A modal layer that is not a form: the search box. */
 export function sheet(markup, on) {
@@ -406,48 +416,48 @@ export function sheet(markup, on) {
   $('input, button', l.node)?.focus();
   return l;
 }
-export const confirm = (o) =>
+export const confirm = (options) =>
   dialog({
     alert: true,
-    title: o.title,
-    body: html`<p>${o.text}</p>
-      ${o.more || ''}`,
-    foot: html`${btn('dismiss', o.no || 'Cancel', { cls: 'line', focus: o.danger !== false })}${btn(null, o.yes, { cls: o.danger === false ? 'main' : 'danger', type: 'submit', focus: o.danger === false })}`,
-    from: o.from,
+    title: options.title,
+    body: html`<p>${options.text}</p>
+      ${options.more || ''}`,
+    foot: html`${btn('dismiss', options.no || 'Cancel', { cls: 'line', focus: options.danger !== false })}${btn(null, options.yes, { cls: options.danger === false ? 'main' : 'danger', type: 'submit', focus: options.danger === false })}`,
+    from: options.from,
     submit: () => true
   }).done.then(Boolean);
-export const ask = (o) =>
+export const ask = (options) =>
   dialog({
-    title: o.title,
-    body: html`${field(o.label, input(null, o.value, { name: 'value', focus: true, max: o.max || 200 }), { hint: o.hint })}`,
-    foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, o.yes || 'Save', { cls: 'main', type: 'submit' })}`,
-    from: o.from,
-    submit: (data, d) => {
-      const v = String(data.get('value')).trim();
-      const wrong = !v ? 'Enter a name.' : o.check?.(v);
+    title: options.title,
+    body: html`${field(options.label, input(null, options.value, { name: 'value', focus: true, max: options.max || 200 }), { hint: options.hint })}`,
+    foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, options.yes || 'Save', { cls: 'main', type: 'submit' })}`,
+    from: options.from,
+    submit: (data, handle) => {
+      const value = String(data.get('value')).trim();
+      const wrong = !value ? 'Enter a name.' : options.check?.(value);
       if (wrong) {
-        d.error(wrong);
+        handle.error(wrong);
         return false;
       }
-      return v;
+      return value;
     }
   }).done;
 
 let timer;
 export function toast(text, action) {
-  const n = $('#toast');
-  if (!n) return;
+  const node = $('#toast');
+  if (!node) return;
   clearTimeout(timer);
-  n.innerHTML = html`<span>${text}</span
+  node.innerHTML = html`<span>${text}</span
     >${action ? html`<button type="button">${action.text}</button>` : ''}`;
   if (action)
-    $('button', n).addEventListener('click', () => {
-      n.textContent = '';
+    $('button', node).addEventListener('click', () => {
+      node.textContent = '';
       action.run();
     });
   timer = setTimeout(
     () => {
-      n.textContent = '';
+      node.textContent = '';
     },
     action ? 7000 : 3600
   );
@@ -456,146 +466,150 @@ export function toast(text, action) {
 /* ---------- Events ----------
    data-act runs on click. data-set runs on change, data-live on every keystroke. A dialog's own handlers win. */
 export function listen(acts, setters) {
-  const run = (kind, name, arg, el, e) => {
-    const l = stack.find((x) => x.node.contains(el));
-    const own = l?.on[name];
-    if (own) return own(arg, el, e);
-    const f = (kind === 'act' ? acts : setters)[name];
-    if (!f) throw new Error(`No handler for ${kind} “${name}”`);
-    if (l && kind === 'act') closeAll();
-    return f(arg, el, e);
+  const run = (kind, name, arg, el, event) => {
+    const layer = stack.find((x) => x.node.contains(el));
+    const own = layer?.on[name];
+    if (own) return own(arg, el, event);
+    const handler = (kind === 'act' ? acts : setters)[name];
+    if (!handler) throw new Error(`No handler for ${kind} “${name}”`);
+    if (layer && kind === 'act') closeAll();
+    return handler(arg, el, event);
   };
-  document.addEventListener('click', (e) => {
-    const x = e.target.closest?.('[data-act]');
+  document.addEventListener('click', (event) => {
+    const target = event.target.closest?.('[data-act]');
     const top = stack.at(-1);
-    if (top && !top.modal && !top.node.contains(e.target)) {
-      const reopening = x && x === top.from;
+    if (top && !top.modal && !top.node.contains(event.target)) {
+      const reopening = target && target === top.from;
       top.close();
       if (reopening) return;
     }
-    if (top?.modal && e.target.matches?.('.scrim') && top.dismiss) return top.close();
-    if (!x || x.disabled) return;
-    const l = stack.find((n) => n.node.contains(x));
-    if (l && !l.modal) {
-      const f = l.on[x.dataset.act];
-      l.close();
-      return f?.(x.dataset.arg, x, e);
+    if (top?.modal && event.target.matches?.('.scrim') && top.dismiss) return top.close();
+    if (!target || target.disabled) return;
+    const layer = stack.find((n) => n.node.contains(target));
+    if (layer && !layer.modal) {
+      const f = layer.on[target.dataset.act];
+      layer.close();
+      return f?.(target.dataset.arg, target, event);
     }
-    run('act', x.dataset.act, x.dataset.arg, x, e);
+    run('act', target.dataset.act, target.dataset.arg, target, event);
   });
-  document.addEventListener('change', (e) => {
-    const x = e.target;
-    if (x.dataset?.set) run('set', x.dataset.set, x.type === 'checkbox' ? x.checked : x.value, x, e);
+  document.addEventListener('change', (event) => {
+    const x = event.target;
+    if (x.dataset?.set) run('set', x.dataset.set, x.type === 'checkbox' ? x.checked : x.value, x, event);
   });
-  document.addEventListener('input', (e) => {
-    const x = e.target;
-    if (x.dataset?.live) run('set', x.dataset.live, x.value, x, e);
+  document.addEventListener('input', (event) => {
+    const x = event.target;
+    if (x.dataset?.live) run('set', x.dataset.live, x.value, x, event);
   });
 }
 /* Keys that belong to an open layer. Returns true when it used the event. */
-export function layerKeys(e) {
-  const l = stack.at(-1);
-  if (!l) return false;
-  if (e.key === 'Escape') {
-    e.preventDefault();
-    if (l.dismiss) l.close();
+export function layerKeys(event) {
+  const layer = stack.at(-1);
+  if (!layer) return false;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    if (layer.dismiss) layer.close();
     return true;
   }
-  const f = $$(
+  const focusable = $$(
     'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
-    l.node
+    layer.node
   ).filter((x) => x.offsetParent !== null || x.getClientRects().length);
-  const i = f.indexOf(document.activeElement);
-  if (!l.modal) {
-    if (/^Arrow(Up|Down)$/.test(e.key)) {
-      e.preventDefault();
-      f[(i + (e.key === 'ArrowDown' ? 1 : -1) + f.length) % f.length]?.focus();
-    } else if (e.key === 'Home' || e.key === 'End') {
-      e.preventDefault();
-      f.at(e.key === 'Home' ? 0 : -1)?.focus();
-    } else if (e.key === 'Tab') l.close();
-    else if (/^[a-z]$/i.test(e.key))
-      f.find((x) => x.textContent.trim().toLowerCase().startsWith(e.key.toLowerCase()))?.focus();
+  const index = focusable.indexOf(document.activeElement);
+  if (!layer.modal) {
+    if (/^Arrow(Up|Down)$/.test(event.key)) {
+      event.preventDefault();
+      focusable[
+        (index + (event.key === 'ArrowDown' ? 1 : -1) + focusable.length) % focusable.length
+      ]?.focus();
+    } else if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      focusable.at(event.key === 'Home' ? 0 : -1)?.focus();
+    } else if (event.key === 'Tab') layer.close();
+    else if (/^[a-z]$/i.test(event.key))
+      focusable.find((x) => x.textContent.trim().toLowerCase().startsWith(event.key.toLowerCase()))?.focus();
     return true;
   }
-  if (e.key === 'Tab' && f.length && !document.activeElement?.closest('.monaco-editor')) {
-    if (e.shiftKey && i <= 0) {
-      e.preventDefault();
-      f.at(-1).focus();
-    } else if (!e.shiftKey && i === f.length - 1) {
-      e.preventDefault();
-      f[0].focus();
+  if (event.key === 'Tab' && focusable.length && !document.activeElement?.closest('.monaco-editor')) {
+    if (event.shiftKey && index <= 0) {
+      event.preventDefault();
+      focusable.at(-1).focus();
+    } else if (!event.shiftKey && index === focusable.length - 1) {
+      event.preventDefault();
+      focusable[0].focus();
     }
   }
   return true;
 }
 /* Arrow keys move along a tab list. */
-export function tabKeys(e) {
-  if (!e.target.matches?.('[role=tab]') || !/^Arrow(Left|Right)$|^Home$|^End$/.test(e.key)) return false;
-  const f = $$('[role=tab]', e.target.closest('[role=tablist]'));
-  const i = f.indexOf(e.target);
-  const n =
-    e.key === 'Home'
-      ? f[0]
-      : e.key === 'End'
-        ? f.at(-1)
-        : f[(i + (e.key === 'ArrowRight' ? 1 : -1) + f.length) % f.length];
-  e.preventDefault();
-  const { act, arg } = n.dataset;
-  n.focus();
-  n.click();
+export function tabKeys(event) {
+  if (!event.target.matches?.('[role=tab]') || !/^Arrow(Left|Right)$|^Home$|^End$/.test(event.key))
+    return false;
+  const tabs = $$('[role=tab]', event.target.closest('[role=tablist]'));
+  const index = tabs.indexOf(event.target);
+  const next =
+    event.key === 'Home'
+      ? tabs[0]
+      : event.key === 'End'
+        ? tabs.at(-1)
+        : tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+  event.preventDefault();
+  const { act, arg } = next.dataset;
+  next.focus();
+  next.click();
   $(`[role=tab][data-act="${act}"][data-arg="${CSS.escape(arg)}"]`)?.focus();
   return true;
 }
 /* One tooltip for anything with data-tip, on hover and on keyboard focus. */
 export function tips() {
-  const n = $('#tip');
+  const tip = $('#tip');
   let from;
   let wait;
   const hide = () => {
     clearTimeout(wait);
     from = null;
-    n.hidden = true;
+    tip.hidden = true;
   };
-  const showFor = (x) => {
-    from = x;
-    n.textContent = x.dataset.tip;
-    n.hidden = false;
-    const r = x.getBoundingClientRect();
-    const left = Math.max(r.left, 0);
-    const right = Math.min(r.right, innerWidth);
-    const w = n.offsetWidth;
-    const h = n.offsetHeight;
-    n.style.left = `${clamp((left + right) / 2 - w / 2, 8, Math.max(8, innerWidth - w - 8))}px`;
-    n.style.top = `${r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8}px`;
+  const showFor = (target) => {
+    from = target;
+    tip.textContent = target.dataset.tip;
+    tip.hidden = false;
+    const box = target.getBoundingClientRect();
+    const left = Math.max(box.left, 0);
+    const right = Math.min(box.right, innerWidth);
+    const width = tip.offsetWidth;
+    const height = tip.offsetHeight;
+    tip.style.left = `${clamp((left + right) / 2 - width / 2, 8, Math.max(8, innerWidth - width - 8))}px`;
+    tip.style.top = `${box.top - height - 8 < 8 ? box.bottom + 8 : box.top - height - 8}px`;
   };
-  document.addEventListener('pointerover', (e) => {
-    if (e.pointerType === 'touch' || e.buttons) return hide();
-    const x = e.target.closest?.('[data-tip]');
-    if (x === from) return;
+  document.addEventListener('pointerover', (event) => {
+    if (event.pointerType === 'touch' || event.buttons) return hide();
+    const target = event.target.closest?.('[data-tip]');
+    if (target === from) return;
     hide();
-    if (x) {
-      from = x;
-      wait = setTimeout(() => x.isConnected && showFor(x), 280);
+    if (target) {
+      from = target;
+      wait = setTimeout(() => target.isConnected && showFor(target), 280);
     }
   });
-  document.addEventListener('focusin', (e) => {
-    const x = e.target.closest?.('[data-tip]');
-    if (x?.matches(':focus-visible')) {
+  document.addEventListener('focusin', (event) => {
+    const target = event.target.closest?.('[data-tip]');
+    if (target?.matches(':focus-visible')) {
       clearTimeout(wait);
-      showFor(x);
+      showFor(target);
     } else hide();
   });
-  for (const k of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(k, hide, { passive: true });
+  for (const key of ['pointerdown', 'keydown', 'wheel'])
+    document.addEventListener(key, hide, { passive: true });
 }
 export function download(data, name, type = 'application/octet-stream') {
   const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 export { icon };

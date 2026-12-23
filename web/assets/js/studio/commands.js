@@ -1,6 +1,6 @@
 /* Every command once. The search box, the shortcuts, the menus and the list of shortcuts all read this. */
 import { html, icon, btn, dialog, sheet, $, closeAll } from './ui.js';
-import { S, history, undo, redo, openProblems } from './session.js';
+import { studio, history, undo, redo, openProblems } from './session.js';
 import { VIEWS, SCREENS } from './state.js';
 import { play, step, setTime, zoom, fit, pause, showing } from './clock.js';
 import { label, DAY } from './model.js';
@@ -23,12 +23,12 @@ const KEYS = {
 export const keyText = (combo) =>
   (combo || '')
     .split('+')
-    .map((k) => KEYS[k] || k.toUpperCase())
+    .map((key) => KEYS[key] || key.toUpperCase())
     .join('');
-export const here = () => Boolean(S.project) && S.screen !== 'projects';
-const model = () => here() && Boolean(S.m);
-const timed = () => model() && S.m.timed.length > 0;
-const sel = () => model() && Boolean(S.sel);
+export const here = () => Boolean(studio.project) && studio.screen !== 'projects';
+const model = () => here() && Boolean(studio.model);
+const timed = () => model() && studio.model.timed.length > 0;
+const sel = () => model() && Boolean(studio.selection);
 /* [id, group, text, icon, shortcut, when it applies]. The id is also the name of the action that runs. */
 const LIST = [
   ['new', 'Project', 'New project', 'plus'],
@@ -36,7 +36,14 @@ const LIST = [
   ['import', 'Project', 'Import a file', 'import'],
   ['checkpoint', 'Project', 'Save a checkpoint', 'disk', 'mod+s', here],
   ['checkpoints', 'Project', 'Restore a checkpoint', 'undo', '', here],
-  ['save-folder', 'Project', 'Save to a folder', 'folder', '', () => here() && S.project.place !== 'folder'],
+  [
+    'save-folder',
+    'Project',
+    'Save to a folder',
+    'folder',
+    '',
+    () => here() && studio.project.place !== 'folder'
+  ],
   ['export', 'Project', 'Export', 'export', '', here],
   ['rename', 'Project', 'Rename project', 'text', '', here],
   ['duplicate', 'Project', 'Duplicate project', 'copy', '', here],
@@ -46,21 +53,23 @@ const LIST = [
     'Update to WorkSpec 2.2',
     'refresh',
     '',
-    () => here() && (S.fault?.kind === 'version' || (Boolean(S.m) && S.m.version !== '2.2'))
+    () =>
+      here() &&
+      (studio.fault?.kind === 'version' || (Boolean(studio.model) && studio.model.version !== '2.2'))
   ],
   ['screen:projects', 'Go to', 'Projects', 'folder', 'alt+1'],
-  ...SCREENS.map(([id, t], i) => [
+  ...SCREENS.map(([id, title], index) => [
     `screen:${id}`,
     'Go to',
-    t,
+    title,
     { model: 'location', editor: 'code', simulate: 'tracks', assets: 'image' }[id],
-    `alt+${i + 2}`,
+    `alt+${index + 2}`,
     here
   ]),
-  ...VIEWS.model.map(([id, t]) => [
+  ...VIEWS.model.map(([id, title]) => [
     `view-model:${id}`,
     'Go to',
-    t,
+    title,
     { process: 'task', objects: 'resource', physical: 'location', digital: 'database', displays: 'display' }[
       id
     ],
@@ -99,7 +108,7 @@ const LIST = [
     'Format the file',
     'text',
     '',
-    () => here() && (S.screen === 'editor' || S.side === 'source')
+    () => here() && (studio.screen === 'editor' || studio.sidePanel === 'source')
   ],
   ['search', 'Studio', 'Search', 'search', 'mod+k'],
   [
@@ -108,7 +117,7 @@ const LIST = [
     'Show the source beside this',
     'code',
     'mod+e',
-    () => model() && S.screen !== 'editor'
+    () => model() && studio.screen !== 'editor'
   ],
   ['agent', 'Studio', 'Agent', 'agent', '', here],
   ['settings', 'Studio', 'Settings', 'gear', 'mod+comma'],
@@ -129,11 +138,11 @@ export const acts = {
   step: (d) => step(+d),
   minute: (d) => {
     pause();
-    setTime(Math.round(S.t) + +d);
+    setTime(Math.round(studio.time) + +d);
   },
-  edge: (e) => {
+  edge: (event) => {
     pause();
-    setTime(+e ? S.m.t1 : S.m.t0, { force: true });
+    setTime(+event ? studio.model.end : studio.model.start, { force: true });
   },
   'zoom-in': () => zoom(1.6),
   'zoom-out': () => zoom(1 / 1.6),
@@ -143,8 +152,8 @@ export const acts = {
 };
 
 /* ---------- Shortcuts ---------- */
-const pressed = (e) => {
-  const k =
+const pressed = (event) => {
+  const name =
     {
       ' ': 'space',
       ArrowRight: 'right',
@@ -156,44 +165,48 @@ const pressed = (e) => {
       End: 'end',
       ',': 'comma',
       '+': '='
-    }[e.key] ||
-    (/^Digit\d$/.test(e.code) && e.altKey ? e.code.slice(5) : e.key.length === 1 ? e.key.toLowerCase() : '');
+    }[event.key] ||
+    (/^Digit\d$/.test(event.code) && event.altKey
+      ? event.code.slice(5)
+      : event.key.length === 1
+        ? event.key.toLowerCase()
+        : '');
   return [
-    (mac ? e.metaKey : e.ctrlKey) && 'mod',
-    e.altKey && 'alt',
-    e.shiftKey && !/^[?=]$/.test(k) && 'shift',
-    k
+    (mac ? event.metaKey : event.ctrlKey) && 'mod',
+    event.altKey && 'alt',
+    event.shiftKey && !/^[?=]$/.test(name) && 'shift',
+    name
   ]
     .filter(Boolean)
     .join('+');
 };
 /* Returns true when the event ran a command. Plain keys are left alone while someone is typing. */
-export function shortcut(e, run) {
-  let combo = pressed(e);
+export function shortcut(event, run) {
+  let combo = pressed(event);
   if (combo === 'mod+p') combo = 'mod+k';
   if (combo === 'mod+y') combo = 'mod+shift+z';
   const typing =
-    e.target.matches?.('input:not([type=checkbox], [type=radio]), textarea, select, [contenteditable]') ||
-    e.target.closest?.('.monaco-editor');
-  const c = LIST.find((x) => x.combo && x.combo === combo && x.when());
-  if (!c) return false;
+    event.target.matches?.('input:not([type=checkbox], [type=radio]), textarea, select, [contenteditable]') ||
+    event.target.closest?.('.monaco-editor');
+  const command = LIST.find((x) => x.combo && x.combo === combo && x.when());
+  if (!command) return false;
   if (typing && !/^(mod|alt)\+/.test(combo)) return false;
-  if (typing && /^(undo|redo|duplicate-item|delete)$/.test(c.id)) return false;
+  if (typing && /^(undo|redo|duplicate-item|delete)$/.test(command.id)) return false;
   if (
     combo === 'space' &&
-    e.target.matches?.('button, a, [role=option]') &&
-    !e.target.matches('.playbtn, .grip')
+    event.target.matches?.('button, a, [role=option]') &&
+    !event.target.matches('.playbtn, .grip')
   )
     return false;
   if (
     /^(left|right|home|end)$/.test(combo) &&
-    e.target.closest?.('[role=tablist], .floor, [role=separator], [role=menu]')
+    event.target.closest?.('[role=tablist], .floor, [role=separator], [role=menu]')
   )
     return false;
-  if (combo === 'backspace' && e.target.closest?.('.floor') === null && e.target.matches?.('input'))
+  if (combo === 'backspace' && event.target.closest?.('.floor') === null && event.target.matches?.('input'))
     return false;
-  e.preventDefault();
-  run(c);
+  event.preventDefault();
+  run(command);
   return true;
 }
 function shortcuts() {
@@ -210,10 +223,10 @@ function shortcuts() {
     cls: 'wide',
     body: html`<div class="keys">
       ${groups.map(
-        (g) =>
+        (group) =>
           html`<section>
-            <h3>${g}</h3>
-            ${LIST.filter((c) => c.group === g && c.combo).map((c) => html`<div><span>${c.text}</span><kbd>${keyText(c.combo)}</kbd></div>`)}${extra.filter((x) => x[0] === g).map(([, t, ...k]) => html`<div><span>${t}</span><kbd>${k.map(keyText).join(' ')}</kbd></div>`)}
+            <h3>${group}</h3>
+            ${LIST.filter((c) => c.group === group && c.combo).map((c) => html`<div><span>${c.text}</span><kbd>${keyText(c.combo)}</kbd></div>`)}${extra.filter((x) => x[0] === group).map(([, t, ...key]) => html`<div><span>${t}</span><kbd>${key.map(keyText).join(' ')}</kbd></div>`)}
           </section>`
       )}
     </div>`,
@@ -222,142 +235,150 @@ function shortcuts() {
 }
 
 /* ---------- Search ---------- */
-export function search(q = '') {
+export function search(query = '') {
   let shown = [];
   let at = 0;
   closeAll();
-  const m = here() ? S.m : null;
-  const runner = (c) => ({
-    group: c.group,
-    text: c.text,
-    icon: c.icon,
-    end: keyText(c.combo),
-    act: c.act,
-    arg: c.arg
+  const model = here() ? studio.model : null;
+  const runner = (command) => ({
+    group: command.group,
+    text: command.text,
+    icon: command.icon,
+    end: keyText(command.combo),
+    act: command.act,
+    arg: command.arg
   });
   const go2 = (kind) => ({ act: `select-${kind}` });
-  const things = m
+  const things = model
     ? [
-        ...m.tasks.map((t) => ({
+        ...model.tasks.map((task) => ({
           group: 'Tasks',
-          text: t.name,
+          text: task.name,
           icon: 'task',
-          end: t.ok ? label(m, t.start) : '',
+          end: task.scheduled ? label(model, task.start) : '',
           ...go2('task'),
-          arg: t.id
+          arg: task.id
         })),
-        ...m.objects.map((o) => ({
+        ...model.objects.map((object) => ({
           group: 'Objects',
-          text: o.name || humanise(o.id),
-          icon: o.type,
-          end: humanise(o.type),
+          text: object.name || humanise(object.id),
+          icon: object.type,
+          end: humanise(object.type),
           ...go2('object'),
-          arg: o.id
+          arg: object.id
         })),
-        ...m.locations.map((l) => ({
+        ...model.locations.map((location) => ({
           group: 'Locations',
-          text: l.name || humanise(l.id),
+          text: location.name || humanise(location.id),
           icon: 'location',
           ...go2('location'),
-          arg: l.id
+          arg: location.id
         })),
-        ...m.displays.map((x) => ({
+        ...model.displays.map((display) => ({
           group: 'Displays',
-          text: x.name || humanise(x.id),
+          text: display.name || humanise(display.id),
           icon: 'display',
           ...go2('display'),
-          arg: x.id
+          arg: display.id
         })),
-        ...m.digital.locations.map((x) => ({
+        ...model.digital.locations.map((location) => ({
           group: 'Digital',
-          text: x.name || humanise(x.id),
+          text: location.name || humanise(location.id),
           icon: 'database',
           ...go2('digital-location'),
-          arg: x.id
+          arg: location.id
         })),
-        ...openProblems().map((p) => ({
+        ...openProblems().map((problem) => ({
           group: 'Problems',
-          text: p.title,
+          text: problem.title,
           icon: 'problem',
-          end: p.time != null ? label(m, p.time) : '',
+          end: problem.time != null ? label(model, problem.time) : '',
           act: 'problem',
-          arg: p.key
+          arg: problem.key
         }))
       ]
     : [];
-  const mark = (t) => {
-    const i = q ? t.toLowerCase().indexOf(q.toLowerCase()) : -1;
-    return i < 0 ? t : html`${t.slice(0, i)}<mark>${t.slice(i, i + q.length)}</mark>${t.slice(i + q.length)}`;
+  const mark = (text) => {
+    const i = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
+    return i < 0
+      ? text
+      : html`${text.slice(0, i)}<mark>${text.slice(i, i + query.length)}</mark>${text.slice(i + query.length)}`;
   };
   const find = () => {
-    const c = LIST.filter((x) => x.when() && x.id !== 'search').map(runner);
-    const b = q.toLowerCase();
+    const commands = LIST.filter((x) => x.when() && x.id !== 'search').map(runner);
+    const wanted = query.toLowerCase();
     const rank = (x) => {
       const a = x.text.toLowerCase();
-      const i = a.indexOf(b);
+      const i = a.indexOf(wanted);
       return i < 0 ? 0 : i === 0 ? 3 : a[i - 1] === ' ' ? 2 : 1;
     };
-    shown = q
-      ? [...things, ...c]
+    shown = query
+      ? [...things, ...commands]
           .map((x) => [rank(x), x])
           .filter((x) => x[0])
           .sort((x, y) => y[0] - x[0])
           .slice(0, 40)
           .map((x) => x[1])
-      : c.filter((x) => /Project|Go to|Add|Studio/.test(x.group));
-    const clock = parseClock(q);
-    const time = m && q.match(/^day\s*(\d+)(?:[ ,]+(\S+))?$/i);
-    if (m && (clock != null || time)) {
-      const t = time
-        ? (+time[1] - 1) * DAY + (parseClock(time[2] || '') ?? m.hours[0])
-        : (m.multi ? Math.floor(S.t / DAY) * DAY : 0) + clock;
-      if (t >= m.t0 && t <= m.t1)
-        shown.unshift({ group: 'Time', text: `Go to ${label(m, t)}`, icon: 'clock', act: 'go-time', arg: t });
+      : commands.filter((x) => /Project|Go to|Add|Studio/.test(x.group));
+    const clock = parseClock(query);
+    const dayAndTime = model && query.match(/^day\s*(\d+)(?:[ ,]+(\S+))?$/i);
+    if (model && (clock != null || dayAndTime)) {
+      const minute = dayAndTime
+        ? (+dayAndTime[1] - 1) * DAY + (parseClock(dayAndTime[2] || '') ?? model.hours[0])
+        : (model.multi ? Math.floor(studio.time / DAY) * DAY : 0) + clock;
+      if (minute >= model.start && minute <= model.end)
+        shown.unshift({
+          group: 'Time',
+          text: `Go to ${label(model, minute)}`,
+          icon: 'clock',
+          act: 'go-time',
+          arg: minute
+        });
     }
     /* Keep each group together, in the order its best match appears. */
     const groups = [...new Set(shown.map((x) => x.group))];
     shown = groups.flatMap((g) => shown.filter((x) => x.group === g));
   };
   const draw = () => {
-    let n = 0;
-    $('#found', l.node).innerHTML = shown.length
+    let position = 0;
+    $('#found', layer.node).innerHTML = shown.length
       ? html`${[...new Set(shown.map((x) => x.group))].map(
           (g) =>
             html`<li class="grp" role="presentation">${g}</li>
-              ${shown.filter((x) => x.group === g).map((x) => html`<li role="option" id="found-${n}" aria-selected="${String(n === at)}" data-act="pick-found" data-arg="${n++}">${icon(x.icon || 'blank')}<span class="cut">${mark(x.text)}</span>${x.end ? html`<span class="end">${x.end}</span>` : ''}</li>`)}`
+              ${shown.filter((x) => x.group === g).map((x) => html`<li role="option" id="found-${position}" aria-selected="${String(position === at)}" data-act="pick-found" data-arg="${position++}">${icon(x.icon || 'blank')}<span class="cut">${mark(x.text)}</span>${x.end ? html`<span class="end">${x.end}</span>` : ''}</li>`)}`
         )}`
-      : html`<li class="grp">Nothing matches “${q}”.</li>`;
-    $('input', l.node).setAttribute('aria-activedescendant', shown.length ? `found-${at}` : '');
-    $(`#found-${at}`, l.node)?.scrollIntoView({ block: 'nearest' });
+      : html`<li class="grp">Nothing matches “${query}”.</li>`;
+    $('input', layer.node).setAttribute('aria-activedescendant', shown.length ? `found-${at}` : '');
+    $(`#found-${at}`, layer.node)?.scrollIntoView({ block: 'nearest' });
   };
   const pickIt = (i) => {
-    const x = shown[i];
-    if (!x) return;
-    l.close();
-    hooksRun(x);
+    const item = shown[i];
+    if (!item) return;
+    layer.close();
+    hooksRun(item);
   };
-  const l = openPalette(
+  const layer = openPalette(
     {
-      find: (v) => {
-        q = v.trim();
+      find: (value) => {
+        query = value.trim();
         at = 0;
         find();
         draw();
       },
       'pick-found': (i) => pickIt(+i)
     },
-    q
+    query
   );
-  l.node.addEventListener('keydown', (e) => {
-    if (/^Arrow(Up|Down)$/.test(e.key) && shown.length) {
-      e.preventDefault();
-      e.stopPropagation();
-      at = (at + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length;
+  layer.node.addEventListener('keydown', (event) => {
+    if (/^Arrow(Up|Down)$/.test(event.key) && shown.length) {
+      event.preventDefault();
+      event.stopPropagation();
+      at = (at + (event.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length;
       draw();
     }
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      e.stopPropagation();
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      event.stopPropagation();
       pickIt(at);
     }
   });
@@ -368,7 +389,7 @@ let hooksRun = () => {};
 export const onRun = (f) => {
   hooksRun = f;
 };
-const openPalette = (on, q) =>
+const openPalette = (on, query) =>
   sheet(
     html`<div class="scrim" data-scrim>
       <div class="palette" role="dialog" aria-modal="true" aria-label="Search">
@@ -380,7 +401,7 @@ const openPalette = (on, q) =>
             aria-autocomplete="list"
             aria-label="Search commands, tasks, objects and times"
             placeholder="${here() ? 'Search, or type a time such as 08:30' : 'Search commands'}"
-            value="${q}"
+            value="${query}"
             data-live="find"
             autocomplete="off"
             spellcheck="false"

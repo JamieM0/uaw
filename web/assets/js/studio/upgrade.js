@@ -5,36 +5,38 @@ import { parseTree, valueOf, rewrite, equal } from './source-tools.js';
 import { read } from './model.js';
 
 const SCHEMA = 'https://universalautomation.wiki/workspec/v2.2.schema.json';
-const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
-const code = (v) =>
-  JSON.stringify(v).replace(/^"((?:[^"\\']|\\[^u])*)"$/, (_, x) => `'${x.replace(/\\"/g, '"')}'`);
-const fixed = (v) => !plain(v) || !Object.keys(v).some((k) => /^\$|^(ref|expr|expression)$/.test(k));
-const object = (v) =>
-  JSON.stringify(v, null, 2)
+const plain = (value) => value && typeof value === 'object' && !Array.isArray(value);
+const code = (value) =>
+  JSON.stringify(value).replace(/^"((?:[^"\\']|\\[^u])*)"$/, (_, x) => `'${x.replace(/\\"/g, '"')}'`);
+const fixed = (value) =>
+  !plain(value) || !Object.keys(value).some((key) => /^\$|^(ref|expr|expression)$/.test(key));
+const object = (value) =>
+  JSON.stringify(value, null, 2)
     .replace(/^(\s*)"([A-Za-z_$][\w$]*)":/gm, '$1$2:')
     .replace(/\n/g, '\n    ');
 
 /* One interaction as calls, or null when it uses something Changes cannot say. */
-function calls(x) {
-  if (!plain(x) || x.when !== undefined) return null;
-  const after = x.temporary === true ? ', { temporary: true }' : '';
-  if (x.action === 'create') return plain(x.object) ? [`create(${object(x.object)});`] : null;
-  if (typeof x.target_id !== 'string') return null;
-  if (x.action === 'delete') return [`remove(${code(x.target_id)});`];
+function calls(interaction) {
+  if (!plain(interaction) || interaction.when !== undefined) return null;
+  const after = interaction.temporary === true ? ', { temporary: true }' : '';
+  if (interaction.action === 'create')
+    return plain(interaction.object) ? [`create(${object(interaction.object)});`] : null;
+  if (typeof interaction.target_id !== 'string') return null;
+  if (interaction.action === 'delete') return [`remove(${code(interaction.target_id)});`];
   const out = [];
-  for (const [name, c] of Object.entries(x.property_changes || {})) {
-    if (!plain(c)) return null;
-    const has = (k) => Object.hasOwn(c, k);
-    const at = `${code(x.target_id)}, ${code(name)}`;
+  for (const [name, change] of Object.entries(interaction.property_changes || {})) {
+    if (!plain(change)) return null;
+    const has = (key) => Object.hasOwn(change, key);
+    const at = `${code(interaction.target_id)}, ${code(name)}`;
     if (has('to') || has('set')) {
-      const v = has('to') ? c.to : c.set;
-      if (!fixed(v)) return null;
+      const value = has('to') ? change.to : change.set;
+      if (!fixed(value)) return null;
       out.push(
-        name === 'location' && typeof v === 'string'
-          ? `move(${code(x.target_id)}, ${code(v)}${after});`
-          : `set(${at}, ${code(v)}${after});`
+        name === 'location' && typeof value === 'string'
+          ? `move(${code(interaction.target_id)}, ${code(value)}${after});`
+          : `set(${at}, ${code(value)}${after});`
       );
-    } else if (typeof c.delta === 'number') out.push(`change(${at}, ${c.delta}${after});`);
+    } else if (typeof change.delta === 'number') out.push(`change(${at}, ${change.delta}${after});`);
     else if (has('increment')) out.push(`change(${at}, 1${after});`);
     else if (has('decrement')) out.push(`change(${at}, -1${after});`);
     else return null;
@@ -44,13 +46,13 @@ function calls(x) {
 function handler(task) {
   const start = [];
   const end = [];
-  for (const x of task.interactions) {
-    const c = calls(x);
+  for (const interaction of task.interactions) {
+    const c = calls(interaction);
     if (!c) return null;
-    (x.temporary === true || x.at === 'start' ? start : end).push(...c);
+    (interaction.temporary === true || interaction.at === 'start' ? start : end).push(...c);
   }
   const block = (name, lines) =>
-    lines.length ? `  task.${name}(() => {\n${lines.map((l) => `    ${l}`).join('\n')}\n  });\n` : '';
+    lines.length ? `  task.${name}(() => {\n${lines.map((line) => `    ${line}`).join('\n')}\n  });\n` : '';
   return start.length + end.length
     ? `WorkSpec.task(${code(task.id)}, (task) => {\n${block('onStart', start)}${block('onComplete', end)}});\n`
     : '';
@@ -60,15 +62,18 @@ function outcome(doc, files) {
   const run = globalThis.WorkSpecRuntime.runProject(doc, files.changes, files.generator, {
     seed: files.seed
   });
-  const m = read({ doc, run, result: { problems: [] }, text: files });
+  const model = read({ doc, run, result: { problems: [] }, text: files });
   return {
-    values: [...m.series.values()]
-      .map((s) => [
-        s.key,
-        s.points.map((p) => [p.t === -Infinity ? 'start' : Math.round(p.t * 1000) / 1000, p.v])
+    values: [...model.series.values()]
+      .map((series) => [
+        series.key,
+        series.points.map((point) => [
+          point.time === -Infinity ? 'start' : Math.round(point.time * 1000) / 1000,
+          point.value
+        ])
       ])
       .sort((a, b) => (a[0] < b[0] ? -1 : 1)),
-    times: m.timed.map((t) => [t.id, t.start, t.end])
+    times: model.timed.map((task) => [task.id, task.start, task.end])
   };
 }
 /* Returns { start, changes, notes, stuck }. stuck lists tasks whose effects need a person to rewrite them. */
@@ -93,20 +98,20 @@ export function upgrade(files, seed = 1) {
   const sim = next.simulation;
   const stuck = [];
   const written = [];
-  for (const t of sim.process?.tasks || []) {
-    if (!t?.interactions) continue;
-    if (!t.interactions.length) {
-      delete t.interactions;
+  for (const task of sim.process?.tasks || []) {
+    if (!task?.interactions) continue;
+    if (!task.interactions.length) {
+      delete task.interactions;
       continue;
     }
-    const h = handler(t);
-    if (h === null) stuck.push(t.id);
+    const lines = handler(task);
+    if (lines === null) stuck.push(task.id);
     else {
-      if (h) written.push(h);
-      delete t.interactions;
+      if (lines) written.push(lines);
+      delete task.interactions;
     }
   }
-  const beyond = ['work_definitions', 'expressions'].filter((k) => sim.process?.[k] || sim[k]);
+  const beyond = ['work_definitions', 'expressions'].filter((key) => sim.process?.[key] || sim[key]);
   if (stuck.length || beyond.length)
     return {
       start,

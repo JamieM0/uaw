@@ -1,6 +1,6 @@
 /* Moving an older project to WorkSpec 2.2, after showing exactly what changes. */
 import { html, btn, dialog, group, icon, toast, $ } from '../ui.js';
-import { S, store, change, recompute, render } from '../session.js';
+import { studio, store, change, recompute, render } from '../session.js';
 import { diff } from '../source.js';
 import { upgrade } from '../upgrade.js';
 import { humanise, listed } from '../format.js';
@@ -15,54 +15,55 @@ const laid = (text) => {
   }
 };
 function updateVersion() {
-  let r;
+  let response;
   try {
-    r = upgrade(S.project.files, S.project.seed);
-  } catch (e) {
+    response = upgrade(studio.project.files, studio.project.seed);
+  } catch (error) {
     return dialog({
       title: 'This project cannot be updated yet',
       body: html`<p>
-        ${e.line ? `Line ${e.line} of the Starting State has a mistake. ${e.message}` : e.message}
+        ${error.line ? `Line ${error.line} of the Starting State has a mistake. ${error.message}` : error.message}
       </p>`,
       foot: btn('dismiss', 'Close', { cls: 'main', focus: true })
     });
   }
-  const files = S.project.files;
-  const moved = r.changes !== files.changes;
-  const nothing = r.start === files.start && !moved;
-  const blocked = r.same === false;
+  const files = studio.project.files;
+  const moved = response.changes !== files.changes;
+  const nothing = response.start === files.start && !moved;
+  const blocked = response.same === false;
   let close = () => {};
   const names =
-    listed(r.stuck.slice(0, 4).map(humanise)) + (r.stuck.length > 4 ? ` and ${r.stuck.length - 4} more` : '');
+    listed(response.stuck.slice(0, 4).map(humanise)) +
+    (response.stuck.length > 4 ? ` and ${response.stuck.length - 4} more` : '');
   if (nothing)
     return dialog({
       title: 'This one needs a person',
       body: html`<p>
         WorkSpec 2.2 keeps effects in Changes.
-        ${r.stuck.length ? `${names} ${r.stuck.length > 1 ? 'use' : 'uses'} conditions or calculated values that Studio cannot rewrite for you.` : 'This project uses features Studio cannot rewrite for you.'}
-        It keeps working as it is, in WorkSpec ${r.to}.
+        ${response.stuck.length ? `${names} ${response.stuck.length > 1 ? 'use' : 'uses'} conditions or calculated values that Studio cannot rewrite for you.` : 'This project uses features Studio cannot rewrite for you.'}
+        It keeps working as it is, in WorkSpec ${response.to}.
       </p>`,
       foot: btn('dismiss', 'Close', { cls: 'main', focus: true })
     });
   const show = async (which) => {
-    const box = $('[data-diff]', d.node);
+    const box = $('[data-diff]', handle.node);
     close();
     close = await diff(
       box,
       which === 'start' ? laid(files.start) : files.changes,
-      which === 'start' ? r.start : r.changes,
+      which === 'start' ? response.start : response.changes,
       which === 'start' ? 'json' : 'javascript'
     );
   };
-  const d = dialog({
-    title: `Update to WorkSpec ${r.to}`,
+  const handle = dialog({
+    title: `Update to WorkSpec ${response.to}`,
     cls: 'wide',
     body: html`<ul class="advice">
-        ${r.notes.map((n) => html`<li>${n}</li>`)}
+        ${response.notes.map((n) => html`<li>${n}</li>`)}
       </ul>
-      ${r.stuck.length ? html`<p>${names} ${r.stuck.length > 1 ? 'keep' : 'keeps'} effects Studio cannot rewrite, so the project stops at ${r.to}, which Studio still runs.</p>` : ''}
+      ${response.stuck.length ? html`<p>${names} ${response.stuck.length > 1 ? 'keep' : 'keeps'} effects Studio cannot rewrite, so the project stops at ${response.to}, which Studio still runs.</p>` : ''}
       <p class="result ${blocked ? 'bad' : ''}">
-        ${blocked ? html`${icon('problem')}The run is not the same after the update. Check the result before you keep it.` : r.same ? html`${icon('check')}Studio ran both versions. Every value at every moment is the same.` : html`${icon('info')}WorkSpec 1 has no run to compare with, so check the result.`}
+        ${blocked ? html`${icon('problem')}The run is not the same after the update. Check the result before you keep it.` : response.same ? html`${icon('check')}Studio ran both versions. Every value at every moment is the same.` : html`${icon('info')}WorkSpec 1 has no run to compare with, so check the result.`}
       </p>
       ${group(
         'What changes',
@@ -77,16 +78,17 @@ function updateVersion() {
       }
     },
     submit: async () => {
-      const next = { start: r.start, changes: r.changes };
-      if (S.project.place !== 'sample') await store.checkpoint(`Before WorkSpec ${r.to}`).catch(() => {});
+      const next = { start: response.start, changes: response.changes };
+      if (studio.project.place !== 'sample')
+        await store.checkpoint(`Before WorkSpec ${response.to}`).catch(() => {});
       change(next);
       recompute();
       render();
-      toast(`Updated to WorkSpec ${r.to}. The earlier version is kept as a checkpoint.`);
+      toast(`Updated to WorkSpec ${response.to}. The earlier version is kept as a checkpoint.`);
       return true;
     }
   });
   show('start');
-  d.done.then(() => close());
+  handle.done.then(() => close());
 }
 export const acts = { 'update-version': updateVersion };

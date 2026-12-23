@@ -1,7 +1,7 @@
 import { raw } from './ui.js';
 
 /* One icon set: 16px grid, 1.5px stroke, square joins to match the 3px corners. */
-const P = {
+const PATHS = {
   blank: '',
   play: '<path d="M4.5 2.8v10.4L13 8z" fill="currentColor" stroke-linejoin="round"/>',
   pause: '<path d="M5 3v10M11 3v10" stroke-width="2.6"/>',
@@ -80,5 +80,7 @@ const P = {
   bottom_: '<path d="M2 13.5h12M4.5 2.5V11H7V2.5zM9.5 6v5H12V6z"/>'
 };
 export const icon = (n, cls = '') =>
-  raw(`<svg class="i${cls ? ' ' + cls : ''}" viewBox="0 0 16 16" aria-hidden="true">${P[n] ?? P.info}</svg>`);
-export const typeIcon = (t) => icon(P[t] ? t : 'resource');
+  raw(
+    `<svg class="i${cls ? ' ' + cls : ''}" viewBox="0 0 16 16" aria-hidden="true">${PATHS[n] ?? PATHS.info}</svg>`
+  );
+export const typeIcon = (t) => icon(PATHS[t] ? t : 'resource');

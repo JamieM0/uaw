@@ -24,15 +24,15 @@ let zipReady;
 const zipLibrary = () =>
   window.JSZip
     ? Promise.resolve(window.JSZip)
-    : (zipReady ||= new Promise((ok, no) => {
-        const s = document.createElement('script');
-        s.src = '/assets/js/jszip.min.js';
-        s.onload = () => ok(window.JSZip);
-        s.onerror = () => {
+    : (zipReady ||= new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = '/assets/js/jszip.min.js';
+        script.onload = () => resolve(window.JSZip);
+        script.onerror = () => {
           zipReady = null;
-          no(new Error('The zip tool did not load. Check the connection and try again.'));
+          reject(new Error('The zip tool did not load. Check the connection and try again.'));
         };
-        document.head.append(s);
+        document.head.append(script);
       }));
 const baseName = (name) =>
   String(name || '')
@@ -46,8 +46,8 @@ function readDocument(text, source) {
   let doc;
   try {
     doc = valueOf(parseTree(text));
-  } catch (e) {
-    throw new Error(`${source} is not valid JSON. Line ${e.line}: ${e.message}`);
+  } catch (error) {
+    throw new Error(`${source} is not valid JSON. Line ${error.line}: ${error.message}`);
   }
   const sim = doc?.simulation;
   if (!sim || typeof sim !== 'object')
@@ -85,12 +85,14 @@ export async function readImport(file) {
   const entries = Object.values(zip.files);
   let total = 0;
   if (entries.length > LIMIT.entries) throw new Error('The zip has more than 1,000 files.');
-  for (const e of entries) {
+  for (const entry of entries) {
     if (
-      [e.name, e.unsafeOriginalName].some((n) => n && (n.startsWith('/') || n.split(/[/\\]/).includes('..')))
+      [entry.name, entry.unsafeOriginalName].some(
+        (n) => n && (n.startsWith('/') || n.split(/[/\\]/).includes('..'))
+      )
     )
       throw new Error('The zip contains an unsafe path.');
-    const size = Number(e._data?.uncompressedSize) || 0;
+    const size = Number(entry._data?.uncompressedSize) || 0;
     total += size;
     if (size > LIMIT.entry || total > LIMIT.total) throw new Error('The zip is too large once unpacked.');
   }
@@ -99,7 +101,7 @@ export async function readImport(file) {
   if (start === undefined) throw new Error(`The zip has no ${FILE.start} file.`);
   const doc = readDocument(start, FILE.start);
   const files = { start };
-  for (const k of ['changes', 'generator', 'constraints']) files[k] = await text(FILE[k]);
+  for (const key of ['changes', 'generator', 'constraints']) files[key] = await text(FILE[key]);
   let manifest = {};
   try {
     manifest = JSON.parse((await text(MANIFEST)) || '{}') || {};
@@ -108,16 +110,16 @@ export async function readImport(file) {
   }
   const listed = new Map((Array.isArray(manifest.assets) ? manifest.assets : []).map((a) => [a?.file, a]));
   const assets = [];
-  for (const e of entries)
-    if (!e.dir && e.name.startsWith('assets/')) {
-      const n = e.name.split('/').pop();
-      const a = listed.get(e.name) || {};
-      const mimeType = TYPES[n.split('.').pop().toLowerCase()] || 'application/octet-stream';
+  for (const entry of entries)
+    if (!entry.dir && entry.name.startsWith('assets/')) {
+      const fileName = entry.name.split('/').pop();
+      const info = listed.get(entry.name) || {};
+      const mimeType = TYPES[fileName.split('.').pop().toLowerCase()] || 'application/octet-stream';
       assets.push({
-        id: typeof a.id === 'string' ? a.id : n.replace(/\.[^.]+$/, ''),
-        name: typeof a.name === 'string' ? a.name : n,
+        id: typeof info.id === 'string' ? info.id : fileName.replace(/\.[^.]+$/, ''),
+        name: typeof info.name === 'string' ? info.name : fileName,
         mimeType,
-        data: new Blob([await e.async('uint8array')], { type: mimeType })
+        data: new Blob([await entry.async('uint8array')], { type: mimeType })
       });
     }
   const catalog = await text(CATALOG);
@@ -154,13 +156,13 @@ export async function exportZip(project, store, { rules = false } = {}) {
   const { start, doc } = withoutEmbedded(project.files.start);
   const assets = [];
   zip.file(FILE.start, start);
-  for (const k of ['changes', 'generator', 'constraints']) zip.file(FILE[k], project.files[k]);
-  for (const a of await store.assets(project)) {
-    const blob = await store.readAsset(a, project);
+  for (const key of ['changes', 'generator', 'constraints']) zip.file(FILE[key], project.files[key]);
+  for (const asset of await store.assets(project)) {
+    const blob = await store.readAsset(asset, project);
     if (!blob) continue;
-    const file = `assets/${a.id.replace(/[^a-zA-Z0-9_-]/g, '_')}.${extension(a.mimeType)}`;
+    const file = `assets/${asset.id.replace(/[^a-zA-Z0-9_-]/g, '_')}.${extension(asset.mimeType)}`;
     zip.file(file, blob);
-    assets.push({ id: a.id, file, name: a.name, mime_type: a.mimeType, size: blob.size });
+    assets.push({ id: asset.id, file, name: asset.name, mime_type: asset.mimeType, size: blob.size });
   }
   const own = rules ? project.settings.customMetrics : null;
   if (own?.catalog) zip.file(CATALOG, own.catalog);
@@ -191,20 +193,20 @@ export async function exportZip(project, store, { rules = false } = {}) {
   };
 }
 export const exportParts = (project) =>
-  Object.entries(FILE).map(([k, name]) => ({
+  Object.entries(FILE).map(([key, name]) => ({
     name,
-    text: k === 'start' ? withoutEmbedded(project.files.start).start : project.files[k]
+    text: key === 'start' ? withoutEmbedded(project.files.start).start : project.files[key]
   }));
 /* Images an older document carries inside its JSON: { id: { data, mimeType, name } }. */
 export function embeddedAssets(doc) {
   const box = doc?.assets || doc?.simulation?.assets;
   if (!box || typeof box !== 'object') return [];
   return Object.entries(box)
-    .map(([id, a]) => ({
+    .map(([id, info]) => ({
       id,
-      name: a?.name,
-      mimeType: a?.mimeType || a?.mime_type,
-      data: typeof a === 'string' ? a : a?.data
+      name: info?.name,
+      mimeType: info?.mimeType || info?.mime_type,
+      data: typeof info === 'string' ? info : info?.data
     }))
     .filter((a) => /^data:/.test(a.data || ''));
 }

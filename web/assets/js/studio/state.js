@@ -28,98 +28,126 @@ export const SOURCES = [
 ];
 export const SPEEDS = [0.5, 1, 2, 5, 10];
 
-export const S = {
+export const studio = {
+  /* The open project and what running it gave. */
   project: null,
-  m: null,
+  model: null,
+  /* Why the Starting State cannot be read. The last model that could be read stays on show, marked stale. */
   fault: null,
   stale: false,
+  /* True when checking is manual and the text has changed since the last check. */
+  needsCheck: false,
+  /* Problems found by the project's own rules. The package's problems are in the model. */
+  ownRules: { problems: [], passed: [] },
+  assets: [],
+
+  /* Where the person is. */
   screen: 'projects',
   view: { model: 'process', simulate: 'timeline' },
-  t: 0,
+  /* { kind, id } or null. ids is there too when several screen elements are selected. */
+  selection: null,
+  lesson: null,
+
+  /* The clock, in minutes from the first midnight. */
+  time: 0,
+  /* The project's time, put aside while Projects plays its sample. */
+  keptTime: null,
   playing: false,
   speed: 1,
-  sel: null,
+
+  /* The timeline. A null range shows the whole run. */
+  period: 'day',
+  timeRange: null,
+  tracks: null,
+
+  /* The panel at the side. */
+  sidePanel: 'inspector',
   inspect: 'now',
-  side: 'inspector',
   sideWidth: { inspector: 320, source: 544, agent: 400 },
+  dock: 'right',
+
+  /* The editor. */
   file: 'start',
   panes: ['start', 'changes'],
-  ratio: 50,
-  scope: 'whole',
-  dock: 'right',
-  period: 'day',
-  range: null,
-  tracks: null,
-  problem: null,
-  show: 'open',
-  kind: 'all',
-  from: 'all',
-  find: { process: '', objects: '', assets: '' },
-  types: { process: '', objects: '' },
-  tool: 'select',
-  snap: true,
-  layer: '',
-  display: null,
-  displayScreen: '',
+  paneRatio: 50,
+  editorScope: 'whole',
   autoCheck: true,
-  rows: [],
-  old: [],
+
+  /* Problems: the one that is open, and the filters. */
+  problemKey: null,
+  problemKind: 'all',
+  problemSource: 'all',
+
+  search: { process: '', objects: '', assets: '' },
+  typeFilter: { process: '', objects: '' },
+
+  /* The canvases. */
+  tool: 'select',
+  snapping: true,
+  layer: '',
+  displayId: null,
+  displayScreen: '',
+
+  /* The Projects screen. */
+  projectRows: [],
+  oldProjects: [],
   samples: [],
-  assets: [],
-  lesson: null,
-  custom: { problems: [], passed: [] },
-  notice: null
+  demo: null,
+  /* True once the introduction to saving has been read. */
+  noticed: false,
+  /* True once the page has started and may be drawn. */
+  ready: false
 };
 export const history = { past: [], next: [] };
 
 const LAYOUT = 'uaw:studio-layout';
 const PREFS = 'uaw:studio-prefs';
-const load = (k) => {
+const load = (key) => {
   try {
-    return JSON.parse(localStorage.getItem(k)) || {};
+    return JSON.parse(localStorage.getItem(key)) || {};
   } catch {
     return {};
   }
 };
-const store = (k, v) => {
+const store = (key, value) => {
   try {
-    localStorage.setItem(k, JSON.stringify(v));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
     /* Not remembered. */
   }
 };
 export function restorePrefs() {
   const p = load(PREFS);
-  for (const k of ['speed', 'sideWidth', 'ratio', 'dock', 'snap', 'autoCheck', 'noticed'])
-    if (p[k] !== undefined) S[k] = k === 'sideWidth' ? { ...S.sideWidth, ...p[k] } : p[k];
+  for (const key of ['speed', 'sideWidth', 'paneRatio', 'dock', 'snapping', 'autoCheck', 'noticed'])
+    if (p[key] !== undefined) studio[key] = key === 'sideWidth' ? { ...studio.sideWidth, ...p[key] } : p[key];
 }
 export const savePrefs = () =>
   store(PREFS, {
-    speed: S.speed,
-    sideWidth: S.sideWidth,
-    ratio: S.ratio,
-    dock: S.dock,
-    snap: S.snap,
-    autoCheck: S.autoCheck,
-    noticed: S.noticed
+    speed: studio.speed,
+    sideWidth: studio.sideWidth,
+    paneRatio: studio.paneRatio,
+    dock: studio.dock,
+    snapping: studio.snapping,
+    autoCheck: studio.autoCheck,
+    noticed: studio.noticed
   });
 /* Where the person was in each project, so opening it again puts them back. */
 export const layoutOf = (id) => load(LAYOUT)[id];
 export function saveLayout() {
-  if (!S.project || S.lesson) return;
+  if (!studio.project || studio.lesson) return;
   const all = load(LAYOUT);
-  const { [S.project.id]: _, ...rest } = all;
+  const { [studio.project.id]: _, ...rest } = all;
   const ids = Object.keys(rest).slice(-29);
   store(LAYOUT, {
-    ...Object.fromEntries(ids.map((k) => [k, rest[k]])),
-    [S.project.id]: {
-      screen: S.screen,
-      view: S.view,
-      t: S.kept ?? S.t,
-      panes: S.panes,
-      file: S.file,
-      tracks: S.tracks,
-      period: S.period
+    ...Object.fromEntries(ids.map((key) => [key, rest[key]])),
+    [studio.project.id]: {
+      screen: studio.screen,
+      view: studio.view,
+      time: studio.keptTime ?? studio.time,
+      panes: studio.panes,
+      file: studio.file,
+      tracks: studio.tracks,
+      period: studio.period
     }
   });
 }

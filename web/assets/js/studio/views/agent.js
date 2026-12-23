@@ -1,7 +1,7 @@
 /* The Agent: a conversation about the open project with Codex, through a small program on this computer.
    It never edits. It proposes a new Starting State, which is checked and shown as a diff first. */
 import { html, btn, icon, dialog, field, input, toast, $ } from '../ui.js';
-import { S, store, change, recompute, render, undo } from '../session.js';
+import { studio, store, change, recompute, render, undo } from '../session.js';
 import { isValid } from '../run.js';
 import { parse } from '../source-tools.js';
 import { commitAll, diff } from '../source.js';
@@ -22,21 +22,22 @@ const PROMPTS = [
 let link = 'unknown';
 let busy = null;
 let draft = '';
-const endpoint = () => S.project?.settings?.agentEndpoint || ENDPOINT;
-const talk = () => S.project.settings.agentConversation || { threadId: null, messages: [] };
+const endpoint = () => studio.project?.settings?.agentEndpoint || ENDPOINT;
+const talk = () => studio.project.settings.agentConversation || { threadId: null, messages: [] };
 /* Kept with the project, but not a change to it: talking about a sample does not make a copy of it. */
 const keep = (settings) => {
-  S.project.settings = { ...S.project.settings, ...settings };
+  studio.project.settings = { ...studio.project.settings, ...settings };
   store.touch({ quiet: true });
 };
 const say = (message) => {
-  const t = talk();
+  const conversation = talk();
   keep({
     agentConversation: {
-      ...t,
-      messages: [...t.messages, { id: store.id(), createdAt: new Date().toISOString(), ...message }].slice(
-        -60
-      )
+      ...conversation,
+      messages: [
+        ...conversation.messages,
+        { id: store.id(), createdAt: new Date().toISOString(), ...message }
+      ].slice(-60)
     }
   });
   render();
@@ -74,14 +75,14 @@ export function agent() {
     <ul class="said" aria-live="polite">
       ${
         messages.length
-          ? messages.map((m, i) => line(m, i))
+          ? messages.map((message, index) => line(message, index))
           : html`<li>
               <p>
                 Ask about this project, or ask for a change. The Agent gets a copy of the Starting State. You
                 see every change it proposes before anything is replaced.
               </p>
               <div class="asks">
-                ${PROMPTS.map(([t], i) => btn('agent-prompt', t, { cls: 'line', arg: i, disabled: !on }))}
+                ${PROMPTS.map(([conversation], index) => btn('agent-prompt', conversation, { cls: 'line', arg: index, disabled: !on }))}
               </div>
             </li>`
       }${busy ? html`<li><p class="soft">Working on it</p></li>` : ''}
@@ -107,31 +108,33 @@ ${draft}</textarea>
 const words = (text) =>
   String(text || '')
     .split(/(`[^`\n]+`)/)
-    .map((t) => (/^`.+`$/.test(t) ? html`<code>${t.slice(1, -1)}</code>` : t));
-const line = (m, i) =>
-  m.role === 'user'
-    ? html`<li class="me"><p>${m.content}</p></li>`
+    .map((conversation) =>
+      /^`.+`$/.test(conversation) ? html`<code>${conversation.slice(1, -1)}</code>` : conversation
+    );
+const line = (message, index) =>
+  message.role === 'user'
+    ? html`<li class="me"><p>${message.content}</p></li>`
     : html`<li>
-        <p>${words(m.content)}</p>
+        <p>${words(message.content)}</p>
         ${
-          m.activities?.length
+          message.activities?.length
             ? html`<details class="work-log">
-                <summary>${plural(m.activities.length, 'step')}</summary>
+                <summary>${plural(message.activities.length, 'step')}</summary>
                 <ul>
-                  ${m.activities.map((a) => html`<li>${a.label || a.tool}${a.status === 'failed' ? ', failed' : ''}${a.detail ? html`<pre>${a.detail}</pre>` : ''}</li>`)}
+                  ${message.activities.map((a) => html`<li>${a.label || a.tool}${a.status === 'failed' ? ', failed' : ''}${a.detail ? html`<pre>${a.detail}</pre>` : ''}</li>`)}
                 </ul>
               </details>`
             : ''
         }${
-          m.proposedWorkSpec
+          message.proposedWorkSpec
             ? html`<div class="offer">
-                <p>${m.proposalSummary || 'It proposes changes to the Starting State.'}</p>
+                <p>${message.proposalSummary || 'It proposes changes to the Starting State.'}</p>
                 <div class="acts">
-                  ${btn('agent-review', 'Review changes', { cls: 'main', arg: i })}${btn('agent-reject', 'Dismiss', { cls: 'line', arg: i })}
+                  ${btn('agent-review', 'Review changes', { cls: 'main', arg: index })}${btn('agent-reject', 'Dismiss', { cls: 'line', arg: index })}
                 </div>
               </div>`
-            : m.outcome
-              ? html`<p class="soft">${m.outcome}</p>`
+            : message.outcome
+              ? html`<p class="soft">${message.outcome}</p>`
               : ''
         }
       </li>`;
@@ -140,13 +143,14 @@ async function connect() {
   link = 'checking';
   let ok = false;
   try {
-    const r = await fetch(`${endpoint()}/health`, {
+    const response = await fetch(`${endpoint()}/health`, {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(2200)
     });
-    const h = r.ok && (await r.json());
-    ok = Boolean(h);
-    if (h?.codexAvailable === false) toast('The Agent is running, but Codex is not installed or signed in.');
+    const health = response.ok && (await response.json());
+    ok = Boolean(health);
+    if (health?.codexAvailable === false)
+      toast('The Agent is running, but Codex is not installed or signed in.');
   } catch {
     /* Not running. */
   }
@@ -154,10 +158,10 @@ async function connect() {
   render();
 }
 const summary = (was, next) => {
-  const a = was.split('\n');
+  const before = was.split('\n');
   const b = new Set(next.split('\n'));
-  const had = new Set(a);
-  const n = [...b].filter((l) => !had.has(l)).length + a.filter((l) => !b.has(l)).length;
+  const had = new Set(before);
+  const n = [...b].filter((l) => !had.has(l)).length + before.filter((l) => !b.has(l)).length;
   return n
     ? `It proposes changes to about ${plural(n, 'line')} of the Starting State.`
     : 'It proposes the same Starting State.';
@@ -168,13 +172,13 @@ async function send(text = draft) {
   commitAll();
   draft = '';
   const { threadId } = talk();
-  const workSpec = S.project.files.start;
-  const project = S.project;
+  const workSpec = studio.project.files.start;
+  const project = studio.project;
   busy = new AbortController();
   say({ role: 'user', content: message });
   let reply;
   try {
-    const r = await fetch(`${endpoint()}/v1/agent/run`, {
+    const response = await fetch(`${endpoint()}/v1/agent/run`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
@@ -183,12 +187,12 @@ async function send(text = draft) {
         threadId,
         message,
         workSpec,
-        workspace: S.screen
+        workspace: studio.screen
       }),
       signal: busy.signal
     });
-    const got = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(got.error || `The Agent answered with an error (${r.status}).`);
+    const got = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(got.error || `The Agent answered with an error (${response.status}).`);
     reply = {
       role: 'assistant',
       content: got.finalResponse || 'Done.',
@@ -196,35 +200,38 @@ async function send(text = draft) {
       proposedWorkSpec: got.proposedWorkSpec || null,
       ...(got.proposedWorkSpec ? { proposalSummary: summary(workSpec, got.proposedWorkSpec) } : {})
     };
-    if (project === S.project) keep({ agentConversation: { ...talk(), threadId: got.threadId || threadId } });
-  } catch (e) {
-    if (e.name === 'TypeError') link = 'off';
+    if (project === studio.project)
+      keep({ agentConversation: { ...talk(), threadId: got.threadId || threadId } });
+  } catch (error) {
+    if (error.name === 'TypeError') link = 'off';
     reply = {
       role: 'assistant',
       content:
-        e.name === 'AbortError'
+        error.name === 'AbortError'
           ? 'Stopped.'
-          : e.name === 'TypeError'
+          : error.name === 'TypeError'
             ? 'The Agent stopped answering. Start it again, then connect.'
-            : `That did not work. ${e.message}`
+            : `That did not work. ${error.message}`
     };
   }
   busy = null;
-  if (project === S.project) say(reply);
+  if (project === studio.project) say(reply);
   else render();
 }
-const settle = (i, outcome) => {
-  const t = talk();
+const settle = (at, outcome) => {
+  const conversation = talk();
   keep({
     agentConversation: {
-      ...t,
-      messages: t.messages.map((m, n) => (n === +i ? { ...m, proposedWorkSpec: null, outcome } : m))
+      ...conversation,
+      messages: conversation.messages.map((message, index) =>
+        index === +at ? { ...message, proposedWorkSpec: null, outcome } : message
+      )
     }
   });
   render();
 };
-function review(i) {
-  const next = talk().messages[i]?.proposedWorkSpec;
+function review(index) {
+  const next = talk().messages[index]?.proposedWorkSpec;
   if (!next) return;
   commitAll();
   let errors = [];
@@ -233,12 +240,12 @@ function review(i) {
   try {
     doc = parse(next);
     errors = (globalThis.WorkSpecValidator.validate(doc)?.problems || []).filter(
-      (p) => p.severity === 'error'
+      (problem) => problem.severity === 'error'
     );
-  } catch (e) {
-    errors = [{ detail: `It is not valid JSON. ${e.message}` }];
+  } catch (error) {
+    errors = [{ detail: `It is not valid JSON. ${error.message}` }];
   }
-  const d = dialog({
+  const handle = dialog({
     title: 'Changes from the Agent',
     cls: 'wide',
     body: html`${errors.length ? html`<p class="result bad">${icon('problem')}Studio cannot accept this version. ${errors[0].detail}</p>` : html`<p class="result">${icon('check')}The new version passes every check of the Starting State.</p>`}
@@ -246,18 +253,18 @@ function review(i) {
     foot: html`${btn('dismiss', 'Not now', { cls: 'line' })}${btn(null, 'Accept changes', { cls: 'main', type: 'submit', disabled: errors.length > 0 })}`,
     submit: async () => {
       if (errors.length || !isValid(next)) return false;
-      if (S.project.place !== 'sample') await store.checkpoint('Before Agent changes').catch(() => {});
+      if (studio.project.place !== 'sample') await store.checkpoint('Before Agent changes').catch(() => {});
       change({ start: next });
       recompute();
-      settle(i, 'You accepted these changes.');
+      settle(index, 'You accepted these changes.');
       toast('Changes accepted.', { text: 'Undo', run: undo });
       return true;
     }
   });
-  diff($('[data-diff]', d.node), S.project.files.start, next).then((c) => {
+  diff($('[data-diff]', handle.node), studio.project.files.start, next).then((c) => {
     close = c;
   });
-  d.done.then(() => close());
+  handle.done.then(() => close());
 }
 const address = () =>
   dialog({
@@ -266,13 +273,13 @@ const address = () =>
       hint: 'Your project is sent to this address when you ask something, so use one you control.'
     }),
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Connect', { cls: 'main', type: 'submit' })}`,
-    submit: (data, d) => {
+    submit: (data, handle) => {
       let url;
       try {
         url = new URL(String(data.get('url')).trim());
         if (!/^https?:$/.test(url.protocol)) throw 0;
       } catch {
-        d.error('Enter an address such as http://127.0.0.1:4317.');
+        handle.error('Enter an address such as http://127.0.0.1:4317.');
         return false;
       }
       keep({ agentEndpoint: url.href.replace(/\/$/, '') });
@@ -288,11 +295,12 @@ export const forget = () => {
   link = 'unknown';
   draft = '';
 };
-export const keys = (e) => {
-  if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || !e.target.closest?.('.ask-box')) return false;
-  e.preventDefault();
-  draft = e.target.value;
-  e.target.blur();
+export const keys = (event) => {
+  if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || !event.target.closest?.('.ask-box'))
+    return false;
+  event.preventDefault();
+  draft = event.target.value;
+  event.target.blur();
   send();
   return true;
 };
@@ -306,7 +314,7 @@ export const acts = {
   'agent-reject': (i) => settle(i, 'You dismissed these changes.')
 };
 export const sets = {
-  'agent-draft': (v) => {
-    draft = v;
+  'agent-draft': (value) => {
+    draft = value;
   }
 };

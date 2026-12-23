@@ -53,8 +53,8 @@ export function parseTree(text) {
   const value = () => {
     skip();
     const start = i;
-    const c = text[i];
-    if (c === '{') {
+    const char = text[i];
+    if (char === '{') {
       i++;
       const props = [];
       skip();
@@ -66,12 +66,12 @@ export function parseTree(text) {
         skip();
         if (text[i] === '}' && props.length) fail('There is an extra comma before this brace.');
         if (text[i] !== '"') fail(`Expected a name in double quotes, but ${found()}.`);
-        const k = string();
+        const key = string();
         skip();
-        if (text[i] !== ':') fail(`Expected “:” after “${k.value}”, but ${found()}.`);
+        if (text[i] !== ':') fail(`Expected “:” after “${key.value}”, but ${found()}.`);
         i++;
         const node = value();
-        props.push({ key: k.value, start: k.start, node });
+        props.push({ key: key.value, start: key.start, node });
         skip();
         if (text[i] === ',') {
           i++;
@@ -81,10 +81,10 @@ export function parseTree(text) {
           i++;
           return { type: 'object', start, end: i, props };
         }
-        fail(`Expected “,” or “}” after “${k.value}”, but ${found()}.`);
+        fail(`Expected “,” or “}” after “${key.value}”, but ${found()}.`);
       }
     }
-    if (c === '[') {
+    if (char === '[') {
       i++;
       const items = [];
       skip();
@@ -108,13 +108,13 @@ export function parseTree(text) {
         fail(`Expected “,” or “]” in this list, but ${found()}.`);
       }
     }
-    if (c === '"') return string();
-    const m = /^(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)(?![\w.])/.exec(
+    if (char === '"') return string();
+    const match = /^(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)(?![\w.])/.exec(
       text.slice(i, i + 64)
     );
-    if (!m) fail(`Expected a value, but ${found()}.`);
-    i += m[0].length;
-    return { type: 'literal', start, end: i, value: JSON.parse(m[0]) };
+    if (!match) fail(`Expected a value, but ${found()}.`);
+    i += match[0].length;
+    return { type: 'literal', start, end: i, value: JSON.parse(match[0]) };
   };
   const tree = value();
   skip();
@@ -123,15 +123,15 @@ export function parseTree(text) {
 }
 export function valueOf(node) {
   if (node.type === 'object') {
-    const o = {};
-    for (const p of node.props)
-      Object.defineProperty(o, p.key, {
-        value: valueOf(p.node),
+    const object = {};
+    for (const event of node.props)
+      Object.defineProperty(object, event.key, {
+        value: valueOf(event.node),
         enumerable: true,
         configurable: true,
         writable: true
       });
-    return o;
+    return object;
   }
   return node.type === 'array' ? node.items.map(valueOf) : node.value;
 }
@@ -145,7 +145,7 @@ export const equal = (a, b) =>
     typeof b === 'object' &&
     Array.isArray(a) === Array.isArray(b) &&
     Object.keys(a).length === Object.keys(b).length &&
-    Object.keys(a).every((k) => Object.hasOwn(b, k) && equal(a[k], b[k])));
+    Object.keys(a).every((key) => Object.hasOwn(b, key) && equal(a[key], b[key])));
 
 /* The text for `next`, keeping every untouched character of `text`. */
 export function rewrite(text, next) {
@@ -157,101 +157,109 @@ export function rewrite(text, next) {
   }
   const unit = text.match(/\n([ \t]+)\S/)?.[1] || '  ';
   const indentAt = (at) => text.slice(text.lastIndexOf('\n', at - 1) + 1, at).match(/^[ \t]*/)[0];
-  const fresh = (v, indent) => (JSON.stringify(v, null, unit) ?? 'null').replace(/\n/g, '\n' + indent);
-  const idOf = (v) => (v && typeof v === 'object' && typeof v.id === 'string' ? v.id : null);
+  const fresh = (value, indent) =>
+    (JSON.stringify(value, null, unit) ?? 'null').replace(/\n/g, '\n' + indent);
+  const idOf = (value) =>
+    value && typeof value === 'object' && typeof value.id === 'string' ? value.id : null;
 
-  const print = (node, v) => {
-    if (equal(valueOf(node), v)) return text.slice(node.start, node.end);
-    if (node.type === 'object' && v && typeof v === 'object' && !Array.isArray(v) && node.props.length) {
-      const had = new Map(node.props.map((p) => [p.key, p]));
+  const print = (node, value) => {
+    if (equal(valueOf(node), value)) return text.slice(node.start, node.end);
+    if (
+      node.type === 'object' &&
+      value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      node.props.length
+    ) {
+      const had = new Map(node.props.map((event) => [event.key, event]));
       return members(
         node,
-        node.props.map((p) => ({ start: p.start, end: p.node.end, key: p.key })),
-        Object.keys(v)
-          .filter((k) => v[k] !== undefined)
-          .map((k) => ({
-            from: had.has(k) ? node.props.indexOf(had.get(k)) : -1,
-            text: had.has(k)
-              ? text.slice(had.get(k).start, had.get(k).node.start) + print(had.get(k).node, v[k])
+        node.props.map((event) => ({ start: event.start, end: event.node.end, key: event.key })),
+        Object.keys(value)
+          .filter((key) => value[key] !== undefined)
+          .map((key) => ({
+            from: had.has(key) ? node.props.indexOf(had.get(key)) : -1,
+            text: had.has(key)
+              ? text.slice(had.get(key).start, had.get(key).node.start) + print(had.get(key).node, value[key])
               : null,
             make: (indent, inline) =>
-              JSON.stringify(k) + ': ' + (inline ? JSON.stringify(v[k]) : fresh(v[k], indent))
+              JSON.stringify(key) + ': ' + (inline ? JSON.stringify(value[key]) : fresh(value[key], indent))
           }))
       );
     }
-    if (node.type === 'array' && Array.isArray(v) && node.items.length) {
+    if (node.type === 'array' && Array.isArray(value) && node.items.length) {
       const old = node.items.map(valueOf);
       const taken = new Set();
       /* Follow items by id, then by value, so moving or removing one does not rewrite the rest. */
-      const match = v.map((x) => {
+      const match = value.map((x) => {
         const id = idOf(x);
-        const j = old.findIndex((o, n) => !taken.has(n) && (id ? idOf(o) === id : equal(o, x)));
+        const j = old.findIndex((o, index) => !taken.has(index) && (id ? idOf(o) === id : equal(o, x)));
         if (j >= 0) taken.add(j);
         return j;
       });
-      if (v.length === old.length)
-        match.forEach((j, n) => {
-          if (j < 0 && !taken.has(n)) {
-            match[n] = n;
-            taken.add(n);
+      if (value.length === old.length)
+        match.forEach((j, index) => {
+          if (j < 0 && !taken.has(index)) {
+            match[index] = index;
+            taken.add(index);
           }
         });
       return members(
         node,
         node.items,
-        v.map((x, n) => ({
-          from: match[n],
-          text: match[n] >= 0 ? print(node.items[match[n]], x) : null,
-          make: (indent, inline) => (inline ? JSON.stringify(x) : fresh(x, indent))
+        value.map((item, index) => ({
+          from: match[index],
+          text: match[index] >= 0 ? print(node.items[match[index]], item) : null,
+          make: (indent, inline) => (inline ? JSON.stringify(item) : fresh(item, indent))
         }))
       );
     }
     const line = indentAt(node.start);
     const own = text.slice(node.start, node.end);
     const flat = !own.includes('\n') && node.type !== 'literal' && node.type !== 'string' && own.length > 2;
-    return flat ? spaced(v) : fresh(v, line);
+    return flat ? spaced(value) : fresh(value, line);
   };
-  const spaced = (v) =>
-    JSON.stringify(v, null, 1)
+  const spaced = (value) =>
+    JSON.stringify(value, null, 1)
       .replace(/\n\s*/g, ' ')
       .replace(/^([[{]) /, '$1')
       .replace(/ ([\]}])$/, '$1');
   /* Rebuild a list of members. Each kept member carries the text before it, so comments travel with it. */
   const members = (node, old, next) => {
     if (!next.length) return text[node.start] + text[node.end - 1];
-    const lead = (n) => {
-      const from = n ? old[n - 1].end : node.start + 1;
-      const gap = text.slice(from, old[n].start);
-      return n ? gap.slice(comma(gap) + 1) : gap;
+    const lead = (item) => {
+      const from = item ? old[item - 1].end : node.start + 1;
+      const gap = text.slice(from, old[item].start);
+      return item ? gap.slice(comma(gap) + 1) : gap;
     };
     const inline = !text.slice(node.start, node.end).includes('\n');
     const first = lead(0);
     const indent = inline ? '' : indentAt(old[0].start);
     const gap = inline ? (old.length > 1 ? lead(1) : ' ') : '\n' + indent;
-    const after = (n) => {
-      const to = n + 1 < old.length ? old[n + 1].start : node.end - 1;
-      const g = text.slice(old[n].end, to);
-      return n + 1 < old.length ? g.slice(0, comma(g)) : '';
+    const after = (item) => {
+      const to = item + 1 < old.length ? old[item + 1].start : node.end - 1;
+      const g = text.slice(old[item].end, to);
+      return item + 1 < old.length ? g.slice(0, comma(g)) : '';
     };
     const tail = text.slice(old.at(-1).end, node.end - 1);
     let out = text[node.start];
-    next.forEach((m, n) => {
-      const kept = m.from >= 0;
+    next.forEach((member, index) => {
+      const kept = member.from >= 0;
       out += kept
-        ? n && m.from === 0
+        ? index && member.from === 0
           ? inline
             ? gap
             : first
-          : !n && m.from
+          : !index && member.from
             ? inline
               ? first
-              : lead(m.from)
-            : lead(m.from)
-        : n || !inline
+              : lead(member.from)
+            : lead(member.from)
+        : index || !inline
           ? gap
           : first;
-      out += kept ? m.text : m.make(indent, inline);
-      if (n < next.length - 1) out += (kept ? after(m.from) : '') + ',';
+      out += kept ? member.text : member.make(indent, inline);
+      if (index < next.length - 1) out += (kept ? after(member.from) : '') + ',';
     });
     return out + tail + text[node.end - 1];
   };
@@ -274,12 +282,12 @@ export function rewrite(text, next) {
 /* ---------- Finding things ---------- */
 export function nodeAt(tree, path) {
   let node = tree;
-  for (const k of path) {
+  for (const key of path) {
     node =
       node?.type === 'object'
-        ? node.props.find((p) => p.key === k)?.node
+        ? node.props.find((event) => event.key === key)?.node
         : node?.type === 'array'
-          ? node.items[k]
+          ? node.items[key]
           : null;
     if (!node) return null;
   }
@@ -303,14 +311,14 @@ const PLACES = {
 export function findPath(doc, kind, id, inner) {
   for (const place of PLACES[kind] || []) {
     const path = ['simulation', ...place];
-    const list = path.reduce((v, k) => v?.[k], doc);
-    const i = Array.isArray(list) ? list.findIndex((x) => x?.id === id) : -1;
-    if (i < 0) continue;
+    const list = path.reduce((value, key) => value?.[key], doc);
+    const index = Array.isArray(list) ? list.findIndex((x) => x?.id === id) : -1;
+    if (index < 0) continue;
     if (inner) {
-      const n = (list[i].rectangles || []).findIndex((x) => x?.id === inner);
-      if (n >= 0) return [...path, i, 'rectangles', n];
+      const n = (list[index].rectangles || []).findIndex((element) => element?.id === inner);
+      if (n >= 0) return [...path, index, 'rectangles', n];
     }
-    return [...path, i];
+    return [...path, index];
   }
   return null;
 }
@@ -321,40 +329,46 @@ export function thingAt(tree, offset) {
       const list = nodeAt(tree, ['simulation', ...place]);
       if (list?.type !== 'array') continue;
       const item = list.items.find((n) => offset >= n.start && offset <= n.end);
-      const id = item?.type === 'object' && item.props.find((p) => p.key === 'id')?.node.value;
+      const id = item?.type === 'object' && item.props.find((event) => event.key === 'id')?.node.value;
       if (id) return { kind, id };
     }
   return null;
 }
 /* Paths whose value differs, outermost first where one side is missing. */
-export function diffPaths(a, b, path = [], out = [], limit = 12) {
-  if (out.length >= limit || equal(a, b)) return out;
-  if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
+export function diffPaths(before, after, path = [], out = [], limit = 12) {
+  if (out.length >= limit || equal(before, after)) return out;
+  if (
+    before &&
+    after &&
+    typeof before === 'object' &&
+    typeof after === 'object' &&
+    Array.isArray(before) === Array.isArray(after)
+  ) {
     const ids =
-      Array.isArray(b) &&
-      b.every((x) => typeof x?.id === 'string') &&
-      a.every((x) => typeof x?.id === 'string');
+      Array.isArray(after) &&
+      after.every((x) => typeof x?.id === 'string') &&
+      before.every((x) => typeof x?.id === 'string');
     if (ids)
-      b.forEach((x, i) => {
-        const was = a.find((y) => y.id === x.id);
-        if (!was) out.push([...path, i]);
-        else diffPaths(was, x, [...path, i], out, limit);
+      after.forEach((item, index) => {
+        const was = before.find((y) => y.id === item.id);
+        if (!was) out.push([...path, index]);
+        else diffPaths(was, item, [...path, index], out, limit);
       });
     else
-      for (const k of Object.keys(b))
-        if (!Object.hasOwn(a, k)) out.push([...path, Array.isArray(b) ? +k : k]);
-        else diffPaths(a[k], b[k], [...path, Array.isArray(b) ? +k : k], out, limit);
+      for (const key of Object.keys(after))
+        if (!Object.hasOwn(before, key)) out.push([...path, Array.isArray(after) ? +key : key]);
+        else diffPaths(before[key], after[key], [...path, Array.isArray(after) ? +key : key], out, limit);
     return out;
   }
   out.push(path);
   return out;
 }
 /* The smallest edit that turns one text into another. */
-export function smallest(a, b) {
-  let s = 0;
-  const max = Math.min(a.length, b.length);
-  while (s < max && a[s] === b[s]) s++;
-  let e = 0;
-  while (e < max - s && a[a.length - 1 - e] === b[b.length - 1 - e]) e++;
-  return { start: s, end: a.length - e, text: b.slice(s, b.length - e) };
+export function smallest(before, after) {
+  let start = 0;
+  const max = Math.min(before.length, after.length);
+  while (start < max && before[start] === after[start]) start++;
+  let same = 0;
+  while (same < max - start && before[before.length - 1 - same] === after[after.length - 1 - same]) same++;
+  return { start, end: before.length - same, text: after.slice(start, after.length - same) };
 }

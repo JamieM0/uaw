@@ -1,12 +1,12 @@
 /* Digital: where data is kept, what is in each place, and what moves between them. */
 import { html, raw, btn, icon, attr, select, field, input, check, menu, toast, dialog } from '../ui.js';
-import { S, edit, render, select as choose } from '../session.js';
+import { studio, edit, render, select as choose } from '../session.js';
 import { label, status } from '../model.js';
-import { hue, picked, rem, token, who } from '../parts.js';
+import { performerClass, picked, remPixels, token, performerMark } from '../parts.js';
 import * as canvas from '../canvas.js';
-import * as E from '../edit.js';
+import * as edits from '../edit.js';
 import { humanise, plural, unique } from '../format.js';
-import { head, idField, set, typed } from './inspector.js';
+import { head, idField, setField, typed } from './inspector.js';
 
 const STORES = [
   ['file_system', 'File system', 'folder'],
@@ -53,10 +53,10 @@ const storeIcon = (l) =>
 const itemIcon = (o) => ITEMS.find((s) => s[0] === o.type)?.[2] || 'digital_object';
 const wordFor = (list, id) => list.find((x) => x[0] === id)?.[1] || humanise(id);
 const nameOf = (x) => x?.name || humanise(x?.id);
-const withOwn = (list, v) =>
-  !v || list.some((x) => x[0] === v)
+const withOwn = (list, value) =>
+  !value || list.some((x) => x[0] === value)
     ? list.map((x) => x.slice(0, 2))
-    : [...list.map((x) => x.slice(0, 2)), [v, humanise(v)]];
+    : [...list.map((x) => x.slice(0, 2)), [value, humanise(value)]];
 const size = (mb) =>
   mb >= 1e6 ? `${+(mb / 1e6).toFixed(1)} TB` : mb >= 1000 ? `${+(mb / 1000).toFixed(1)} GB` : `${mb} MB`;
 const home = (o) => o.properties?.location_id ?? o.location_id;
@@ -67,98 +67,104 @@ let from = null;
 const HEAD = 2.25;
 const ROW = 1.75;
 function layout(space, cam, boxes) {
-  const px = rem();
-  const stores = space.digital_locations.map((l) => {
-    const b = canvas.boxOf(l.id, boxes.get(l.id));
+  const px = remPixels();
+  const stores = space.digital_locations.map((location) => {
+    const box = canvas.boxOf(location.id, boxes.get(location.id));
     return {
-      l,
-      b,
-      r: { x: b.x * cam.k, y: b.y * cam.k, w: b.width * cam.k, h: b.height * cam.k },
-      all: space.digital_objects.filter((o) => home(o) === l.id)
+      location,
+      box,
+      rect: {
+        x: box.x * cam.scale,
+        y: box.y * cam.scale,
+        w: box.width * cam.scale,
+        h: box.height * cam.scale
+      },
+      all: space.digital_objects.filter((o) => home(o) === location.id)
     };
   });
-  const at = new Map(stores.map((s) => [s.l.id, s.r]));
+  const at = new Map(stores.map((s) => [s.location.id, s.rect]));
   const items = [];
-  for (const s of stores) {
-    const { r, l } = s;
-    const cap = l.capacity_gb > 0 && r.h > 118 ? 32 : 8;
-    const tall = r.h > 44;
-    const rows = Math.max(0, Math.floor((r.h - (tall ? HEAD * px : 0) - cap) / (ROW * px)));
-    const fits = s.all.length <= rows ? s.all.length : Math.max(0, rows - 1);
-    s.cap = cap > 8;
-    s.tall = tall;
-    s.more = s.all.slice(fits);
-    s.all.forEach((o, i) => {
-      if (i >= fits) return at.set(o.id, { x: r.x + 8, y: r.y + r.h - 20, w: r.w - 16, h: 8 });
-      const b = { x: r.x + 6, y: r.y + HEAD * px + 4 + i * ROW * px, w: r.w - 12, h: ROW * px };
-      at.set(o.id, { x: r.x, y: b.y, w: r.w, h: b.h });
-      items.push({ o, b });
+  for (const store of stores) {
+    const { rect, location } = store;
+    const cap = location.capacity_gb > 0 && rect.h > 118 ? 32 : 8;
+    const tall = rect.h > 44;
+    const rows = Math.max(0, Math.floor((rect.h - (tall ? HEAD * px : 0) - cap) / (ROW * px)));
+    const fits = store.all.length <= rows ? store.all.length : Math.max(0, rows - 1);
+    store.cap = cap > 8;
+    store.tall = tall;
+    store.more = store.all.slice(fits);
+    store.all.forEach((item, index) => {
+      if (index >= fits)
+        return at.set(item.id, { x: rect.x + 8, y: rect.y + rect.h - 20, w: rect.w - 16, h: 8 });
+      const b = { x: rect.x + 6, y: rect.y + HEAD * px + 4 + index * ROW * px, w: rect.w - 12, h: ROW * px };
+      at.set(item.id, { x: rect.x, y: b.y, w: rect.w, h: b.h });
+      items.push({ item, box: b });
     });
-    s.rest = { x: r.x + 6, y: r.y + HEAD * px + 4 + fits * ROW * px };
+    store.rest = { x: rect.x + 6, y: rect.y + HEAD * px + 4 + fits * ROW * px };
   }
   return { stores, items, at };
 }
 /* A line leaves from the side that faces what it goes to, and arrives square on. */
-function curve(a, b, item, item2, others = []) {
+function curve(fromBox, toBox, item, item2, others = []) {
   const mid = (r) => [r.x + r.w / 2, r.y + r.h / 2];
-  const [ax, ay] = mid(a);
-  const [bx, by] = mid(b);
-  const apart = b.x > a.x + a.w ? 1 : a.x > b.x + b.w ? -1 : 0;
+  const [startX, startY] = mid(fromBox);
+  const [endX, endY] = mid(toBox);
+  const apart = toBox.x > fromBox.x + fromBox.w ? 1 : fromBox.x > toBox.x + toBox.w ? -1 : 0;
   if (!apart && item && item2) {
-    const right = Math.max(a.x + a.w, b.x + b.w) + 6;
-    const bend = Math.min(44, 18 + Math.abs(by - ay) / 3);
+    const right = Math.max(fromBox.x + fromBox.w, toBox.x + toBox.w) + 6;
+    const bend = Math.min(44, 18 + Math.abs(endY - startY) / 3);
     return {
-      d: `M${n(a.x + a.w)} ${n(ay)}C${n(right + bend)} ${n(ay)} ${n(right + bend)} ${n(by)} ${n(b.x + b.w + 5)} ${n(by)}`,
+      d: `M${fixed(fromBox.x + fromBox.w)} ${fixed(startY)}C${fixed(right + bend)} ${fixed(startY)} ${fixed(right + bend)} ${fixed(endY)} ${fixed(toBox.x + toBox.w + 5)} ${fixed(endY)}`,
       x: right + bend * 0.7,
-      y: (ay + by) / 2
+      y: (startY + endY) / 2
     };
   }
-  const side = (r, cx, cy, toX, toY, fixed) =>
+  const side = (rect, cx, cy, toX, toY, fixed) =>
     fixed || apart
-      ? { x: toX >= cx ? r.x + r.w : r.x, y: cy, nx: toX >= cx ? 1 : -1, ny: 0 }
-      : { x: cx, y: toY >= cy ? r.y + r.h : r.y, nx: 0, ny: toY >= cy ? 1 : -1 };
-  const p = side(a, ax, ay, bx, by, item);
-  const q = side(b, bx, by, p.x, ay, item2);
-  const reach = Math.max(28, Math.min(140, Math.hypot(q.x - p.x, q.y - p.y) * 0.45));
-  const ex = q.x + q.nx * 5;
-  const ey = q.y + q.ny * 5;
-  const c1 = [p.x + p.nx * reach, p.y + p.ny * reach];
-  const c2 = [ex + q.nx * reach, ey + q.ny * reach];
+      ? { x: toX >= cx ? rect.x + rect.w : rect.x, y: cy, nx: toX >= cx ? 1 : -1, ny: 0 }
+      : { x: cx, y: toY >= cy ? rect.y + rect.h : rect.y, nx: 0, ny: toY >= cy ? 1 : -1 };
+  const exit = side(fromBox, startX, startY, endX, endY, item);
+  const entry = side(toBox, endX, endY, exit.x, startY, item2);
+  const reach = Math.max(28, Math.min(140, Math.hypot(entry.x - exit.x, entry.y - exit.y) * 0.45));
+  const tipX = entry.x + entry.nx * 5;
+  const tipY = entry.y + entry.ny * 5;
+  const exitControl = [exit.x + exit.nx * reach, exit.y + exit.ny * reach];
+  const entryControl = [tipX + entry.nx * reach, tipY + entry.ny * reach];
   /* A box in the way is passed above or below, whichever is nearer. */
-  const [l, r] = [Math.min(p.x, ex), Math.max(p.x, ex)];
-  const [lo, hi] = [Math.min(p.y, ey), Math.max(p.y, ey)];
+  const [left, right] = [Math.min(exit.x, tipX), Math.max(exit.x, tipX)];
+  const [top, bottom] = [Math.min(exit.y, tipY), Math.max(exit.y, tipY)];
   const block = apart
     ? others.filter(
-        (o) =>
-          o.x < r - 4 &&
-          o.x + o.w > l + 4 &&
-          o.y < hi + 2 &&
-          o.y + o.h > lo - 2 &&
-          o.x > l - 4 &&
-          o.x + o.w < r + 4
+        (other) =>
+          other.x < right - 4 &&
+          other.x + other.w > left + 4 &&
+          other.y < bottom + 2 &&
+          other.y + other.h > top - 2 &&
+          other.x > left - 4 &&
+          other.x + other.w < right + 4
       )
     : [];
   if (block.length) {
     const up = Math.min(...block.map((o) => o.y)) - 16;
     const down = Math.max(...block.map((o) => o.y + o.h)) + 16;
-    const y = (p.y + ey) / 2 - up < down - (p.y + ey) / 2 ? up : down;
-    const x1 = apart > 0 ? Math.min(...block.map((o) => o.x)) : Math.max(...block.map((o) => o.x + o.w));
-    const x2 = apart > 0 ? Math.max(...block.map((o) => o.x + o.w)) : Math.min(...block.map((o) => o.x));
-    const g1 = (x1 - p.x) / 2;
-    const g2 = (ex - x2) / 2;
+    const y = (exit.y + tipY) / 2 - up < down - (exit.y + tipY) / 2 ? up : down;
+    const nearX = apart > 0 ? Math.min(...block.map((o) => o.x)) : Math.max(...block.map((o) => o.x + o.w));
+    const farX = apart > 0 ? Math.max(...block.map((o) => o.x + o.w)) : Math.min(...block.map((o) => o.x));
+    const firstReach = (nearX - exit.x) / 2;
+    const secondReach = (tipX - farX) / 2;
     return {
-      d: `M${n(p.x)} ${n(p.y)}C${n(p.x + g1)} ${n(p.y)} ${n(p.x + g1)} ${n(y)} ${n(x1)} ${n(y)}H${n(x2)}C${n(x2 + g2)} ${n(y)} ${n(x2 + g2)} ${n(ey)} ${n(ex)} ${n(ey)}`,
-      x: (x1 + x2) / 2,
+      d: `M${fixed(exit.x)} ${fixed(exit.y)}C${fixed(exit.x + firstReach)} ${fixed(exit.y)} ${fixed(exit.x + firstReach)} ${fixed(y)} ${fixed(nearX)} ${fixed(y)}H${fixed(farX)}C${fixed(farX + secondReach)} ${fixed(y)} ${fixed(farX + secondReach)} ${fixed(tipY)} ${fixed(tipX)} ${fixed(tipY)}`,
+      x: (nearX + farX) / 2,
       y
     };
   }
   return {
-    d: `M${n(p.x)} ${n(p.y)}C${n(c1[0])} ${n(c1[1])} ${n(c2[0])} ${n(c2[1])} ${n(ex)} ${n(ey)}`,
-    x: (p.x + 3 * c1[0] + 3 * c2[0] + ex) / 8,
-    y: (p.y + 3 * c1[1] + 3 * c2[1] + ey) / 8
+    d: `M${fixed(exit.x)} ${fixed(exit.y)}C${fixed(exitControl[0])} ${fixed(exitControl[1])} ${fixed(entryControl[0])} ${fixed(entryControl[1])} ${fixed(tipX)} ${fixed(tipY)}`,
+    x: (exit.x + 3 * exitControl[0] + 3 * entryControl[0] + tipX) / 8,
+    y: (exit.y + 3 * exitControl[1] + 3 * entryControl[1] + tipY) / 8
   };
 }
-const n = (v) => v.toFixed(1);
+const fixed = (value) => value.toFixed(1);
 const tip = (id, cls) =>
   html`<marker
     id="${id}"
@@ -173,104 +179,122 @@ const tip = (id, cls) =>
     ><path d="M0 .8 6.5 4 0 7.2z"
   /></marker>`;
 /* m is left out when this is a picture of a starting point rather than the project. */
-function drawing(space, cam, boxes, m) {
+function drawing(space, cam, boxes, model) {
   const { stores, items, at } = layout(space, cam, boxes);
-  const t = S.t;
-  const live = m
+  const time = studio.time;
+  const live = model
     ? list(space.data_flows)
-        .map((f) => ({ ...f, task: m.taskById.get(f.task_id) }))
-        .filter((f) => f.task && status(f.task, t) === 'active')
+        .map((f) => ({ ...f, task: model.taskById.get(f.task_id) }))
+        .filter((f) => f.task && status(f.task, time) === 'active')
     : [];
   const inItem = (id) => space.digital_objects.some((o) => o.id === id);
   const rects = (from, to) =>
     stores
-      .filter((s) => ![from, to].some((id) => id === s.l.id || s.all.some((o) => o.id === id)))
-      .map((s) => s.r);
-  const carried = m && canvas.carrying();
-  const tag = m ? 'button' : 'span';
+      .filter(
+        (store) => ![from, to].some((id) => id === store.location.id || store.all.some((o) => o.id === id))
+      )
+      .map((s) => s.rect);
+  const carried = model && canvas.carrying();
+  const tag = model ? 'button' : 'span';
   const on = (kind, id) =>
-    m
+    model
       ? html`type="button" data-act="select-${kind}" data-arg="${id}"
         aria-pressed="${String(picked(kind, id))}"`
       : '';
   const flow = (c) => live.find((f) => f.source === c.from && f.destination === c.to);
   const wires = space.connections
-    .filter((c) => at.has(c.from) && at.has(c.to))
-    .map((c) => ({
-      c,
-      p: curve(at.get(c.from), at.get(c.to), inItem(c.from), inItem(c.to), rects(c.from, c.to)),
-      f: flow(c)
+    .filter((connection) => at.has(connection.from) && at.has(connection.to))
+    .map((connection) => ({
+      connection,
+      path: curve(
+        at.get(connection.from),
+        at.get(connection.to),
+        inItem(connection.from),
+        inItem(connection.to),
+        rects(connection.from, connection.to)
+      ),
+      flow: flow(connection)
     }));
-  for (const f of live)
-    if (!wires.some((w) => w.f === f) && at.has(f.source) && at.has(f.destination))
+  for (const flow of live)
+    if (!wires.some((wire) => wire.flow === flow) && at.has(flow.source) && at.has(flow.destination))
       wires.push({
-        c: { id: f.id, type: 'data_flow' },
-        p: curve(
-          at.get(f.source),
-          at.get(f.destination),
-          inItem(f.source),
-          inItem(f.destination),
-          rects(f.source, f.destination)
+        connection: { id: flow.id, type: 'data_flow' },
+        path: curve(
+          at.get(flow.source),
+          at.get(flow.destination),
+          inItem(flow.source),
+          inItem(flow.destination),
+          rects(flow.source, flow.destination)
         ),
-        f,
+        flow,
         loose: true
       });
   const busy = new Map(
-    wires.filter((w) => w.f).flatMap((w) => [w.f.source, w.f.destination].map((id) => [id, w.f.task.who]))
+    wires
+      .filter((wire) => wire.flow)
+      .flatMap((wire) =>
+        [wire.flow.source, wire.flow.destination].map((id) => [id, wire.flow.task.performer])
+      )
   );
-  const T = (inside, attrs) => html`${raw(`<${tag} `)}${attrs}>${inside}${raw(`</${tag}>`)}`;
-  const key = m ? 'm' : stores[0].l.id;
-  return html`${stores.map(({ l, b, r, all, cap, tall }) => {
+  const wrap = (inside, attrs) => html`${raw(`<${tag} `)}${attrs}>${inside}${raw(`</${tag}>`)}`;
+  const key = model ? 'm' : stores[0].location.id;
+  return html`${stores.map(({ location, box, rect, all, cap, tall }) => {
       const used = all.reduce((a, o) => a + (+o.properties?.size_mb || 0), 0);
-      return T(
-        html`<span class="top">${icon(storeIcon(l))}<b class="cut">${nameOf(l)}</b></span
-          >${cap ? html`<span class="cap"><span>${used ? `${size(used)} of ${size(l.capacity_gb * 1000)}` : `${size(l.capacity_gb * 1000)}, empty`}</span><i style="--full:${Math.min(100, used / (l.capacity_gb * 10)).toFixed(1)}"></i></span>` : ''}`,
-        html`class="store ${tall ? '' : 'low'} ${carried?.over === l.id ? 'drop' : ''}
-        ${from?.id === l.id ? 'from' : ''}" data-key="store-${l.id}" ${attr('data-box', m && l.id)}
-        ${on('digital-location', l.id)} style="${canvas.at(cam, b)}"
-        ${m ? html`aria-label="${nameOf(l)}, ${wordFor(STORES, storeType(l)).toLowerCase()}, ${plural(all.length, 'item')}"` : ''}`
+      return wrap(
+        html`<span class="top">${icon(storeIcon(location))}<b class="cut">${nameOf(location)}</b></span
+          >${cap ? html`<span class="cap"><span>${used ? `${size(used)} of ${size(location.capacity_gb * 1000)}` : `${size(location.capacity_gb * 1000)}, empty`}</span><i style="--full:${Math.min(100, used / (location.capacity_gb * 10)).toFixed(1)}"></i></span>` : ''}`,
+        html`class="store ${tall ? '' : 'low'} ${carried?.over === location.id ? 'drop' : ''}
+        ${from?.id === location.id ? 'from' : ''}" data-key="store-${location.id}"
+        ${attr('data-box', model && location.id)} ${on('digital-location', location.id)}
+        style="${canvas.placeStyle(cam, box)}"
+        ${model ? html`aria-label="${nameOf(location)}, ${wordFor(STORES, storeType(location)).toLowerCase()}, ${plural(all.length, 'item')}"` : ''}`
       );
     })}
-    <svg class="wires" ${m ? '' : html`aria-hidden="true"`}>
-      <defs>${['', 'ink'].map((k) => tip(`tip-${key}${k}`, k))}</defs>
-      ${wires.map(({ c, p, f, loose }, i) => {
-        const sel = m && picked('connection', c.id);
-        const k = f ? `f${i}` : sel ? 'ink' : '';
-        return html`<g data-key="w-${c.id}" class="${f ? hue(f.task.who) : ''}"
-          >${f ? tip(`tip-${key}f${i}`, 'who-tip') : ''}<path
-            class="${c.type === 'network' ? 'dashed' : c.type === 'backup' ? 'dotted' : ''} ${sel ? 'on' : ''} ${f ? 'flow' : ''}"
-            d="${p.d}"
-            marker-end="url(#tip-${key}${k})"
-            ${c.type === 'sync' ? html`marker-start="url(#tip-${key}${k})"` : ''}
-          />${m && !loose ? html`<path class="hit" d="${p.d}" data-act="select-connection" data-arg="${c.id}" data-tip="${wordFor(LINKS, c.type)}, ${nameById(m, c.from)} to ${nameById(m, c.to)}" />` : ''}</g
+    <svg class="wires" ${model ? '' : html`aria-hidden="true"`}>
+      <defs>${['', 'ink'].map((marker) => tip(`tip-${key}${marker}`, marker))}</defs>
+      ${wires.map(({ connection, path, flow, loose }, index) => {
+        const sel = model && picked('connection', connection.id);
+        const marker = flow ? `f${index}` : sel ? 'ink' : '';
+        return html`<g
+          data-key="w-${connection.id}"
+          class="${flow ? performerClass(flow.task.performer) : ''}"
+          >${flow ? tip(`tip-${key}f${index}`, 'who-tip') : ''}<path
+            class="${connection.type === 'network' ? 'dashed' : connection.type === 'backup' ? 'dotted' : ''} ${sel ? 'on' : ''} ${flow ? 'flow' : ''}"
+            d="${path.d}"
+            marker-end="url(#tip-${key}${marker})"
+            ${connection.type === 'sync' ? html`marker-start="url(#tip-${key}${marker})"` : ''}
+          />${model && !loose ? html`<path class="hit" d="${path.d}" data-act="select-connection" data-arg="${connection.id}" data-tip="${wordFor(LINKS, connection.type)}, ${nameById(model, connection.from)} to ${nameById(model, connection.to)}" />` : ''}</g
         >`;
       })}
     </svg>
-    ${items.map(({ o, b }) => {
-      const held = carried?.id === o.id;
-      return T(
-        html`<span class="glyph">${icon(itemIcon(o))}</span
-          ><span class="cut">${nameOf(o)}</span
-          >${b.w > 230 && o.properties?.size_mb ? html`<span class="st">${size(o.properties.size_mb)}</span>` : ''}`,
-        html`class="thing-in ${held ? 'held' : ''} ${busy.has(o.id) ? `sending ${hue(busy.get(o.id))}` : ''}
-        ${from?.id === o.id ? 'from' : ''}" data-key="item-${o.id}" ${attr('data-carry', m && o.id)}
-        ${on('digital-object', o.id)}
-        style="--x:${n(held ? carried.px - cam.x : b.x)}px;--y:${n(held ? carried.py - cam.y : b.y)}px;width:${n(b.w)}px"
-        ${attr('data-tip', m && b.w < 170 ? nameOf(o) : null)}`
+    ${items.map(({ item, box }) => {
+      const held = carried?.id === item.id;
+      return wrap(
+        html`<span class="glyph">${icon(itemIcon(item))}</span
+          ><span class="cut">${nameOf(item)}</span
+          >${box.w > 230 && item.properties?.size_mb ? html`<span class="st">${size(item.properties.size_mb)}</span>` : ''}`,
+        html`class="thing-in ${held ? 'held' : ''}
+        ${busy.has(item.id) ? `sending ${performerClass(busy.get(item.id))}` : ''}
+        ${from?.id === item.id ? 'from' : ''}" data-key="item-${item.id}"
+        ${attr('data-carry', model && item.id)} ${on('digital-object', item.id)}
+        style="--x:${fixed(held ? carried.px - cam.x : box.x)}px;--y:${fixed(held ? carried.py - cam.y : box.y)}px;width:${fixed(box.w)}px"
+        ${attr('data-tip', model && box.w < 170 ? nameOf(item) : null)}`
       );
     })}
-    ${stores.filter((s) => s.more.length && s.tall && s.rest.y + 28 <= s.r.y + s.r.h).map((s) => html`<span class="rest" data-key="more-${s.l.id}" style="--x:${n(s.rest.x)}px;--y:${n(s.rest.y)}px" data-tip="${s.more.map(nameOf).join(', ')}">${s.more.length === s.all.length ? plural(s.more.length, 'item') : `and ${s.more.length} more`}</span>`)}
-    ${wires.filter((w) => w.f).map(({ p, f }) => html`<span class="carry" data-key="f-${f.id}" style="left:${n(p.x)}px;top:${n(p.y)}px" data-tip="${f.task.name}">${who(f.task.who)}</span>`)}`;
+    ${stores.filter((s) => s.more.length && s.tall && s.rest.y + 28 <= s.rect.y + s.rect.h).map((store) => html`<span class="rest" data-key="more-${store.location.id}" style="--x:${fixed(store.rest.x)}px;--y:${fixed(store.rest.y)}px" data-tip="${store.more.map(nameOf).join(', ')}">${store.more.length === store.all.length ? plural(store.more.length, 'item') : `and ${store.more.length} more`}</span>`)}
+    ${wires.filter((wire) => wire.flow).map(({ path: p, flow: f }) => html`<span class="carry" data-key="f-${f.id}" style="left:${fixed(p.x)}px;top:${fixed(p.y)}px" data-tip="${f.task.name}">${performerMark(f.task.performer)}</span>`)}`;
 }
-const list = (v) => (Array.isArray(v) ? v : []);
-const spaceOf = (m) => ({
-  digital_locations: m.digital.locations,
-  digital_objects: m.digital.objects,
-  connections: m.digital.connections,
-  data_flows: list(m.sim.digital_space?.data_flows)
+const list = (value) => (Array.isArray(value) ? value : []);
+const spaceOf = (model) => ({
+  digital_locations: model.digital.locations,
+  digital_objects: model.digital.objects,
+  connections: model.digital.connections,
+  data_flows: list(model.sim.digital_space?.data_flows)
 });
-const nameById = (m, id) =>
-  nameOf([...m.digital.locations, ...m.digital.objects].find((x) => x.id === id) || { id });
+const nameById = (model, id) =>
+  nameOf(
+    [...model.digital.locations, ...model.digital.objects].find((location) => location.id === id) || { id }
+  );
 
 /* ---------- Starting points ---------- */
 const STARTS = [
@@ -393,21 +417,21 @@ const STARTS = [
 ];
 function still(space) {
   const boxes = new Map(space.digital_locations.map((l) => [l.id, unitsOf(l)]));
-  const b = canvas.boundsOf(boxes.values());
-  const px = rem();
-  const k = 0.53 * px;
+  const bounds = canvas.boundsOf(boxes.values());
+  const px = remPixels();
+  const scale = 0.53 * px;
   return html`<span
     class="world"
-    style="left:calc(50% - ${n((b.x + b.width / 2) * k)}px);top:calc(50% - ${n((b.y + b.height / 2) * k)}px)"
-    >${drawing(space, { k, x: 0, y: 0 }, boxes)}</span
+    style="left:calc(50% - ${fixed((bounds.x + bounds.width / 2) * scale)}px);top:calc(50% - ${fixed((bounds.y + bounds.height / 2) * scale)}px)"
+    >${drawing(space, { scale, x: 0, y: 0 }, boxes)}</span
   >`;
 }
 
-export const tools = (m) =>
-  html`${m.digital.locations.length + m.digital.objects.length > 1 ? btn('connect', 'Connect', { icon: 'connect', cls: 'opt', pressed: S.tool === 'connect', title: 'Choose two things to join' }) : ''}${btn('add-digital', 'Add storage', { icon: 'database', cls: m.digital.locations.length ? '' : 'line', menu: true })}${m.digital.locations.length ? btn('add-item', 'Add item', { icon: 'plus', cls: 'line' }) : ''}`;
-export function digital(m, width, height) {
-  const d = m.digital;
-  if (!d.locations.length && !d.objects.length)
+export const tools = (model) =>
+  html`${model.digital.locations.length + model.digital.objects.length > 1 ? btn('connect', 'Connect', { icon: 'connect', cls: 'opt', pressed: studio.tool === 'connect', title: 'Choose two things to join' }) : ''}${btn('add-digital', 'Add storage', { icon: 'database', cls: model.digital.locations.length ? '' : 'line', menu: true })}${model.digital.locations.length ? btn('add-item', 'Add item', { icon: 'plus', cls: 'line' }) : ''}`;
+export function digital(model, width, height) {
+  const digitalSpace = model.digital;
+  if (!digitalSpace.locations.length && !digitalSpace.objects.length)
     return html`<div class="work">
       <div class="begin">
         <h2>Where is the data?</h2>
@@ -424,9 +448,9 @@ export function digital(m, width, height) {
       </div>
     </div>`;
   const lane = width > 800 ? token('--lane') : 0;
-  const space = spaceOf(m);
-  const boxes = new Map(d.locations.map((l) => [l.id, unitsOf(l)]));
-  const stray = d.objects.filter((o) => !boxes.has(home(o)));
+  const space = spaceOf(model);
+  const boxes = new Map(digitalSpace.locations.map((location) => [location.id, unitsOf(location)]));
+  const stray = digitalSpace.objects.filter((object) => !boxes.has(home(object)));
   const cam = canvas.stage(
     'digital',
     boxes.size ? canvas.boundsOf(boxes.values()) : { x: 0, y: 0, width: 40, height: 24 },
@@ -442,86 +466,86 @@ export function digital(m, width, height) {
       pad: [40, 48, 72, 48],
       hold: (b) => b,
       place: (b) => `${+b.x.toFixed(1)}, ${+b.y.toFixed(1)}`,
-      commit: (l, key) =>
+      commit: (moves, key) =>
         edit(
           (sim) => {
-            for (const [id, b] of l)
-              Object.assign(E.item(sim, 'digital-location', id), {
-                x: b.x,
-                y: b.y,
-                width: b.width,
-                height: b.height
+            for (const [id, box] of moves)
+              Object.assign(edits.item(sim, 'digital-location', id), {
+                x: box.x,
+                y: box.y,
+                width: box.width,
+                height: box.height
               });
           },
-          { flash: true, key: key && `${key}-${l[0][0]}` }
+          { flash: true, key: key && `${key}-${moves[0][0]}` }
         ),
       pick: () => {
         from = null;
         choose(null);
       },
       carry: (id, to) => {
-        const o = d.objects.find((x) => x.id === id);
-        if (home(o) === to) return;
-        edit((sim) => E.put(E.item(sim, 'digital-object', id), 'properties.location_id', to), {
+        const object = digitalSpace.objects.find((object) => object.id === id);
+        if (home(object) === to) return;
+        edit((sim) => edits.setAt(edits.item(sim, 'digital-object', id), 'properties.location_id', to), {
           flash: true
         });
-        toast(`${nameOf(o)} is now kept in ${nameById(m, to)}.`);
+        toast(`${nameOf(object)} is now kept in ${nameById(model, to)}.`);
       }
     }
   );
-  if (S.tool !== 'connect') from = null;
+  if (studio.tool !== 'connect') from = null;
   return html`<div class="canvas">
-    ${lane ? outline(m, stray) : ''}
+    ${lane ? outline(model, stray) : ''}
     <div
-      class="floor ${S.tool === 'connect' ? 'drawing' : ''}"
+      class="floor ${studio.tool === 'connect' ? 'drawing' : ''}"
       tabindex="0"
       role="group"
-      aria-label="Digital storage and connections at ${label(m, S.t)}. Tab moves between them. Arrow keys move the one that is selected."
+      aria-label="Digital storage and connections at ${label(model, studio.time)}. Tab moves between them. Arrow keys move the one that is selected."
       style="${canvas.style(cam, 2)}"
     >
       <div class="world">
-        ${drawing(space, cam, boxes, m)}${canvas.overlay(cam, S.sel?.kind === 'digital-location' ? [S.sel.id] : [], (b) => `${+b.width.toFixed(1)} × ${+b.height.toFixed(1)}`)}
+        ${drawing(space, cam, boxes, model)}${canvas.overlay(cam, studio.selection?.kind === 'digital-location' ? [studio.selection.id] : [], (b) => `${+b.width.toFixed(1)} × ${+b.height.toFixed(1)}`)}
       </div>
-      ${S.tool === 'connect' ? html`<div class="hint-bar">${from ? `Now choose what ${nameById(m, from.id)} connects to.` : 'Choose where the connection starts.'} ${btn('tool', 'Cancel', { cls: 'link', arg: 'select' })}</div>` : stray.length && !lane ? html`<div class="hint-bar">${plural(stray.length, 'item')} not kept anywhere yet.</div>` : ''}${canvas.zoomer(cam, { unit: 16 })}
+      ${studio.tool === 'connect' ? html`<div class="hint-bar">${from ? `Now choose what ${nameById(model, from.id)} connects to.` : 'Choose where the connection starts.'} ${btn('tool', 'Cancel', { cls: 'link', arg: 'select' })}</div>` : stray.length && !lane ? html`<div class="hint-bar">${plural(stray.length, 'item')} not kept anywhere yet.</div>` : ''}${canvas.zoomer(cam, { unit: 16 })}
     </div>
   </div>`;
 }
-function outline(m, stray) {
-  const d = m.digital;
-  const item = (o) =>
+function outline(model, stray) {
+  const space = model.digital;
+  const item = (object) =>
     html`<button
       type="button"
       class="thing"
-      data-key="o-${o.id}"
+      data-key="o-${object.id}"
       data-act="select-digital-object"
-      data-arg="${o.id}"
-      ${picked('digital-object', o.id) ? html`aria-current="true"` : ''}
+      data-arg="${object.id}"
+      ${picked('digital-object', object.id) ? html`aria-current="true"` : ''}
     >
-      <span class="glyph">${icon(itemIcon(o))}</span><span class="cut">${nameOf(o)}</span>
+      <span class="glyph">${icon(itemIcon(object))}</span><span class="cut">${nameOf(object)}</span>
     </button>`;
   return html`<nav class="outline" aria-label="Storage, items and connections">
-    ${d.locations.map((l) => html`<button type="button" data-key="l-${l.id}" data-act="select-digital-location" data-arg="${l.id}" ${picked('digital-location', l.id) ? html`aria-current="true"` : ''}>${icon(storeIcon(l))}<span class="cut">${nameOf(l)}</span></button>${d.objects.filter((o) => home(o) === l.id).map(item)}`)}${
+    ${space.locations.map((location) => html`<button type="button" data-key="l-${location.id}" data-act="select-digital-location" data-arg="${location.id}" ${picked('digital-location', location.id) ? html`aria-current="true"` : ''}>${icon(storeIcon(location))}<span class="cut">${nameOf(location)}</span></button>${space.objects.filter((object) => home(object) === location.id).map(item)}`)}${
       stray.length
         ? html`<p class="nest-head">Not kept anywhere</p>
             ${stray.map(item)}`
         : ''
     }${
-      d.connections.length
+      space.connections.length
         ? html`<p class="nest-head">Connections</p>
-            ${d.connections.map(
-              (c) =>
+            ${space.connections.map(
+              (connection) =>
                 html`<button
                   type="button"
                   class="link-row"
-                  data-key="c-${c.id}"
+                  data-key="c-${connection.id}"
                   data-act="select-connection"
-                  data-arg="${c.id}"
-                  ${picked('connection', c.id) ? html`aria-current="true"` : ''}
-                  title="${nameById(m, c.from)} to ${nameById(m, c.to)}"
+                  data-arg="${connection.id}"
+                  ${picked('connection', connection.id) ? html`aria-current="true"` : ''}
+                  title="${nameById(model, connection.from)} to ${nameById(model, connection.to)}"
                 >
                   ${icon('connect')}<span
-                    ><span class="cut">${nameById(m, c.from)}</span
-                    ><small class="cut">to ${nameById(m, c.to)}</small></span
+                    ><span class="cut">${nameById(model, connection.from)}</span
+                    ><small class="cut">to ${nameById(model, connection.to)}</small></span
                   >
                 </button>`
             )}`
@@ -532,27 +556,37 @@ function outline(m, stray) {
 
 /* ---------- Panels ---------- */
 /* Storage is joined by its own connections and by those of what it keeps. */
-const joined = (m, id) => {
-  const own = new Set([id, ...m.digital.objects.filter((o) => home(o) === id).map((o) => o.id)]);
-  return m.digital.connections
-    .filter((c) => own.has(c.from) !== own.has(c.to) || c.from === id || c.to === id)
-    .map((c) => ({ ...c, out: own.has(c.from), inner: own.has(c.from) ? c.from : c.to }));
+const joined = (model, id) => {
+  const own = new Set([
+    id,
+    ...model.digital.objects.filter((object) => home(object) === id).map((object) => object.id)
+  ]);
+  return model.digital.connections
+    .filter(
+      (connection) =>
+        own.has(connection.from) !== own.has(connection.to) || connection.from === id || connection.to === id
+    )
+    .map((connection) => ({
+      ...connection,
+      out: own.has(connection.from),
+      inner: own.has(connection.from) ? connection.from : connection.to
+    }));
 };
-const links = (m, id, kind) => {
-  const all = joined(m, id);
+const links = (model, id, kind) => {
+  const all = joined(model, id);
   return html`<div class="sec">
     <h3>Connections${btn('connect-to', 'Connect', { cls: 'link', arg: kind, menu: true })}</h3>
     ${
       all.length
         ? html`<ul class="list">
-            ${all.map((c) => {
-              const other = c.out ? c.to : c.from;
+            ${all.map((connection) => {
+              const other = connection.out ? connection.to : connection.from;
               return html`<li>
-                <button type="button" class="entry" data-act="select-connection" data-arg="${c.id}">
+                <button type="button" class="entry" data-act="select-connection" data-arg="${connection.id}">
                   ${icon('connect')}<span
-                    >${c.out ? 'To' : 'From'}
-                    ${nameById(m, other)}${c.inner !== id ? html`<small>${c.out ? 'From' : 'To'} ${nameById(m, c.inner)}</small>` : ''}</span
-                  ><span class="t">${wordFor(LINKS, c.type)}</span>
+                    >${connection.out ? 'To' : 'From'}
+                    ${nameById(model, other)}${connection.inner !== id ? html`<small>${connection.out ? 'From' : 'To'} ${nameById(model, connection.inner)}</small>` : ''}</span
+                  ><span class="t">${wordFor(LINKS, connection.type)}</span>
                 </button>
               </li>`;
             })}
@@ -561,23 +595,25 @@ const links = (m, id, kind) => {
     }
   </div>`;
 };
-export function location(m, s) {
-  const l = m.digital.locations.find((x) => x.id === s.id);
-  if (!l) return null;
-  const holds = m.digital.objects.filter((o) => home(o) === l.id);
-  const b = unitsOf(l);
-  const machines = m.objects.filter(
-    (o) => /equipment|service/.test(E.baseType(m.sim, o.type)) || o.id === l.physical_object_id
+export function location(model, s) {
+  const location = model.digital.locations.find((location) => location.id === s.id);
+  if (!location) return null;
+  const holds = model.digital.objects.filter((object) => home(object) === location.id);
+  const units = unitsOf(location);
+  const machines = model.objects.filter(
+    (object) =>
+      /equipment|service/.test(edits.baseType(model.sim, object.type)) ||
+      object.id === location.physical_object_id
   );
-  const num = (k, text) => field(text, input('box', String(b[k]), { arg: k, number: true }));
-  return html`${head(nameOf(l), `${wordFor(STORES, storeType(l))}, ${plural(holds.length, 'item')}`)}
+  const num = (key, text) => field(text, input('box', String(units[key]), { arg: key, number: true }));
+  return html`${head(nameOf(location), `${wordFor(STORES, storeType(location))}, ${plural(holds.length, 'item')}`)}
     <div class="side-body">
       <div class="sec form">
-        ${field('Name', input('name', l.name || '', { max: 200 }))}
+        ${field('Name', input('name', location.name || '', { max: 200 }))}
         <div class="two">
-          ${field('Type', select('storage', withOwn(STORES, storeType(l)), storeType(l)))}${field('Capacity', input('number-field', l.capacity_gb ?? '', { arg: 'capacity_gb', number: true, unit: 'GB' }))}
+          ${field('Type', select('storage', withOwn(STORES, storeType(location)), storeType(location)))}${field('Capacity', input('number-field', location.capacity_gb ?? '', { arg: 'capacity_gb', number: true, unit: 'GB' }))}
         </div>
-        ${field('Runs on', select('plain-field', [['', 'Nothing in particular'], ...machines.map((o) => [o.id, o.name || humanise(o.id)])], l.physical_object_id || '', { arg: 'physical_object_id' }), { hint: 'The equipment that holds this data.' })}
+        ${field('Runs on', select('plain-field', [['', 'Nothing in particular'], ...machines.map((o) => [o.id, o.name || humanise(o.id)])], location.physical_object_id || '', { arg: 'physical_object_id' }), { hint: 'The equipment that holds this data.' })}
       </div>
       <div class="sec">
         <h3>Kept here${btn('add-item', 'Add', { cls: 'link' })}</h3>
@@ -585,11 +621,18 @@ export function location(m, s) {
           holds.length
             ? html`<ul class="list">
                 ${holds.map(
-                  (o) =>
+                  (item) =>
                     html`<li>
-                      <button type="button" class="entry" data-act="select-digital-object" data-arg="${o.id}">
-                        <span class="glyph">${icon(itemIcon(o))}</span><span>${nameOf(o)}</span
-                        ><span class="t">${o.properties?.size_mb ? size(o.properties.size_mb) : ''}</span>
+                      <button
+                        type="button"
+                        class="entry"
+                        data-act="select-digital-object"
+                        data-arg="${item.id}"
+                      >
+                        <span class="glyph">${icon(itemIcon(item))}</span><span>${nameOf(item)}</span
+                        ><span class="t"
+                          >${item.properties?.size_mb ? size(item.properties.size_mb) : ''}</span
+                        >
                       </button>
                     </li>`
                 )}
@@ -597,109 +640,112 @@ export function location(m, s) {
             : html`<p class="soft">Nothing is kept here yet.</p>`
         }
       </div>
-      ${links(m, l.id, 'digital-location')}
+      ${links(model, location.id, 'digital-location')}
       <div class="sec form">
         <div class="four">
           ${num('x', 'Left')}${num('y', 'Top')}${num('width', 'Width')}${num('height', 'Height')}
         </div>
-        ${idField(l.id)}
+        ${idField(location.id)}
       </div>
     </div>`;
 }
-export function object(m, s) {
-  const o = m.digital.objects.find((x) => x.id === s.id);
-  if (!o) return null;
-  const p = o.properties || {};
-  const at = home(o);
+export function object(model, s) {
+  const object = model.digital.objects.find((object) => object.id === s.id);
+  if (!object) return null;
+  const properties = object.properties || {};
+  const at = home(object);
   const known = new Set(['location_id', 'size_mb', 'permissions', 'encrypted']);
-  const extra = Object.entries(p).filter(([k]) => !known.has(k));
-  return html`${head(nameOf(o), `${wordFor(ITEMS, o.type)}${at ? ` in ${nameById(m, at)}` : ''}`)}
+  const extra = Object.entries(properties).filter(([key]) => !known.has(key));
+  return html`${head(nameOf(object), `${wordFor(ITEMS, object.type)}${at ? ` in ${nameById(model, at)}` : ''}`)}
     <div class="side-body">
       <div class="sec form">
-        ${field('Name', input('name', o.name || '', { max: 200 }))}
+        ${field('Name', input('name', object.name || '', { max: 200 }))}
         <div class="two">
-          ${field('Type', select('plain-field', withOwn(ITEMS, o.type), o.type, { arg: 'type' }))}${field('Size', input('number-field', p.size_mb ?? '', { arg: 'properties.size_mb', number: true, unit: 'MB' }))}
+          ${field('Type', select('plain-field', withOwn(ITEMS, object.type), object.type, { arg: 'type' }))}${field('Size', input('number-field', properties.size_mb ?? '', { arg: 'properties.size_mb', number: true, unit: 'MB' }))}
         </div>
-        ${field('Kept in', select('plain-field', [['', 'Nowhere yet'], ...m.digital.locations.map((l) => [l.id, nameOf(l)])], at || '', { arg: 'properties.location_id' }))}${field('Permission', select('plain-field', withOwn(RIGHTS, p.permissions), p.permissions || '', { arg: 'properties.permissions' }))}${check('encrypted', 'Encrypted', p.encrypted === true)}
+        ${field('Kept in', select('plain-field', [['', 'Nowhere yet'], ...model.digital.locations.map((location) => [location.id, nameOf(location)])], at || '', { arg: 'properties.location_id' }))}${field('Permission', select('plain-field', withOwn(RIGHTS, properties.permissions), properties.permissions || '', { arg: 'properties.permissions' }))}${check('encrypted', 'Encrypted', properties.encrypted === true)}
       </div>
-      ${extra.length ? html`<div class="sec form">${extra.map(([k, v]) => field(humanise(k), input('any-field', v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v), { arg: `properties.${k}` })))}</div>` : ''}${links(m, o.id, 'digital-object')}
-      <div class="sec form">${idField(o.id)}</div>
+      ${extra.length ? html`<div class="sec form">${extra.map(([key, value]) => field(humanise(key), input('any-field', value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value), { arg: `properties.${key}` })))}</div>` : ''}${links(model, object.id, 'digital-object')}
+      <div class="sec form">${idField(object.id)}</div>
     </div>`;
 }
-export function connection(m, s) {
-  const c = m.digital.connections.find((x) => x.id === s.id);
-  if (!c) return null;
-  const p = c.properties || {};
+export function connection(model, s) {
+  const connection = model.digital.connections.find((connection) => connection.id === s.id);
+  if (!connection) return null;
+  const properties = connection.properties || {};
   const ends = [
-    ...m.digital.locations.map((l) => [l.id, nameOf(l)]),
-    ...m.digital.objects.map((o) => [o.id, nameOf(o)])
+    ...model.digital.locations.map((location) => [location.id, nameOf(location)]),
+    ...model.digital.objects.map((object) => [object.id, nameOf(object)])
   ];
-  const flows = spaceOf(m).data_flows.filter((f) => f.source === c.from && f.destination === c.to);
-  return html`${head('Connection', `${nameById(m, c.from)} to ${nameById(m, c.to)}`)}
+  const flows = spaceOf(model).data_flows.filter(
+    (f) => f.source === connection.from && f.destination === connection.to
+  );
+  return html`${head('Connection', `${nameById(model, connection.from)} to ${nameById(model, connection.to)}`)}
     <div class="side-body">
       <div class="sec form">
-        ${field('From', select('plain-field', ends, c.from, { arg: 'from' }))}${field('To', select('plain-field', ends, c.to, { arg: 'to' }))}
+        ${field('From', select('plain-field', ends, connection.from, { arg: 'from' }))}${field('To', select('plain-field', ends, connection.to, { arg: 'to' }))}
         <div class="acts">${btn('turn-round', 'Swap direction', { icon: 'refresh', cls: 'line' })}</div>
         <div class="two">
-          ${field('Type', select('plain-field', withOwn(LINKS, c.type), c.type, { arg: 'type' }))}${field('Protocol', input('plain-field', p.protocol || '', { arg: 'properties.protocol', placeholder: 'For example HTTPS' }))}
+          ${field('Type', select('plain-field', withOwn(LINKS, connection.type), connection.type, { arg: 'type' }))}${field('Protocol', input('plain-field', properties.protocol || '', { arg: 'properties.protocol', placeholder: 'For example HTTPS' }))}
         </div>
         <div class="two">
-          ${field('Bandwidth', input('number-field', p.bandwidth_mbps ?? '', { arg: 'properties.bandwidth_mbps', number: true, unit: 'Mbps' }))}${field('Latency', input('number-field', p.latency_ms ?? '', { arg: 'properties.latency_ms', number: true, unit: 'ms' }))}
+          ${field('Bandwidth', input('number-field', properties.bandwidth_mbps ?? '', { arg: 'properties.bandwidth_mbps', number: true, unit: 'Mbps' }))}${field('Latency', input('number-field', properties.latency_ms ?? '', { arg: 'properties.latency_ms', number: true, unit: 'ms' }))}
         </div>
       </div>
       <div class="sec">
-        <h3>Used by tasks${m.tasks.length ? btn('add-flow', 'Add', { cls: 'link', menu: true }) : ''}</h3>
+        <h3>Used by tasks${model.tasks.length ? btn('add-flow', 'Add', { cls: 'link', menu: true }) : ''}</h3>
         ${
           flows.length
             ? html`<ul class="list">
-                ${flows.map((f) => {
-                  const t = m.taskById.get(f.task_id);
+                ${flows.map((flow) => {
+                  const task = model.taskById.get(flow.task_id);
                   return html`<li class="with-end">
                     <button
                       type="button"
                       class="entry"
                       data-act="select-task"
-                      data-arg="${f.task_id}"
-                      ${t ? '' : html`disabled`}
+                      data-arg="${flow.task_id}"
+                      ${task ? '' : html`disabled`}
                     >
-                      ${who(t?.who)}<span>${t?.name || humanise(f.task_id || f.id)}</span
-                      ><span class="t">${t?.ok ? label(m, t.start) : ''}</span></button
-                    >${btn('drop-flow', '', { icon: 'x', cls: 'icon', label: `Stop showing data for ${t?.name || f.id}`, arg: f.id })}
+                      ${performerMark(task?.performer)}<span
+                        >${task?.name || humanise(flow.task_id || flow.id)}</span
+                      ><span class="t">${task?.scheduled ? label(model, task.start) : ''}</span></button
+                    >${btn('drop-flow', '', { icon: 'x', cls: 'icon', label: `Stop showing data for ${task?.name || flow.id}`, arg: flow.id })}
                   </li>`;
                 })}
               </ul>`
             : html`<p class="soft">Add a task, and data moves along this line while it runs.</p>`
         }
       </div>
-      <div class="sec form">${idField(c.id)}</div>
+      <div class="sec form">${idField(connection.id)}</div>
     </div>`;
 }
 
 /* ---------- Actions ---------- */
-function join(a, b) {
-  if (a === b) return;
-  const m = S.m;
-  if (m.digital.connections.some((c) => c.from === a && c.to === b))
+function join(from, to) {
+  if (from === to) return;
+  const model = studio.model;
+  if (model.digital.connections.some((connection) => connection.from === from && connection.to === to))
     return toast('Those two are already connected.');
-  const id = edit((sim) => E.addConnection(sim, { from: a, to: b }), { flash: true });
+  const id = edit((sim) => edits.addConnection(sim, { from, to }), { flash: true });
   if (id) choose('connection', id);
 }
 const pickEnd = (kind) => (id) => {
-  if (S.tool !== 'connect') return choose(kind, id);
+  if (studio.tool !== 'connect') return choose(kind, id);
   if (!from) {
     from = { kind, id };
     return render();
   }
-  const a = from.id;
+  const fromId = from.id;
   from = null;
-  S.tool = 'select';
-  if (a === id) return render();
-  join(a, id);
+  studio.tool = 'select';
+  if (fromId === id) return render();
+  join(fromId, id);
 };
 const add = (type, name) => {
-  S.screen = 'model';
-  S.view.model = 'digital';
-  const id = edit((sim) => E.addDigitalLocation(sim, { name, storage: type }), { flash: true });
+  studio.screen = 'model';
+  studio.view.model = 'digital';
+  const id = edit((sim) => edits.addDigitalLocation(sim, { name, storage: type }), { flash: true });
   if (id) {
     choose('digital-location', id);
     if (canvas.here()) canvas.fitAll();
@@ -713,12 +759,13 @@ export const focusName = () =>
     f?.select();
   });
 function newItem() {
-  const m = S.m;
+  const model = studio.model;
   const at =
-    S.sel?.kind === 'digital-location'
-      ? S.sel.id
-      : (S.sel?.kind === 'digital-object' && home(m.digital.objects.find((o) => o.id === S.sel.id))) ||
-        m.digital.locations[0]?.id;
+    studio.selection?.kind === 'digital-location'
+      ? studio.selection.id
+      : (studio.selection?.kind === 'digital-object' &&
+          home(model.digital.objects.find((object) => object.id === studio.selection.id))) ||
+        model.digital.locations[0]?.id;
   dialog({
     title: 'New item',
     body: html`${field('Name', input(null, '', { name: 'name', focus: true, max: 120, placeholder: 'For example, Order sheet' }))}
@@ -735,21 +782,22 @@ function newItem() {
           'Kept in',
           select(
             null,
-            m.digital.locations.map((l) => [l.id, nameOf(l)]),
+            model.digital.locations.map((location) => [location.id, nameOf(location)]),
             at,
             { name: 'location' }
           )
         )}
       </div>`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add item', { cls: 'main', type: 'submit' })}`,
-    submit: (data, d) => {
+    submit: (data, handle) => {
       const name = String(data.get('name')).trim();
       if (!name) {
-        d.error('Give the item a name.');
+        handle.error('Give the item a name.');
         return false;
       }
       const id = edit(
-        (sim) => E.addDigitalObject(sim, { name, type: data.get('type'), location: data.get('location') }),
+        (sim) =>
+          edits.addDigitalObject(sim, { name, type: data.get('type'), location: data.get('location') }),
         { flash: true }
       );
       if (id) choose('digital-object', id);
@@ -764,11 +812,11 @@ export const acts = {
   'add-item': newItem,
   connect: () => {
     from = null;
-    S.tool = S.tool === 'connect' ? 'select' : 'connect';
+    studio.tool = studio.tool === 'connect' ? 'select' : 'connect';
     render();
   },
-  'add-digital': (_, e) => {
-    const anchor = e?.isConnected && e !== document.body ? e : { x: innerWidth / 2 - 110, y: 90 };
+  'add-digital': (_, event) => {
+    const anchor = event?.isConnected && event !== document.body ? event : { x: innerWidth / 2 - 110, y: 90 };
     menu(
       anchor,
       STORES.map(([id, text, ic]) => ({
@@ -784,21 +832,21 @@ export const acts = {
     edit(
       (sim) => {
         const have = (sim.digital_space ||= {});
-        for (const k in space) have[k] = [...list(have[k]), ...structuredClone(space[k])];
+        for (const key in space) have[key] = [...list(have[key]), ...structuredClone(space[key])];
       },
       { flash: true }
     );
     choose('digital-location', space.digital_locations[0].id);
   },
-  'connect-to': (_, e) => {
-    const m = S.m;
-    const id = S.sel.id;
-    const have = joined(m, id).map((c) => (c.from === id ? c.to : c.from));
+  'connect-to': (_, event) => {
+    const model = studio.model;
+    const id = studio.selection.id;
+    const have = joined(model, id).map((c) => (c.from === id ? c.to : c.from));
     menu(
-      e,
+      event,
       [
-        ...m.digital.locations.map((x) => [x, storeIcon(x)]),
-        ...m.digital.objects.map((x) => [x, itemIcon(x)])
+        ...model.digital.locations.map((location) => [location, storeIcon(location)]),
+        ...model.digital.objects.map((object) => [object, itemIcon(object)])
       ]
         .filter(([x]) => x.id !== id && !have.includes(x.id))
         .map(([x, ic]) => ({ text: nameOf(x), icon: ic, run: () => join(id, x.id) })),
@@ -808,34 +856,34 @@ export const acts = {
   'turn-round': () =>
     edit(
       (sim) => {
-        const c = E.item(sim, 'connection', S.sel.id);
+        const c = edits.item(sim, 'connection', studio.selection.id);
         [c.from, c.to] = [c.to, c.from];
       },
       { flash: true }
     ),
-  'add-flow': (_, e) => {
-    const m = S.m;
-    const c = m.digital.connections.find((x) => x.id === S.sel.id);
+  'add-flow': (_, event) => {
+    const model = studio.model;
+    const connection = model.digital.connections.find((connection) => connection.id === studio.selection.id);
     menu(
-      e,
-      m.tasks
-        .filter((t) => !t.made)
-        .map((t) => ({
-          text: t.name,
+      event,
+      model.tasks
+        .filter((task) => !task.made)
+        .map((task) => ({
+          text: task.name,
           icon: 'task',
-          key: t.ok ? label(m, t.start) : '',
+          key: task.scheduled ? label(model, task.start) : '',
           run: () =>
             edit(
               (sim) => {
-                const l = E.digitalOf(sim, 'data_flows');
-                l.push({
+                const flows = edits.digitalOf(sim, 'data_flows');
+                flows.push({
                   id: unique(
-                    `${t.id}_data`,
-                    l.map((x) => x?.id)
+                    `${task.id}_data`,
+                    flows.map((x) => x?.id)
                   ),
-                  source: c.from,
-                  destination: c.to,
-                  task_id: t.id
+                  source: connection.from,
+                  destination: connection.to,
+                  task_id: task.id
                 });
               },
               { flash: true }
@@ -846,7 +894,7 @@ export const acts = {
   'drop-flow': (id) =>
     edit(
       (sim) => {
-        const l = E.digitalOf(sim, 'data_flows');
+        const l = edits.digitalOf(sim, 'data_flows');
         const i = l.findIndex((x) => x?.id === id);
         if (i >= 0) l.splice(i, 1);
       },
@@ -858,31 +906,31 @@ const refuse = (text) => {
   render();
 };
 export const sets = {
-  storage: (v) =>
+  storage: (value) =>
     edit(
       (sim) => {
-        const l = E.item(sim, 'digital-location', S.sel.id);
-        l.storage_type = v;
-        if (!l.type || STORES.some((s) => s[0] === l.type)) l.type = v;
+        const l = edits.item(sim, 'digital-location', studio.selection.id);
+        l.storage_type = value;
+        if (!l.type || STORES.some((s) => s[0] === l.type)) l.type = value;
       },
       { flash: true }
     ),
-  'plain-field': (v, el) => set(el.dataset.arg, v.trim()),
-  'any-field': (v, el) => set(el.dataset.arg, typed(v)),
-  encrypted: (yes) => set('properties.encrypted', yes || undefined),
-  'number-field': (v, el) => {
-    if (v.trim() !== '' && !(Number(v) >= 0)) return refuse('Enter a number, 0 or more.');
-    set(el.dataset.arg, v.trim() === '' ? undefined : +v);
+  'plain-field': (value, el) => setField(el.dataset.arg, value.trim()),
+  'any-field': (value, el) => setField(el.dataset.arg, typed(value)),
+  encrypted: (yes) => setField('properties.encrypted', yes || undefined),
+  'number-field': (value, el) => {
+    if (value.trim() !== '' && !(Number(value) >= 0)) return refuse('Enter a number, 0 or more.');
+    setField(el.dataset.arg, value.trim() === '' ? undefined : +value);
   },
-  box: (v, el) => {
-    const k = el.dataset.arg;
-    const x = Number(v);
-    if (v.trim() === '' || !Number.isFinite(x) || (/width|height/.test(k) && x <= 0))
-      return refuse(/width|height/.test(k) ? 'Enter a size above 0.' : 'Enter a number.');
+  box: (value, el) => {
+    const side = el.dataset.arg;
+    const number = Number(value);
+    if (value.trim() === '' || !Number.isFinite(number) || (/width|height/.test(side) && number <= 0))
+      return refuse(/width|height/.test(side) ? 'Enter a size above 0.' : 'Enter a number.');
     edit(
       (sim) => {
-        const l = E.item(sim, 'digital-location', S.sel.id);
-        Object.assign(l, unitsOf(l), { [k]: x });
+        const l = edits.item(sim, 'digital-location', studio.selection.id);
+        Object.assign(l, unitsOf(l), { [side]: number });
       },
       { flash: true }
     );

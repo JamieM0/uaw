@@ -2,7 +2,7 @@
    A view describes its boxes in its own units. While something is dragged its box is held here, and
    the project changes once, when the pointer is released. */
 import { html, btn, $ } from './ui.js';
-import { S, render } from './session.js';
+import { studio, render } from './session.js';
 import { clamp } from './format.js';
 
 const cams = new Map();
@@ -11,7 +11,7 @@ let act = null;
 let frame = 0;
 export const live = new Map();
 /* What the canvas is showing now, so commands know whether zoom means time or space. */
-export const here = () => Boolean(cfg && $('.floor') && S.screen === 'model');
+export const here = () => Boolean(cfg && $('.floor') && studio.screen === 'model');
 export const forget = () => {
   cams.clear();
   live.clear();
@@ -24,82 +24,82 @@ const redraw = () => {
 };
 
 /* o: { boxes: Map, grid, least: [w, h], commit(list), resize, lasso, draw(box), pick(ids), carry, max, min, pad } */
-export function stage(key, bounds, w, h, o) {
-  const cam = cams.get(key) || { auto: true, k: 1, x: 0, y: 0 };
+export function stage(key, bounds, width, height, options) {
+  const cam = cams.get(key) || { auto: true, scale: 1, x: 0, y: 0 };
   cams.set(key, cam);
-  cfg = { key, bounds, w, h, cam, ...o };
+  cfg = { key, bounds, w: width, h: height, cam, ...options };
   if (cam.auto && !act) fit();
-  else if (!act) reveal(w);
-  cam.w = w;
+  else if (!act) reveal(width);
+  cam.w = width;
   return cam;
 }
 /* Something just selected, or the panel opening over it, must not leave it out of sight. */
-function reveal(w) {
-  const { cam, h, boxes } = cfg;
-  const id = S.sel?.ids ? null : S.sel?.id;
-  const b = boxes.get(id) || cfg.all?.get(id);
-  if (cam.sel === id && cam.w === w) return;
+function reveal(wanted) {
+  const { cam, h: height, boxes } = cfg;
+  const id = studio.selection?.ids ? null : studio.selection?.id;
+  const box = boxes.get(id) || cfg.all?.get(id);
+  if (cam.sel === id && cam.w === wanted) return;
   cam.sel = id;
-  if (!b) return;
-  const l = b.x * cam.k + cam.x;
-  const t = b.y * cam.k + cam.y;
-  const W = b.width * cam.k;
-  const H = b.height * cam.k;
-  const m = 24;
-  if (l < m || W > w - 2 * m) cam.x += m - l;
-  else if (l + W > w - m) cam.x += w - m - l - W;
-  if (t < m || H > h - 2 * m) cam.y += m - t;
-  else if (t + H > h - m) cam.y += h - m - t - H;
+  if (!box) return;
+  const left = box.x * cam.scale + cam.x;
+  const top = box.y * cam.scale + cam.y;
+  const boxWidth = box.width * cam.scale;
+  const boxHeight = box.height * cam.scale;
+  const margin = 24;
+  if (left < margin || boxWidth > wanted - 2 * margin) cam.x += margin - left;
+  else if (left + boxWidth > wanted - margin) cam.x += wanted - margin - left - boxWidth;
+  if (top < margin || boxHeight > height - 2 * margin) cam.y += margin - top;
+  else if (top + boxHeight > height - margin) cam.y += height - margin - top - boxHeight;
 }
 function fit() {
-  const { bounds: b, w, h, cam, pad = [40, 40, 56, 40], max = 3, min = 0.05 } = cfg;
+  const { bounds, w: width, h: height, cam, pad = [40, 40, 56, 40], max = 3, min = 0.05 } = cfg;
   const [top, right, bottom, left] = pad;
-  cam.k = clamp(
-    Math.min((w - left - right) / (b.width || 1), (h - top - bottom) / (b.height || 1)),
+  cam.scale = clamp(
+    Math.min((width - left - right) / (bounds.width || 1), (height - top - bottom) / (bounds.height || 1)),
     min,
     max
   );
-  cam.x = left + (w - left - right - b.width * cam.k) / 2 - b.x * cam.k;
-  cam.y = top + (h - top - bottom - b.height * cam.k) / 2 - b.y * cam.k;
+  cam.x = left + (width - left - right - bounds.width * cam.scale) / 2 - bounds.x * cam.scale;
+  cam.y = top + (height - top - bottom - bounds.height * cam.scale) / 2 - bounds.y * cam.scale;
 }
-function zoomTo(k, px = cfg.w / 2, py = cfg.h / 2) {
-  const c = cfg.cam;
-  const next = clamp(k, cfg.min ? cfg.min / 4 : 0.05, (cfg.max || 3) * 3);
-  const r = next / c.k;
-  c.x = px - (px - c.x) * r;
-  c.y = py - (py - c.y) * r;
-  c.k = next;
-  c.auto = false;
+function zoomTo(scale, aroundX = cfg.w / 2, aroundY = cfg.h / 2) {
+  const camera = cfg.cam;
+  const next = clamp(scale, cfg.min ? cfg.min / 4 : 0.05, (cfg.max || 3) * 3);
+  const r = next / camera.scale;
+  camera.x = aroundX - (aroundX - camera.x) * r;
+  camera.y = aroundY - (aroundY - camera.y) * r;
+  camera.scale = next;
+  camera.auto = false;
   render();
 }
-export const zoomBy = (f) => zoomTo(cfg.cam.k * f);
+export const zoomBy = (f) => zoomTo(cfg.cam.scale * f);
 export const fitAll = () => {
   cfg.cam.auto = true;
   render();
 };
-export const zoomer = (cam, o = {}) =>
+export const zoomer = (cam, options = {}) =>
   html`<div class="zoom">
     ${btn('canvas-zoom', '', { icon: 'minus', cls: 'icon', label: 'Zoom out', arg: -1 })}<output
       aria-live="off"
-      >${Math.round((cam.k / (o.unit || 1)) * 100)}%</output
+      >${Math.round((cam.scale / (options.unit || 1)) * 100)}%</output
     >${btn('canvas-zoom', '', { icon: 'plus', cls: 'icon', label: 'Zoom in', arg: 1 })}${btn('canvas-zoom', '', { icon: 'fit', cls: 'icon', label: 'Show everything', arg: 0 })}
   </div>`;
 export const style = (cam, grid) =>
-  `--m:${Math.max(grid * cam.k, 8).toFixed(2)}px;--ox:${cam.x.toFixed(1)}px;--oy:${cam.y.toFixed(1)}px`;
-export const at = (cam, b) =>
-  `left:${(b.x * cam.k).toFixed(1)}px;top:${(b.y * cam.k).toFixed(1)}px;width:${(b.width * cam.k).toFixed(1)}px;height:${(b.height * cam.k).toFixed(1)}px`;
+  `--m:${Math.max(grid * cam.scale, 8).toFixed(2)}px;--ox:${cam.x.toFixed(1)}px;--oy:${cam.y.toFixed(1)}px`;
+export const placeStyle = (cam, box) =>
+  `left:${(box.x * cam.scale).toFixed(1)}px;top:${(box.y * cam.scale).toFixed(1)}px;width:${(box.width * cam.scale).toFixed(1)}px;height:${(box.height * cam.scale).toFixed(1)}px`;
 /* A box as it is now: where it is being dragged, or where the project has it. */
 export const boxOf = (id, given) => live.get(id) || given;
 export const boundsOf = (boxes, extra = 0) => {
-  const l = [...boxes];
-  if (!l.length) return { x: 0, y: 0, width: 400, height: 260 };
-  const x = Math.min(...l.map((b) => b.x));
-  const y = Math.min(...l.map((b) => b.y));
+  const list = [...boxes];
+  if (!list.length) return { x: 0, y: 0, width: 400, height: 260 };
+  const x = Math.min(...list.map((box) => box.x));
+  const y = Math.min(...list.map((box) => box.y));
   return {
     x: x - extra,
     y: y - extra,
-    width: Math.max(...l.map((b) => b.x + b.width)) - x + extra * 2,
-    height: Math.max(...l.map((b) => b.y + b.height)) - y + extra * 2
+    width: Math.max(...list.map((box) => box.x + box.width)) - x + extra * 2,
+    height: Math.max(...list.map((box) => box.y + box.height)) - y + extra * 2
   };
 };
 
@@ -114,238 +114,265 @@ const HANDLES = [
   ['sw', 0, 100, 'nesw'],
   ['w', 0, 50, 'ew']
 ];
-export function overlay(cam, ids, size = (b) => `${Math.round(b.width)} × ${Math.round(b.height)}`) {
+export function overlay(cam, ids, size = (box) => `${Math.round(box.width)} × ${Math.round(box.height)}`) {
   const shown = ids.filter((id) => cfg.boxes.has(id));
   const one = shown.length === 1 && cfg.resize !== false;
-  const R = act?.rect;
+  const drawn = act?.rect;
   return html`${shown.map((id) => {
-    const b = boxOf(id, cfg.boxes.get(id));
-    const w = b.width * cam.k;
-    const h = b.height * cam.k;
-    return html`<div class="frame-on ${one ? '' : 'also'}" data-key="on-${id}" style="${at(cam, b)}">
-        ${one ? HANDLES.filter(([d]) => d.length > 1 || (/[ns]/.test(d) ? w : h) > 44).map(([d, x, y, c]) => html`<i class="handle ${c}" data-handle="${d}" data-id="${id}" style="left:${x}%;top:${y}%"></i>`) : ''}
+    const box = boxOf(id, cfg.boxes.get(id));
+    const width = box.width * cam.scale;
+    const height = box.height * cam.scale;
+    return html`<div
+        class="frame-on ${one ? '' : 'also'}"
+        data-key="on-${id}"
+        style="${placeStyle(cam, box)}"
+      >
+        ${one ? HANDLES.filter(([d]) => d.length > 1 || (/[ns]/.test(d) ? width : height) > 44).map(([d, x, y, c]) => html`<i class="handle ${c}" data-handle="${d}" data-id="${id}" style="left:${x}%;top:${y}%"></i>`) : ''}
       </div>
-      ${live.has(id) && shown.length === 1 ? html`<span class="dim" style="left:${(b.x * cam.k).toFixed(1)}px;top:${((b.y + b.height) * cam.k + 8).toFixed(1)}px">${act?.kind === 'move' ? act.place?.(b) || `${Math.round(b.x)}, ${Math.round(b.y)}` : size(b)}</span>` : ''}`;
+      ${live.has(id) && shown.length === 1 ? html`<span class="dim" style="left:${(box.x * cam.scale).toFixed(1)}px;top:${((box.y + box.height) * cam.scale + 8).toFixed(1)}px">${act?.kind === 'move' ? act.place?.(box) || `${Math.round(box.x)}, ${Math.round(box.y)}` : size(box)}</span>` : ''}`;
   })}
-  ${(act?.lines || []).map((l) => html`<i class="guide" style="${l.v ? `left:${(l.at * cam.k).toFixed(1)}px;top:${(l.a * cam.k).toFixed(1)}px;height:${((l.b - l.a) * cam.k).toFixed(1)}px;width:0` : `top:${(l.at * cam.k).toFixed(1)}px;left:${(l.a * cam.k).toFixed(1)}px;width:${((l.b - l.a) * cam.k).toFixed(1)}px;height:0`}"></i>`)}
+  ${(act?.lines || []).map((line) => html`<i class="guide" style="${line.vertical ? `left:${(line.at * cam.scale).toFixed(1)}px;top:${(line.from * cam.scale).toFixed(1)}px;height:${((line.to - line.from) * cam.scale).toFixed(1)}px;width:0` : `top:${(line.at * cam.scale).toFixed(1)}px;left:${(line.from * cam.scale).toFixed(1)}px;width:${((line.to - line.from) * cam.scale).toFixed(1)}px;height:0`}"></i>`)}
   ${
-    R
-      ? html`<div class="lasso" style="${at(cam, R)}"></div>
-          ${act.kind === 'draw' && R.width * cam.k > 4 ? html`<span class="dim" style="left:${(R.x * cam.k).toFixed(1)}px;top:${((R.y + R.height) * cam.k + 8).toFixed(1)}px">${size(R)}</span>` : ''}`
+    drawn
+      ? html`<div class="lasso" style="${placeStyle(cam, drawn)}"></div>
+          ${act.kind === 'draw' && drawn.width * cam.scale > 4 ? html`<span class="dim" style="left:${(drawn.x * cam.scale).toFixed(1)}px;top:${((drawn.y + drawn.height) * cam.scale + 8).toFixed(1)}px">${size(drawn)}</span>` : ''}`
       : ''
   }`;
 }
 export const carrying = () => (act?.kind === 'carry' && act.moved ? act : null);
 
 /* ---------- The pointer ---------- */
-const spot = (e) => {
-  const r = $('.floor').getBoundingClientRect();
+const spot = (event) => {
+  const box = $('.floor').getBoundingClientRect();
   return {
-    px: e.clientX - r.left,
-    py: e.clientY - r.top,
-    x: (e.clientX - r.left - cfg.cam.x) / cfg.cam.k,
-    y: (e.clientY - r.top - cfg.cam.y) / cfg.cam.k
+    px: event.clientX - box.left,
+    py: event.clientY - box.top,
+    x: (event.clientX - box.left - cfg.cam.x) / cfg.cam.scale,
+    y: (event.clientY - box.top - cfg.cam.y) / cfg.cam.scale
   };
 };
-const grid = (e) => (S.snap !== e.altKey ? cfg.grid || 1 : cfg.fine || cfg.grid / 10 || 1);
-const round = (v, g) => Math.round(v / g) * g;
-const tidy = (v) => Math.round(v * 1000) / 1000;
+const grid = (event) => (studio.snapping !== event.altKey ? cfg.grid || 1 : cfg.fine || cfg.grid / 10 || 1);
+const round = (value, g) => Math.round(value / g) * g;
+const tidy = (value) => Math.round(value * 1000) / 1000;
 /* Line up with the edges and centres of the other boxes. */
-function align(b, ids, edges) {
-  const near = 6 / cfg.cam.k;
+function align(box, ids, edges) {
+  const near = 6 / cfg.cam.scale;
   const out = { dx: 0, dy: 0, lines: [] };
-  const others = [...cfg.boxes].filter(([id]) => !ids.includes(id)).map(([, o]) => o);
+  const others = [...cfg.boxes].filter(([id]) => !ids.includes(id)).map(([, options]) => options);
   if (cfg.frame) others.push(cfg.frame);
-  for (const [axis, p, s, q, z] of [
+  for (const [axis, position, size, lines, extent] of [
     ['dx', 'x', 'width', 'y', 'height'],
     ['dy', 'y', 'height', 'x', 'width']
   ]) {
     let best = null;
-    for (const o of others)
-      for (const m of edges[axis])
-        for (const n of [0, 0.5, 1]) {
-          const d = o[p] + o[s] * n - (b[p] + b[s] * m);
-          if (Math.abs(d) < near && (!best || Math.abs(d) < Math.abs(best.d)))
-            best = { d, at: o[p] + o[s] * n, a: Math.min(o[q], b[q]), b: Math.max(o[q] + o[z], b[q] + b[z]) };
+    for (const other of others)
+      for (const anchor of edges[axis])
+        for (const part of [0, 0.5, 1]) {
+          const d = other[position] + other[size] * part - (box[position] + box[size] * anchor);
+          if (Math.abs(d) < near && (!best || Math.abs(d) < Math.abs(best.offset)))
+            best = {
+              offset: d,
+              at: other[position] + other[size] * part,
+              from: Math.min(other[lines], box[lines]),
+              to: Math.max(other[lines] + other[extent], box[lines] + box[extent])
+            };
         }
     if (best) {
-      out[axis] = best.d;
-      out.lines.push({ v: axis === 'dx', at: best.at, a: best.a, b: best.b });
+      out[axis] = best.offset;
+      out.lines.push({ vertical: axis === 'dx', at: best.at, from: best.from, to: best.to });
     }
   }
   return out;
 }
-export function pointer(e) {
-  const floor = e.target.closest?.('.floor');
-  if (!floor || !cfg || e.target.closest('.zoom, .hint-bar, .empty')) return false;
-  if (e.button === 2) return true;
-  const p = spot(e);
-  const handle = e.target.closest('[data-handle]');
-  const box = e.target.closest('[data-box]');
-  const thing = e.target.closest('[data-carry]');
+export function pointer(event) {
+  const floor = event.target.closest?.('.floor');
+  if (!floor || !cfg || event.target.closest('.zoom, .hint-bar, .empty')) return false;
+  if (event.button === 2) return true;
+  const point = spot(event);
+  const handle = event.target.closest('[data-handle]');
+  const box = event.target.closest('[data-box]');
+  const thing = event.target.closest('[data-carry]');
   const id = handle?.dataset.id || box?.dataset.box;
-  const inFrame = cfg.frame && p.x >= 0 && p.y >= 0 && p.x <= cfg.frame.width && p.y <= cfg.frame.height;
-  if (e.button === 1 || S.tool === 'hand') act = { kind: 'pan', from: p, x: cfg.cam.x, y: cfg.cam.y };
-  else if (S.tool === 'draw' && cfg.draw) act = { kind: 'draw', from: p };
-  else if (thing && cfg.carry) act = { kind: 'carry', from: p, id: thing.dataset.carry, px: p.px, py: p.py };
+  const inFrame =
+    cfg.frame && point.x >= 0 && point.y >= 0 && point.x <= cfg.frame.width && point.y <= cfg.frame.height;
+  if (event.button === 1 || studio.tool === 'hand')
+    act = { kind: 'pan', from: point, x: cfg.cam.x, y: cfg.cam.y };
+  else if (studio.tool === 'draw' && cfg.draw) act = { kind: 'draw', from: point };
+  else if (thing && cfg.carry)
+    act = { kind: 'carry', from: point, id: thing.dataset.carry, px: point.px, py: point.py };
   else if (handle)
-    act = { kind: 'size', from: p, dir: handle.dataset.handle, ids: [id], was: { ...cfg.boxes.get(id) } };
+    act = { kind: 'size', from: point, dir: handle.dataset.handle, ids: [id], was: { ...cfg.boxes.get(id) } };
   else if (box && cfg.commit && cfg.boxes.has(id)) {
-    const all = S.sel?.ids?.includes(id) ? S.sel.ids : [id];
+    const all = studio.selection?.ids?.includes(id) ? studio.selection.ids : [id];
     act = {
       kind: 'move',
-      from: p,
+      from: point,
       ids: all,
-      was: new Map(all.map((k) => [k, { ...cfg.boxes.get(k) }])),
+      was: new Map(all.map((key) => [key, { ...cfg.boxes.get(key) }])),
       place: cfg.place
     };
-  } else if (cfg.lasso && inFrame && e.pointerType !== 'touch')
-    act = { kind: 'lasso', from: p, add: e.shiftKey ? S.sel?.ids || (S.sel ? [S.sel.id] : []) : [] };
-  else act = { kind: 'pan', from: p, x: cfg.cam.x, y: cfg.cam.y, bare: !box && !thing };
+  } else if (cfg.lasso && inFrame && event.pointerType !== 'touch')
+    act = {
+      kind: 'lasso',
+      from: point,
+      add: event.shiftKey ? studio.selection?.ids || (studio.selection ? [studio.selection.id] : []) : []
+    };
+  else act = { kind: 'pan', from: point, x: cfg.cam.x, y: cfg.cam.y, bare: !box && !thing };
   act.floor = floor;
   if (act.kind !== 'pan' || !act.bare) {
     /* The click that follows does the selecting. */
   }
-  if (handle || act.kind === 'draw' || act.kind === 'lasso') e.preventDefault();
+  if (handle || act.kind === 'draw' || act.kind === 'lasso') event.preventDefault();
   floor.focus({ preventScroll: true });
-  const done = (v) => {
+  const done = (value) => {
     removeEventListener('pointermove', move);
     removeEventListener('pointerup', done);
     removeEventListener('pointercancel', drop);
-    finish(v);
+    finish(value);
   };
   const drop = () => {
     act = null;
     live.clear();
-    done(e);
+    done(event);
   };
   addEventListener('pointermove', move);
   addEventListener('pointerup', done);
   addEventListener('pointercancel', drop);
   return true;
 }
-function move(e) {
+function move(event) {
   if (!act || !cfg) return;
-  const p = spot(e);
-  const dx = p.x - act.from.x;
-  const dy = p.y - act.from.y;
-  if (!act.moved && Math.hypot(p.px - act.from.px, p.py - act.from.py) < 4) return;
+  const point = spot(event);
+  const dx = point.x - act.from.x;
+  const dy = point.y - act.from.y;
+  if (!act.moved && Math.hypot(point.px - act.from.px, point.py - act.from.py) < 4) return;
   act.moved = true;
   if (act.kind === 'pan') {
-    cfg.cam.x = act.x + p.px - act.from.px;
-    cfg.cam.y = act.y + p.py - act.from.py;
+    cfg.cam.x = act.x + point.px - act.from.px;
+    cfg.cam.y = act.y + point.py - act.from.py;
     cfg.cam.auto = false;
     act.floor.classList.add('panning');
     act.floor.style.setProperty('--ox', `${cfg.cam.x.toFixed(1)}px`);
     act.floor.style.setProperty('--oy', `${cfg.cam.y.toFixed(1)}px`);
     return;
   }
-  const g = grid(e);
+  const gridSize = grid(event);
   act.lines = [];
   if (act.kind === 'draw') {
-    const a = [round(act.from.x, g), round(act.from.y, g)];
-    const b = [round(p.x, g), round(p.y, g)];
+    const start = [round(act.from.x, gridSize), round(act.from.y, gridSize)];
+    const corner = [round(point.x, gridSize), round(point.y, gridSize)];
     act.rect = {
-      x: Math.min(a[0], b[0]),
-      y: Math.min(a[1], b[1]),
-      width: Math.abs(a[0] - b[0]),
-      height: Math.abs(a[1] - b[1])
+      x: Math.min(start[0], corner[0]),
+      y: Math.min(start[1], corner[1]),
+      width: Math.abs(start[0] - corner[0]),
+      height: Math.abs(start[1] - corner[1])
     };
   }
   if (act.kind === 'lasso') {
     act.rect = {
-      x: Math.min(act.from.x, p.x),
-      y: Math.min(act.from.y, p.y),
+      x: Math.min(act.from.x, point.x),
+      y: Math.min(act.from.y, point.y),
       width: Math.abs(dx),
       height: Math.abs(dy)
     };
-    const r = act.rect;
+    const rect = act.rect;
     act.ids = [...cfg.boxes]
       .filter(
-        ([, b]) => b.x < r.x + r.width && b.x + b.width > r.x && b.y < r.y + r.height && b.y + b.height > r.y
+        ([, box]) =>
+          box.x < rect.x + rect.width &&
+          box.x + box.width > rect.x &&
+          box.y < rect.y + rect.height &&
+          box.y + box.height > rect.y
       )
       .map(([id]) => id);
   }
   if (act.kind === 'carry') {
-    act.px = p.px;
-    act.py = p.py;
-    act.x = p.x;
-    act.y = p.y;
+    act.px = point.px;
+    act.py = point.py;
+    act.x = point.x;
+    act.y = point.y;
     act.over = [...cfg.boxes].findLast(
-      ([, b]) => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height
+      ([, box]) =>
+        point.x >= box.x && point.x <= box.x + box.width && point.y >= box.y && point.y <= box.y + box.height
     )?.[0];
   }
   if (act.kind === 'move') {
     const first = act.was.get(act.ids[0]);
-    let nx = round(first.x + dx, g);
-    let ny = round(first.y + dy, g);
+    let nextX = round(first.x + dx, gridSize);
+    let nextY = round(first.y + dy, gridSize);
     const free = { ...first, x: first.x + dx, y: first.y + dy };
-    if (S.snap !== e.altKey) {
-      const a = align(free, act.ids, { dx: [0, 0.5, 1], dy: [0, 0.5, 1] });
-      if (a.dx || a.lines.some((l) => l.v)) nx = free.x + a.dx;
-      if (a.dy || a.lines.some((l) => !l.v)) ny = free.y + a.dy;
-      act.lines = a.lines;
+    if (studio.snapping !== event.altKey) {
+      const aligned = align(free, act.ids, { dx: [0, 0.5, 1], dy: [0, 0.5, 1] });
+      if (aligned.dx || aligned.lines.some((line) => line.vertical)) nextX = free.x + aligned.dx;
+      if (aligned.dy || aligned.lines.some((line) => !line.vertical)) nextY = free.y + aligned.dy;
+      act.lines = aligned.lines;
     }
-    const mx = nx - first.x;
-    const my = ny - first.y;
+    const moveX = nextX - first.x;
+    const moveY = nextY - first.y;
     for (const id of act.ids) {
-      const w = act.was.get(id);
-      live.set(id, cfg.hold({ ...w, x: tidy(w.x + mx), y: tidy(w.y + my) }));
+      const before = act.was.get(id);
+      live.set(id, cfg.hold({ ...before, x: tidy(before.x + moveX), y: tidy(before.y + moveY) }));
     }
   }
   if (act.kind === 'size') {
-    const w = act.was;
-    const d = act.dir;
-    const [lw, lh] = cfg.least || [1, 1];
-    let l = w.x;
-    let t = w.y;
-    let r = w.x + w.width;
-    let b = w.y + w.height;
-    if (d.includes('w')) l = Math.min(round(l + dx, g), r - lw);
-    if (d.includes('e')) r = Math.max(round(r + dx, g), l + lw);
-    if (d.includes('n')) t = Math.min(round(t + dy, g), b - lh);
-    if (d.includes('s')) b = Math.max(round(b + dy, g), t + lh);
-    if (e.shiftKey && d.length > 1) {
-      const k = Math.max((r - l) / w.width, (b - t) / w.height);
-      const W = w.width * k;
-      const H = w.height * k;
-      if (d.includes('w')) l = r - W;
-      else r = l + W;
-      if (d.includes('n')) t = b - H;
-      else b = t + H;
+    const was = act.was;
+    const direction = act.dir;
+    const [leastWidth, leastHeight] = cfg.least || [1, 1];
+    let left = was.x;
+    let top = was.y;
+    let right = was.x + was.width;
+    let bottom = was.y + was.height;
+    if (direction.includes('w')) left = Math.min(round(left + dx, gridSize), right - leastWidth);
+    if (direction.includes('e')) right = Math.max(round(right + dx, gridSize), left + leastWidth);
+    if (direction.includes('n')) top = Math.min(round(top + dy, gridSize), bottom - leastHeight);
+    if (direction.includes('s')) bottom = Math.max(round(bottom + dy, gridSize), top + leastHeight);
+    if (event.shiftKey && direction.length > 1) {
+      const ratio = Math.max((right - left) / was.width, (bottom - top) / was.height);
+      const newWidth = was.width * ratio;
+      const newHeight = was.height * ratio;
+      if (direction.includes('w')) left = right - newWidth;
+      else right = left + newWidth;
+      if (direction.includes('n')) top = bottom - newHeight;
+      else bottom = top + newHeight;
     }
-    live.set(act.ids[0], cfg.hold({ x: tidy(l), y: tidy(t), width: tidy(r - l), height: tidy(b - t) }, true));
+    live.set(
+      act.ids[0],
+      cfg.hold({ x: tidy(left), y: tidy(top), width: tidy(right - left), height: tidy(bottom - top) }, true)
+    );
   }
   act.floor.classList.add('dragging');
   redraw();
 }
-function finish(e) {
-  const a = act;
+function finish(event) {
+  const action = act;
   act = null;
-  a?.floor.classList.remove('dragging', 'panning');
-  if (!a || !cfg) return render();
-  if (!a.moved) {
-    if (a.bare || a.kind === 'lasso') {
-      if (S.sel) cfg.pick([]);
-    } else if (a.kind === 'draw') cfg.draw(null, spot(e));
+  action?.floor.classList.remove('dragging', 'panning');
+  if (!action || !cfg) return render();
+  if (!action.moved) {
+    if (action.bare || action.kind === 'lasso') {
+      if (studio.selection) cfg.pick([]);
+    } else if (action.kind === 'draw') cfg.draw(null, spot(event));
     return;
   }
   /* A drag ends in a click on whatever is under it. That click must not select. */
-  if (a.kind !== 'pan') {
-    const stop = (v) => {
-      v.stopPropagation();
-      v.preventDefault();
+  if (action.kind !== 'pan') {
+    const stop = (event) => {
+      event.stopPropagation();
+      event.preventDefault();
     };
     addEventListener('click', stop, { capture: true, once: true });
     setTimeout(() => removeEventListener('click', stop, { capture: true }));
   }
-  if (a.kind === 'pan') return;
+  if (action.kind === 'pan') return;
   cfg.cam.auto = false;
-  if (a.kind === 'draw')
-    return cfg.draw(a.rect.width * cfg.cam.k > 8 && a.rect.height * cfg.cam.k > 8 ? a.rect : null, a.from);
-  if (a.kind === 'lasso') return cfg.pick([...new Set([...a.add, ...a.ids])]);
-  if (a.kind === 'carry') {
-    if (a.over) cfg.carry(a.id, a.over);
+  if (action.kind === 'draw')
+    return cfg.draw(
+      action.rect.width * cfg.cam.scale > 8 && action.rect.height * cfg.cam.scale > 8 ? action.rect : null,
+      action.from
+    );
+  if (action.kind === 'lasso') return cfg.pick([...new Set([...action.add, ...action.ids])]);
+  if (action.kind === 'carry') {
+    if (action.over) cfg.carry(action.id, action.over);
     return render();
   }
   const list = [...live];
@@ -353,60 +380,65 @@ function finish(e) {
   if (list.length) cfg.commit(list);
   else render();
 }
-export function wheel(e) {
-  if (!e.target.closest?.('.floor') || !cfg) return false;
-  e.preventDefault();
-  const p = spot(e);
-  const c = cfg.cam;
-  if (e.ctrlKey || e.metaKey) zoomTo(c.k * Math.exp(-clamp(e.deltaY, -60, 60) * 0.008), p.px, p.py);
+export function wheel(event) {
+  if (!event.target.closest?.('.floor') || !cfg) return false;
+  event.preventDefault();
+  const p = spot(event);
+  const camera = cfg.cam;
+  if (event.ctrlKey || event.metaKey)
+    zoomTo(camera.scale * Math.exp(-clamp(event.deltaY, -60, 60) * 0.008), p.px, p.py);
   else {
-    c.x -= e.shiftKey ? e.deltaY : e.deltaX;
-    c.y -= e.shiftKey ? 0 : e.deltaY;
-    c.auto = false;
+    camera.x -= event.shiftKey ? event.deltaY : event.deltaX;
+    camera.y -= event.shiftKey ? 0 : event.deltaY;
+    camera.auto = false;
     const f = $('.floor').style;
-    f.setProperty('--ox', `${c.x.toFixed(1)}px`);
-    f.setProperty('--oy', `${c.y.toFixed(1)}px`);
+    f.setProperty('--ox', `${camera.x.toFixed(1)}px`);
+    f.setProperty('--oy', `${camera.y.toFixed(1)}px`);
   }
   return true;
 }
 /* Arrows move what is selected, with Shift they resize it. With nothing selected they move the view. */
-export function keys(e) {
-  if (!e.target.closest?.('.floor') || !cfg) return false;
-  if (e.key === 'Escape' && (act || S.tool !== 'select')) {
+export function keys(event) {
+  if (!event.target.closest?.('.floor') || !cfg) return false;
+  if (event.key === 'Escape' && (act || studio.tool !== 'select')) {
     act = null;
     live.clear();
-    S.tool = 'select';
+    studio.tool = 'select';
     render();
     return true;
   }
-  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-  if (!d || e.metaKey || e.ctrlKey) return false;
-  e.preventDefault();
-  const ids = (S.sel?.ids || (S.sel ? [S.sel.id] : [])).filter((id) => cfg.boxes.has(id));
+  const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[
+    event.key
+  ];
+  if (!direction || event.metaKey || event.ctrlKey) return false;
+  event.preventDefault();
+  const ids = (studio.selection?.ids || (studio.selection ? [studio.selection.id] : [])).filter((id) =>
+    cfg.boxes.has(id)
+  );
   if (!ids.length || !cfg.commit) {
-    cfg.cam.x -= d[0] * 60;
-    cfg.cam.y -= d[1] * 60;
+    cfg.cam.x -= direction[0] * 60;
+    cfg.cam.y -= direction[1] * 60;
     cfg.cam.auto = false;
     render();
     return true;
   }
-  const g = grid(e);
-  const [lw, lh] = cfg.least || [1, 1];
+  const gridSize = grid(event);
+  const [leastWidth, leastHeight] = cfg.least || [1, 1];
   cfg.cam.auto = false;
   cfg.commit(
     ids.map((id) => {
-      const b = cfg.boxes.get(id);
+      const box = cfg.boxes.get(id);
       return [
         id,
         cfg.hold(
-          e.shiftKey
+          event.shiftKey
             ? {
-                ...b,
-                width: Math.max(lw, tidy(b.width + d[0] * g)),
-                height: Math.max(lh, tidy(b.height + d[1] * g))
+                ...box,
+                width: Math.max(leastWidth, tidy(box.width + direction[0] * gridSize)),
+                height: Math.max(leastHeight, tidy(box.height + direction[1] * gridSize))
               }
-            : { ...b, x: tidy(b.x + d[0] * g), y: tidy(b.y + d[1] * g) },
-          e.shiftKey
+            : { ...box, x: tidy(box.x + direction[0] * gridSize), y: tidy(box.y + direction[1] * gridSize) },
+          event.shiftKey
         )
       ];
     }),
@@ -417,12 +449,12 @@ export function keys(e) {
 export const acts = {
   'canvas-zoom': (d) => (+d ? zoomBy(+d > 0 ? 1.25 : 0.8) : fitAll()),
   tool: (id) => {
-    S.tool = S.tool === id ? 'select' : id;
+    studio.tool = studio.tool === id ? 'select' : id;
     render();
     $('.floor')?.focus({ preventScroll: true });
   },
   'snap-toggle': () => {
-    S.snap = !S.snap;
+    studio.snapping = !studio.snapping;
     render();
   }
 };
