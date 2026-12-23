@@ -80,3 +80,19 @@ test('a performer keeps their colour and initials when an edit changes who works
   assert.deepEqual([before.lanes, after.lanes], [['worker', 'walker'], ['walker', 'worker']]);
   assert.deepEqual(after.marks, before.marks);
 });
+
+test('template layout never reaches the page, and spaces between words do', async () => {
+  const { html } = await studio('ui.js'), name = 'A & B', on = true;
+  assert.equal(String(html`
+    <p class="x">
+      Hello <b>${name}</b>
+      and
+      more
+    </p>
+    <div class="tools">
+      ${on ? '' : 'never'}
+    </div>
+  `), '<p class="x">Hello <b>A &amp; B</b> and more</p><div class="tools"></div>');
+  assert.equal(String(html`<i>${1}
+    ${2}</i>`), '<i>1 2</i>');
+});

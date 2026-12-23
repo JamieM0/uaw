@@ -6,8 +6,43 @@ export class Raw { constructor(s) { this.s = s } toString() { return this.s } }
 export const raw = (s) => new Raw(s);
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const put = (v) => v == null || v === false || v === true ? '' : Array.isArray(v) ? v.map(put).join('') : v instanceof Raw ? v.s : esc(v);
+/* Templates are laid out over many lines so they can be read. This removes the line breaks and
+   indentation between tags again, so layout in the source never adds text to the page. A break inside
+   running text, or between two values, stays as one space. Strings of one template are cleaned once. */
+const VALUE = '\u0001', cleaned = new WeakMap();
+export function withoutLayout(markup) {
+  let out = '', inTag = false, quoted = false;
+  for (let i = 0; i < markup.length; i++) {
+    const c = markup[i];
+    if (inTag) {
+      out += c;
+      if (c === '"') quoted = !quoted;
+      else if (c === '>' && !quoted) inTag = false;
+      continue;
+    }
+    if (!/\s/.test(c)) {
+      if (c === '<') inTag = true;
+      out += c;
+      continue;
+    }
+    let end = i;
+    while (/\s/.test(markup[end] || '')) end++;
+    const gap = markup.slice(i, end), before = out.at(-1), after = markup[end];
+    i = end - 1;
+    if (!gap.includes('\n')) { out += gap; continue }
+    const afterTag = before === '>' || before === undefined, beforeTag = after === '<' || after === undefined;
+    const opened = before === '>' && out[out.lastIndexOf('<') + 1] !== '/', closing = after === '<' && markup[end + 1] === '/';
+    const layout = before === undefined || after === undefined || opened || closing || (afterTag && beforeTag) || (before === VALUE && beforeTag) || (after === VALUE && afterTag);
+    if (!layout) out += ' ';
+  }
+  return out;
+}
+function partsOf(strings) {
+  if (!cleaned.has(strings)) cleaned.set(strings, withoutLayout(strings.join(VALUE)).split(VALUE));
+  return cleaned.get(strings);
+}
 /* Every interpolated value is escaped unless it is itself markup made by html``. */
-export const html = (s, ...v) => new Raw(s.reduce((a, x, i) => a + x + (i < v.length ? put(v[i]) : ''), ''));
+export const html = (strings, ...values) => new Raw(partsOf(strings).reduce((all, part, i) => all + part + (i < values.length ? put(values[i]) : ''), ''));
 export const attr = (name, value) => value == null || value === false ? '' : value === true ? raw(name) : html`${raw(name)}="${value}"`;
 export const $ = (q, r = document) => r.querySelector(q);
 export const $$ = (q, r = document) => [...r.querySelectorAll(q)];
