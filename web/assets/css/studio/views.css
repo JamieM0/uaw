@@ -1127,7 +1127,6 @@ button.tl-label:hover {
   position: absolute;
   bottom: calc(100% + 0.3rem);
   left: -1.5px;
-  max-width: calc(100% + 1.4rem);
   font-size: var(--t-13);
   font-weight: var(--medium);
   line-height: 1.2;
@@ -2626,19 +2625,8 @@ tr.over .slot {
   .table .c-when {
     width: 8.25rem;
   }
-  /* The initials stand for the performer, and the name is still there for a screen reader. */
   .table .c-perf {
-    width: 3.25rem;
-  }
-  .table .brief {
-    position: relative;
-    padding-inline: 0;
-  }
-  .table .brief .cut {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
+    width: 30%;
   }
   .tl-label {
     grid-template-columns: minmax(0, 1fr);
@@ -2674,5 +2662,21 @@ tr.over .slot {
   .library header p {
     flex: 1 1 100%;
     order: 1;
+  }
+}
+@media (max-width: 560px) {
+  /* The initials stand for the performer, and the name is still there for a screen reader. */
+  .table .c-perf {
+    width: 3.25rem;
+  }
+  .table .brief {
+    position: relative;
+    padding-inline: 0;
+  }
+  .table .brief .cut {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
   }
 }

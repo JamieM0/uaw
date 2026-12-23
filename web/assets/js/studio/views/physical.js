@@ -175,7 +175,7 @@ export function physical(model, width, height) {
               ${
                 keys.has(location.id)
                   ? html`<span class="label numeral">${keys.get(location.id)}</span>`
-                  : html`<span class="label cut"
+                  : html`<span class="label cut" style="max-width:${nameRoom(box, rooms, cam).toFixed(0)}px"
                       >${symbol(location.emoji) ? `${symbol(location.emoji)}\u2002` : ''}${nameOf(location)}${loose.has(location.id) ? html` <small>not placed</small>` : ''}</span
                     >`
               }${jobs(box, on, cam) ? html`<span class="doings">${on.slice(0, jobs(box, on, cam)).map((task, index, a) => html`<span class="doing">${performerMark(task.performer)}<span class="cut">${index === a.length - 1 && on.length > a.length ? `${on.length - index} more tasks` : task.name}</span></span>`)}</span>` : ''}
@@ -198,6 +198,21 @@ export function setShape(l, b) {
   l.shape = { ...(l.shape || { type: 'rect' }), x: b.x, y: b.y, width: b.width, height: b.height };
 }
 /* A bar of a round number of metres, so size can be judged at any zoom. */
+/* A name may run a little past its room, but never into the name or the walls of the room beside it. */
+function nameRoom(box, rooms, cam) {
+  const rem = remPixels();
+  const top = box.y * cam.scale - 1.25 * rem;
+  const beside = rooms
+    .map((room) => room.box)
+    .filter(
+      (other) =>
+        other.x >= box.x + box.width / 2 &&
+        other.y * cam.scale - 1.25 * rem < box.y * cam.scale &&
+        (other.y + other.height) * cam.scale > top
+    )
+    .map((other) => (other.x - box.x) * cam.scale - 0.5 * rem);
+  return Math.max(rem, Math.min(box.width * cam.scale + 1.4 * rem, ...beside));
+}
 function scale(cam, pixels) {
   const metres = [1, 2, 5, 10, 20, 50, 100].find((n) => n * pixels * cam.scale >= 64) || 100;
   return html`<div class="scale" style="width:${(metres * pixels * cam.scale).toFixed(0)}px">
