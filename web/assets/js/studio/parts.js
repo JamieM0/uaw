@@ -372,15 +372,17 @@ export function fingerprint(summary, range) {
   </div>`;
 }
 
-/* ---------- State over time ---------- */
-export function plot(series, timeAxis, time) {
+/* ---------- State over time ----------
+   limits: { value, text }, each a line across the chart that the scale makes room for. */
+export function plot(series, timeAxis, time, limits = []) {
   const all = series.points.filter((point) => typeof point.value === 'number');
   const from = all.findLastIndex((p) => p.time <= timeAxis.from);
   const pts = from > 0 ? all.slice(from) : all;
   const seen = pts.filter((p) => p.time <= timeAxis.to);
   const vals = (seen.length ? seen : pts).map((p) => p.value);
-  const low = Math.min(...vals);
-  const high = Math.max(...vals);
+  const edges = limits.map((limit) => limit.value);
+  const low = Math.min(...vals, ...edges);
+  const high = Math.max(...vals, ...edges);
   const yOf = (value) => 100 - ((value - low) / (high - low || 1)) * 100;
   const line = (upto) => {
     let path = '';
@@ -396,13 +398,18 @@ export function plot(series, timeAxis, time) {
       : path + `L${timeAxis.percentAt(Math.max(timeAxis.from, Math.min(upto, timeAxis.to)))} ${yOf(last)}`;
   };
   const now = valueAt(series, time)?.value;
-  return html`<div class="plot">
+  const [least, most] = [Math.min(...vals), Math.max(...vals)];
+  const mark = (value, cls) =>
+    html`<span class="lim ${cls}" ${attr('style', edges.length && `top:${yOf(value).toFixed(1)}%`)}
+      >${showAs(series.property, value)}</span
+    >`;
+  return html`<div class="plot ${edges.length ? 'bounded' : ''}">
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       <path d="${line(timeAxis.to)}" />
       ${time > timeAxis.from ? html`<path class="past" d="${line(time)}" />` : ''}</svg
-    ><span class="lim hi">${showAs(series.property, high)}</span>${
-      high === low ? '' : html`<span class="lim lo">${showAs(series.property, low)}</span>`
-    }${
+    >${limits.map(
+      ({ value, text }) => html`<i class="bound" style="top:${yOf(value).toFixed(1)}%"><b>${text}</b></i>`
+    )}${mark(most, 'hi')}${most === least ? '' : mark(least, 'lo')}${
       time >= timeAxis.from && time <= timeAxis.to && typeof now === 'number'
         ? html`<i class="pt" style="top:${yOf(now).toFixed(1)}%"></i>`
         : ''

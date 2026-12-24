@@ -14,12 +14,12 @@ import { dependencies, item, setDependencies } from '../edit.js';
 import { toast } from '../layers.js';
 import { pause, setTime } from '../clock.js';
 import { SEPARATOR, label } from '../model.js';
-import { remPixels, ring, ticksOf, tickText, track, token } from '../parts.js';
+import { plot, remPixels, ring, textWidth, ticksOf, tickText, track, token } from '../parts.js';
 import { openProblem } from '../source.js';
 import { readRules } from '../custom-rules.js';
 import { humanise, prop, sentence, show, showAs } from '../format.js';
 import { html } from '../html.js';
-import { axis, domain } from '../time-axis.js';
+import { axis, domain, isNumber } from '../time-axis.js';
 import { plotted, tracksOf } from '../tracks.js';
 import { correct, suggestedStart } from '../corrections.js';
 import { clashIds, waysOut } from '../clashes.js';
@@ -459,6 +459,21 @@ function causes(model, problem, objects, property) {
     ? html`<p class="by">The value comes from the Starting State. Nothing had changed it.</p>`
     : '';
 }
+/* The limits that the rule itself reports for this value: { min, max }, one number, or a name such as
+   minimum_temperature_c, which belongs to chamber_temperature_c. */
+function limitsOf(expected, property, unit) {
+  const said = (value) => `${showAs(property, value)}${unit ? ` ${unit}` : ''}`;
+  const named = String(property).split('_');
+  const least = (value) => ({ value, text: `${said(value)} needed` });
+  if (typeof expected === 'number') return [least(expected)];
+  if (!expected || typeof expected !== 'object') return [];
+  return Object.entries(expected).flatMap(([key, value]) => {
+    const [, kind, about] = key.match(/^(min|max)(?:imum)?(?:_(.+))?$/) || [];
+    if (!kind || typeof value !== 'number') return [];
+    if (about && !about.split('_').every((word) => named.includes(word))) return [];
+    return kind === 'min' ? least(value) : { value, text: `${said(value)} at most` };
+  });
+}
 /* The values the rule read, on the same clock as everything else. In rem: the list beside them, the air
    on both sides, the widest they get under the facts, and the names in front of them. In a wide window
    they stand beside the facts. */
@@ -476,32 +491,50 @@ function evidence(model, problem, tracks, width) {
   const across = width >= BESIDE * px ? pane - (FACTS + BETWEEN) * px : Math.min(pane, WIDEST * px);
   const trackWidth = Math.max(240, across - NAMES * px - token('--gutter') - 2);
   const timeAxis = axis(from, to, trackWidth);
+  const unitOf = (series) =>
+    series.property === 'quantity' && model.byId.get(series.object)?.properties?.unit;
+  const drawn = (series) => {
+    const limits =
+      series.property === problem.violation?.property && isNumber(series)
+        ? limitsOf(problem.violation.expected, series.property, unitOf(series))
+        : [];
+    return limits.length
+      ? plot(series, timeAxis, studio.time, limits)
+      : track(
+          model,
+          series,
+          timeAxis,
+          studio.time,
+          trackWidth,
+          series.property === 'location' ? (x) => (x ? model.place(x) : 'nowhere') : show
+        );
+  };
+  const tall = (series) =>
+    plotted(series) || (isNumber(series) && series.property === problem.violation?.property);
+  const found = problem.times.filter((time) => time >= from && time <= to)[0];
+  const words = found === undefined ? '' : `Found ${label(model, found)}`;
+  const half = (textWidth(words, 0.75 * px) / 2 / trackWidth) * 100;
+  const mark = found === undefined ? null : Math.min(timeAxis.percentAt(found), 100 - half);
+  const apart = half + (22 / trackWidth) * 100;
   return html`<h3>What it read</h3>
-    <div class="evidence" data-axis="${from},${to}">
+    <div class="evidence ${mark < 50 ? 'early' : ''}" data-axis="${from},${to}">
       ${tracks.map(
         (series) =>
-          html`<div class="tl-row state ${plotted(series) ? 'num' : ''}">
+          html`<div class="tl-row state ${tall(series) ? 'num' : ''}">
             <button type="button" class="tl-label" data-act="open-object" data-arg="${series.object}">
               <span class="name cut"
                 >${model.nameOf(series.object)} <small>${prop(series.property).name}</small></span
               >
             </button>
-            <div class="tl-track" data-scrub="view" data-axis="${from},${to}">
-              ${track(
-                model,
-                series,
-                timeAxis,
-                studio.time,
-                trackWidth,
-                series.property === 'location' ? (x) => (x ? model.place(x) : 'nowhere') : show
-              )}
-            </div>
+            <div class="tl-track" data-scrub="view" data-axis="${from},${to}">${drawn(series)}</div>
           </div>`
       )}
       <div class="ticks" aria-hidden="true">
-        ${ticksOf(model, timeAxis).map(
-          (t) => html`<span style="left:${timeAxis.percentAt(t)}%">${tickText(model, timeAxis, t)}</span>`
-        )}
+        ${ticksOf(model, timeAxis)
+          .filter((t) => mark === null || Math.abs(timeAxis.percentAt(t) - mark) > apart)
+          .map(
+            (t) => html`<span style="left:${timeAxis.percentAt(t)}%">${tickText(model, timeAxis, t)}</span>`
+          )}${mark === null ? '' : html`<b style="left:${mark}%">${words}</b>`}
       </div>
       <div class="over" aria-hidden="true">
         ${problem.times.slice(0, 60).map((t) => html`<i style="left:${timeAxis.percentAt(t)}%"></i>`)}<i

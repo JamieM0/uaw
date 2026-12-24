@@ -85,6 +85,10 @@ Custom rules are an older form of check. Studio stores them with the project set
 
 Some scheduling Problems include a corrected start time. Select **Start it at** and the time to apply it. The Starting State editor offers the same correction as a code action.
 
+## See what a rule expected
+
+When a rule reads a number, the Problem shows that value over the run. A red line marks the limit that the rule reports, and a red label marks the time when the Problem was found.
+
 ## Put a clash right
 
 Two tasks clash when they need the same performer, or the same reserved equipment, at the same time. The Problem names the tasks and the time they share. The Inspector of each task shows it too.

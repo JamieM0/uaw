@@ -890,6 +890,14 @@ visit('every change and every broken rule names the task, or the Generator, that
     WorkSpecStudio.render();
   });
   await page.locator('#head .health').click();
+  /* The chart of the value shows the limit that the rule reports, and the moment it was passed. */
+  assert.equal(await page.locator('.evidence .bound').innerText(), '49 kg needed');
+  assert.equal(await page.locator('.evidence .ticks b').innerText(), 'Found 07:15');
+  const [line, chart] = [
+    await page.locator('.evidence .bound').boundingBox(),
+    await page.locator('.evidence .tl-track').boundingBox()
+  ];
+  assert.ok(line.y > chart.y && line.y < chart.y + chart.height && chart.height >= 88);
   await page
     .locator('.pdet')
     .getByText('Caused by')

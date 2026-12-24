@@ -625,6 +625,36 @@ button.tl-label:hover {
   font-size: var(--t-12);
   line-height: 1;
 }
+/* A rule's limit runs right across. Its name stands above it, at the end away from the moment found. */
+.plot.bounded {
+  inset: 1.25rem 0 0.625rem;
+}
+.plot .bound {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+  border-top: 1.5px solid var(--bad);
+}
+.plot .bound b {
+  position: absolute;
+  left: 4.75rem;
+  bottom: 0.125rem;
+  background: var(--surface);
+  color: var(--bad);
+  font-size: var(--t-12);
+  font-weight: var(--medium);
+  font-style: normal;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.early .bound b {
+  right: 0;
+  left: auto;
+}
+.plot.bounded .lim {
+  bottom: auto;
+  translate: 0 -50%;
+}
 .plot .hi {
   top: -0.3125rem;
 }
@@ -800,6 +830,7 @@ button.tl-label:hover {
   text-wrap: balance;
 }
 .pdet .by {
+  max-width: 34rem;
   margin-top: var(--s1);
   color: var(--soft);
   overflow-wrap: anywhere;
@@ -891,6 +922,7 @@ button.tl-label:hover {
   border-radius: var(--r1);
   overflow: hidden;
   --lane: 20rem;
+  --chart: 5.5rem;
 }
 .evidence .tl-row:last-of-type {
   border: 0;
@@ -902,6 +934,14 @@ button.tl-label:hover {
   position: absolute;
   inset: auto var(--gutter) 0 var(--lane);
   height: 1.25rem;
+}
+.evidence .ticks b {
+  position: absolute;
+  translate: -50% 0;
+  color: var(--bad);
+  font-size: var(--t-12);
+  font-weight: var(--medium);
+  white-space: nowrap;
 }
 .evidence .ticks span {
   position: absolute;
