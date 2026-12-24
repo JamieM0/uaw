@@ -173,6 +173,7 @@
 <p>A task that waits for another selected task moves with it. A task cannot start before a task that it waits for has finished. If that stops a task, Studio says so.</p>
 <p><strong>Duplicate</strong> copies the selected tasks as one block of work. The copies wait for each other as the originals do, and the block starts when the last original ends. In a project of several days, the copies go to the same hours of a later day. <strong>Delete</strong> removes all of the selected items.</p>
 <p>Each of these is one step to undo.</p>
+<p>A copied task keeps its <strong>Changes</strong>. If you duplicate one task, the copy starts as soon as its performer is free. Some handlers depend on other code around them, such as a loop, and Studio cannot copy those. It then says so and offers <strong>Open Changes</strong>.</p>
 <h2 id="inspect-state-at-a-time">Inspect state at a time</h2>
 <p>Select a task or object to open it in the Inspector. The Inspector shows an object's values at the current time, when each one last changed, and the task that changed it. <strong>History</strong> lists every change with its cause. Select the name of the task to open it. A change that no task makes names the Generator.</p>
 <p>Studio reads these values from runtime snapshots, which include Changes and Generator effects. Objects that the run creates appear after they are created. Deleted objects disappear after their removal time.</p>

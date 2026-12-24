@@ -17,7 +17,7 @@ import { SEPARATOR, label } from '../model.js';
 import { plot, remPixels, ring, textWidth, ticksOf, tickText, track, token } from '../parts.js';
 import { openProblem } from '../source.js';
 import { readRules } from '../custom-rules.js';
-import { humanise, prop, sentence, show, showAs } from '../format.js';
+import { humanise, plural, prop, sentence, show, showAs } from '../format.js';
 import { html } from '../html.js';
 import { axis, domain, isNumber } from '../time-axis.js';
 import { plotted, tracksOf } from '../tracks.js';
@@ -79,7 +79,7 @@ const passes = (model) => [
 
 export function problems(model, width) {
   const list = all();
-  const countOf = (s) => list.filter((problem) => problem.severity === s).length;
+  const countOf = (s) => list.filter((problem) => problem.severity === s && !problem.after).length;
   const good = passes(model);
   const kinds = [
     ['all', `All problems (${countOf('error') + countOf('warning')})`],
@@ -127,16 +127,22 @@ export function problems(model, width) {
                 problem.fold
                   ? html`<button
                       type="button"
-                      class="pitem fold"
+                      class="pitem fold ${problem.follow ? 'under' : ''}"
                       data-key="fold-${problem.fold}"
                       data-act="unfold"
                       data-arg="${problem.fold}"
                     >
-                      ${icon('down')}<b>${problem.many} more like this</b>
+                      ${icon('down')}<b
+                        >${
+                          problem.follow
+                            ? `${plural(problem.many, 'task')} cannot start because of this`
+                            : `${problem.many} more like this`
+                        }</b
+                      >
                     </button>`
                   : html`<button
                       type="button"
-                      class="pitem"
+                      class="pitem ${problem.after && shown.includes(headOf(problem)) ? 'after' : ''}"
                       data-key="${problem.key}"
                       data-act="problem"
                       data-arg="${problem.key}"
@@ -145,7 +151,7 @@ export function problems(model, width) {
                       ${mark(problem)}<b>${problem.message}</b
                       ><time>${problem.time != null ? label(model, problem.time) : ''}</time
                       ><small
-                        >${sentence(WHERE[origin(problem)])}${
+                        >${sentence(WHERE[origin(problem)])}${untested(problem)}${
                           problem.times.length > 1 ? `, ${problem.times.length} times` : ''
                         }</small
                       >
@@ -199,9 +205,29 @@ function allGood(model, good) {
     )}
   </div>`;
 }
-/* One cause often stops many tasks. The first few say so, and the rest stay folded away. */
+/* The Problem that this one follows from. */
+const headOf = (problem) => all().find((head) => head.key === problem.after);
+const resultsOf = (head) => all().filter((problem) => problem.after === head.key);
+/* A rule is tested against the run as far as it got. */
+const stopped = () => all().filter((problem) => problem.after).length;
+const untested = (problem) =>
+  origin(problem) === 'constraints' && problem.time != null && stopped()
+    ? `, tested without ${plural(stopped(), 'task')}`
+    : '';
+/* What follows from a Problem is folded away under it. */
 const open_ = new Set();
-function folded(list, now) {
+function folded(shown, now) {
+  const heads = shown.filter((problem) => !shown.includes(headOf(problem)));
+  return alike(heads, now).flatMap((head) => {
+    const results = head.fold ? [] : shown.filter((problem) => problem.after === head.key);
+    if (!results.length) return [head];
+    return open_.has(head.key) || results.includes(now)
+      ? [head, ...results]
+      : [head, { fold: head.key, many: results.length, follow: true }];
+  });
+}
+/* The same thing often happens to many tasks. The first few say so, and the rest stay folded away. */
+function alike(list, now) {
   const out = [];
   const same = new Map();
   for (const problem of list) {
@@ -325,7 +351,7 @@ function detail(model, problem, width) {
           : ''
       }.
     </p>
-    ${causes(model, problem, objects, id)}${nobody ? whoDoesIt(model, task) : ''}
+    ${causes(model, problem, objects, id)}${chain(problem)}${nobody ? whoDoesIt(model, task) : ''}
     <div class="acts">
       ${
         fix
@@ -446,6 +472,29 @@ function detail(model, problem, width) {
         <div>${read}</div>
       </div>`
     : facts;
+}
+/* What a Problem follows from, and what follows from it. */
+function chain(problem) {
+  const to = (other) => btn('problem', other.message, { cls: 'link cause', arg: other.key });
+  const head = problem.after && headOf(problem);
+  if (head)
+    return html`<p class="by">This follows from another problem. Put that right first: ${to(head)}</p>`;
+  const results = resultsOf(problem);
+  if (results.length)
+    return html`<p class="by">
+      Because of this, ${plural(results.length, 'task')} cannot start:
+      ${results.map((result, i) => {
+        const task = studio.model.taskById.get(result.context.task_id);
+        return html`${btn('problem', task?.name || result.context.task_id, { cls: 'link cause', arg: result.key })}`;
+      })}.
+    </p>`;
+  const first = untested(problem) && all().find((other) => resultsOf(other).length);
+  return first
+    ? html`<p class="by">
+        The run stopped early, so this was tested without the work of ${plural(stopped(), 'task')}. Put that
+        right first: ${to(first)}
+      </p>`
+    : '';
 }
 /* The task or the Generator behind the value that broke a rule, from the package's own report. */
 function causes(model, problem, objects, property) {

@@ -448,15 +448,41 @@ test('changes: adding, editing and deleting one leaves the rest of the source as
   assert.ok(!onlyTask(reading.effects, readingOf(CHANGES.replace('hot', 'warm')).effects, 'mix'));
 });
 
+test('changes: a copied task brings its handlers, or says that it could not', async () => {
+  const { copyChanges } = await studio('changes-source.js');
+  const { readingOf } = await studio('run.js');
+  const copy = (text, ...pairs) => copyChanges(text, readingOf(text), new Map(pairs));
+  const effects = (text, id) =>
+    ['start', 'completion'].map((phase) => readingOf(text).effects.get(`${id}:${phase}`) || []);
+  const both = copy(CHANGES, ['mix', 'mix_copy'], ['bake', 'bake_copy']);
+  assert.deepEqual(both.missed, []);
+  for (const id of ['mix', 'bake']) assert.deepEqual(effects(both.text, `${id}_copy`), effects(CHANGES, id));
+  assert.ok(both.text.startsWith(CHANGES.trimEnd()), 'nothing that was written changes');
+  assert.equal(both.count, effects(CHANGES, 'mix').flat().length + 1);
+  /* A loop over IDs, and a handler that leans on a name inside its group, cannot be written again. */
+  assert.deepEqual(copy(CHANGES, ['cool', 'cool_copy']), { text: CHANGES, count: 0, missed: ['cool'] });
+  const inner = `WorkSpec.task('a', (task) => { const hot = 'hot'; task.onStart(() => set('oven', 'state', hot)); });`;
+  assert.deepEqual(copy(inner, ['a', 'b']), { text: inner, count: 0, missed: ['a'] });
+  assert.deepEqual(copy(CHANGES, ['none', 'none_copy']), { text: CHANGES, count: 0, missed: [] });
+  const chain = `WorkSpec.task('a')\n  .onStart(() => set('oven', 'state', 'hot'))\n  .onComplete(() => set('oven', 'state', 'cold'));\n`;
+  assert.deepEqual(effects(copy(chain, ['a', 'b']).text, 'b'), effects(chain, 'a'));
+  const stored = `const a = WorkSpec.task('a');\na.onStart(() => set('oven', 'state', 'hot'));\n`;
+  assert.deepEqual(effects(copy(stored, ['a', 'b']).text, 'b'), effects(stored, 'a'));
+});
+
 test('changes: every call in the samples is a sentence that can be edited', async () => {
-  const { addChange, dropChange, onlyTask, putChange, readChanges } = await studio('changes-source.js');
+  const { addChange, copyChanges, dropChange, onlyTask, putChange, readChanges } =
+    await studio('changes-source.js');
   const { readingOf } = await studio('run.js');
   const library = JSON.parse(
     readFileSync(new URL('../assets/static/simulation-library.json', import.meta.url))
   );
   for (const { id: sample, changes: text = '' } of library.simulations || library) {
     const reading = readingOf(text);
-    for (const id of new Set(reading.analysis.handlers.map((handler) => handler.taskId))) {
+    const ids = new Set(reading.analysis.handlers.map((handler) => handler.taskId));
+    const copies = new Map([...ids].map((id) => [id, `${id}_copy`]));
+    assert.deepEqual(copyChanges(text, reading, copies).missed, [], sample);
+    for (const id of ids) {
       const { items, elsewhere } = readChanges(text, reading, id);
       assert.equal(elsewhere, 0, `${sample} ${id}`);
       const [item] = items;

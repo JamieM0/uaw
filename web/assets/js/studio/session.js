@@ -34,7 +34,7 @@ export function summaryOf(model) {
     start: model.start,
     end: model.end,
     days: model.multi ? Math.ceil(model.end / 1440) - Math.floor(model.start / 1440) : 0,
-    problems: problems().filter((problem) => problem.severity !== 'info').length,
+    problems: toFix().length,
     range: domain(model),
     marks: model.timed
       .filter((_, index) => index % step === 0)
@@ -73,6 +73,8 @@ export const problems = () =>
     ? [...(studio.model?.problems || []), ...studio.ownRules.problems]
     : studio.model?.problems || [];
 export const openProblems = () => problems().filter((problem) => problem.severity !== 'info');
+/* What there is to put right: a Problem that only follows from another one goes away with it. */
+export const toFix = () => openProblems().filter((problem) => !problem.after);
 let ruleTimer;
 let ruleRun = 0;
 function checkOwnRules() {

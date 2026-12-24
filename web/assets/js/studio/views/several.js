@@ -2,6 +2,9 @@
 import { studio, chosen, edit, editable, select as choose } from '../session.js';
 import * as edits from '../edit.js';
 import { duplicateSeveral, shiftTasks } from '../bulk-edits.js';
+import { copyChanges } from '../changes-source.js';
+import { followFor } from '../clashes.js';
+import { readingOf } from '../run.js';
 import { between, label } from '../model.js';
 import { clockAt, readDuration } from '../calendar.js';
 import { html, $$ } from '../html.js';
@@ -206,12 +209,54 @@ export function shiftChosen(by, { to, key } = {}) {
   if (said.length) toast(said.join(' '));
   return undefined;
 }
+/* Copies tasks together with what they change, as one edit. make: gives a Map of each ID to its copy. */
+function copyTasks(make) {
+  let copies;
+  let changes;
+  edit((sim) => (copies = make(sim)), {
+    flash: true,
+    sources: () => {
+      const { files } = studio.project;
+      changes = copyChanges(files.changes, readingOf(files.changes), copies);
+      return { changes: changes.text };
+    }
+  });
+  return copies && { copies, ...changes };
+}
+/* What came along, in one sentence. Code that could not be copied is never passed over in silence. */
+const cameAlong = ({ count, missed }) =>
+  missed.length
+    ? ' What it changes is written in code that Studio could not copy.'
+    : count
+      ? ` ${count === 1 ? 'Its change' : `Its ${count} changes`} came along.`
+      : '';
+const openChanges = ({ missed }) =>
+  missed.length ? { text: 'Open Changes', run: () => panels.editChanges(missed[0]) } : undefined;
+export function duplicateTask(id) {
+  const task = studio.model.taskById.get(id);
+  const after = task.scheduled ? followFor(task) : task;
+  const done = copyTasks((sim) => new Map([[id, edits.duplicate(sim, 'task', id, null, after.id)]]));
+  if (!done) return;
+  choose('task', done.copies.get(id));
+  const later =
+    after === task ? '' : ` It starts after “${after.name}”, when ${task.performer.name} is free.`;
+  toast(`Copied “${task.name}”.${cameAlong(done)}${later}`, openChanges(done));
+}
 export function duplicateChosen(kind) {
   const model = studio.model;
-  const copies = edit((sim) => duplicateSeveral(sim, model, kind, chosen(kind)), { flash: true });
-  if (!copies) return;
-  several(kind, [...copies.values()]);
-  toast(`Copied ${plural(copies.size, kind)}. The copies are selected.`);
+  const make = (sim) => duplicateSeveral(sim, model, kind, chosen(kind));
+  const done = kind === 'task' ? copyTasks(make) : { copies: edit(make, { flash: true }) };
+  if (!done?.copies) return;
+  several(kind, [...done.copies.values()]);
+  const { count = 0, missed = [] } = done;
+  toast(
+    `Copied ${plural(done.copies.size, kind)}${count ? ` with ${plural(count, 'change')}` : ''}. The copies are selected.${
+      missed.length
+        ? ` What ${missed.map((id) => `“${model.taskById.get(id).name}”`).join(', ')} changes is written in code that Studio could not copy.`
+        : ''
+    }`,
+    openChanges({ missed })
+  );
 }
 export function removeChosen(kind) {
   const model = studio.model;

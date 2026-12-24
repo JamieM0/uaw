@@ -22,10 +22,10 @@ export function constraints(source, problems = []) {
   }
   return out;
 }
-/* The handler for one task, as text and a line number. */
-export function taskSource(changes, refs, id) {
-  const r = refs.find((x) => x.taskId === id);
-  if (!r || !changes) return null;
+/* Each place where a task's handlers are written, as text and a line number. */
+export const taskSources = (changes, refs, id) =>
+  changes ? refs.filter((ref) => ref.taskId === id).map((ref) => statementAt(changes, ref)) : [];
+function statementAt(changes, r) {
   const start = Math.max(0, changes.lastIndexOf('WorkSpec.', r.offset));
   const open = changes.indexOf('(', start);
   let i = open;

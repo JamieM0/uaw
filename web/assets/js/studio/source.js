@@ -18,7 +18,7 @@ import { analyse } from './run.js';
 import { $$ } from './html.js';
 import { toast, menu } from './layers.js';
 import { FILE } from './project-files.js';
-import { taskSource } from './code-scan.js';
+import { taskSources } from './code-scan.js';
 import { theme, monaco, OPTIONS, stage, load, whenLoaded } from './monaco.js';
 import { plainEditor, lineOf } from './plain-editor.js';
 import { correct, suggestedStart } from './corrections.js';
@@ -277,7 +277,7 @@ function linesFor(id, text) {
       return null;
     }
   } else if (id === 'changes' && selection.kind === 'task') {
-    const src = studio.model && taskSource(text, studio.model.refs, selection.id);
+    const src = studio.model && taskSources(text, studio.model.refs, selection.id)[0];
     if (!src) return null;
     from = src.at;
     to = src.end;

@@ -106,6 +106,8 @@ A task that waits for another selected task moves with it. A task cannot start b
 
 Each of these is one step to undo.
 
+A copied task keeps its **Changes**. If you duplicate one task, the copy starts as soon as its performer is free. Some handlers depend on other code around them, such as a loop, and Studio cannot copy those. It then says so and offers **Open Changes**.
+
 ## Inspect state at a time
 
 Select a task or object to open it in the Inspector. The Inspector shows an object's values at the current time, when each one last changed, and the task that changed it. **History** lists every change with its cause. Select the name of the task to open it. A change that no task makes names the Generator.

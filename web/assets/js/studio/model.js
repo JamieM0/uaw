@@ -2,7 +2,7 @@
 import { humanise, hhmm, sentence, symbol, tagFor } from './format.js';
 import { baseType, isPerformer } from './edit.js';
 import { DAY, frame, dayName, clockAt } from './calendar.js';
-import { taskSource, constraints } from './code-scan.js';
+import { taskSources, constraints } from './code-scan.js';
 import { plainly } from './wording.js';
 import { clashKey, eachClash } from './clashes.js';
 
@@ -78,7 +78,8 @@ export function read({ doc, run, result, text, limit = null }) {
     const scheduled = Number.isFinite(timing?.start);
     const start = scheduled ? timing.start - off : null;
     const end = scheduled ? (timing.completion ?? timing.end) - off : null;
-    const source = taskSource(text.changes, refs, definition.id);
+    const sources = taskSources(text.changes, refs, definition.id);
+    const [source = null] = sources;
     const by = typeof definition.actor_id === 'string' ? definition.actor_id : '';
     return {
       id: definition.id,
@@ -102,7 +103,8 @@ export function read({ doc, run, result, text, limit = null }) {
       fixed: definition.start != null,
       reservations: list(definition.reservations),
       source,
-      effects: (source?.text.match(/\b(?:set|change|move|create|remove)\(/g) || []).length,
+      effects: sources.flatMap(({ text }) => text.match(/\b(?:set|change|move|create|remove)\(/g) || [])
+        .length,
       statuses: statuses.get(definition.id),
       error: timing?.error
     };
@@ -215,6 +217,7 @@ export function read({ doc, run, result, text, limit = null }) {
         : names(problem.detail)) || sentence(problem.title);
     problem.message = plainly(problem, { taskById, byId, nameOf, span }) || problem.original;
   }
+  followed(problems, taskById);
   return {
     doc,
     sim,
@@ -317,6 +320,26 @@ function grouped(problems) {
       ...problem,
       key: [problem.metric_id, problem.instance, problem.detail, clashKey(problem)].join('|')
     }));
+}
+/* A task that waits for a broken one cannot start either. `after` is the key of the Problem at the head of
+   that chain, found along the tasks each one waits for. */
+function followed(problems, taskById) {
+  const knock = (problem) => problem.metric_id === KNOCK_ON;
+  const heads = problems.filter(
+    (problem) => problem.severity === 'error' && !problem.violation && !knock(problem)
+  );
+  for (const problem of problems.filter(knock)) {
+    const seen = new Set(problem.tasks);
+    for (const id of seen) {
+      const head = heads.find((head) => head.tasks.includes(id));
+      if (head) {
+        problem.after = head.key;
+        break;
+      }
+      const task = taskById.get(id);
+      for (const next of [...(task?.all || []), ...(task?.any || [])]) seen.add(next);
+    }
+  }
 }
 /* The tasks that a problem is about: the one that has it, those it clashes with, and those behind it. */
 const tasksIn = ({ context, violation }) => [

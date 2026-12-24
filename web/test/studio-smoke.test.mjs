@@ -770,7 +770,8 @@ visit('the playhead is one whole line: a name fades where it crosses', async (pa
   await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
   for (const [time, crossed] of [
     [500, ['Clean equipment']],
-    [470, ['Knead dough', 'Mix dough', 'Prepare ingredients']],
+    [465, ['Knead dough']],
+    [437, ['Activate yeast', 'Mix dough', 'Prepare ingredients']],
     [620, []]
   ]) {
     await page.evaluate((time) => {
@@ -1513,4 +1514,40 @@ visit(
   },
   null,
   /unpkg\.com/
+);
+
+visit(
+  'a copied task keeps what it changes, and one clash is one problem with its results under it',
+  async (page) => {
+    await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+    await page.evaluate(() => {
+      WorkSpecStudio.studio.screen = 'model';
+      WorkSpecStudio.studio.view.model = 'process';
+      WorkSpecStudio.run('select-task', 'mix_dough');
+    });
+    const before = await files(page);
+    await page.keyboard.press('ControlOrMeta+d');
+    await page.locator('#toast').getByText('10 changes came along').waitFor();
+    assert.match(await page.locator('#toast').innerText(), /when Baker is free/);
+    const after = await files(page);
+    assert.match(after.changes, /task\("mix_dough_copy"\)/);
+    assert.equal(await page.locator('#side .does li').count(), 10);
+    await page.keyboard.press('ControlOrMeta+z');
+    assert.deepEqual(await files(page), before);
+    /* Two tasks at once, by hand: one cause, and four tasks that wait for it. */
+    await page.evaluate(async () => {
+      const { edit } = await import('/assets/js/studio/session.js');
+      edit(({ process: { tasks } }) => {
+        const mix = tasks.findIndex((task) => task.id === 'mix_dough');
+        const { start, ...copy } = structuredClone(tasks[mix]);
+        tasks.splice(mix + 1, 0, { ...copy, id: 'again', name: 'Again', depends_on: ['mix_dough'] });
+      });
+    });
+    await page.getByText('3 problems').click();
+    assert.equal(await page.locator('.pitem:not(.fold)').count(), 3);
+    await page.getByText('4 tasks cannot start because of this').click();
+    assert.equal(await page.locator('.pitem.after').count(), 4);
+    await page.locator('.pitem.after').first().click();
+    assert.match(await page.locator('.pdet').innerText(), /Put that right first:\s+Baker is needed by/);
+  }
 );

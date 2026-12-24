@@ -13,7 +13,7 @@ import { html, $ } from '../html.js';
 import { menu, toast } from '../layers.js';
 import { taskPanel } from './task-panel.js';
 import { objectPanel } from './object-panel.js';
-import { duplicateChosen, removeChosen, severalPanel, shiftChosen } from './several.js';
+import { duplicateChosen, duplicateTask, removeChosen, severalPanel, shiftChosen } from './several.js';
 import { correct, suggestedStart } from '../corrections.js';
 import { running, refuse, setField, now } from './panel-parts.js';
 
@@ -124,6 +124,7 @@ function duplicateSelected() {
   if (!selection || !studio.model) return;
   if (selection.kind === 'element') return panels.duplicateElements?.();
   if (chosen().length > 1) return duplicateChosen(selection.kind);
+  if (selection.kind === 'task') return duplicateTask(selection.id);
   const id = edit((sim) => edits.duplicate(sim, selection.kind, selection.id, studio.model.frame), {
     flash: true
   });

@@ -23,6 +23,15 @@ export function eachClash(problem) {
   }
   return [...out.values()];
 }
+/* The task that a copy of this one can follow, so that whoever does it is free for the whole of it. */
+export function followFor(task) {
+  const length = task.end - task.start;
+  const last = (task.performer?.tasks || []).reduce(
+    (last, next) => (next.end > last.end && next.start < last.end + length ? next : last),
+    task
+  );
+  return last.made ? task : last;
+}
 /* The task that came second can wait for the others, or go to someone else. Null where it cannot. */
 export function waysOut(model, problem) {
   const ids = clashIds(problem);

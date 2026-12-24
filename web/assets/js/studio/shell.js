@@ -3,7 +3,7 @@ import { $, raw, html } from './html.js';
 import { btn, icon, tabs, count, empty } from './ui.js';
 import * as commands from './commands.js';
 import { studio, momentOpen, roomy, SCREENS, VIEWS } from './state.js';
-import { openProblems } from './session.js';
+import { openProblems, toFix } from './session.js';
 import * as projects from './views/projects.js';
 import { plural } from './format.js';
 import { status, DAY, label } from './model.js';
@@ -59,7 +59,7 @@ export function head() {
       </div>
       <nav></nav>
       ${end('')}`;
-  const count = openProblems().length;
+  const count = toFix().length;
   const known = studio.model && !studio.needsCheck;
   return html`<div>
       <button type="button" class="mark" data-act="screen" data-arg="projects" aria-label="Projects">
@@ -229,7 +229,7 @@ const counts = (model) => ({
 export function bar(model) {
   const on = studio.view[studio.screen];
   const tally = studio.screen === 'model' ? counts(model) : {};
-  const bad = openProblems().length;
+  const bad = toFix().length;
   return html`<div class="bar">
     ${tabs(
       studio.screen === 'model' ? 'Model views' : 'Simulate views',

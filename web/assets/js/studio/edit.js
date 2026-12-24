@@ -369,7 +369,7 @@ export function addElement(display, type, at = {}) {
 }
 
 /* ---------- Copying and removing ---------- */
-export function duplicate(sim, kind, id, f) {
+export function duplicate(sim, kind, id, f, after = id) {
   const items = itemsOf(sim, kind);
   const was = item(sim, kind, id);
   if (!was) return null;
@@ -379,10 +379,10 @@ export function duplicate(sim, kind, id, f) {
     items.map((x) => x?.id)
   );
   if (copy.name) copy.name = `${was.name} copy`;
-  /* A copied task follows the original, so the two never land on top of each other. */
+  /* A copied task follows the original, or the task after which its performer is free. */
   if (kind === 'task') {
     delete copy.start;
-    copy.depends_on = [id];
+    copy.depends_on = [after];
   }
   if (copy.shape) {
     const step = sim.world?.layout?.meta?.pixels_per_unit || 20;

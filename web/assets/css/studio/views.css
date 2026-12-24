@@ -807,6 +807,10 @@ button.tl-label:hover {
   align-items: center;
   color: var(--soft);
 }
+.pitem.fold.under,
+.pitem.after {
+  padding-left: calc(var(--edge) + 1.5rem);
+}
 .pitem.fold .i {
   margin: 0;
   color: var(--soft);

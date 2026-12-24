@@ -235,6 +235,51 @@ export function putChange(text, reading, item, change) {
 }
 const quoteIn = (text, item) => /['"]/.exec(text.slice(item.start, item.end))?.[0] || styleOf(text).quote;
 
+/* The source with the handlers of some tasks written again for their copies. copies: original ID to new ID.
+   A handler can lean on code around it, so each copy counts only when the package reads the same effects
+   from it as from the original. Returns { text, count, missed }: how many effects came along, and the
+   tasks whose handlers did not. */
+export function copyChanges(text, reading, copies) {
+  const { quote } = styleOf(text);
+  const missed = [];
+  let count = 0;
+  for (const [from, to] of copies) {
+    const before = reading.again(text);
+    const has = ({ effects }, id) =>
+      ['start', 'completion'].map((phase) => effects?.get(`${id}:${phase}`) || []);
+    const handlers = before.analysis.handlers.filter((handler) => handler.taskId === from);
+    const wanted = has(before, from);
+    if (!handlers.length && !wanted.flat().length) continue;
+    const head = `WorkSpec.task(${spell(to, quote)})`;
+    /* Each handler as a statement of its own. Another one can follow it in the same chain. */
+    const pieces = handlers.flatMap(({ offset, endOffset }) => {
+      const lead = `\n${indentAt(text, offset)}`;
+      const out = [];
+      for (let from = offset, open = code(text, endOffset); from >= 0;) {
+        const end = past(text, open);
+        out.push(`${head}.${text.slice(from, end).replaceAll(lead, '\n')};`);
+        const next = /^\s*\.\s*(?=on(?:Start|Complete)\s*\()/.exec(text.slice(end));
+        from = next ? end + next[0].length : -1;
+        open = text.indexOf('(', from);
+      }
+      return out;
+    });
+    const was = text.trimEnd();
+    const next = `${was}\n\n${pieces.join('\n')}\n`;
+    const after = reading.again(next);
+    if (
+      pieces.length &&
+      after.effects &&
+      same(has(after, to), wanted) &&
+      onlyTask(before.effects, after.effects, to)
+    ) {
+      text = next;
+      count += wanted.flat().length;
+    } else missed.push(from);
+  }
+  return { text, count, missed };
+}
+
 /* True when only this task's effects differ, so an edit can never disturb another task. */
 export function onlyTask(before, after, taskId) {
   if (!after) return false;

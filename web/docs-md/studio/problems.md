@@ -30,6 +30,8 @@ Select a Problem in the list. Studio shows:
 - the values that the rule read, drawn over the run;
 - the objects and tasks involved.
 
+If one broken task stops others, the list shows them folded under it: **4 tasks cannot start because of this**. Put the first Problem right, and the others go with it. The number in the header does not count them. A rule that was tested while tasks could not start says how many were missing.
+
 The [Problems reference](/docs/workspec/problems/) defines Problem fields, scopes, provenance, and stable metric IDs. The [Constraint violations reference](/docs/workspec/constraints/violations/) defines domain violation results.
 
 Studio says what is wrong in plain words. When these differ from WorkSpec's own message, or one cause has several reports, **What WorkSpec reports** lists every message with its metric ID.
