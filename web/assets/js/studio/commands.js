@@ -28,6 +28,8 @@ export const keyText = (combo) =>
     .map((key) => KEYS[key] || (key.length > 1 ? key : key.toUpperCase()))
     .join('');
 export const here = () => Boolean(studio.project) && studio.screen !== 'projects';
+/* The lists and the timeline can have everything in them selected. */
+const canPickAll = () => Boolean($('#main .rowlink[data-act^="select-"], #main .tl [data-drag]'));
 const model = () => here() && Boolean(studio.model);
 const timed = () => model() && studio.model.timed.length > 0;
 const sel = () => model() && Boolean(studio.selection);
@@ -100,6 +102,7 @@ const LIST = [
   ['upload', 'Add', 'Upload images', 'image', '', here],
   ['undo', 'Edit', 'Undo', 'undo', 'mod+z', () => here() && history.past.length > 0],
   ['redo', 'Edit', 'Redo', 'redo', 'mod+shift+z', () => here() && history.next.length > 0],
+  ['select-all', 'Edit', 'Select everything in the list', 'check', 'mod+a', () => model() && canPickAll()],
   ['duplicate-item', 'Edit', 'Duplicate what is selected', 'copy', 'mod+d', sel],
   ['delete', 'Edit', 'Delete what is selected', 'trash', 'backspace', sel],
   ['reveal', 'Edit', 'Show what is selected in the source', 'code', 'mod+j', sel],
@@ -201,7 +204,7 @@ export function shortcut(event, run) {
   const command = LIST.find((x) => x.combo && x.combo === combo && x.when());
   if (!command) return false;
   if (typing && !/^(mod|alt)\+/.test(combo)) return false;
-  if (typing && /^(undo|redo|duplicate-item|delete)$/.test(command.id)) return false;
+  if (typing && /^(undo|redo|select-all|duplicate-item|delete)$/.test(command.id)) return false;
   if (
     combo === 'space' &&
     event.target.matches?.('button, a, [role=option]') &&
@@ -221,6 +224,8 @@ export function shortcut(event, run) {
 }
 function shortcuts() {
   const extra = [
+    ['Edit', 'Add the next row to the selection', 'shift+↑', 'shift+↓'],
+    ['Edit', 'Add or take away one', 'shift+enter'],
     ['Edit', 'Move a task on the timeline', 'alt+left', 'alt+right'],
     ['Edit', 'Change how long it takes', 'shift+alt+left', 'shift+alt+right'],
     ['Edit', 'Give it to another performer', 'alt+↑', 'alt+↓'],

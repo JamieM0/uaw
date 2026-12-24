@@ -140,6 +140,38 @@
 </table></div>
 <p>Every actor has a lane, even one without tasks. Equipment and services without tasks appear along the bottom of the timeline while you drag a task. Drop the task on one to give it the task.</p>
 <p>Press <strong>Escape</strong> during a drag to cancel it. A task that starts after other tasks moves with them, so change its start in the Inspector.</p>
+<h2 id="change-several-tasks-at-once">Change several tasks at once</h2>
+<p>You can select more than one task or object, and change them together. This works in <strong>Process</strong>, <strong>Objects</strong>, and <strong>Timeline</strong>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Selection</th>
+<th>Pointer</th>
+<th>Keyboard</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Add one, or take it away</td>
+<td><strong>Cmd</strong> and select. On Windows or Linux, <strong>Ctrl</strong> and select</td>
+<td><strong>Shift+Enter</strong></td>
+</tr>
+<tr>
+<td>Take every row up to this one, in a table</td>
+<td><strong>Shift</strong> and select</td>
+<td><strong>Shift</strong> with up or down</td>
+</tr>
+<tr>
+<td>Select everything in the list</td>
+<td>None</td>
+<td><strong>Cmd+A</strong> or <strong>Ctrl+A</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>The Inspector then shows the fields that the selected items share. <strong>Different</strong> means that their values differ. For tasks, you can change the performer, the location, and the duration. To move them in time, enter a length of time and select <strong>Earlier</strong> or <strong>Later</strong>. You can also drag one of them on the timeline, and the others move with it. For objects, you can change the location.</p>
+<p>A task that waits for another selected task moves with it. A task cannot start before a task that it waits for has finished. If that stops a task, Studio says so.</p>
+<p><strong>Duplicate</strong> copies the selected tasks as one block of work. The copies wait for each other as the originals do, and the block starts when the last original ends. In a project of several days, the copies go to the same hours of a later day. <strong>Delete</strong> removes all of the selected items.</p>
+<p>Each of these is one step to undo.</p>
 <h2 id="inspect-state-at-a-time">Inspect state at a time</h2>
 <p>Select a task or object to open it in the Inspector. The Inspector shows an object's values at the current time, when each one last changed, and the task that changed it. <strong>History</strong> lists every change with its cause. Select the name of the task to open it. A change that no task makes names the Generator.</p>
 <p>Studio reads these values from runtime snapshots, which include Changes and Generator effects. Objects that the run creates appear after they are created. Deleted objects disappear after their removal time.</p>
@@ -152,7 +184,7 @@
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#read-the-timeline">Read the timeline</a></li><li class="toc-level-2"><a href="#play-the-run">Play the run</a></li><li class="toc-level-2"><a href="#move-to-a-time">Move to a time</a></li><li class="toc-level-2"><a href="#zoom">Zoom</a></li><li class="toc-level-2"><a href="#add-a-task">Add a task</a></li><li class="toc-level-2"><a href="#say-what-a-task-changes">Say what a task changes</a></li><li class="toc-level-2"><a href="#edit-tasks-on-the-timeline">Edit tasks on the timeline</a></li><li class="toc-level-2"><a href="#inspect-state-at-a-time">Inspect state at a time</a></li><li class="toc-level-2"><a href="#use-day-week-and-month-views">Use day, week, and month views</a></li><li class="toc-level-2"><a href="#follow-a-problem-to-the-timeline">Follow a Problem to the timeline</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#read-the-timeline">Read the timeline</a></li><li class="toc-level-2"><a href="#play-the-run">Play the run</a></li><li class="toc-level-2"><a href="#move-to-a-time">Move to a time</a></li><li class="toc-level-2"><a href="#zoom">Zoom</a></li><li class="toc-level-2"><a href="#add-a-task">Add a task</a></li><li class="toc-level-2"><a href="#say-what-a-task-changes">Say what a task changes</a></li><li class="toc-level-2"><a href="#edit-tasks-on-the-timeline">Edit tasks on the timeline</a></li><li class="toc-level-2"><a href="#change-several-tasks-at-once">Change several tasks at once</a></li><li class="toc-level-2"><a href="#inspect-state-at-a-time">Inspect state at a time</a></li><li class="toc-level-2"><a href="#use-day-week-and-month-views">Use day, week, and month views</a></li><li class="toc-level-2"><a href="#follow-a-problem-to-the-timeline">Follow a Problem to the timeline</a></li></ol></aside>
             </div>
         </main>
     </div>

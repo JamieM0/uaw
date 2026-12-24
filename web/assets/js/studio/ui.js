@@ -104,7 +104,7 @@ export const input = (set, value, options = {}) => {
           }</span
         >`
       : box
-  }${error ? html`<span class="error" id="${id}" role="alert">${error.text}</span>` : ''}`;
+  }${error ? html`<span class="error" id="${id}" data-key="${id}" role="alert">${error.text}</span>` : ''}`;
 };
 export const area = (set, value, options = {}) =>
   html`<textarea

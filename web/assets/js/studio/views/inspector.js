@@ -2,7 +2,7 @@
 import { btn, icon, tabs } from '../ui.js';
 import { momentOpen, savePrefs } from '../state.js';
 import { widthOf } from '../split.js';
-import { studio, edit, render, select as choose, openProblems } from '../session.js';
+import { chosen, studio, edit, render, select as choose, openProblems } from '../session.js';
 import { label, status } from '../model.js';
 import { glyph, performerMark } from '../parts.js';
 import * as edits from '../edit.js';
@@ -13,6 +13,7 @@ import { html, $ } from '../html.js';
 import { menu, toast } from '../layers.js';
 import { taskPanel } from './task-panel.js';
 import { objectPanel } from './object-panel.js';
+import { duplicateChosen, removeChosen, severalPanel, shiftChosen } from './several.js';
 import { correct, suggestedStart } from '../corrections.js';
 import { running, refuse, setField, now } from './panel-parts.js';
 
@@ -59,6 +60,8 @@ export function side(model, pair) {
 function inspector(model) {
   const selection = studio.selection;
   if (!selection) return moment(model);
+  const ids = /^(task|object)$/.test(selection.kind) ? chosen() : [];
+  if (ids.length > 1) return severalPanel(model, selection.kind, ids);
   const task =
     {
       task: () => taskPanel(model, model.taskById.get(selection.id)),
@@ -106,6 +109,7 @@ function removeSelected() {
   const selection = studio.selection;
   if (!selection || !studio.model) return;
   if (selection.kind === 'element') return panels.removeElements?.();
+  if (chosen().length > 1) return removeChosen(selection.kind);
   const it = now();
   if (!it) return;
   const name =
@@ -119,6 +123,7 @@ function duplicateSelected() {
   const selection = studio.selection;
   if (!selection || !studio.model) return;
   if (selection.kind === 'element') return panels.duplicateElements?.();
+  if (chosen().length > 1) return duplicateChosen(selection.kind);
   const id = edit((sim) => edits.duplicate(sim, selection.kind, selection.id, studio.model.frame), {
     flash: true
   });
@@ -126,16 +131,20 @@ function duplicateSelected() {
 }
 export function itemMenu(_, el) {
   const kind = studio.selection.kind;
+  const many = kind !== 'element' && chosen().length > 1;
   menu(
     el,
     [
-      { text: 'Show in source', icon: 'code', run: () => panels.reveal() },
+      !many && { text: 'Show in source', icon: 'code', run: () => panels.reveal() },
       kind !== 'connection' && { text: 'Duplicate', icon: 'copy', key: '⌘D', run: duplicateSelected },
-      kind === 'task' && {
-        text: 'Go to its start',
-        icon: 'clock',
-        run: () => panels.goto(studio.model.taskById.get(studio.selection.id).start)
-      },
+      many && kind === 'task' && { text: 'Move 15 min earlier', icon: 'back', run: () => shiftChosen(-15) },
+      many && kind === 'task' && { text: 'Move 15 min later', icon: 'fwd', run: () => shiftChosen(15) },
+      !many &&
+        kind === 'task' && {
+          text: 'Go to its start',
+          icon: 'clock',
+          run: () => panels.goto(studio.model.taskById.get(studio.selection.id).start)
+        },
       ...panels.extras(kind),
       '-',
       { text: 'Delete', icon: 'trash', key: '⌫', run: removeSelected }

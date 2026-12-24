@@ -1,13 +1,15 @@
 /* Choosing who does a task, and naming someone new without leaving the task. */
-import { editable, studio, edit, render } from '../session.js';
+import { chosen, editable, studio, edit, render } from '../session.js';
 import { html, $, patch } from '../html.js';
 import { field, input, select } from '../ui.js';
 import { ask, menu, toast } from '../layers.js';
-import { humanise } from '../format.js';
+import { humanise, plural } from '../format.js';
 import { addObject, isPerformer, item, setAt } from '../edit.js';
 
 /* The option that means "someone who is not in the list yet". It can never be an ID. */
 export const NEW = '+new';
+/* What a list shows while several tasks or objects differ. */
+export const MIXED = '+mixed';
 export const performersOf = (model) => model.objects.filter((object) => isPerformer(model.sim, object.type));
 const nameOf = (person) => person.name || humanise(person.id);
 export const performerOptions = (people) => people.map((person) => [person.id, nameOf(person)]);
@@ -61,8 +63,13 @@ export const performerId = (sim, who) => (who.name ? hire(sim, who.name) : who.i
 
 /* ---------- For a task that exists ---------- */
 /* A list changes the task at once, so naming someone new is a button beside it and never one of its options. */
-export const givePerformer = (taskId, id) =>
-  edit((sim) => setAt(item(sim, 'task', taskId), 'actor_id', id), { flash: true });
+export const givePerformer = (taskId, id) => edit((sim) => give(sim, taskId, id), { flash: true });
+/* Stands for every selected task, where a task's ID is expected. */
+export const ALL = '+all';
+const give = (sim, taskId, id) => {
+  for (const one of taskId === ALL ? chosen('task') : [taskId])
+    setAt(item(sim, 'task', one) || {}, 'actor_id', id);
+};
 /* Someone else for a task, those with nothing else to do at that time first. */
 export function giveMenu(anchor, taskId) {
   const model = studio.model;
@@ -94,18 +101,21 @@ export function giveMenu(anchor, taskId) {
 async function newPerformer(taskId) {
   if (!editable()) return render();
   const task = studio.model?.taskById.get(taskId);
+  const work = taskId === ALL ? plural(chosen('task').length, 'task') : `“${task?.name || humanise(taskId)}”`;
   const name = await ask({
     title: 'New performer',
     label: 'Name',
     placeholder: 'For example, Baker',
-    hint: task ? `They are added to Objects as an actor, and given “${task.name}”.` : '',
+    hint: `They are added to Objects as an actor, and given ${work}.`,
     yes: 'Add performer'
   });
   if (!name) return render();
-  edit((sim) => setAt(item(sim, 'task', taskId), 'actor_id', hire(sim, name)), { flash: true });
-  toast(`${name} now does “${task?.name || humanise(taskId)}”.`);
+  edit((sim) => give(sim, taskId, hire(sim, name)), { flash: true });
+  toast(`${name} now does ${work}.`);
 }
 export const acts = { 'new-performer': newPerformer };
 export const sets = {
-  'give-performer': (value, el) => givePerformer(el.dataset.arg, value)
+  'give-performer': (value, el) => {
+    if (value !== MIXED) givePerformer(el.dataset.arg, value);
+  }
 };

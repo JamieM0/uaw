@@ -87,6 +87,24 @@ Every actor has a lane, even one without tasks. Equipment and services without t
 
 Press **Escape** during a drag to cancel it. A task that starts after other tasks moves with them, so change its start in the Inspector.
 
+## Change several tasks at once
+
+You can select more than one task or object, and change them together. This works in **Process**, **Objects**, and **Timeline**.
+
+| Selection | Pointer | Keyboard |
+|---|---|---|
+| Add one, or take it away | **Cmd** and select. On Windows or Linux, **Ctrl** and select | **Shift+Enter** |
+| Take every row up to this one, in a table | **Shift** and select | **Shift** with up or down |
+| Select everything in the list | None | **Cmd+A** or **Ctrl+A** |
+
+The Inspector then shows the fields that the selected items share. **Different** means that their values differ. For tasks, you can change the performer, the location, and the duration. To move them in time, enter a length of time and select **Earlier** or **Later**. You can also drag one of them on the timeline, and the others move with it. For objects, you can change the location.
+
+A task that waits for another selected task moves with it. A task cannot start before a task that it waits for has finished. If that stops a task, Studio says so.
+
+**Duplicate** copies the selected tasks as one block of work. The copies wait for each other as the originals do, and the block starts when the last original ends. In a project of several days, the copies go to the same hours of a later day. **Delete** removes all of the selected items.
+
+Each of these is one step to undo.
+
 ## Inspect state at a time
 
 Select a task or object to open it in the Inspector. The Inspector shows an object's values at the current time, when each one last changed, and the task that changed it. **History** lists every change with its cause. Select the name of the task to open it. A change that no task makes names the Generator.

@@ -982,6 +982,103 @@ visit('every actor has a lane, and idle equipment can be given a dragged task', 
   ]);
 });
 
+visit('several tasks or objects are chosen, moved, given away, copied and deleted together', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  await page.evaluate(() => WorkSpecStudio.run('view-model', 'process'));
+  const chosen = () =>
+    page.evaluate(() => {
+      const now = WorkSpecStudio.studio.selection;
+      return now ? now.ids || [now.id] : [];
+    });
+  const start = (id) => page.evaluate((x) => WorkSpecStudio.studio.model.taskById.get(x).start, id);
+  const steps = () => page.evaluate(() => WorkSpecStudio.studio.model.tasks.length);
+  const row = (id) => page.locator(`.table tr[data-key=${id}]`);
+  const beside = { position: { x: 480, y: 10 } };
+  await row('mix_dough').click(beside);
+  await row('clean_equipment').click({ ...beside, modifiers: ['Shift'] });
+  assert.deepEqual(await chosen(), ['mix_dough', 'knead_dough', 'clean_equipment']);
+  assert.equal(await page.evaluate(() => getSelection().toString()), '', 'no text is selected');
+  await row('clean_equipment').click({ ...beside, modifiers: ['ControlOrMeta'] });
+  assert.deepEqual(await chosen(), ['mix_dough', 'knead_dough']);
+  await row('knead_dough').locator('.rowlink').focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  assert.deepEqual(await chosen(), ['mix_dough', 'knead_dough', 'clean_equipment']);
+  assert.equal(await page.locator('.table tr[aria-selected=true]').count(), 3);
+  assert.equal(await page.locator('#side h2').textContent(), '3 tasks');
+
+  /* Their performers differ, and one choice gives all three to the same one. */
+  const performer = page.locator('#side [data-set=give-performer]');
+  assert.equal(
+    await performer
+      .locator('option:checked')
+      .textContent()
+      .then((x) => x.trim()),
+    'Different'
+  );
+  await performer.selectOption('assistant');
+  assert.equal(
+    await page.evaluate(
+      () => WorkSpecStudio.studio.model.everyone.find((one) => one.id === 'assistant').tasks.length
+    ),
+    5
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.equal(await chosen().then((ids) => ids.length), 3, 'undo selects them again');
+  await page.locator('#side [data-set=shift-by]').fill('half an hour');
+  await page.locator('#side [data-set=shift-by]').press('Enter');
+  assert.match(await page.locator('#side .error').textContent(), /length of time/);
+  await page.locator('#side [data-set=shift-by]').fill('30');
+  await page.locator('#side [data-act=shift]', { hasText: 'Later' }).click();
+  assert.deepEqual([await start('mix_dough'), await start('knead_dough')], [445, 465]);
+  assert.match(await page.locator('#toast').textContent(), /Moved 3 tasks 30 min later/);
+  await page.evaluate(() => WorkSpecStudio.run('undo'));
+  assert.equal(await start('mix_dough'), 415, 'one step of undo for all of them');
+
+  /* On the timeline they are dragged together, and each keeps its distance from the others. */
+  await page.evaluate(() => WorkSpecStudio.run('view-simulate', 'timeline'));
+  assert.equal(await page.locator('.tl .task[aria-pressed=true]').count(), 3);
+  const bar = await page.locator('.tl [data-bar=knead_dough]').boundingBox();
+  await page.mouse.move(bar.x + 6, bar.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(bar.x + 60, bar.y + 8, { steps: 4 });
+  assert.equal(await page.locator('.tl .task.lifted').count(), 3);
+  await page.mouse.up();
+  const moved = (await start('mix_dough')) - 415;
+  assert.ok(moved > 0);
+  assert.deepEqual([await start('knead_dough'), await start('clean_equipment')], [435 + moved, 450 + moved]);
+  await page.locator('.tl [data-bar=knead_dough]').focus();
+  await page.keyboard.press('Alt+ArrowLeft');
+  assert.equal(await start('mix_dough'), 410 + moved);
+  await page.evaluate(() => WorkSpecStudio.run('undo'));
+  await page.evaluate(() => WorkSpecStudio.run('undo'));
+  assert.equal(await start('mix_dough'), 415);
+
+  const before = await steps();
+  await page.keyboard.press('ControlOrMeta+d');
+  assert.equal(await steps(), before + 3);
+  assert.deepEqual(await chosen(), ['mix_dough_copy', 'knead_dough_copy', 'clean_equipment_copy']);
+  await page.keyboard.press('Backspace');
+  assert.equal(await steps(), before);
+  assert.deepEqual(await chosen(), []);
+  await page.locator('#toast button', { hasText: 'Undo' }).click();
+  assert.equal(await steps(), before + 3);
+  assert.equal(await page.locator('#toast').textContent(), '', 'the message goes with the edit it was about');
+
+  /* Objects, and the menu where the pointer is, anywhere on a row. */
+  await page.evaluate(() => WorkSpecStudio.run('view-model', 'objects'));
+  await page.keyboard.press('ControlOrMeta+a');
+  const all = await chosen();
+  assert.equal(all.length, await page.locator('.table.things .rowlink').count());
+  await page.locator(`.table tr[data-key=${all[1]}]`).click(beside);
+  await page.locator(`.table tr[data-key=${all[2]}]`).click({ ...beside, modifiers: ['ControlOrMeta'] });
+  await page.locator(`.table tr[data-key=${all[2]}]`).click({ ...beside, button: 'right' });
+  assert.deepEqual((await chosen()).sort(), [all[1], all[2]].sort(), 'the menu is for all of them');
+  await page.locator('.menu button', { hasText: 'Duplicate' }).click();
+  assert.equal(await page.locator('.table.things .rowlink').count(), all.length + 2);
+  assert.equal(await page.locator('#side h2').textContent(), '2 objects');
+});
+
 visit('a clash names its tasks and its time, in both of them, and offers two ways out', async (page) => {
   await emptyProject(page, 'Clash');
   await page.evaluate(() => {

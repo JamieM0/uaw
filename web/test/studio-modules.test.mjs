@@ -619,3 +619,71 @@ test('connections keep their own ports, go round cards, and stop short of them a
         );
     }
 });
+
+test('several tasks at once: moving keeps who waits for whom, and copies form a block of their own', async () => {
+  const B = await studio('bulk-edits.js');
+  const { resolve } = await studio('run.js');
+  const doc = (tasks) => document({ process: { tasks } });
+  const open = (tasks) => {
+    const text = files(doc(tasks));
+    return { sim: JSON.parse(text.start).simulation, model: resolve(text, {}).model };
+  };
+  const task = (id, more) => ({ id, actor_id: 'worker', duration: '30m', ...more });
+  const day = [
+    task('mix', { start: '08:00' }),
+    task('rest', { depends_on: ['mix'] }),
+    task('check', { depends_on: { any: ['rest'] }, start: '09:15' }),
+    task('bake', { depends_on: ['check'] })
+  ];
+  const after = ({ sim }) => {
+    const { model } = resolve(files({ simulation: sim }), {});
+    return Object.fromEntries(model.timed.map((one) => [one.id, one.start]));
+  };
+  let at = open(day);
+  assert.deepEqual(after(at), { mix: 480, rest: 510, check: 555, bake: 585 });
+  assert.deepEqual(B.shiftTasks(at.sim, at.model, ['mix', 'rest', 'check'], 20), []);
+  assert.deepEqual(after(at), { mix: 500, rest: 530, check: 575, bake: 605 });
+  assert.deepEqual(
+    at.sim.process.tasks.map((one) => one.start),
+    ['08:20', undefined, '09:35', undefined],
+    'only a task with a time of its own gets a new one'
+  );
+  at = open(day);
+  assert.deepEqual(B.shiftTasks(at.sim, at.model, ['rest', 'check'], -30), ['rest', 'check']);
+  assert.deepEqual(
+    after(at),
+    { mix: 480, rest: 510, check: 540, bake: 570 },
+    'nothing starts before what it waits for'
+  );
+  at = open(day);
+  assert.deepEqual(B.shiftTasks(at.sim, at.model, ['bake'], 60), []);
+  assert.equal(after(at).bake, 645, 'one that waits can start later, at a time of its own');
+
+  at = open(day);
+  const copies = B.duplicateTasks(at.sim, at.model, ['rest', 'check']);
+  assert.deepEqual(
+    [...copies],
+    [
+      ['rest', 'rest_copy'],
+      ['check', 'check_copy']
+    ]
+  );
+  assert.deepEqual(
+    at.sim.process.tasks.map((one) => one.id),
+    ['mix', 'rest', 'check', 'rest_copy', 'check_copy', 'bake']
+  );
+  const [first, second] = at.sim.process.tasks.slice(3, 5);
+  assert.deepEqual(
+    [first.depends_on, first.start],
+    [undefined, '09:45'],
+    'the block follows the last original'
+  );
+  assert.deepEqual([second.depends_on, second.start], [{ any: ['rest_copy'] }, '10:30']);
+  at = open([...day, task('late', { start: { day: 2, time: '08:00' } })]);
+  B.duplicateTasks(at.sim, at.model, ['mix', 'rest']);
+  assert.deepEqual(
+    at.sim.process.tasks[2].start,
+    { day: 2, time: '08:00' },
+    'over several days, the next day'
+  );
+});

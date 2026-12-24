@@ -41,7 +41,7 @@ import * as twoVersions from './views/two-versions.js';
 import { panels } from './views/panels.js';
 import { html, patch, $, $$ } from './html.js';
 import { token } from './parts.js';
-import { listen, rowKeys, tabKeys, tips } from './events.js';
+import { clickLike, listen, rowKeys, tabKeys, tips } from './events.js';
 import { layerKeys, layerOpen, menu } from './layers.js';
 import { wide, widthOf, resizeBy, dragSplit } from './split.js';
 import { putBack, tryAgain } from './field-errors.js';
@@ -56,6 +56,7 @@ import * as timelineGestures from './views/timeline-gestures.js';
 import * as samples from './views/samples.js';
 import * as libraries from './views/libraries.js';
 import * as taskPanel from './views/task-panel.js';
+import * as several from './views/several.js';
 import * as taskChanges from './views/task-changes.js';
 import * as objectPanel from './views/object-panel.js';
 import * as causes from './views/causes.js';
@@ -141,7 +142,7 @@ function followSelection() {
   const now = `${studio.screen} ${studio.selection?.kind} ${studio.selection?.id}`;
   if (now === followed) return;
   followed = now;
-  if (studio.selection)
+  if (studio.selection && !studio.selection.ids)
     $('.outline [aria-current="true"], .table tr[aria-selected="true"]', el.main)?.scrollIntoView({
       block: 'nearest'
     });
@@ -299,8 +300,9 @@ const acts = Object.assign(
       if (studio.selection?.kind !== 'task' && studio.selection?.kind !== 'object') studio.selection = null;
       goTo('simulate', id);
     },
-    'select-task': (id) => select('task', id),
-    'select-object': (id) => select('object', id, { inspect: studio.inspect }),
+    'select-task': (id, el, event) => several.pickMore('task', id, el, event) || select('task', id),
+    'select-object': (id, el, event) =>
+      several.pickMore('object', id, el, event) || select('object', id, { inspect: studio.inspect }),
     'select-location': (id) => select('location', id),
     deselect: () => select(null),
     'go-time': (time) => {
@@ -351,6 +353,7 @@ const acts = Object.assign(
   inspector.acts,
   panelParts.acts,
   taskPanel.acts,
+  several.acts,
   taskChanges.acts,
   performers.acts,
   causes.acts,
@@ -412,6 +415,7 @@ const sets = Object.assign(
   },
   inspector.sets,
   taskPanel.sets,
+  several.sets,
   performers.sets,
   objectPanel.sets,
   source.sets,
@@ -507,6 +511,11 @@ document.addEventListener('keydown', (event) => {
   )
     return;
   if (event.key === 'Enter' && tryAgain(event.target)) return;
+  /* Shift and Enter on a row or a bar that has the focus does what Shift and a click does. */
+  if (event.key === 'Enter' && event.shiftKey && event.target.matches?.('.rowlink, [data-drag]')) {
+    event.preventDefault();
+    return clickLike(event.target, event);
+  }
   if (event.key === 'Escape' && !event.target.closest?.('.monaco-editor')) {
     if (event.target.matches?.('input, textarea')) {
       if (event.target.matches('#side [data-set]')) putBack(event.target, render);
@@ -545,7 +554,9 @@ for (const type of ['dragover', 'dragleave', 'drop'])
   });
 /* The same menu as the one in the side panel, where the pointer is. */
 document.addEventListener('contextmenu', (event) => {
-  const row = event.target.closest?.('#main [data-act^="select-"]');
+  const row =
+    event.target.closest?.('#main [data-act^="select-"]') ||
+    event.target.closest?.('#main .table tr')?.querySelector('.rowlink[data-act^="select-"]');
   if (!row || layerOpen() || studio.screen === 'projects') return;
   event.preventDefault();
   const kind = row.dataset.act.slice(7);

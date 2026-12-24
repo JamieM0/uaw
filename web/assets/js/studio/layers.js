@@ -239,6 +239,10 @@ export const ask = (options) =>
   }).done;
 
 let timer;
+export const hush = () => {
+  const node = $('#toast');
+  if (node) node.textContent = '';
+};
 export function toast(text, action) {
   const node = $('#toast');
   if (!node) return;

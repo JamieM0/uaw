@@ -125,6 +125,14 @@ function children(current, wanted) {
       current.insertBefore(node, old);
       continue;
     }
+    /* One thing went away before this one, as an error does. What follows stays: it may be half-way
+       through a click. */
+    if (following?.nodeType === 1 && !same(old, node) && same(following, node)) {
+      old.replaceWith();
+      element(following, node);
+      old = following.nextSibling;
+      continue;
+    }
     if (!same(old, node)) old.replaceWith(node);
     else if (node.nodeType === 3) {
       if (old.data !== node.data) old.data = node.data;

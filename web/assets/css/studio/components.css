@@ -341,6 +341,10 @@ textarea.input {
   background-color: transparent;
   border-color: transparent;
 }
+.props .btns {
+  display: flex;
+  gap: var(--s1);
+}
 .props .two {
   gap: var(--s1);
 }
@@ -522,7 +526,7 @@ button.token:hover {
   outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
-.table tr[aria-selected='true'] td {
+.table tbody tr[aria-selected='true'] td {
   background: var(--picked);
 }
 .table tr[aria-selected='true'] td:first-child {

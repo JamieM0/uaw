@@ -70,7 +70,7 @@ web/
 | `project-store.js` | Projects in a folder, in the browser, or in memory; trust, checkpoints, images |
 | `project-files.js`, `directories.js`, `old-projects.js` | The files of a project, how to read and write them, and projects from earlier versions |
 | `run.js`, `model.js`, `time-axis.js`, `tracks.js`, `code-scan.js` | One call to the WorkSpec package, and the questions views ask of its result |
-| `edit.js`, `source-tools.js`, `corrections.js`, `clashes.js` | Edits to the Starting State that change only the affected lines, and the ways out of a Problem |
+| `edit.js`, `bulk-edits.js`, `source-tools.js`, `corrections.js`, `clashes.js` | Edits to the Starting State that change only the affected lines, and the ways out of a Problem |
 | `js-text.js`, `changes-source.js`, `rules-source.js` | Reading and writing the parts of Changes and Constraints that the forms can show |
 | `source.js`, `plain-editor.js`, `monaco.js`, `source-diff.js` | The source files as text, the plain editor that shows at once, the code editor that takes over, and comparing versions |
 | `wording.js` | Plain words for the package's Problems. The package's own message is always kept beside them |
@@ -79,7 +79,7 @@ web/
 | `icons.js`, `parts.js`, `pictures.js`, `canvas.js`, `wires.js` | Icons, the drawing of tasks and values, images, the shared canvas, and the lines between cards on it |
 | `commands.js` | Every command and shortcut, once |
 | `transfer.js`, `upgrade.js`, `custom-rules.js` | Import and export, WorkSpec updates, older custom rules |
-| `views/` | One module for each view, inspector panel, and dialog, plus `performers.js` (choosing or naming who does a task), `starting-points.js` (first steps in an empty view), and `causes.js` (the task or Generator behind a change) |
+| `views/` | One module for each view, inspector panel, and dialog, plus `performers.js` (choosing or naming who does a task), `several.js` (choosing and changing several tasks or objects), `starting-points.js` (first steps in an empty view), and `causes.js` (the task or Generator behind a change) |
 
 `npm run format` formats all of it with Prettier. `npm run format:check` is part of CI.
 To skip formatting commits in blame, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.

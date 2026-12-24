@@ -121,7 +121,8 @@ export function timeline(model, width, height) {
   const tracks = tracksOf(model)
     .map((key) => model.series.get(key))
     .filter(Boolean);
-  const sel = studio.selection?.kind === 'task' && model.taskById.get(studio.selection.id);
+  const sel =
+    studio.selection?.kind === 'task' && !studio.selection.ids && model.taskById.get(studio.selection.id);
   let last;
   return html`<div class="tl" id="tl" data-axis="${from},${to}">
     <div class="tl-in">

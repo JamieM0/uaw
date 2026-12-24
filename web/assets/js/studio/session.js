@@ -7,7 +7,7 @@ import { resolve, isValid } from './run.js';
 import { readRules, runRules } from './custom-rules.js';
 import { clamp } from './format.js';
 import { domain, dayRange } from './time-axis.js';
-import { confirm, submitting, toast } from './layers.js';
+import { confirm, hush, submitting, toast } from './layers.js';
 import { reject } from './field-errors.js';
 
 /* Filled in by app.js and source.js, so this module needs neither. */
@@ -61,7 +61,7 @@ function reloaded(project, files, { tab }) {
   if (project !== studio.project) return;
   change(files, { flash: true, stored: true });
   recompute();
-  if (studio.selection && !exists(studio.selection)) studio.selection = null;
+  tidy();
   render();
   toast(tab ? 'Loaded the changes made in another tab.' : 'Loaded the changes made outside Studio.');
 }
@@ -193,13 +193,14 @@ export function edit(mutate, options = {}) {
 function travel(from, to, side) {
   const entry = from.pop();
   if (!entry) return;
+  /* A message about the edit, and its Undo button, are out of date now. */
+  hush();
   to.push(entry);
   for (const key in entry.files) studio.project.files[key] = entry.files[key][side];
   settle(Object.keys(entry.files), { flash: true });
   recompute();
-  if (entry.selection && !exists(entry.selection)) studio.selection = null;
-  else if (entry.selection && side === 0) studio.selection = entry.selection;
-  if (studio.selection && !exists(studio.selection)) studio.selection = null;
+  if (entry.selection && side === 0) studio.selection = entry.selection;
+  tidy();
   render();
 }
 export const undo = () => travel(history.past, history.next, 0);
@@ -231,6 +232,21 @@ export function exists(sel) {
         model.displays.some((display) => (display.rectangles || []).some((element) => element.id === sel.id))
     }[sel.kind]?.() || false
   );
+}
+/* The IDs of everything selected, of one kind or of any. Something that has gone since is left out. */
+export function chosen(kind) {
+  const now = studio.selection;
+  if (!now || (kind && now.kind !== kind)) return [];
+  return (now.ids || [now.id]).filter((id) => exists({ kind: now.kind, id }));
+}
+/* After an edit that was undone or made elsewhere, some of what was selected may be gone. */
+function tidy() {
+  if (!studio.selection) return;
+  const ids = chosen();
+  const { kind, id } = studio.selection;
+  studio.selection = !ids.length
+    ? null
+    : { kind, id: ids.includes(id) ? id : ids[0], ...(ids.length > 1 ? { ids } : {}) };
 }
 const HOME = {
   task: 'process',
@@ -296,6 +312,10 @@ export function goTo(screen, view) {
     studio.selection = null;
   if (screen === 'simulate' && studio.selection && !/task|object/.test(studio.selection.kind))
     studio.selection = null;
+  /* Only the lists and the timeline can show several tasks or objects as selected. */
+  const { kind, id, ids } = studio.selection || {};
+  if (ids && /task|object/.test(kind) && screen === 'model' && studio.view.model !== HOME[kind])
+    studio.selection = { kind, id };
   render();
   saveLayout();
 }

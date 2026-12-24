@@ -36,6 +36,10 @@ export function listen(acts, setters) {
     }
     run('act', target.dataset.act, target.dataset.arg, target, event);
   });
+  /* Shift and a click choose rows and bars. The browser would select the text between them as well. */
+  document.addEventListener('mousedown', (event) => {
+    if (event.shiftKey && event.target.closest?.('.table tr, [data-drag]')) event.preventDefault();
+  });
   document.addEventListener('change', (event) => {
     const x = event.target;
     if (!x.dataset?.set) return;
@@ -54,16 +58,25 @@ function rowClick(event) {
   if (!link || event.target.closest('a, button, input, select, textarea, label')) return;
   if (getSelection()?.toString()) return;
   link.focus({ preventScroll: true });
-  link.click();
+  clickLike(link, event);
 }
-/* Up and down arrows move between the rows of a table, Home and End to its first and last row. */
+/* A click on an element that carries the modifier keys of another event. */
+export const clickLike = (el, { shiftKey, metaKey, ctrlKey }) =>
+  el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey, metaKey, ctrlKey }));
+/* Up and down arrows move between the rows of a table, Home and End to its first and last row. With Shift
+   they select every row on the way. */
 export function rowKeys(event) {
   if (!event.target.matches?.('.rowlink') || !/^Arrow(Up|Down)$|^Home$|^End$/.test(event.key)) return false;
   const rows = $$('.rowlink', event.target.closest('.table'));
   const index = rows.indexOf(event.target);
   const next = { ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: rows.length - 1 }[event.key];
   event.preventDefault();
-  rows[clamp(next, 0, rows.length - 1)].focus();
+  const to = rows[clamp(next, 0, rows.length - 1)];
+  if (event.shiftKey && /^select-/.test(to.dataset.act)) {
+    if (!event.target.closest('[aria-selected=true]')) event.target.click();
+    clickLike(to, event);
+  }
+  to.focus();
   return true;
 }
 /* Arrow keys move along a tab list. */
