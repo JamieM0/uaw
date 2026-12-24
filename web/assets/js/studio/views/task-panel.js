@@ -26,7 +26,9 @@ export function taskPanel(model, task) {
       !blocked.has(other.id) && !task.all.includes(other.id) && !task.any.includes(other.id) && !other.made
   );
   const day = Math.floor((task.start ?? 0) / DAY);
-  const problems = openProblems().filter((problem) => problem.tasks?.includes(task.id));
+  const problems = openProblems().filter(
+    (problem) => !(problem.after && problem.violation) && problem.tasks?.includes(task.id)
+  );
   const sub = task.scheduled
     ? `${between(model, task.start, task.end)}, ${state.toLowerCase()}`
     : 'Not scheduled';

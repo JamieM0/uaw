@@ -62,6 +62,14 @@
 <p>If one broken task stops others, the list shows them folded under it: <strong>4 tasks cannot start because of this</strong>. Put the first Problem right, and the others go with it. The number in the header does not count them. A rule that was tested while tasks could not start says how many were missing.</p>
 <p>The <a href="/docs/workspec/problems/">Problems reference</a> defines Problem fields, scopes, provenance, and stable metric IDs. The <a href="/docs/workspec/constraints/violations/">Constraint violations reference</a> defines domain violation results.</p>
 <p>Studio says what is wrong in plain words. When these differ from WorkSpec's own message, or one cause has several reports, <strong>What WorkSpec reports</strong> lists every message with its metric ID.</p>
+<h2 id="fix-a-file-that-cannot-be-read">Fix a file that cannot be read</h2>
+<p>A mistake such as a missing bracket or comma stops a whole file from loading. A message at the top of every view names the file, the line, and what is wrong. Select <strong>Open line</strong> to go there.</p>
+<ul>
+<li><strong>Starting State</strong>: Studio keeps showing the last version that worked.</li>
+<li><strong>Changes</strong> or <strong>Generator</strong>: the run goes on without that file.</li>
+<li><strong>Constraints</strong>: the run is complete, but its rules cannot be tested.</li>
+</ul>
+<p>While one of the last three cannot load, rules show <strong>Not checked</strong> instead of a result.</p>
 <h2 id="go-to-the-moment-or-the-source">Go to the moment or the source</h2>
 <p>Select <strong>Go to</strong> and the time to move the clock and open the timeline at that moment. Use the button beside it to open the source at the related line.</p>
 <p>A Problem in the document has no time, so it offers only its source.</p>
@@ -180,7 +188,7 @@
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#run-the-checks">Run the checks</a></li><li class="toc-level-2"><a href="#read-a-problem">Read a Problem</a></li><li class="toc-level-2"><a href="#go-to-the-moment-or-the-source">Go to the moment or the source</a></li><li class="toc-level-2"><a href="#filter-problems">Filter Problems</a></li><li class="toc-level-2"><a href="#understand-the-layers">Understand the layers</a></li><li class="toc-level-2"><a href="#add-a-rule">Add a rule</a></li><li class="toc-level-2"><a href="#apply-an-available-correction">Apply an available correction</a></li><li class="toc-level-2"><a href="#see-what-a-rule-expected">See what a rule expected</a></li><li class="toc-level-2"><a href="#put-a-clash-right">Put a clash right</a></li><li class="toc-level-2"><a href="#give-a-task-a-performer">Give a task a performer</a></li><li class="toc-level-2"><a href="#when-playback-stops">When playback stops</a></li><li class="toc-level-2"><a href="#security-boundary">Security boundary</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#run-the-checks">Run the checks</a></li><li class="toc-level-2"><a href="#read-a-problem">Read a Problem</a></li><li class="toc-level-2"><a href="#fix-a-file-that-cannot-be-read">Fix a file that cannot be read</a></li><li class="toc-level-2"><a href="#go-to-the-moment-or-the-source">Go to the moment or the source</a></li><li class="toc-level-2"><a href="#filter-problems">Filter Problems</a></li><li class="toc-level-2"><a href="#understand-the-layers">Understand the layers</a></li><li class="toc-level-2"><a href="#add-a-rule">Add a rule</a></li><li class="toc-level-2"><a href="#apply-an-available-correction">Apply an available correction</a></li><li class="toc-level-2"><a href="#see-what-a-rule-expected">See what a rule expected</a></li><li class="toc-level-2"><a href="#put-a-clash-right">Put a clash right</a></li><li class="toc-level-2"><a href="#give-a-task-a-performer">Give a task a performer</a></li><li class="toc-level-2"><a href="#when-playback-stops">When playback stops</a></li><li class="toc-level-2"><a href="#security-boundary">Security boundary</a></li></ol></aside>
             </div>
         </main>
     </div>

@@ -70,7 +70,7 @@ const mark = (problem) =>
   );
 const passes = (model) => [
   ...model.constraints
-    .filter((constraint) => !constraint.problem)
+    .filter((constraint) => !constraint.problem && !model.unread.length)
     .map((constraint) => ({ id: constraint.id, note: constraint.note, from: 'constraints' })),
   ...readRules(studio.project.settings)
     .rules.filter((rule) => studio.ownRules.passed.includes(rule.id))
@@ -133,11 +133,7 @@ export function problems(model, width) {
                       data-arg="${problem.fold}"
                     >
                       ${icon('down')}<b
-                        >${
-                          problem.follow
-                            ? `${plural(problem.many, 'task')} cannot start because of this`
-                            : `${problem.many} more like this`
-                        }</b
+                        >${problem.follow ? follows(problem.results) : `${problem.many} more like this`}</b
                       >
                     </button>`
                   : html`<button
@@ -209,11 +205,18 @@ function allGood(model, good) {
 const headOf = (problem) => all().find((head) => head.key === problem.after);
 const resultsOf = (head) => all().filter((problem) => problem.after === head.key);
 /* A rule is tested against the run as far as it got. */
-const stopped = () => all().filter((problem) => problem.after).length;
+const stopped = () => all().filter((problem) => problem.after && !problem.violation).length;
 const untested = (problem) =>
-  origin(problem) === 'constraints' && problem.time != null && stopped()
+  problem.violation && !problem.after && problem.time != null && stopped()
     ? `, tested without ${plural(stopped(), 'task')}`
     : '';
+const follows = (results) => {
+  const rules = results.filter((problem) => problem.violation).length;
+  const tasks = results.length - rules;
+  return rules
+    ? `${plural(rules, 'rule')} cannot be tested because of this`
+    : `${plural(tasks, 'task')} cannot start because of this`;
+};
 /* What follows from a Problem is folded away under it. */
 const open_ = new Set();
 function folded(shown, now) {
@@ -223,7 +226,7 @@ function folded(shown, now) {
     if (!results.length) return [head];
     return open_.has(head.key) || results.includes(now)
       ? [head, ...results]
-      : [head, { fold: head.key, many: results.length, follow: true }];
+      : [head, { fold: head.key, results, follow: true }];
   });
 }
 /* The same thing often happens to many tasks. The first few say so, and the rest stay folded away. */
@@ -478,15 +481,23 @@ function chain(problem) {
   const to = (other) => btn('problem', other.message, { cls: 'link cause', arg: other.key });
   const head = problem.after && headOf(problem);
   if (head)
-    return html`<p class="by">This follows from another problem. Put that right first: ${to(head)}</p>`;
+    return html`<p class="by">
+      ${problem.violation ? 'This was found in a run that left a whole file out.' : 'This follows from another problem.'}
+      Put that right first: ${to(head)}
+    </p>`;
   const results = resultsOf(problem);
   if (results.length)
     return html`<p class="by">
-      Because of this, ${plural(results.length, 'task')} cannot start:
-      ${results.map((result, i) => {
-        const task = studio.model.taskById.get(result.context.task_id);
-        return html`${btn('problem', task?.name || result.context.task_id, { cls: 'link cause', arg: result.key })}`;
-      })}.
+      Because of this, ${follows(results).replace(' because of this', '')}:
+      ${results.map((result) =>
+        btn(
+          'problem',
+          result.violation
+            ? result.message.replace(/\.$/, '')
+            : studio.model.taskById.get(result.context.task_id)?.name || result.context.task_id,
+          { cls: 'link cause', arg: result.key }
+        )
+      )}
     </p>`;
   const first = untested(problem) && all().find((other) => resultsOf(other).length);
   return first

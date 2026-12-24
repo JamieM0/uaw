@@ -1,6 +1,6 @@
 /* A month of the run, one cell for each day. */
 import { DAY } from '../model.js';
-import { studio, openProblems } from '../session.js';
+import { studio, toFix } from '../session.js';
 import { dayRange } from '../time-axis.js';
 import { html } from '../html.js';
 import { clockAt, dayName } from '../calendar.js';
@@ -22,7 +22,7 @@ export function month(model) {
     const day = first + i;
     const hours = dayRange(model, day);
     const tasks = model.timed.filter((task) => Math.floor(task.start / DAY) === day);
-    const bad = openProblems().filter(
+    const bad = toFix().filter(
       (problem) => problem.time != null && Math.floor(problem.time / DAY) === day
     ).length;
     const on = day === today;

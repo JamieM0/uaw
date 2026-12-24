@@ -448,6 +448,23 @@ test('changes: adding, editing and deleting one leaves the rest of the source as
   assert.ok(!onlyTask(reading.effects, readingOf(CHANGES.replace('hot', 'warm')).effects, 'mix'));
 });
 
+test('mistakes: a bracket or quote without its partner is named with its line', async () => {
+  const { mistakeIn } = await studio('js-mistakes.js');
+  const at = (text, said) => {
+    const found = mistakeIn(text, said);
+    return found && [found.line, found.message];
+  };
+  assert.deepEqual(at("a(() => {\n  b('x');\n);\nc();"), [1, 'The bracket “{” is never closed.']);
+  assert.deepEqual(at('a();\nb(1));\n'), [2, 'The bracket “)” closes nothing.']);
+  assert.deepEqual(at("a();\nb('x);\nc();\n"), [2, "The text that starts with ' has no closing quote."]);
+  assert.equal(at("/* ( */ a(/[(]/, '(', `(`); // ("), null);
+  assert.deepEqual(at("/* hot */ a('hot');\nb(hot);", 'hot is not defined'), [
+    2,
+    'Nothing here is called hot.'
+  ]);
+  assert.equal(mistakeIn(''), null);
+});
+
 test('changes: a copied task brings its handlers, or says that it could not', async () => {
   const { copyChanges } = await studio('changes-source.js');
   const { readingOf } = await studio('run.js');

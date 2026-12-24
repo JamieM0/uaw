@@ -3,9 +3,9 @@ import { $, raw, html } from './html.js';
 import { btn, icon, tabs, count, empty } from './ui.js';
 import * as commands from './commands.js';
 import { studio, momentOpen, roomy, SCREENS, VIEWS } from './state.js';
-import { openProblems, toFix } from './session.js';
+import { render, toFix } from './session.js';
 import * as projects from './views/projects.js';
-import { plural } from './format.js';
+import { plural, sentence } from './format.js';
 import { status, DAY, label } from './model.js';
 import { domain, axis } from './time-axis.js';
 import { range } from './clock.js';
@@ -193,7 +193,7 @@ export function dock() {
           (t) => html`<span style="left:${timeAxis.percentAt(t)}%">${tickText(model, timeAxis, t)}</span>`
         )}
       </div>
-      ${flags(model, timeAxis, openProblems())}<i class="head-line"></i
+      ${flags(model, timeAxis, toFix())}<i class="head-line"></i
       ><button
         type="button"
         class="grip"
@@ -283,10 +283,21 @@ export function fault() {
     )}
   </div>`;
 }
+/* A message that appears moves the code editor down, and that closes its list of suggestions. So a
+   mistake in code that someone is still typing waits for the list to close. */
+let later;
+function choosing() {
+  clearTimeout(later);
+  const open = Boolean($('.suggest-widget.visible') && !$('.banner.bad', el.main));
+  if (open) later = setTimeout(() => render(), 400);
+  return open;
+}
 export function banners() {
   const model = studio.model;
   const out = projects.banners();
   if (studio.screen === 'projects') return '';
+  const wrong = studio.stale || model?.unread.length;
+  if (wrong && choosing()) return out;
   if (studio.stale)
     out.push(
       html`<div class="banner bad" role="alert">
@@ -296,6 +307,25 @@ export function banners() {
           else shows the last version that worked.
         </p>
         ${btn('open-fault', `Open line ${studio.fault.line}`, { cls: 'line' })}
+      </div>`
+    );
+  else if (model?.unread.length)
+    out.push(
+      html`<div class="banner bad" role="alert">
+        ${icon('problem')}
+        <p>
+          ${sentence(model.problems.find((problem) => problem.key === model.unread[0].key).message)}
+          ${
+            model.unread[0].file === 'constraints'
+              ? 'No rule in it can be tested until that is right.'
+              : `The run leaves out everything in ${model.unread[0].file === 'changes' ? 'that file' : 'it'}, so no rule can be tested.`
+          }
+        </p>
+        ${btn(
+          'open-unread',
+          model.unread[0].line ? `Open line ${model.unread[0].line}` : `Open ${model.unread[0].title}`,
+          { cls: 'line' }
+        )}
       </div>`
     );
   else if (model && model.version !== '2.2' && !studio.lesson)

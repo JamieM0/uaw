@@ -1,6 +1,6 @@
 /* The panel for a moment: who is doing what, what just changed, what comes next, and the run as a whole. */
 import { btn, icon } from '../ui.js';
-import { studio, openProblems, render } from '../session.js';
+import { studio, toFix, render } from '../session.js';
 import { busyShare, idleTime, label, status } from '../model.js';
 import { glyph, performerClass, performerMark } from '../parts.js';
 import { clockAt, dayName } from '../calendar.js';
@@ -171,9 +171,7 @@ export function moment(model) {
   const at = plain?.time;
   const last = model.events.filter((event) => event.time === at);
   const loose = model.timed.filter((task) => !task.performer && status(task, time) === 'active');
-  const broke = openProblems().filter(
-    (problem) => problem.time != null && Math.abs(problem.time - time) < 0.5
-  );
+  const broke = toFix().filter((problem) => problem.time != null && Math.abs(problem.time - time) < 0.5);
   return html`<header class="side-head">
       <h2>At <span data-moment>${label(model, time)}</span></h2>
       <span class="btns">${btn('moment', '', { icon: 'x', cls: 'icon', label: 'Close' })}</span>

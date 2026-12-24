@@ -1,6 +1,6 @@
 /* Timeline: who does what, when, with the values that change underneath. */
 import { btn, icon, pick, empty } from '../ui.js';
-import { studio, render, openProblems } from '../session.js';
+import { studio, render, toFix } from '../session.js';
 import { range, zoom, fit, period, turn } from '../clock.js';
 import { DAY, busyShare, valueAt } from '../model.js';
 import { clockAt, dayName } from '../calendar.js';
@@ -151,7 +151,7 @@ export function timeline(model, width, height) {
               html`<span class="tick" data-tick="${x}" style="left:${timeAxis.percentAt(x)}%"
                 >${tickText(model, timeAxis, x)}</span
               >`
-          )}${flags(model, timeAxis, openProblems())}${
+          )}${flags(model, timeAxis, toFix())}${
             seen ? html`<span class="now" data-now>${clockAt(model.frame, time)}</span>` : ''
           }
         </div>
@@ -248,7 +248,7 @@ export function timeline(model, width, height) {
           : ''
       }
       <div class="tl-over" aria-hidden="true">
-        ${openProblems()
+        ${toFix()
           .filter((problem) => problem.time != null && problem.time >= from && problem.time <= to)
           .slice(0, 40)
           .map(

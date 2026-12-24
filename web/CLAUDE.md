@@ -71,7 +71,7 @@ web/
 | `project-files.js`, `directories.js`, `old-projects.js` | The files of a project, how to read and write them, and projects from earlier versions |
 | `run.js`, `model.js`, `time-axis.js`, `tracks.js`, `code-scan.js` | One call to the WorkSpec package, and the questions views ask of its result |
 | `edit.js`, `bulk-edits.js`, `source-tools.js`, `corrections.js`, `clashes.js` | Edits to the Starting State that change only the affected lines, and the ways out of a Problem |
-| `js-text.js`, `changes-source.js`, `rules-source.js` | Reading and writing the parts of Changes and Constraints that the forms can show |
+| `js-text.js`, `js-mistakes.js`, `changes-source.js`, `rules-source.js` | Reading JavaScript as text, finding the line of a mistake in it, and reading and writing the parts of Changes and Constraints that the forms can show |
 | `source.js`, `plain-editor.js`, `monaco.js`, `source-diff.js` | The source files as text, the plain editor that shows at once, the code editor that takes over, and comparing versions |
 | `wording.js` | Plain words for the package's Problems. The package's own message is always kept beside them |
 | `clock.js`, `calendar.js` | The one clock, playback, and time formats |

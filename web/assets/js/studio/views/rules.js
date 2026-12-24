@@ -35,18 +35,20 @@ export function rules(model) {
         ruleStarts()
       )}
     </div>`;
-  const result = (event, off) =>
+  const result = (event, off, untested) =>
     off
       ? html`<span class="result off">Off</span>`
-      : event
-        ? html`<button type="button" class="result bad" data-act="problem" data-arg="${event.key}">
-            ${icon('problem')}<span class="link"
-              >${event.time != null ? `Breaks at ${label(model, event.time)}` : 'Broken'}</span
-            >
-          </button>`
-        : studio.needsCheck || !model.run
-          ? html`<span class="result off">Not checked</span>`
-          : html`<span class="result">${icon('check')}Holds</span>`;
+      : untested
+        ? html`<span class="result off">Not checked</span>`
+        : event
+          ? html`<button type="button" class="result bad" data-act="problem" data-arg="${event.key}">
+              ${icon('problem')}<span class="link"
+                >${event.time != null ? `Breaks at ${label(model, event.time)}` : 'Broken'}</span
+              >
+            </button>`
+          : studio.needsCheck || !model.run
+            ? html`<span class="result off">Not checked</span>`
+            : html`<span class="result">${icon('check')}Holds</span>`;
   const row = (id, note, res, file, act, more) =>
     html`<tr data-key="${id}">
       <td class="whole">
@@ -95,7 +97,7 @@ export function rules(model) {
           row(
             constraint.id,
             constraint.note,
-            result(constraint.problem),
+            result(constraint.problem, false, model.unread.length),
             'Constraints',
             'open-rule',
             'rule-menu'

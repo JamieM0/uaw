@@ -503,12 +503,13 @@ function markers() {
     );
   if (models.generator) {
     const problem = model.problems.find((problem) => problem.metric_id.startsWith('generator.'));
+    const at = model.unread.find((unread) => unread.file === 'generator')?.offset ?? 0;
     put(
       'generator',
       problem
         ? [
             {
-              ...span(models.generator, 0, 1),
+              ...span(models.generator, at, at + 1),
               message: problem.detail,
               severity: Severity.Error,
               source: 'WorkSpec'
@@ -589,6 +590,8 @@ export function editChanges(id) {
   openAt('changes', was.length + stub.length, { focus: true });
 }
 export function openProblem(problem) {
+  const unread = studio.model?.unread.find((file) => file.key === problem.key);
+  if (unread) return openAt(unread.file, unread.offset ?? 0, { editor: true });
   const src = problem.provenance?.source || '';
   const constraint = studio.model?.constraints.find((x) => x.id === problem.metric_id);
   const line = problem.instance?.match(/^\/(?:changes|generator|constraints):(\d+):(\d+)/);
@@ -682,6 +685,10 @@ export const acts = {
   format,
   reveal,
   'open-fault': openFault,
+  'open-unread': () => {
+    const [{ file, offset = 0 }] = studio.model.unread;
+    openAt(file, offset, { editor: true });
+  },
   check: () => {
     checkNow();
     toast(studio.fault ? `Line ${studio.fault.line} of the Starting State has a mistake.` : 'Checked.');

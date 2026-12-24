@@ -321,9 +321,18 @@ function grouped(problems) {
       key: [problem.metric_id, problem.instance, problem.detail, clashKey(problem)].join('|')
     }));
 }
+/* The files that the package could not load, by the Problem that says so. */
+export const UNREAD = {
+  'changes.compile.failed': 'changes',
+  'generator.compile.failed': 'generator',
+  'constraint.compile.failed': 'constraints'
+};
 /* A task that waits for a broken one cannot start either. `after` is the key of the Problem at the head of
-   that chain, found along the tasks each one waits for. */
+   that chain, found along the tasks each one waits for. And a rule says nothing about a run that left a
+   whole file out. */
 function followed(problems, taskById) {
+  const unread = problems.find((problem) => UNREAD[problem.metric_id]);
+  for (const problem of unread ? problems : []) if (problem.violation) problem.after = unread.key;
   const knock = (problem) => problem.metric_id === KNOCK_ON;
   const heads = problems.filter(
     (problem) => problem.severity === 'error' && !problem.violation && !knock(problem)

@@ -1,11 +1,13 @@
 /* One run and one check for each edit, shared by every view. */
 import { parseTree, valueOf } from './source-tools.js';
-import { read, BLOCKING } from './model.js';
+import { mistakeIn } from './js-mistakes.js';
+import { read, BLOCKING, UNREAD } from './model.js';
 
 const runtime = () => window.WorkSpecRuntime;
 const PROJECT = () => window.WorkSpecProjectValidator;
 const DOCUMENT = () => window.WorkSpecValidator;
 export { BLOCKING };
+const TITLE = { changes: 'Changes', generator: 'the Generator', constraints: 'Constraints' };
 const attempt = (f) => {
   try {
     return f();
@@ -95,6 +97,17 @@ export function resolve(files, { seed = 1 } = {}) {
   /* The effects behind a value, as the package recorded them while it ran the project. */
   model.causesOf = (id, property, time) =>
     attempt(() => runtime().causesOf(run, id, property, time + model.frame.offset)) || [];
+  /* The files that did not load, each with its first mistake where the browser can name the line. */
+  model.unread = model.problems
+    .filter((problem) => UNREAD[problem.metric_id])
+    .map((problem) => {
+      const file = UNREAD[problem.metric_id];
+      const at = mistakeIn(files[file], problem.detail);
+      problem.message = at
+        ? `Line ${at.line} of ${TITLE[file]} has a mistake: ${at.message}`
+        : `${TITLE[file]} could not be loaded: ${problem.detail.replace(/^.*could not be loaded: /, '')}`;
+      return { file, title: TITLE[file], key: problem.key, ...at };
+    });
   model.blocked =
     model.problems.find((problem) => problem.metric_id === BLOCKING && problem.severity === 'error') || null;
   return { model };

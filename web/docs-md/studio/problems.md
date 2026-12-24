@@ -36,6 +36,16 @@ The [Problems reference](/docs/workspec/problems/) defines Problem fields, scope
 
 Studio says what is wrong in plain words. When these differ from WorkSpec's own message, or one cause has several reports, **What WorkSpec reports** lists every message with its metric ID.
 
+## Fix a file that cannot be read
+
+A mistake such as a missing bracket or comma stops a whole file from loading. A message at the top of every view names the file, the line, and what is wrong. Select **Open line** to go there.
+
+- **Starting State**: Studio keeps showing the last version that worked.
+- **Changes** or **Generator**: the run goes on without that file.
+- **Constraints**: the run is complete, but its rules cannot be tested.
+
+While one of the last three cannot load, rules show **Not checked** instead of a result.
+
 ## Go to the moment or the source
 
 Select **Go to** and the time to move the clock and open the timeline at that moment. Use the button beside it to open the source at the related line.

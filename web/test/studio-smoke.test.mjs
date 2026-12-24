@@ -1551,3 +1551,61 @@ visit(
     assert.match(await page.locator('.pdet').innerText(), /Put that right first:\s+Baker is needed by/);
   }
 );
+
+visit(
+  'a mistake in any source names its line, and no rule claims a result until it is right',
+  async (page) => {
+    await page.evaluate(() => WorkSpecStudio.run('open-sample', 'steam_sterilisation'));
+    const good = await files(page);
+    const put = (file, text) =>
+      page.evaluate(
+        async ([file, text]) => {
+          const { change, recompute } = await import('/assets/js/studio/session.js');
+          const { studio, render } = WorkSpecStudio;
+          change({ [file]: text });
+          recompute();
+          studio.screen = 'simulate';
+          studio.view.simulate = 'rules';
+          render();
+        },
+        [file, text]
+      );
+    const banner = page.locator('.banner.bad');
+    const rules = await page.evaluate(() => WorkSpecStudio.studio.model.constraints.length);
+    const lineOf = (text, part) => text.slice(0, text.indexOf(part)).split('\n').length;
+    for (const [file, name, text, line] of [
+      ['changes', 'Changes', good.changes.replace('});', ';'), 3],
+      ['generator', 'the Generator', 'const a = 1;\nconst b = [1 2];\n', 2],
+      [
+        'constraints',
+        'Constraints',
+        good.constraints.replace('return', 'retrun x'),
+        lineOf(good.constraints, 'return')
+      ]
+    ]) {
+      await put(file, text);
+      await banner.getByText(`Line ${line} of ${name} has a mistake:`).waitFor();
+      assert.doesNotMatch(await banner.innerText(), /execute|SyntaxError/);
+      assert.equal(await page.getByText('Not checked', { exact: true }).count(), rules, file);
+      assert.equal(await page.getByText('Holds', { exact: true }).count(), 0, file);
+      assert.match(await page.locator('.health').innerText(), /1 problem/);
+      await banner.getByText(`Open line ${line}`).click();
+      assert.equal(await page.evaluate(() => WorkSpecStudio.studio.file), file);
+      await put(file, good[file]);
+      assert.equal(await banner.count(), 0);
+      assert.equal(await page.getByText('Holds', { exact: true }).count(), rules, file);
+    }
+    /* One that ends too early, and one that reads well but stops when it loads. */
+    for (const [text, words] of [
+      ['const a = 1;\nWorkSpec.\n\n', 'Line 2 of Changes has a mistake: Something is missing at the end.'],
+      ['const a = 1;\nnope(a);\n', 'Line 2 of Changes has a mistake: Nothing here is called nope.']
+    ]) {
+      await put('changes', text);
+      await banner.getByText(words).waitFor();
+    }
+    /* Reading a file to find its mistake never runs it. */
+    await put('changes', '});\nglobalThis.ran = true;\n(function(){');
+    await banner.getByText('Line 1 of Changes').waitFor();
+    assert.equal(await page.evaluate(() => globalThis.ran), undefined);
+  }
+);
