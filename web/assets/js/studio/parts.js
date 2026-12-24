@@ -5,7 +5,7 @@ import { studio } from './state.js';
 import { DAY, SEPARATOR, STATUS_WORDS, between, label, progress, status, valueAt } from './model.js';
 import { clockAt, dayName } from './calendar.js';
 import { show, showAs, symbol } from './format.js';
-import { html, attr } from './html.js';
+import { html, attr, $, $$ } from './html.js';
 import { axis, domain, pack, isNumber } from './time-axis.js';
 
 /* ---------- Performer marks ----------
@@ -22,6 +22,13 @@ export const glyph = (object) =>
   html`<span class="glyph" aria-hidden="true"
     >${symbol(object?.emoji) || typeIcon(object?.type || 'location')}</span
   >`;
+/* What stands for something in this view: its row, its bar or its card. Without one, its name in the
+   inspector. The keyboard goes here when something new has been made. */
+export function shownAs(kind, id) {
+  const is = `[data-act="select-${kind}"][data-arg="${CSS.escape(id)}"]`;
+  const seen = (node) => node.getClientRects().length > 0 && node.tabIndex >= 0;
+  return $$(`#main ${is}`).find(seen) || $('#side [data-set=name]');
+}
 export function ring(task, time) {
   const state = status(task, time);
   const odd = !/upcoming|active|done/.test(state);

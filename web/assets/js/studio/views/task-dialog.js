@@ -8,6 +8,7 @@ import { field, input, select, btn } from '../ui.js';
 import { parseClock } from '../format.js';
 import { addTask } from '../edit.js';
 import { DAY } from '../model.js';
+import { shownAs } from '../parts.js';
 import { setTime } from '../clock.js';
 import { chooseTask, taskField } from './task-picker.js';
 import { performersOf, performerFields, performerFrom, performerId, watchPerformer } from './performers.js';
@@ -93,6 +94,7 @@ export function newTask() {
         const task = studio.model.taskById.get(id);
         choose('task', id);
         if (task?.scheduled && studio.screen === 'simulate') setTime(task.start, { force: true });
+        handle.from = shownAs('task', id);
       }
       return true;
     }

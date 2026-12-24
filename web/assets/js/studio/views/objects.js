@@ -2,7 +2,7 @@
 import { btn, icon, select, empty, field, group, input } from '../ui.js';
 import { editable, studio, edit, select as choose } from '../session.js';
 import { label, value, whereIs } from '../model.js';
-import { glyph, objectRun, picked, performerMark, spanHead } from '../parts.js';
+import { glyph, objectRun, picked, performerMark, shownAs, spanHead } from '../parts.js';
 import { domain } from '../time-axis.js';
 import { TYPE_GROUP, TYPES, addObject, defineType, typesOf } from '../edit.js';
 import { humanise, plural, show } from '../format.js';
@@ -185,11 +185,13 @@ function newObject(type, at) {
           ),
         { flash: true }
       );
-      if (id)
+      if (id) {
         choose('object', id, {
           inspect: 'start',
           stay: studio.screen === 'model' && studio.view.model === 'physical'
         });
+        handle.from = shownAs('object', id);
+      }
       return true;
     }
   });
