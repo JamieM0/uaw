@@ -265,7 +265,7 @@ async function run() {
     assert.deepEqual(Object.values(FILE).sort(), ['changes.workspec.js', 'constraints.workspec.js', 'generator.workspec.js', 'start.workspec.json'], 'Project persistence is missing a file');
     assert.deepEqual(SOURCES.map(([, name]) => name), ['Starting State', 'Changes', 'Generator', 'Constraints', 'Constraint Library'], 'Editor is missing a source');
     declarationNames.forEach((name) => {
-        assert.match(sources['monaco.js'], new RegExp(name.replace(/\.d\.ts$/, '').replace(/\./g, '\\.')), `Studio is not loading ${name}`);
+        assert.ok(sources['monaco.js'].includes(name.replace(/\.d\.ts$/, '')), `Studio is not loading ${name}`);
         assertMirrored(
             path.join(repoRoot, 'packages', 'workspec', name),
             path.join(repoRoot, 'web', 'packages', 'workspec', name)
