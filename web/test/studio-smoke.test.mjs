@@ -315,35 +315,45 @@ visit('an empty project offers starting points that make a project with no probl
   assert.deepEqual(await files(page), before);
 });
 
-visit(
-  'a plan stays in sight when a panel opens beside it, and on a phone its list says what is where',
-  async (page) => {
-    const cut = () =>
-      page.evaluate(() => {
-        const floor = document.querySelector('.floor').getBoundingClientRect();
-        return [...document.querySelectorAll('.room')]
-          .filter((room) => {
-            const box = room.getBoundingClientRect();
-            return box.left < floor.left || box.right > floor.right + 1 || box.bottom > floor.bottom + 1;
-          })
-          .map((room) => room.dataset.box);
-      });
-    await page.locator('[data-act=open-demo]').click();
-    await go(page, 'Model');
-    await page.locator('.bar [role=tab]').getByText('Physical').click();
-    await page.locator('.outline [data-act=select-location]').last().click();
-    await page.waitForSelector('#side [data-set=name]');
-    await page.waitForTimeout(400);
-    assert.deepEqual(await cut(), []);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.keyboard.press('Escape');
-    await page.waitForFunction(() => document.querySelector('.canvas.stacked .outline .numeral'));
-    await page.waitForTimeout(400);
-    assert.deepEqual(await cut(), []);
-    const numbers = (where) => page.locator(`${where} .numeral`).allInnerTexts();
-    assert.deepEqual((await numbers('.outline')).sort(), (await numbers('.floor')).sort());
-  }
-);
+visit('a plan stays in sight when a panel opens beside it, in the smallest window too', async (page) => {
+  const cut = () =>
+    page.evaluate(() => {
+      const floor = document.querySelector('.floor').getBoundingClientRect();
+      return [...document.querySelectorAll('.room')]
+        .filter((room) => {
+          const box = room.getBoundingClientRect();
+          return box.left < floor.left || box.right > floor.right + 1 || box.bottom > floor.bottom + 1;
+        })
+        .map((room) => room.dataset.box);
+    });
+  await page.locator('[data-act=open-demo]').click();
+  await go(page, 'Model');
+  await page.locator('.bar [role=tab]').getByText('Physical').click();
+  await page.locator('.outline [data-act=select-location]').last().click();
+  await page.waitForSelector('#side [data-set=name]');
+  await page.waitForTimeout(400);
+  assert.deepEqual(await cut(), []);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.waitForTimeout(400);
+  assert.deepEqual(await cut(), []);
+});
+
+visit('a window that is too narrow says so, and opens Studio at its least width when asked', async (page) => {
+  await page.locator('[data-act=open-demo]').click();
+  await page.setViewportSize({ width: 1023, height: 768 });
+  const notice = page.getByRole('heading', { name: 'Studio is built for a desktop browser' });
+  await notice.waitFor();
+  assert.equal(await page.locator('#app').isVisible(), false);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  assert.equal(await notice.isVisible(), false);
+  await page.waitForSelector('.tl .task');
+  await page.setViewportSize({ width: 800, height: 700 });
+  await page.getByRole('button', { name: 'Continue anyway' }).click();
+  assert.equal(await notice.isVisible(), false);
+  assert.equal(await page.locator('#app').evaluate((app) => app.offsetWidth), 1024);
+  await load(page);
+  assert.equal(await notice.isVisible(), false);
+});
 
 visit('a click anywhere on a row opens its inspector, and a link in the row still works', async (page) => {
   await page.locator('[data-act=open-demo]').click();

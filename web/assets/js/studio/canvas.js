@@ -26,31 +26,11 @@ const redraw = () => {
   frame = requestAnimationFrame(render);
 };
 
-/* How a view shares its room between the drawing and the list of what is in it. A narrow, tall room, such
-   as a phone, has the drawing on top and the list below, and the drawing stays clear of an open panel. */
+/* How a view shares its room between the drawing and the list of what is in it. Beside an open panel in a
+   small window there is only room for the drawing. */
 export function split(width, height) {
-  const stacked = width <= 800 && height > width * 0.9;
-  if (!stacked) {
-    const lane = width > 800 ? token('--lane') : 0;
-    return { lane, stacked, list: lane > 0, width: width - lane, height };
-  }
-  const covered = studio.selection && innerWidth <= 860 ? innerHeight * 0.5 : 0;
-  const share = Math.max(200, height * 0.42);
-  return {
-    lane: 0,
-    stacked,
-    list: true,
-    width,
-    height: Math.round(covered ? Math.min(share, Math.max(150, height - covered)) : share)
-  };
-}
-/* In a small drawing a name that does not fit gives way to a number, and the list has the same number. */
-export function numbered(items, boxes, cam, nameOf, spare = 0) {
-  const size = remPixels() * 0.8125;
-  const short = items.some(
-    (one) => textWidth(nameOf(one), size) + spare > boxes.get(one.id).width * cam.scale
-  );
-  return new Map(short ? items.map((one, index) => [one.id, index + 1]) : []);
+  const lane = width > 800 ? token('--lane') : 0;
+  return { list: lane > 0, width: width - lane, height };
 }
 
 /* options: { boxes: Map, grid, least: [w, h], commit(list), resize, lasso, draw(box), pick(ids), carry, max, min, pad } */

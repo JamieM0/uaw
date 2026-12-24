@@ -158,10 +158,7 @@ export function displays(model, width, height) {
     }
     return box;
   };
-  return html`<div
-    class="canvas ${room.stacked ? 'stacked' : ''}"
-    ${room.stacked ? html`style="--drawing:${room.height}px"` : ''}
-  >
+  return html`<div class="canvas">
     ${room.list ? outline(model, display, screen) : ''}
     <div
       class="floor plain"

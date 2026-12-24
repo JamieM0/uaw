@@ -99,13 +99,8 @@ export function digital(model, width, height) {
     }
   );
   if (studio.tool !== 'connect') joining.from = null;
-  /* The icon and the edges of a box take 40px beside its name. */
-  const keys = room.stacked ? canvas.numbered(space.digital_locations, boxes, cam, nameOf, 40) : new Map();
-  return html`<div
-    class="canvas ${room.stacked ? 'stacked' : ''}"
-    ${room.stacked ? html`style="--drawing:${room.height}px"` : ''}
-  >
-    ${room.list ? outline(model, stray, keys) : ''}
+  return html`<div class="canvas">
+    ${room.list ? outline(model, stray) : ''}
     <div
       class="floor ${studio.tool === 'connect' ? 'drawing' : ''}"
       tabindex="0"
@@ -114,7 +109,7 @@ export function digital(model, width, height) {
       style="${canvas.style(cam, 2)}"
     >
       <div class="world">
-        ${drawing(space, cam, boxes, model, keys)}${canvas.overlay(
+        ${drawing(space, cam, boxes, model)}${canvas.overlay(
           cam,
           studio.selection?.kind === 'digital-location' ? [studio.selection.id] : [],
           (b) => `${+b.width.toFixed(1)} × ${+b.height.toFixed(1)}`
@@ -137,7 +132,7 @@ export function digital(model, width, height) {
     </div>
   </div>`;
 }
-function outline(model, stray, keys) {
+function outline(model, stray) {
   const space = model.digital;
   const item = (object) =>
     html`<button
@@ -160,11 +155,7 @@ function outline(model, stray, keys) {
             data-arg="${location.id}"
             ${picked('digital-location', location.id) ? html`aria-current="true"` : ''}
           >
-            ${
-              keys.has(location.id)
-                ? html`<i class="numeral">${keys.get(location.id)}</i>`
-                : icon(storeIcon(location))
-            }<span class="cut">${nameOf(location)}</span></button
+            ${icon(storeIcon(location))}<span class="cut">${nameOf(location)}</span></button
           >${space.objects.filter((object) => home(object) === location.id).map(item)}`
     )}${
       stray.length

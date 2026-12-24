@@ -158,14 +158,8 @@ export function physical(model, width, height) {
     work: busy.get(l.id)
   }));
   const carried = canvas.carrying();
-  const keys = room.stacked
-    ? canvas.numbered(all, boxes, cam, (l) => (loose.has(l.id) ? `${nameOf(l)}  not placed` : nameOf(l)))
-    : new Map();
-  return html`<div
-    class="canvas ${room.stacked ? 'stacked' : ''}"
-    ${room.stacked ? html`style="--drawing:${room.height}px"` : ''}
-  >
-    ${room.list ? outline(model, all, inside, slots, keys) : ''}
+  return html`<div class="canvas">
+    ${room.list ? outline(model, all, inside, slots) : ''}
     <div
       class="floor ${studio.tool === 'draw' ? 'drawing' : ''}"
       tabindex="0"
@@ -196,15 +190,11 @@ export function physical(model, width, height) {
                   : 'empty'
               }${on.length ? `. ${on.map((x) => x.name).join(', ')}` : ''}"
             >
-              ${
-                keys.has(location.id)
-                  ? html`<span class="label numeral">${keys.get(location.id)}</span>`
-                  : html`<span class="label cut" style="max-width:${nameRoom(box, rooms, cam).toFixed(0)}px"
-                      >${symbol(location.emoji) ? `${symbol(location.emoji)}\u2002` : ''}${nameOf(location)}${
-                        loose.has(location.id) ? html` <small>not placed</small>` : ''
-                      }</span
-                    >`
-              }${
+              <span class="label cut" style="max-width:${nameRoom(box, rooms, cam).toFixed(0)}px"
+                >${symbol(location.emoji) ? `${symbol(location.emoji)}\u2002` : ''}${nameOf(location)}${
+                  loose.has(location.id) ? html` <small>not placed</small>` : ''
+                }</span
+              >${
                 jobs(box, on, cam)
                   ? html`<span class="doings"
                       >${on
@@ -319,7 +309,7 @@ function links(rooms, cam) {
   return out.length ? html`<svg class="wires" aria-hidden="true">${out}</svg>` : '';
 }
 
-function outline(model, all, inside, slots, keys) {
+function outline(model, all, inside, slots) {
   const kids = (id) =>
     all.filter(
       (l) => (l.parentId || '') === id || (!id && l.parentId && !all.some((x) => x.id === l.parentId))
@@ -356,11 +346,9 @@ function outline(model, all, inside, slots, keys) {
         ${picked('location', location.id) ? html`aria-current="true"` : ''}
       >
         ${
-          keys.has(location.id)
-            ? html`<i class="numeral">${keys.get(location.id)}</i>`
-            : symbol(location.emoji)
-              ? html`<span class="glyph">${symbol(location.emoji)}</span>`
-              : icon('location')
+          symbol(location.emoji)
+            ? html`<span class="glyph">${symbol(location.emoji)}</span>`
+            : icon('location')
         }<span class="cut">${nameOf(location)}</span></button
       >${inside.get(location.id).map((o) => thing(o, deep))}${kids(location.id).map((x) => branch(x, deep + 1))}`;
   return html`<nav class="outline" aria-label="Locations and what is in them">

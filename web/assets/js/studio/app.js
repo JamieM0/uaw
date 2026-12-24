@@ -299,6 +299,17 @@ const acts = Object.assign(
       pause();
       setTime(+time, { force: true });
     },
+    /* Below the least width: Studio opens at that width, and the page scrolls sideways. */
+    narrow: () => {
+      document.documentElement.dataset.narrow = 'ok';
+      try {
+        sessionStorage.setItem('uaw:narrow', 'ok');
+      } catch {
+        /* Asked again after a reload. */
+      }
+      render();
+      $('#main').focus();
+    },
     theme: () => setTheme(dark() ? 'light' : 'dark'),
     'clear-find': (value) => {
       studio.search[value] = '';

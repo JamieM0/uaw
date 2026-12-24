@@ -139,7 +139,7 @@ const tip = (id, cls) =>
     ><path d="M0 .8 6.5 4 0 7.2z"
   /></marker>`;
 /* m is left out when this is a picture of a starting point rather than the project. */
-export function drawing(space, cam, boxes, model, keys = new Map()) {
+export function drawing(space, cam, boxes, model) {
   const { stores, items, at } = layout(space, cam, boxes);
   const time = studio.time;
   const live = model
@@ -201,12 +201,7 @@ export function drawing(space, cam, boxes, model, keys = new Map()) {
   return html`${stores.map(({ location, box, rect, all, cap, tall }) => {
       const used = all.reduce((a, o) => a + (+o.properties?.size_mb || 0), 0);
       return wrap(
-        html`<span class="top"
-            >${icon(storeIcon(location))}${
-              keys.has(location.id)
-                ? html`<i class="numeral">${keys.get(location.id)}</i>`
-                : html`<b class="cut">${nameOf(location)}</b>`
-            }</span
+        html`<span class="top">${icon(storeIcon(location))}<b class="cut">${nameOf(location)}</b></span
           >${
             cap
               ? html`<span class="cap"
