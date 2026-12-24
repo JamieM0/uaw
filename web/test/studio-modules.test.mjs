@@ -687,3 +687,46 @@ test('several tasks at once: moving keeps who waits for whom, and copies form a 
     'over several days, the next day'
   );
 });
+
+test('days: what a field shows, and what a search for a day means', async () => {
+  const C = await studio('calendar.js');
+  const { resolve } = await studio('run.js');
+  const plain = { dated: false, offset: 0 };
+  assert.deepEqual(
+    ['1', ' 8 ', 'Day 3', '0', '-2', 'two', ''].map((text) => C.readDay(plain, text)),
+    [0, 7, 2, null, null, null, null]
+  );
+  assert.equal(C.writeDay(plain, 4), '5');
+  const dated = C.frame({ process: { tasks: [{ start: '2026-03-02T08:00:00Z' }] } });
+  assert.equal(C.writeDay(dated, 2), '2026-03-04');
+  assert.deepEqual(
+    ['2026-03-04', '2026-03-01', ''].map((text) => C.readDay(dated, text)),
+    [2, null, null]
+  );
+
+  const task = (id, start) => ({ id, actor_id: 'worker', duration: '30m', start });
+  const { model } = resolve(
+    files(
+      document({
+        process: {
+          tasks: [
+            task('open', '08:00'),
+            task('close', '17:00'),
+            task('open_again', { day: 2, time: '08:00' }),
+            task('much_later', { day: 12, time: '08:00' })
+          ]
+        }
+      })
+    ),
+    {}
+  );
+  const { taskFinder } = await studio('model.js');
+  const found = (query) => model.tasks.filter(taskFinder(model, query)).map((one) => one.id);
+  assert.deepEqual(found('day 1'), ['open', 'close'], 'day 1 is not day 12');
+  assert.deepEqual(found('open day 2'), ['open_again']);
+  assert.deepEqual(found('worker 08:00'), ['open', 'open_again', 'much_later']);
+  assert.deepEqual(
+    found(''),
+    model.tasks.map((one) => one.id)
+  );
+});

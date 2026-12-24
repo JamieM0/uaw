@@ -436,6 +436,21 @@ export const label = (model, time) =>
   model.multi
     ? `${dayName(model.frame, Math.floor((time + 1e-6) / DAY))}, ${clockAt(model.frame, time)}`
     : clockAt(model.frame, time);
+/* Tells which tasks a search means. Every word must be in the task's name, ID, performer, day, time or
+   description, and "day 3" is one day and no other. */
+export function taskFinder(model, query) {
+  const day = model.multi && query.match(/\bday\s*(\d+)\b/i);
+  const words = (day ? query.replace(day[0], ' ') : query).toLowerCase().split(/\s+/).filter(Boolean);
+  return (task) => {
+    if (day && !(task.scheduled && Math.floor(task.start / DAY) === day[1] - 1)) return false;
+    const when = task.scheduled
+      ? `${label(model, task.start)} ${dayName(model.frame, Math.floor(task.start / DAY), 'long')}`
+      : '';
+    const text =
+      `${task.name} ${task.id} ${task.performerName} ${task.raw.description || ''} ${when}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  };
+}
 /* A stretch of time, with its day only where that is not clear. */
 export const between = (model, from, to) =>
   `${label(model, from)} to ${model.multi && Math.floor(to / DAY) !== Math.floor(from / DAY) ? label(model, to) : clockAt(model.frame, to)}`;

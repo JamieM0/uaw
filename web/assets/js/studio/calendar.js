@@ -85,6 +85,21 @@ export const dayName = (frame, day, style = 'short') =>
       }).format(frame.date(day * DAY + 720))
     : `Day ${day + 1}`;
 
+/* A day as its field shows it, and back: a date where the project has dates, and a number that starts at 1
+   where it does not. readDay gives null for anything else. */
+const dateOf = (frame, day) => new Date(frame.date(day * DAY + 720)).toISOString().slice(0, 10);
+export const writeDay = (frame, day) => (frame.dated ? dateOf(frame, day) : String(day + 1));
+export function readDay(frame, text) {
+  if (!frame.dated)
+    return /^\s*(day\s*)?\d+\s*$/i.test(text) && parseInt(String(text).replace(/\D/g, ''), 10) > 0
+      ? parseInt(String(text).replace(/\D/g, ''), 10) - 1
+      : null;
+  const days = Math.round(
+    (Date.parse(`${text}T12:00:00Z`) - Date.parse(`${dateOf(frame, 0)}T12:00:00Z`)) / 86400000
+  );
+  return Number.isFinite(days) && days >= 0 ? days : null;
+}
+
 /* A start in the form the document uses: a clock time, a day and time, or a date-time. */
 export function writeStart(frame, time, previous) {
   time = Math.round(time);

@@ -3,7 +3,7 @@ import { icon, btn } from './ui.js';
 import { studio, history, undo, redo, openProblems } from './session.js';
 import { VIEWS, SCREENS } from './state.js';
 import { play, step, setTime, zoom, fit, pause, showing } from './clock.js';
-import { label, DAY } from './model.js';
+import { label, taskFinder, DAY } from './model.js';
 import { humanise, parseClock } from './format.js';
 import { html, $ } from './html.js';
 import { dialog, sheet, closeAll } from './layers.js';
@@ -276,7 +276,8 @@ export function search(query = '') {
           group: 'Tasks',
           text: task.name,
           icon: 'task',
-          end: task.scheduled ? label(model, task.start) : '',
+          end: `${task.performerName}${task.scheduled ? `, ${label(model, task.start)}` : ''}`,
+          task,
           ...go2('task'),
           arg: task.id
         })),
@@ -328,10 +329,12 @@ export function search(query = '') {
   const find = () => {
     const commands = LIST.filter((x) => x.when() && x.id !== 'search').map(runner);
     const wanted = query.toLowerCase();
+    /* A task is found by its performer, day and time too, after everything whose name matches. */
+    const fits = query && model ? taskFinder(model, query) : null;
     const rank = (x) => {
       const a = x.text.toLowerCase();
       const i = a.indexOf(wanted);
-      return i < 0 ? 0 : i === 0 ? 3 : a[i - 1] === ' ' ? 2 : 1;
+      return i < 0 ? (x.task && fits(x.task) ? 0.5 : 0) : i === 0 ? 3 : a[i - 1] === ' ' ? 2 : 1;
     };
     shown = query
       ? [...things, ...commands]

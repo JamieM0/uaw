@@ -1,6 +1,6 @@
 /* The New task dialog. */
 import { editable, studio, edit, select as choose } from '../session.js';
-import { clockAt, readDuration } from '../calendar.js';
+import { clockAt, readDay, readDuration, writeDay } from '../calendar.js';
 import { SNAP } from './timeline-gestures.js';
 import { dialog } from '../layers.js';
 import { html, $, patch } from '../html.js';
@@ -9,6 +9,7 @@ import { parseClock } from '../format.js';
 import { addTask } from '../edit.js';
 import { DAY } from '../model.js';
 import { setTime } from '../clock.js';
+import { chooseTask, taskField } from './task-picker.js';
 import { performersOf, performerFields, performerFrom, performerId, watchPerformer } from './performers.js';
 
 export function newTask() {
@@ -22,6 +23,11 @@ export function newTask() {
       ? studio.selection.id
       : people[0]?.id);
   const before = from || model.timed.at(-1);
+  /* The day in view: the one searched for, the one of the selected task, or the one on the clock. */
+  const asked = model.multi && studio.search.process.match(/\bday\s*(\d+)\b/i);
+  const day = Math.floor(
+    asked && studio.view.model === 'process' ? asked[1] - 1 : (from?.start ?? studio.time) / DAY
+  );
   const at = clockAt(model.frame, Math.round((model.timed.length ? studio.time : 480) / SNAP) * SNAP);
   dialog({
     title: 'New task',
@@ -33,7 +39,7 @@ export function newTask() {
         ${performerFields(people, person)}${field('Duration', input(null, '30', { name: 'duration', unit: 'min' }))}
       </div>
       <div data-person></div>
-      <div class="two">
+      <div class="two uneven">
         ${field(
           'Starts',
           select(
@@ -43,13 +49,14 @@ export function newTask() {
             { name: 'starts' }
           )
         )}
-        <div data-start>${startField(model, model.tasks.length ? 'after' : 'at', before, at)}</div>
+        <div data-start>${startField(model, model.tasks.length ? 'after' : 'at', before, day, at)}</div>
       </div>`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add task', { cls: 'main', type: 'submit' })}`,
+    on: { 'choose-task': chooseTask({ tasks: () => model.tasks.filter((task) => !task.made) }) },
     ready: (d) => {
       watchPerformer(d.form);
       $('[name=starts]', d.form).addEventListener('change', (event) =>
-        patch($('[data-start]', d.form), startField(model, event.target.value, before, at))
+        patch($('[data-start]', d.form), startField(model, event.target.value, before, day, at))
       );
     },
     submit: (data, handle) => {
@@ -60,6 +67,9 @@ export function newTask() {
       if (!name) return handle.wrong('name', 'Say what gets done.');
       if (who.error) return handle.wrong('person', who.error);
       if (!(length > 0)) return handle.wrong('duration', 'Enter how long it takes, such as 30 or 1h 15m.');
+      const onDay = data.get('day') == null ? 0 : readDay(model.frame, data.get('day'));
+      if (onDay == null)
+        return handle.wrong('day', model.frame.dated ? 'Choose a date in the run.' : 'Days count from 1.');
       if (data.get('starts') === 'at' && clock == null)
         return handle.wrong('at', 'Enter a time, such as 09:30.');
       const id = edit(
@@ -73,7 +83,7 @@ export function newTask() {
               duration: length,
               ...(data.get('starts') === 'after'
                 ? { after: [data.get('after')] }
-                : { start: (model.multi ? Math.floor(studio.time / DAY) * DAY : 0) + clock })
+                : { start: onDay * DAY + clock })
             },
             data.get('after') || from?.id
           ),
@@ -88,15 +98,18 @@ export function newTask() {
     }
   });
 }
-const startField = (model, how, before, at) =>
+const startField = (model, how, before, day, at) =>
   how === 'after'
-    ? field(
-        'Which task',
-        select(
-          null,
-          model.tasks.map((task) => [task.id, task.name]),
-          before?.id,
-          { name: 'after' }
-        )
-      )
-    : field('Time', input(null, at, { name: 'at', placeholder: '09:30' }));
+    ? field('Which task', taskField(model, 'after', before))
+    : model.tasks.length
+      ? html`<div class="two">
+          ${field(
+            model.frame.dated ? 'Date' : 'Day',
+            input(null, writeDay(model.frame, day), {
+              name: 'day',
+              type: model.frame.dated ? 'date' : null,
+              number: !model.frame.dated
+            })
+          )}${field('Time', input(null, at, { name: 'at', placeholder: '09:30' }))}
+        </div>`
+      : field('Time', input(null, at, { name: 'at', placeholder: '09:30' }));

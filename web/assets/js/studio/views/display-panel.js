@@ -1,4 +1,5 @@
 /* The side panels for a display and for the elements on it. */
+import { chooseTask, taskField } from './task-picker.js';
 import { btn, area, select, field, group, input, check } from '../ui.js';
 import { editable, studio, render } from '../session.js';
 import * as edits from '../edit.js';
@@ -410,17 +411,12 @@ function newInteraction() {
         ${field(
           'To what',
           select(null, [['', 'Nothing in particular'], ...targets], '', { name: 'target' })
-        )}${field(
-          'Task it belongs to',
-          select(
-            null,
-            [['', 'None'], ...model.tasks.filter((task) => !task.made).map((task) => [task.id, task.name])],
-            '',
-            { name: 'task' }
-          )
-        )}
+        )}${field('Task it belongs to', taskField(model, 'task', null, 'None'))}
       </div>`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add interaction', { cls: 'main', type: 'submit' })}`,
+    on: {
+      'choose-task': chooseTask({ tasks: () => model.tasks.filter((task) => !task.made), none: 'None' })
+    },
     submit: (form) => {
       onThis((element) => {
         (Array.isArray(element.interactions) ? element.interactions : (element.interactions = [])).push({

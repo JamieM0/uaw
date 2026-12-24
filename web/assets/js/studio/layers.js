@@ -50,7 +50,6 @@ export const closeAll = () => {
 
 /* items: '-' | {note} | {text, icon, run, key, checked, disabled} */
 export function menu(anchor, items, options = {}) {
-  closeMenus();
   const runs = [];
   const on = { run: (i) => runs[+i]() };
   const row = (item) =>
@@ -68,18 +67,29 @@ export function menu(anchor, items, options = {}) {
           >
             ${icon(item.checked ? 'check' : item.icon || 'blank')}<span>${item.text}</span>${item.key ? html`<kbd>${item.key}</kbd>` : ''}
           </button>`;
+  const layer = popover(
+    anchor,
+    html`<div class="menu" role="menu" aria-label="${options.label || 'Menu'}">
+      ${items.filter(Boolean).map(row)}
+    </div>`,
+    on
+  );
+  $('button:not(:disabled)', layer.node)?.focus();
+  return layer;
+}
+/* A small layer beside what opened it, where there is room: below it, or else above. */
+export function popover(anchor, markup, on) {
+  closeMenus();
   const at =
     anchor instanceof Element
       ? anchor.getBoundingClientRect()
       : { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y };
-  const layer = open(
-    html`<div class="menu" role="menu" aria-label="${options.label || 'Menu'}">
-      ${items.filter(Boolean).map(row)}
-    </div>`,
-    { on, from: anchor instanceof Element ? anchor : undefined }
-  );
+  const layer = open(markup, { on, from: anchor instanceof Element ? anchor : undefined });
   const menuNode = $('.menu', layer.node);
   const below = at.bottom + 6;
+  /* A list that scrolls becomes shorter to stay under its button, as long as it shows a few rows. */
+  const room = innerHeight - 8 - below;
+  if (menuNode.matches('.finder') && room >= 200) menuNode.style.maxHeight = `${room}px`;
   menuNode.style.left = clamp(at.left, 8, Math.max(8, innerWidth - menuNode.offsetWidth - 8)) + 'px';
   menuNode.style.top =
     clamp(
@@ -87,7 +97,6 @@ export function menu(anchor, items, options = {}) {
       8,
       Math.max(8, innerHeight - menuNode.offsetHeight - 8)
     ) + 'px';
-  $('button:not(:disabled)', menuNode)?.focus();
   return layer;
 }
 

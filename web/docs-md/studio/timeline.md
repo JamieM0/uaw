@@ -56,8 +56,9 @@ Hold **Ctrl** and scroll, or use the zoom buttons. Press `0` to show the whole r
 1. Select **Add task**.
 2. Enter what gets done.
 3. Choose a performer. To add one, choose **New performer…** and enter a name. The first task in a project asks for the name directly. **Nobody yet** adds the task without a performer, which is a Problem until you choose one.
-4. Enter the duration, and when the task starts.
-5. Select **Add task**.
+4. Enter the duration.
+5. Choose when the task starts. **After another task** opens a list that you can search by name, performer, day, or time. **At a time** asks for the day and the time.
+6. Select **Add task**.
 
 Studio adds a new performer to **Objects** as an actor, in the same step as the task. You can change the performer of an existing task in the Inspector.
 
@@ -112,6 +113,12 @@ Select a task or object to open it in the Inspector. The Inspector shows an obje
 Studio reads these values from runtime snapshots, which include Changes and Generator effects. Objects that the run creates appear after they are created. Deleted objects disappear after their removal time.
 
 The [snapshot reference](/docs/workspec/runtime/snapshots/) defines resolved-state behavior.
+
+## Work with several days
+
+**Process** lists the tasks of each day under a heading. Enter `day 8` in **Find a task** to see one day, or add a word, such as `day 8 bob`. The search box in the header finds tasks by day, time, and performer as well.
+
+A new task goes on the day that you see in the form. Studio suggests the day of the selected task, or else the day on the clock. The Inspector shows the day of each task that this one waits for.
 
 ## Use day, week, and month views
 

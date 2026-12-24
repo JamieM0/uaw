@@ -982,6 +982,66 @@ visit('every actor has a lane, and idle equipment can be given a dragged task', 
   ]);
 });
 
+visit('a project of several days: tasks are grouped, found and chosen by day', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'coffee-shop-multiperiod'));
+  await page.evaluate(() => WorkSpecStudio.run('view-model', 'process'));
+  const first = page.locator('.table.tasks tbody').first();
+  assert.match(await first.locator('.group th').textContent(), /^\s*Day 1\s+9 tasks/);
+  assert.match(await first.locator('tr').nth(1).textContent(), /06:00 to 06:30/);
+  await page.locator('.bar [data-live=find]').fill('day 9 alice');
+  assert.equal(await page.locator('.table.tasks tbody').count(), 1);
+  const performers = await page
+    .locator('.table.tasks tbody tr:not(.group) td:nth-child(2)')
+    .allTextContents();
+  assert.ok(performers.length > 2 && performers.every((text) => text.includes('Alice')));
+
+  /* A new task says its day, and takes the one that was searched for. */
+  const add = page.locator('.bar [data-act=add-task]');
+  const save = page.locator('.dialog [type=submit]');
+  await add.click();
+  await page.locator('.dialog [name=name]').fill('Count the till');
+  await page.locator('.dialog [name=starts]').selectOption('at');
+  assert.equal(await page.locator('.dialog [name=day]').inputValue(), '9');
+  await page.locator('.dialog [name=day]').fill('0');
+  await page.locator('.dialog [name=at]').fill('13:00');
+  await save.click();
+  assert.match(await page.locator('.dialog .error').textContent(), /count from 1/);
+  await page.locator('.dialog [name=day]').fill('8');
+  await save.click();
+  const found = (id) =>
+    page.evaluate((x) => {
+      const { start, raw } = WorkSpecStudio.studio.model.taskById.get(x);
+      return { start, waits: raw.depends_on };
+    }, id);
+  assert.equal((await found('count_the_till')).start, 7 * 1440 + 780);
+
+  /* One list to search, wherever a task is chosen. */
+  await page.locator('.bar [data-live=find]').fill('');
+  await add.click();
+  await page.locator('.dialog [name=name]').fill('Take the money away');
+  await page.locator('.dialog [data-act=choose-task]').click();
+  assert.match(await page.locator('.finder [aria-selected=true]').textContent(), /Count the till/);
+  await page.keyboard.type('close day 9');
+  assert.equal(await page.locator('.finder [role=option]').count(), 1);
+  await page.keyboard.press('Enter');
+  assert.match(await page.locator('.dialog .chosen-task').textContent(), /Close shop\s*Day 9, 12:05/);
+  await save.click();
+  assert.deepEqual((await found('take_the_money_away')).waits, ['day_9_close_shop']);
+  assert.match(await page.locator('#side .token').first().textContent(), /Close shop\s*Day 9/);
+  await page.locator('#side [data-act=link]').click();
+  const box = await page.locator('.finder').boundingBox();
+  const { height } = page.viewportSize() || { height: 900 };
+  assert.ok(box.y >= 0 && box.y + box.height <= height, 'the list fits the window');
+  await page.locator('.finder input').fill('bob day 9 07:00');
+  await page.locator('.finder [role=option]').click();
+  assert.deepEqual((await found('take_the_money_away')).waits, ['day_9_close_shop', 'day_9_bob_arrives']);
+
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.locator('.palette input').fill('day 13');
+  assert.ok((await page.locator('#found [role=option]', { hasText: 'Day 13' }).count()) > 1);
+  await page.keyboard.press('Escape');
+});
+
 visit('several tasks or objects are chosen, moved, given away, copied and deleted together', async (page) => {
   await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
   await page.evaluate(() => WorkSpecStudio.run('view-model', 'process'));

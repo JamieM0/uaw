@@ -1,13 +1,14 @@
 /* Process: every task in the order it happens. */
 import { btn, icon, select, empty } from '../ui.js';
 import { studio } from '../session.js';
-import { label, status, STATUS_WORDS } from '../model.js';
+import { DAY, label, status, STATUS_WORDS, taskFinder } from '../model.js';
 import { inRun, picked, ring, performerMark, spanHead } from '../parts.js';
 import { domain } from '../time-axis.js';
 import { humanise, listed, lower, minutes, plural } from '../format.js';
-import { clockAt } from '../calendar.js';
+import { clockAt, dayName } from '../calendar.js';
 import { html } from '../html.js';
 import { workStarts } from './starting-points.js';
+import { byDay } from './task-picker.js';
 
 export const findBox = (view, what) =>
   html`<label class="search"
@@ -38,9 +39,21 @@ const held = (model, task) =>
         `${model.nameOf(resource)}${mode === 'capacity' ? ` (${amount ?? '?'})` : ''}`
     )
     .join(', ');
+/* The day is in the heading above, so it is here only for a task that ends on another one. */
+const hours = (model, { start, end }) =>
+  `${clockAt(model.frame, start)} to ${Math.floor(start / DAY) === Math.floor(end / DAY) ? clockAt(model.frame, end) : label(model, end)}`;
 const words = (cls, text) => html`<td class="${cls} soft" title="${text}">${text}</td>`;
 const starts = (model, task) => {
-  const names = (ids) => ids.map((id) => lower(model.taskById.get(id)?.name || humanise(id)));
+  const day = (one) => Math.floor(one.start / DAY);
+  /* A task of another day says which. */
+  const names = (ids) =>
+    ids.map((id) => {
+      const other = model.taskById.get(id);
+      const name = lower(other?.name || humanise(id));
+      return other?.scheduled && task.scheduled && day(other) !== day(task)
+        ? `${name} on ${dayName(model.frame, day(other))}`
+        : name;
+    });
   if (task.all.length || task.any.length)
     return `After ${[task.all.length && listed(names(task.all)), task.any.length && `any of ${listed(names(task.any))}`].filter(Boolean).join(', and ')}`;
   return task.fixed ? 'At a set time' : 'When it can';
@@ -59,20 +72,16 @@ export function process(model) {
         workStarts()
       )}
     </div>`;
-  const query = studio.search.process.trim().toLowerCase();
+  const query = studio.search.process.trim();
+  const fits = taskFinder(model, query);
   const list = model.tasks.filter(
-    (task) =>
-      (!query ||
-        `${task.name} ${task.id} ${task.performerName} ${task.raw.description || ''}`
-          .toLowerCase()
-          .includes(query)) &&
-      (!studio.typeFilter.process || task.performerId === studio.typeFilter.process)
+    (task) => fits(task) && (!studio.typeFilter.process || task.performerId === studio.typeFilter.process)
   );
   if (!list.length)
     return html`<div class="work">
       ${empty(
         'No tasks match',
-        query ? `Nothing here is called “${studio.search.process.trim()}”.` : 'This performer has no tasks.',
+        query ? `No name, performer, day or time here matches “${query}”.` : 'This performer has no tasks.',
         btn('clear-find', 'Show all tasks', { cls: 'line', arg: 'process' })
       )}
     </div>`;
@@ -108,48 +117,67 @@ export function process(model) {
           <th scope="col" class="d3">Changes</th>
         </tr>
       </thead>
-      <tbody>
-        ${list.map(
-          (task) =>
-            html`<tr data-key="${task.id}" aria-selected="${String(picked('task', task.id))}">
-              <td>
-                <button type="button" class="rowlink" data-act="select-task" data-arg="${task.id}">
-                  ${ring(task, studio.time)}<span class="cut" title="${task.name}"
-                    >${task.emoji ? `${task.emoji} ` : ''}${task.name}</span
-                  >
-                </button>
-              </td>
-              <td title="${task.performerName}">
-                <span class="pair"
-                  >${performerMark(task.performer)}<span class="cut">${task.performerName}</span></span
-                >
-              </td>
-              <td>
-                ${
-                  !task.scheduled
-                    ? html`<span class="faint">${STATUS_WORDS[status(task, studio.time)]}</span>`
-                    : model.multi
-                      ? label(model, task.start)
-                      : `${clockAt(model.frame, task.start)} to ${clockAt(model.frame, task.end)}`
-                }
-              </td>
-              <td class="d3">${task.scheduled ? minutes(task.end - task.start) : ''}</td>
-              <td class="tight">${inRun(model, task)}</td>
-              ${placed ? words('d3', task.location ? model.place(task.location) : '') : ''}${
-                holding ? words('d2', held(model, task)) : ''
-              }${words('d1', starts(model, task))}
-              <td class="d3">
-                ${
-                  task.source
-                    ? html`<button type="button" class="link" data-act="show-changes" data-arg="${task.id}">
-                        ${task.effects ? plural(task.effects, 'change') : 'Code'}
-                      </button>`
-                    : ''
-                }
-              </td>
-            </tr>`
-        )}
-      </tbody>
+      ${byDay(model, list).map(
+        (day) =>
+          html`<tbody data-key="${day.key}">
+            ${
+              day.name
+                ? html`<tr class="group">
+                    <th scope="rowgroup" colspan="3">
+                      ${day.name} <span>${plural(day.tasks.length, 'task')}</span>
+                    </th>
+                    <td class="d3"></td>
+                    <td></td>
+                    ${placed ? html`<td class="d3"></td>` : ''}${holding ? html`<td class="d2"></td>` : ''}
+                    <td class="d1"></td>
+                    <td class="d3"></td>
+                  </tr>`
+                : ''
+            }${day.tasks.map(
+              (task) =>
+                html`<tr data-key="${task.id}" aria-selected="${String(picked('task', task.id))}">
+                  <td>
+                    <button type="button" class="rowlink" data-act="select-task" data-arg="${task.id}">
+                      ${ring(task, studio.time)}<span class="cut" title="${task.name}"
+                        >${task.emoji ? `${task.emoji} ` : ''}${task.name}</span
+                      >
+                    </button>
+                  </td>
+                  <td title="${task.performerName}">
+                    <span class="pair"
+                      >${performerMark(task.performer)}<span class="cut">${task.performerName}</span></span
+                    >
+                  </td>
+                  <td>
+                    ${
+                      !task.scheduled
+                        ? html`<span class="faint">${STATUS_WORDS[status(task, studio.time)]}</span>`
+                        : hours(model, task)
+                    }
+                  </td>
+                  <td class="d3">${task.scheduled ? minutes(task.end - task.start) : ''}</td>
+                  <td class="tight">${inRun(model, task)}</td>
+                  ${placed ? words('d3', task.location ? model.place(task.location) : '') : ''}${
+                    holding ? words('d2', held(model, task)) : ''
+                  }${words('d1', starts(model, task))}
+                  <td class="d3">
+                    ${
+                      task.source
+                        ? html`<button
+                            type="button"
+                            class="link"
+                            data-act="show-changes"
+                            data-arg="${task.id}"
+                          >
+                            ${task.effects ? plural(task.effects, 'change') : 'Code'}
+                          </button>`
+                        : ''
+                    }
+                  </td>
+                </tr>`
+            )}
+          </tbody>`
+      )}
     </table>
     <button type="button" class="addrow" data-act="add-task">${icon('plus')}Add task</button>
   </div>`;

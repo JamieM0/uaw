@@ -96,7 +96,8 @@
 <li>Select <strong>Add task</strong>.</li>
 <li>Enter what gets done.</li>
 <li>Choose a performer. To add one, choose <strong>New performer…</strong> and enter a name. The first task in a project asks for the name directly. <strong>Nobody yet</strong> adds the task without a performer, which is a Problem until you choose one.</li>
-<li>Enter the duration, and when the task starts.</li>
+<li>Enter the duration.</li>
+<li>Choose when the task starts. <strong>After another task</strong> opens a list that you can search by name, performer, day, or time. <strong>At a time</strong> asks for the day and the time.</li>
 <li>Select <strong>Add task</strong>.</li>
 </ol>
 <p>Studio adds a new performer to <strong>Objects</strong> as an actor, in the same step as the task. You can change the performer of an existing task in the Inspector.</p>
@@ -176,6 +177,9 @@
 <p>Select a task or object to open it in the Inspector. The Inspector shows an object's values at the current time, when each one last changed, and the task that changed it. <strong>History</strong> lists every change with its cause. Select the name of the task to open it. A change that no task makes names the Generator.</p>
 <p>Studio reads these values from runtime snapshots, which include Changes and Generator effects. Objects that the run creates appear after they are created. Deleted objects disappear after their removal time.</p>
 <p>The <a href="/docs/workspec/runtime/snapshots/">snapshot reference</a> defines resolved-state behavior.</p>
+<h2 id="work-with-several-days">Work with several days</h2>
+<p><strong>Process</strong> lists the tasks of each day under a heading. Enter <code>day 8</code> in <strong>Find a task</strong> to see one day, or add a word, such as <code>day 8 bob</code>. The search box in the header finds tasks by day, time, and performer as well.</p>
+<p>A new task goes on the day that you see in the form. Studio suggests the day of the selected task, or else the day on the clock. The Inspector shows the day of each task that this one waits for.</p>
 <h2 id="use-day-week-and-month-views">Use day, week, and month views</h2>
 <p>A project that covers several days adds <strong>Day</strong>, <strong>Week</strong>, and <strong>Month</strong>. Use the arrows to turn to the next or previous day or week. <strong>Month</strong> lists the tasks of each day. Select a day to open it.</p>
 <h2 id="follow-a-problem-to-the-timeline">Follow a Problem to the timeline</h2>
@@ -184,7 +188,7 @@
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#read-the-timeline">Read the timeline</a></li><li class="toc-level-2"><a href="#play-the-run">Play the run</a></li><li class="toc-level-2"><a href="#move-to-a-time">Move to a time</a></li><li class="toc-level-2"><a href="#zoom">Zoom</a></li><li class="toc-level-2"><a href="#add-a-task">Add a task</a></li><li class="toc-level-2"><a href="#say-what-a-task-changes">Say what a task changes</a></li><li class="toc-level-2"><a href="#edit-tasks-on-the-timeline">Edit tasks on the timeline</a></li><li class="toc-level-2"><a href="#change-several-tasks-at-once">Change several tasks at once</a></li><li class="toc-level-2"><a href="#inspect-state-at-a-time">Inspect state at a time</a></li><li class="toc-level-2"><a href="#use-day-week-and-month-views">Use day, week, and month views</a></li><li class="toc-level-2"><a href="#follow-a-problem-to-the-timeline">Follow a Problem to the timeline</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#read-the-timeline">Read the timeline</a></li><li class="toc-level-2"><a href="#play-the-run">Play the run</a></li><li class="toc-level-2"><a href="#move-to-a-time">Move to a time</a></li><li class="toc-level-2"><a href="#zoom">Zoom</a></li><li class="toc-level-2"><a href="#add-a-task">Add a task</a></li><li class="toc-level-2"><a href="#say-what-a-task-changes">Say what a task changes</a></li><li class="toc-level-2"><a href="#edit-tasks-on-the-timeline">Edit tasks on the timeline</a></li><li class="toc-level-2"><a href="#change-several-tasks-at-once">Change several tasks at once</a></li><li class="toc-level-2"><a href="#inspect-state-at-a-time">Inspect state at a time</a></li><li class="toc-level-2"><a href="#work-with-several-days">Work with several days</a></li><li class="toc-level-2"><a href="#use-day-week-and-month-views">Use day, week, and month views</a></li><li class="toc-level-2"><a href="#follow-a-problem-to-the-timeline">Follow a Problem to the timeline</a></li></ol></aside>
             </div>
         </main>
     </div>

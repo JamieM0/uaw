@@ -79,7 +79,7 @@ web/
 | `icons.js`, `parts.js`, `pictures.js`, `canvas.js`, `wires.js` | Icons, the drawing of tasks and values, images, the shared canvas, and the lines between cards on it |
 | `commands.js` | Every command and shortcut, once |
 | `transfer.js`, `upgrade.js`, `custom-rules.js` | Import and export, WorkSpec updates, older custom rules |
-| `views/` | One module for each view, inspector panel, and dialog, plus `performers.js` (choosing or naming who does a task), `several.js` (choosing and changing several tasks or objects), `starting-points.js` (first steps in an empty view), and `causes.js` (the task or Generator behind a change) |
+| `views/` | One module for each view, inspector panel, and dialog, plus `performers.js` (choosing or naming who does a task), `several.js` (choosing and changing several tasks or objects), `task-picker.js` (the searchable list of tasks), `starting-points.js` (first steps in an empty view), and `causes.js` (the task or Generator behind a change) |
 
 `npm run format` formats all of it with Prettier. `npm run format:check` is part of CI.
 To skip formatting commits in blame, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.

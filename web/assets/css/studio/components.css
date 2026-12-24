@@ -284,6 +284,9 @@ textarea.input {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--s2);
 }
+.two.uneven {
+  grid-template-columns: 10rem minmax(0, 1fr);
+}
 .four {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -538,16 +541,25 @@ button.token:hover {
 .table .group td {
   height: 2rem;
   border-color: var(--line);
-  background: none;
+}
+/* The name of a group stays under the headings while its rows go by. */
+.table .group :is(th, td) {
+  position: sticky;
+  top: var(--row);
+  z-index: 1;
+  background: var(--surface);
+}
+.table tbody tr:not(.group) {
+  scroll-margin-top: calc(var(--row) + 2rem);
 }
 .table .group th {
-  position: static;
   height: 2rem;
   padding-top: 0.25rem;
   font-size: var(--t-13);
   color: var(--ink);
 }
 .table .group th span {
+  margin-left: 0.25rem;
   color: var(--faint);
 }
 .table .changed {
@@ -960,6 +972,80 @@ button.token:hover {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s2);
+}
+
+/* A list to search, which opens at the button for it */
+.menu.finder {
+  display: flex;
+  flex-direction: column;
+  width: 24rem;
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+}
+.finder .search {
+  flex: none;
+  padding: var(--s2);
+  border-bottom: 1px solid var(--line);
+}
+.finder .search .i {
+  left: 0.875rem;
+  top: 0.875rem;
+}
+.finder ul {
+  position: relative;
+  flex: 0 1 min(22rem, 50vh);
+  min-height: 0;
+  padding: 0 var(--s1) var(--s1);
+  overflow: auto;
+}
+.finder .grp {
+  position: sticky;
+  top: 0;
+  padding: 0.375rem 0.5rem 0.25rem;
+  background: var(--raised);
+  color: var(--soft);
+  font-size: var(--t-12);
+}
+.finder [role='option'] {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 3fr) minmax(0, 2fr) auto;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: var(--row);
+  padding: 0 0.5rem;
+  border-radius: var(--r1);
+  scroll-margin-top: 1.75rem;
+  cursor: pointer;
+}
+.finder [role='option']:hover {
+  background: var(--hover);
+}
+.finder [role='option'][aria-selected='true'] {
+  background: var(--picked);
+}
+.finder :is(small, .end),
+.chosen-task small,
+.token small {
+  color: var(--soft);
+  font-size: var(--t-12);
+  white-space: nowrap;
+}
+.token small {
+  padding: 0 0.375rem 0 0.25rem;
+}
+/* The task that a field holds */
+.chosen-task {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+  padding-left: 0.375rem;
+  text-align: left;
+}
+.chosen-task .i {
+  color: var(--soft);
 }
 
 /* Banner: something the person should know about the whole project */

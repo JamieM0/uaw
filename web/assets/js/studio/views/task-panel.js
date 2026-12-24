@@ -3,13 +3,14 @@ import { performersOf, performerOptions } from './performers.js';
 import { STATUS_WORDS, between, status, DAY, label } from '../model.js';
 import { editable, studio, openProblems, edit } from '../session.js';
 import * as edits from '../edit.js';
-import { clockAt, readDuration } from '../calendar.js';
+import { clockAt, dayName, readDay, readDuration, writeDay } from '../calendar.js';
 import { html } from '../html.js';
 import { head, byName, nowhere, idField, nameField, props, refuse, section } from './panel-parts.js';
 import { humanise, minutes, parseClock } from '../format.js';
 import { icon, field, input, group, select, pick, btn, area } from '../ui.js';
 import { changesSection } from './task-changes.js';
-import { toast, dialog, menu } from '../layers.js';
+import { pickTask } from './task-picker.js';
+import { toast, dialog } from '../layers.js';
 
 /* ---------- A task ---------- */
 export function taskPanel(model, task) {
@@ -39,10 +40,17 @@ export function taskPanel(model, task) {
           </p>
         </div>
       </div>`;
+  /* In a run of several days many tasks have the same name, so each says its day. */
+  const named = (id) => {
+    const other = model.taskById.get(id);
+    const name = other?.name || humanise(id);
+    return html`<span class="cut" title="${name}${other?.scheduled ? `, ${label(model, other.start)}` : ''}"
+        >${name}</span
+      >${model.multi && other?.scheduled ? html`<small>${dayName(model.frame, Math.floor(other.start / DAY))}</small>` : ''}`;
+  };
   const token = (id) =>
     html`<span class="token"
-      ><span class="cut">${model.taskById.get(id)?.name || humanise(id)}</span
-      ><button
+      >${named(id)}<button
         type="button"
         data-act="unlink"
         data-arg="${id}"
@@ -121,16 +129,9 @@ export function taskPanel(model, task) {
         )
       : '',
     !waits && model.frame.dated
-      ? field(
-          'Date',
-          input(
-            'date',
-            task.scheduled ? new Date(model.frame.date(day * DAY + 720)).toISOString().slice(0, 10) : '',
-            { type: 'date' }
-          )
-        )
+      ? field('Date', input('day', task.scheduled ? writeDay(model.frame, day) : '', { type: 'date' }))
       : !waits && model.multi
-        ? field('Day', input('day', day + 1))
+        ? field('Day', input('day', writeDay(model.frame, day)))
         : '',
     !waits
       ? field('Start time', input('start', starts, { placeholder: '09:30' }))
@@ -161,7 +162,7 @@ export function taskPanel(model, task) {
             ${then.map(
               (other) =>
                 html`<button type="button" class="token" data-act="select-task" data-arg="${other.id}">
-                  <span class="cut">${other.name}</span>
+                  ${named(other.id)}
                 </button>`
             )}
           </div>`,
@@ -249,29 +250,23 @@ export const acts = {
     const model = studio.model;
     const task = model.taskById.get(studio.selection.id);
     const blocked = edits.dependents(model.sim, task.id);
-    menu(
-      el,
-      model.tasks
-        .filter(
-          (other) =>
-            !blocked.has(other.id) &&
-            !task.all.includes(other.id) &&
-            !task.any.includes(other.id) &&
-            !other.made
-        )
-        .map((other) => ({
-          text: other.name,
-          icon: 'task',
-          key: other.scheduled ? label(model, other.start) : '',
-          run: () =>
-            onTask((raw) => {
-              const waits = edits.dependencies(raw);
-              if (waits.any.length && !waits.all.length) waits.any.push(other.id);
-              else waits.all.push(other.id);
-              edits.setDependencies(raw, waits);
-            })
-        }))
+    const free = model.tasks.filter(
+      (other) =>
+        !blocked.has(other.id) && !task.all.includes(other.id) && !task.any.includes(other.id) && !other.made
     );
+    pickTask(el, {
+      title: 'Wait for another task',
+      tasks: free,
+      /* The list opens at the last task that ends before this one starts. */
+      now: free.findLast((other) => other.scheduled && other.end <= (task.start ?? Infinity))?.id,
+      run: (id) =>
+        onTask((raw) => {
+          const waits = edits.dependencies(raw);
+          if (waits.any.length && !waits.all.length) waits.any.push(id);
+          else waits.all.push(id);
+          edits.setDependencies(raw, waits);
+        })
+    });
   },
   unlink: (id) =>
     onTask((raw, task) => {
@@ -337,24 +332,11 @@ export const sets = {
     );
   },
   day: (value) => {
-    const length = Math.round(+value);
-    const task = studio.model.taskById.get(studio.selection.id);
-    if (!(length >= 1)) return refuse('Days count from 1.');
-    onTask((raw) =>
-      edits.setStart(raw, studio.model.frame, (length - 1) * DAY + ((((task.start ?? 0) % DAY) + DAY) % DAY))
-    );
-  },
-  date: (value) => {
-    const task = studio.model.taskById.get(studio.selection.id);
-    const days = Math.round(
-      (Date.parse(`${value}T12:00:00Z`) -
-        Date.parse(`${studio.model.frame.date(720).toISOString().slice(0, 10)}T12:00:00Z`)) /
-        86400000
-    );
-    if (!Number.isFinite(days)) return refuse('Choose a date.');
-    onTask((raw) =>
-      edits.setStart(raw, studio.model.frame, days * DAY + ((((task.start ?? 0) % DAY) + DAY) % DAY))
-    );
+    const { frame, taskById } = studio.model;
+    const task = taskById.get(studio.selection.id);
+    const day = readDay(frame, value);
+    if (day == null) return refuse(frame.dated ? 'Choose a date in the run.' : 'Days count from 1.');
+    onTask((raw) => edits.setStart(raw, frame, day * DAY + ((((task.start ?? 0) % DAY) + DAY) % DAY)));
   },
   join: (how) =>
     onTask((raw) => {
