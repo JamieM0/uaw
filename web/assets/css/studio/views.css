@@ -525,8 +525,12 @@ button.tl-label:hover {
 .state .val {
   max-width: 7.5rem;
   text-align: right;
-  font-weight: var(--strong);
 }
+/* The track itself names what holds now, so the start of the row has room for the whole name. */
+.state:has([data-told]) .val {
+  display: none;
+}
+/* What holds now is dark up to the playhead, and lighter from there to its end. */
 .band {
   position: absolute;
   top: 2px;
@@ -551,7 +555,7 @@ button.tl-label:hover {
 }
 .band.on {
   border-left-color: var(--ink);
-  background: linear-gradient(90deg, var(--segment-on) calc(var(--done) * 1%), var(--hover) 0);
+  background: linear-gradient(90deg, var(--segment-on) calc(var(--done) * 1%), var(--press) 0);
   color: var(--ink);
   font-weight: var(--medium);
 }

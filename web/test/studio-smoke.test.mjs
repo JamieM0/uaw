@@ -962,30 +962,55 @@ visit('a clash names its tasks and its time, in both of them, and offers two way
   assert.equal((await phone()).start, '08:10');
 });
 
-visit('the values that hold now stand in one column beside the playhead', async (page) => {
-  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'restaurant_kitchen'));
-  await go(page, 'Simulate');
-  await page.locator('.tl .band.on').first().waitFor();
-  for (const part of [0, 0.31, 0.5, 0.77, 1]) {
-    const seen = await page.evaluate(async (at) => {
-      const { model } = WorkSpecStudio.studio;
-      WorkSpecStudio.run('go-time', String(model.start + (model.end - model.start) * at));
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-      const line = document.querySelector('.tl-over .head-line').getBoundingClientRect();
-      return [...document.querySelectorAll('.tl .band.on b')]
-        .filter((value) => getComputedStyle(value).opacity === '1')
-        .map((value) => {
+visit(
+  'the name of what holds now ends at the playhead, or follows it when there is no room',
+  async (page) => {
+    await page.evaluate(() => WorkSpecStudio.run('open-sample', 'restaurant_kitchen'));
+    await go(page, 'Simulate');
+    await page.locator('.tl .band.on').first().waitFor();
+    let inside = 0;
+    for (const part of [0, 0.31, 0.5, 0.77, 1]) {
+      const seen = await page.evaluate(async (at) => {
+        const { model } = WorkSpecStudio.studio;
+        WorkSpecStudio.run('go-time', String(model.start + (model.end - model.start) * at));
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const line = document.querySelector('.tl-over .head-line').getBoundingClientRect();
+        return [...document.querySelectorAll('.tl .band.on')].map((band) => {
+          const value = band.querySelector('b');
+          const { left, right } = band.getBoundingClientRect();
+          if (!value) return { left, right, line: line.left, need: Infinity };
           const words = document.createRange();
           words.selectNodeContents(value);
           const box = words.getBoundingClientRect();
-          return box.left > line.left ? box.left - line.right : box.right - line.left;
+          return {
+            text: value.textContent,
+            left,
+            right,
+            line: line.left,
+            need: box.width + 16,
+            shown: getComputedStyle(value).opacity === '1',
+            twice:
+              (getComputedStyle(value).opacity === '1') ===
+              band.closest('.state').querySelector('.val').offsetWidth > 0,
+            before: line.left - box.right,
+            after: box.left - line.right
+          };
         });
-    }, part);
-    assert.ok(seen.length > 5, `only ${seen.length} values at ${part}`);
-    assert.ok(Math.max(...seen) - Math.min(...seen) < 1.5, `the values at ${part} are at ${seen}`);
-    assert.ok(Math.abs(seen[0]) > 2, `the playhead touches a value at ${part}`);
+      }, part);
+      assert.ok(seen.length > 5, `only ${seen.length} values at ${part}`);
+      for (const band of seen) {
+        assert.ok(!band.twice, `${band.text} is written once at ${part}`);
+        if (band.line - band.left > band.need) {
+          inside += 1;
+          assert.ok(band.shown, `${band.text} has room before the playhead at ${part}`);
+          assert.ok(band.before > 2 && band.before < 10, `${band.text} ends ${band.before}px before it`);
+        } else if (band.need - (band.line - band.left) > 3 && band.right - band.line > band.need)
+          assert.ok(band.shown && band.after > 2, `${band.text} follows the playhead at ${part}`);
+      }
+    }
+    assert.ok(inside > 20, `only ${inside} names were in the dark part`);
   }
-});
+);
 
 visit('figures have one width, so times line up and the clock never moves', async (page) => {
   await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));

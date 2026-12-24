@@ -185,8 +185,6 @@ document.fonts?.ready.then(() => {
   fits.clear();
   render();
 });
-/* The least room after the playhead, in pixels, for the column of values there. */
-const COLUMN = 72;
 /* Moves the playhead and fills the bars. Runs on every frame of playback and rebuilds nothing. */
 function place() {
   const model = showing();
@@ -211,18 +209,18 @@ function place() {
     const task = model.taskById.get(n.dataset.meter || n.dataset.fill);
     if (task) n.style.setProperty('--done', (progress(task, time) * 100).toFixed(1));
   }
-  const trackWidth = $('[data-band]')?.parentElement.clientWidth;
   for (const n of $$('[data-band]')) {
     const [from, until, width, words] = n.dataset.band.split(',').map(Number);
     const done = clamp((time - from) / (until - from), 0, 1);
     n.style.setProperty('--done', (done * 100).toFixed(1));
-    /* The values that hold now stand in one column, just after the line. Near the end of the track the
-       whole column stands before it. Where the next value leaves no room there is none, because the start
-       of the row says the same. */
+    /* The name of what holds now ends at the line, in the part that has happened. While that part is too
+       short, it follows the line. Where neither has room, the start of the row says it instead. */
     const line = done * width;
-    const before = (1 - n.parentElement.style.getPropertyValue('--now') / 100) * trackWidth < COLUMN;
+    const before = line >= words;
     n.style.setProperty('--step', `${(before ? line - words + 2 : line).toFixed(1)}px`);
-    n.style.setProperty('--word', (before ? line : width - line) >= words ? 1 : 0);
+    const told = before || width - line >= words;
+    n.style.setProperty('--word', told ? 1 : 0);
+    n.toggleAttribute('data-told', told);
   }
   for (const n of $$('[data-clock], [data-moment]')) n.textContent = label(model, time);
   for (const node of $$('[data-now]')) {

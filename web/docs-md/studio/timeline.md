@@ -23,7 +23,7 @@ Select **Now** to open or close the panel that describes the current moment. In 
 
 **Busy** shows the part of the run in which a performer works.
 
-Below the lanes, **State over time** shows how object values change. Studio shows as many values as fit. Select **Choose** to choose your own. The values at the current time stand in one column beside the playhead. A red mark shows the moment a Problem starts.
+Below the lanes, **State over time** shows how object values change. Studio shows as many values as fit. Select **Choose** to choose your own. The value at the current time is dark up to the playhead and lighter to its end. Its name ends at the playhead, or follows it while the dark part is too short for the name. Where neither has room, the value is at the start of the row. A red mark shows the moment a Problem starts.
 
 The timeline is a view of the resolved run. The [runtime execution model](/docs/workspec/runtime/execution-model/) owns the normative execution contract.
 
