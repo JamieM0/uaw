@@ -2902,7 +2902,12 @@
     // Without a property, everything that happened to the object at that time.
     // The run's own log answers this, so it is never inferred from timing.
     function causesOf(run, objectId, property, time) {
-        const at = constraintTimeMinutes(time) ?? Infinity;
+        // With no time, the end of the run. Infinity would never equal the
+        // time of an effect, so a call without a property would find nothing.
+        const end = typeof run?.resolvedThrough === 'number' && Number.isFinite(run.resolvedThrough)
+            ? run.resolvedThrough
+            : Infinity;
+        const at = constraintTimeMinutes(time) ?? end;
         const causes = [];
         const log = run?.effects || [];
         for (let index = log.length - 1; index >= 0; index -= 1) {

@@ -84,6 +84,10 @@ test('causesOf gives what made a value what it is at a time', () => {
     assert.deepEqual(runtime.causesOf(result, 'baker', 'state', 570).map((effect) => effect.operation), ['restore']);
     assert.deepEqual(who('flour', undefined, 570), ['three']);
     assert.deepEqual(who('flour', undefined, 560), []);
+    /* With no time, the end of the run, with a property or without one. */
+    assert.deepEqual(who('flour', 'quantity'), ['three']);
+    assert.deepEqual(who('flour'), ['three']);
+    assert.deepEqual(who('bench'), []);
     /* A copy: a caller cannot change what the run recorded. */
     runtime.causesOf(result, 'flour', 'quantity', 570)[0].task_id = 'nobody';
     assert.deepEqual(who('flour', 'quantity', 570), ['three']);
