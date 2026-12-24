@@ -510,6 +510,7 @@ export const acts = {
   rename,
   duplicate,
   remove,
+  'delete-project': () => remove(studio.project.id),
   checkpoint,
   checkpoints,
   retry: () =>

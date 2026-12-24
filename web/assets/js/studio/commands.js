@@ -52,6 +52,22 @@ const LIST = [
   ['rename', 'Project', 'Rename project', 'text', '', here],
   ['duplicate', 'Project', 'Duplicate project', 'copy', '', here],
   [
+    'delete-project',
+    'Project',
+    'Delete project',
+    'trash',
+    '',
+    () => here() && !/^(?:sample|folder)$/.test(studio.project.place)
+  ],
+  [
+    'delete-project:folder',
+    'Project',
+    'Remove project from the list',
+    'trash',
+    '',
+    () => here() && studio.project.place === 'folder'
+  ],
+  [
     'update-version',
     'Project',
     'Update to WorkSpec 2.2',
@@ -92,7 +108,8 @@ const LIST = [
   ['zoom-in', 'Time', 'Zoom in', 'plus', '=', model],
   ['zoom-out', 'Time', 'Zoom out', 'minus', '-', model],
   ['zoom-fit', 'Time', 'Fit everything', 'fit', '0', model],
-  ['add-task', 'Add', 'Add task', 'task', '', model],
+  ['add-task', 'Add', 'Add task', 'task', 'n', model],
+  ['add-object:actor', 'Add', 'Add person', 'actor', '', model],
   ['add-object', 'Add', 'Add object', 'resource', '', model],
   ['add-location', 'Add', 'Add location', 'location', '', model],
   ['add-digital', 'Add', 'Add digital location', 'database', '', model],
@@ -143,6 +160,63 @@ const LIST = [
   const [act, arg] = id.split(':');
   return { id, act, arg, group, text, icon: ic, combo, when: when || (() => true) };
 });
+
+/* What else people call these. Search finds a command by its own words or by these. */
+const ALSO = {
+  'add-task': 'new create step activity job work process',
+  'add-object:actor': 'new create people actor worker staff employee operator performer role',
+  'add-object':
+    'new create thing person people actor worker equipment machine tool resource material ingredient stock product service',
+  'add-location': 'new create room place area zone draw',
+  'add-digital': 'new create storage database file server system',
+  'add-display': 'new create screen interface ui panel',
+  'add-rule': 'add create constraint limit check requirement validation',
+  'add-library': 'add create state status look appearance',
+  upload: 'add picture photo icon asset',
+  'duplicate-item': 'copy clone repeat',
+  duplicate: 'copy clone save as',
+  delete: 'remove erase clear',
+  'delete-project': 'remove erase trash',
+  'delete-project:folder': 'delete erase trash',
+  checkpoint: 'save version snapshot backup',
+  checkpoints: 'history versions earlier previous snapshot backup revert',
+  undo: 'back history revert',
+  redo: 'again repeat forward history',
+  rename: 'title name',
+  export: 'download share save as json file',
+  import: 'load upload json file',
+  'open-folder': 'load',
+  'save-folder': 'keep disk computer',
+  check: 'run validate test problems',
+  play: 'run simulate start stop',
+  'zoom-fit': 'reset all',
+  source: 'code json javascript editor',
+  reveal: 'code json find go to',
+  format: 'tidy prettify indent',
+  theme: 'dark light mode colour color',
+  settings: 'preferences options',
+  shortcuts: 'keys hotkeys',
+  tutorial: 'learn guide lesson introduction help',
+  docs: 'help manual reference guide',
+  feedback: 'help support bug report contact',
+  agent: 'ai assistant chat',
+  'view-simulate:problems': 'errors warnings issues',
+  'view-simulate:rules': 'constraints checks',
+  'view-model:process': 'tasks steps schedule list',
+  'view-model:objects': 'people actors equipment resources',
+  'view-model:physical': 'map floor plan layout rooms locations',
+  'view-model:digital': 'storage database',
+  'view-model:displays': 'screens',
+  'screen:simulate': 'timeline gantt run',
+  'screen:editor': 'code source json',
+  'screen:assets': 'pictures images files'
+};
+/* The first word of the text that starts with this one. */
+const startsWith = (text, word) =>
+  text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .find((one) => (word.length > 2 ? one.startsWith(word) : one === word));
 
 export const acts = {
   undo,
@@ -232,7 +306,7 @@ function shortcuts() {
     ['Go to', 'Next part of the window', 'F6'],
     ['Studio', 'Close or clear', 'Esc']
   ];
-  const groups = ['Time', 'Edit', 'Go to', 'Project', 'Studio'];
+  const groups = ['Time', 'Edit', 'Go to', 'Project', 'Add', 'Studio'];
   dialog({
     title: 'Keyboard shortcuts',
     cls: 'wide shortcuts',
@@ -267,7 +341,8 @@ export function search(query = '') {
     icon: command.icon,
     end: keyText(command.combo),
     act: command.act,
-    arg: command.arg
+    arg: command.arg,
+    also: ALSO[command.id]
   });
   const go2 = (kind) => ({ act: `select-${kind}` });
   const things = model
@@ -329,12 +404,22 @@ export function search(query = '') {
   const find = () => {
     const commands = LIST.filter((x) => x.when() && x.id !== 'search').map(runner);
     const wanted = query.toLowerCase();
+    const words = wanted.split(/\s+/).filter(Boolean);
     /* A task is found by its performer, day and time too, after everything whose name matches. */
     const fits = query && model ? taskFinder(model, query) : null;
     const rank = (x) => {
       const a = x.text.toLowerCase();
       const i = a.indexOf(wanted);
-      return i < 0 ? (x.task && fits(x.task) ? 0.5 : 0) : i === 0 ? 3 : a[i - 1] === ' ' ? 2 : 1;
+      if (i >= 0) return i === 0 ? 3 : a[i - 1] === ' ' ? 2 : 1;
+      if (x.task) return fits(x.task) ? 0.5 : 0;
+      /* Every word has to be somewhere, in the name or in what else people call it. */
+      const other = words.filter((word) => !startsWith(x.text, word));
+      if (!other.length) return 0.9;
+      const known = other.map((word) => startsWith(x.also || '', word));
+      if (!known.every(Boolean)) return 0;
+      /* The word that found it, so nobody wonders why it is here. */
+      x.end ||= known[0];
+      return 0.8;
     };
     shown = query
       ? [...things, ...commands]

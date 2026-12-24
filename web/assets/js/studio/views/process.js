@@ -31,7 +31,7 @@ export const tools = (model) =>
           { arg: 'process', label: 'Show tasks for' }
         )
       : ''
-  }${btn('add-task', 'Add task', { icon: 'plus', cls: 'line' })}`;
+  }${btn('add-task', 'Add task', { icon: 'plus', cls: 'line', title: 'Add task (N)' })}`;
 const held = (model, task) =>
   task.reservations
     .map(

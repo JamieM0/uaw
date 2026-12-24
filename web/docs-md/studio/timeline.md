@@ -53,7 +53,7 @@ Hold **Ctrl** and scroll, or use the zoom buttons. Press `0` to show the whole r
 
 ## Add a task
 
-1. Select **Add task**.
+1. Select **Add task**, or press **N**.
 2. Enter what gets done.
 3. Choose a performer. To add one, choose **New performer…** and enter a name. The first task in a project asks for the name directly. **Nobody yet** adds the task without a performer, which is a Problem until you choose one.
 4. Enter the duration.

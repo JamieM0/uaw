@@ -1636,3 +1636,97 @@ visit('Undo and Redo are buttons that name the edit', async (page) => {
   await page.locator('.palette input').fill('undo');
   await page.locator('.palette').getByText('Undo change the duration of Bake bread').waitFor();
 });
+
+visit('search knows what else people call a command', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  const find = async (words) => {
+    await page.evaluate((words) => WorkSpecStudio.run('search', words), words);
+    await page.locator('.palette input').fill(words);
+    const found = await page.locator('.palette [role=option] .cut').allInnerTexts();
+    await page.keyboard.press('Escape');
+    return found;
+  };
+  await page.evaluate(() => WorkSpecStudio.run('select-task', 'bake_bread'));
+  for (const [words, command] of [
+    ['constraint', 'New rule'],
+    ['add person', 'Add person'],
+    ['person', 'Add object'],
+    ['copy', 'Duplicate what is selected'],
+    ['clone project', 'Duplicate project'],
+    ['history', 'Restore a checkpoint'],
+    ['dark', 'Change theme']
+  ])
+    assert.ok((await find(words)).includes(command), `${words}: ${command}`);
+  assert.equal((await find('9am'))[0], 'Go to 09:00');
+  assert.deepEqual(await find('zzz'), []);
+  /* A sample has nothing to delete. A project does, and it asks first. */
+  assert.ok(!(await find('delete project')).includes('Delete project'));
+  await page.evaluate(() => WorkSpecStudio.run('screen', 'projects'));
+  await page.locator('[data-act=new]').first().click();
+  await page.locator('.dialog [type=submit]').click();
+  await page.waitForSelector('#head .crumb.name');
+  assert.equal((await find('delete project'))[0], 'Delete project');
+  /* It waits for an answer, so the test does not wait for it. */
+  await page.evaluate(() => {
+    WorkSpecStudio.run('delete-project');
+  });
+  await page.locator('.dialog h2').getByText('Delete “').waitFor();
+});
+
+visit('what was added gets the keyboard, and an object says what it is', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  const show = (screen, view) =>
+    page.evaluate(
+      ([screen, view]) => {
+        const { studio, render } = WorkSpecStudio;
+        studio.screen = screen;
+        studio.view[screen] = view;
+        render();
+      },
+      [screen, view]
+    );
+  const held = () =>
+    page.evaluate(() => {
+      const { dataset, tagName } = document.activeElement;
+      return [dataset.act || tagName, dataset.arg, WorkSpecStudio.studio.selection?.id];
+    });
+  const add = async (name) => {
+    await page.locator('.dialog [name=name]').fill(name);
+    await page.keyboard.press('Enter');
+  };
+  /* N adds a task, wherever nobody is typing. */
+  await show('model', 'process');
+  await page.locator('#main').focus();
+  await page.keyboard.press('n');
+  await add('Cool the bread');
+  await page.locator('.dialog').waitFor({ state: 'detached' });
+  assert.deepEqual(await held(), ['select-task', 'cool_the_bread', 'cool_the_bread']);
+  await show('simulate', 'timeline');
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.locator('.palette input').fill('add task');
+  await page.keyboard.press('Enter');
+  await add('Sweep up');
+  await page.locator('.dialog').waitFor({ state: 'detached' });
+  assert.deepEqual(await held(), ['select-task', 'sweep_up', 'sweep_up']);
+  /* In a view that does not show tasks, its name in the inspector. */
+  await show('model', 'physical');
+  await page.evaluate(() => WorkSpecStudio.run('add-task'));
+  await add('Lock up');
+  await page.locator('.dialog').waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement.value), 'Lock up');
+
+  /* Nothing is a person by default. */
+  await show('model', 'objects');
+  await page.evaluate(() => WorkSpecStudio.run('add-object'));
+  assert.equal(await page.locator('.dialog [name=type]:checked').count(), 0);
+  await add('Proofer');
+  await page.locator('.dialog .error').getByText('Choose what Proofer is.').waitFor();
+  assert.equal(await page.locator('.dialog [name=name]').inputValue(), 'Proofer');
+  await page.locator('.dialog [name=type][value=equipment]').check();
+  await page.keyboard.press('Enter');
+  await page.locator('.dialog').waitFor({ state: 'detached' });
+  assert.deepEqual(await held(), ['select-object', 'proofer', 'proofer']);
+  assert.equal(await page.evaluate(() => WorkSpecStudio.studio.model.byId.get('proofer').type), 'equipment');
+  await page.evaluate(() => WorkSpecStudio.run('add-object', 'actor'));
+  assert.equal(await page.locator('.dialog [name=type]:checked').inputValue(), 'actor');
+});

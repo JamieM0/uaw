@@ -67,7 +67,7 @@ export function tools(model) {
               arg: 1
             })}${btn('zoom', '', { icon: 'fit', cls: 'icon', label: 'Show the whole run', arg: 0 })}</span
           ><span class="rule opt"></span>`
-  }${btn('add-task', 'Add task', { icon: 'plus', cls: 'line' })}`;
+  }${btn('add-task', 'Add task', { icon: 'plus', cls: 'line', title: 'Add task (N)' })}`;
 }
 /* Everyone who works, then every actor who could, then work that nobody does. */
 const lanesOf = (model) => {
