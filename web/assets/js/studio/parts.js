@@ -422,19 +422,12 @@ function bands(model, series, timeAxis, time, width, text = show) {
       data-act="go-time"
       data-arg="${Math.max(start, model.start)}"
       tabindex="${fits || !few ? -1 : 0}"
-      ${attr('data-band', on && `${start},${end},${across.toFixed(1)},${fits ? need.toFixed(1) : 0}`)}
+      ${attr('data-band', on && `${start},${end},${across.toFixed(1)},${need.toFixed(1)}`)}
       style="--done:${on ? (((time - start) / (end - start)) * 100).toFixed(1) : 0};left:${x.toFixed(3)}%;width:max(2px, calc(${length.toFixed(3)}% - 1px))"
       aria-label="${tip}"
       ${attr('data-tip', !fits && tip)}
     >
-      ${
-        !fits
-          ? ''
-          : on
-            ? html`<span><b>${words}</b></span
-                ><span class="fill" aria-hidden="true"><b>${words}</b></span>`
-            : words
-      }
+      ${!fits ? '' : on ? html`<b>${words}</b>` : words}
     </button>`;
   });
 }

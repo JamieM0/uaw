@@ -492,6 +492,31 @@ visit('a name in the timeline is in its bar or directly after it, whatever the w
   }
 });
 
+visit('the values that hold now stand in one column beside the playhead', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'restaurant_kitchen'));
+  await go(page, 'Simulate');
+  await page.locator('.tl .band.on').first().waitFor();
+  for (const part of [0, 0.31, 0.5, 0.77, 1]) {
+    const seen = await page.evaluate(async (at) => {
+      const { model } = WorkSpecStudio.studio;
+      WorkSpecStudio.run('go-time', String(model.start + (model.end - model.start) * at));
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const line = document.querySelector('.tl-over .head-line').getBoundingClientRect();
+      return [...document.querySelectorAll('.tl .band.on b')]
+        .filter((value) => getComputedStyle(value).opacity === '1')
+        .map((value) => {
+          const words = document.createRange();
+          words.selectNodeContents(value);
+          const box = words.getBoundingClientRect();
+          return box.left > line.left ? box.left - line.right : box.right - line.left;
+        });
+    }, part);
+    assert.ok(seen.length > 5, `only ${seen.length} values at ${part}`);
+    assert.ok(Math.max(...seen) - Math.min(...seen) < 1.5, `the values at ${part} are at ${seen}`);
+    assert.ok(Math.abs(seen[0]) > 2, `the playhead touches a value at ${part}`);
+  }
+});
+
 visit(
   'without the code editor from the network, a plain text box edits the same files',
   async (page) => {

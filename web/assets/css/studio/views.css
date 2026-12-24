@@ -550,42 +550,28 @@ button.tl-label:hover {
 }
 /* Words stand in front of the playhead on a ground of their own, so the line never runs through one.
    What is done and what is to come have different grounds, so each has its own copy of the words. */
-.task .paint > span,
-.band.on > span {
-  z-index: 5;
-}
 .task .paint > span {
+  z-index: 5;
   --ground: var(--tint);
 }
 .task .paint > .fill {
   --ground: var(--c);
 }
-.task.active .paint b,
-.band.on b {
+.task.active .paint b {
   height: calc(100% - 3px);
   line-height: calc(var(--row) - 7px);
   margin-inline: -0.1875rem;
   padding-inline: 0.1875rem;
   background: var(--ground);
 }
-.band.on > span {
-  --ground: var(--hover);
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  padding: 0 0.375rem 0 calc(0.375rem + var(--step, 0px));
-}
+/* The value that holds now keeps to the playhead, so the values form a column there. */
 .band.on b {
+  display: block;
   opacity: var(--word, 1);
   font-weight: inherit;
+  translate: var(--step, 0px) 0;
 }
-.band.on > .fill {
-  --ground: var(--segment-on);
-  background: var(--ground);
-}
-.task .paint > .fill,
-.band.on > .fill {
+.task .paint > .fill {
   clip-path: inset(0 calc(100% - var(--done) * 1% + 0.75px) 0 0);
 }
 .plot {
