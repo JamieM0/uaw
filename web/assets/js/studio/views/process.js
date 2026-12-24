@@ -4,7 +4,7 @@ import { studio } from '../session.js';
 import { DAY, label, status, STATUS_WORDS, taskFinder } from '../model.js';
 import { inRun, picked, ring, performerMark, spanHead } from '../parts.js';
 import { domain } from '../time-axis.js';
-import { humanise, listed, lower, minutes, plural } from '../format.js';
+import { humanise, listed, minutes, plural } from '../format.js';
 import { clockAt, dayName } from '../calendar.js';
 import { html } from '../html.js';
 import { workStarts } from './starting-points.js';
@@ -49,7 +49,7 @@ const starts = (model, task) => {
   const names = (ids) =>
     ids.map((id) => {
       const other = model.taskById.get(id);
-      const name = lower(other?.name || humanise(id));
+      const name = other?.name || humanise(id);
       return other?.scheduled && task.scheduled && day(other) !== day(task)
         ? `${name} on ${dayName(model.frame, day(other))}`
         : name;

@@ -273,6 +273,7 @@
         },
         {
           "id": "run_pre_vacuum_cycle",
+          "name": "Run pre-vacuum cycle",
           "actor_id": "steriliser_operator",
           "duration": "20m",
           "location": "steriliser_area",
