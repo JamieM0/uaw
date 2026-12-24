@@ -124,9 +124,12 @@ export function writeDuration(minutes, previous, unit = 'minutes') {
   if (size && Number.isInteger(minutes / size)) return `${minutes / size}${was}`;
   return Number.isInteger(minutes) ? `${minutes}m` : `${Math.round(minutes * 60)}s`;
 }
-/* "30", "30m", "1h 30m", "1:30" or "90 min", as minutes. */
+/* "30", "30m", "1h 30m", "1h 30", "1:30" or "90 min", as minutes. */
 export function readDuration(text) {
-  const words = String(text).trim().toLowerCase();
+  const words = String(text)
+    .trim()
+    .toLowerCase()
+    .replace(/\s*(?:\band\b|,)\s*(?=\d)/g, ' ');
   if (!words) return null;
   if (/^\d+(\.\d+)?$/.test(words)) return +words;
   const match = words.match(/^(\d+):([0-5]\d)$/);
@@ -139,5 +142,8 @@ export function readDuration(text) {
       return '';
     }
   );
+  /* A number after the hours, with nothing said, is minutes. */
+  const after = /^(?:\d+(?:\.\d+)?)\s*h[a-z]*\s*([0-5]?\d)$/.exec(words);
+  if (after) return total + +after[1];
   return rest.trim() || !total ? null : total;
 }

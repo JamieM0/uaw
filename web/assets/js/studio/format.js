@@ -28,12 +28,17 @@ export const hhmm = (time) => {
   const minute = ((Math.floor(time + 1e-6) % 1440) + 1440) % 1440;
   return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 };
-/* "7:05", "07:05", "0705" and "705" are all five past seven. */
+/* "7:05", "07:05", "0705", "705", "7.05 am" and "7:05am" are all five past seven. "7 pm" is 19:00. */
 export function parseClock(text) {
   const match = String(text)
     .trim()
-    .match(/^(\d{1,2})[:.]?(\d{2})$/);
-  return match && +match[1] < 24 && +match[2] < 60 ? +match[1] * 60 + +match[2] : null;
+    .match(/^(\d{1,2})(?:[:.]?(\d{2}))?(?:\s*([ap])\.?m\.?)?$/i);
+  if (!match) return null;
+  const [, hour, minute, half] = match;
+  /* A number alone is not a time. With am or pm it is a whole hour, from 1 to 12. */
+  if (+minute > 59 || (half ? +hour < 1 || +hour > 12 : !minute || +hour > 23)) return null;
+  const hours = half ? (+hour % 12) + (/p/i.test(half) ? 12 : 0) : +hour;
+  return hours * 60 + +(minute || 0);
 }
 
 const UNITS = {

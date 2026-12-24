@@ -448,6 +448,39 @@ test('changes: adding, editing and deleting one leaves the rest of the source as
   assert.ok(!onlyTask(reading.effects, readingOf(CHANGES.replace('hot', 'warm')).effects, 'mix'));
 });
 
+test('times and lengths are read the ways people write them', async () => {
+  const { parseClock } = await studio('format.js');
+  const { readDuration } = await studio('calendar.js');
+  const clock = {
+    '9am': 540,
+    '6:15 pm': 1095,
+    '6.15PM': 1095,
+    '12am': 0,
+    '12 pm': 720,
+    '9 a.m.': 540,
+    930: 570,
+    '9.30': 570,
+    '07:05': 425
+  };
+  for (const [text, minutes] of Object.entries(clock)) assert.equal(parseClock(text), minutes, text);
+  for (const text of ['9', '13pm', '0am', '9:60', '25:00', 'am', '9 apples', ''])
+    assert.equal(parseClock(text), null, text);
+  const length = {
+    '2h 15': 135,
+    '2h15': 135,
+    '1 hour 5': 65,
+    '1h 30m': 90,
+    '1 hour and 30 minutes': 90,
+    '1:30': 90,
+    45: 45,
+    '90 min': 90,
+    '1.5h': 90
+  };
+  for (const [text, minutes] of Object.entries(length)) assert.equal(readDuration(text), minutes, text);
+  for (const text of ['2h 75', '2h 15 20', '15 2h', 'soon', '9:99', '1h and'])
+    assert.equal(readDuration(text), null, text);
+});
+
 test('a broken rule says what the value did, and keeps the words of the rule', async () => {
   const { resolve } = await studio('run.js');
   const { addRule, checkFor } = await studio('rules-source.js');

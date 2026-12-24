@@ -57,7 +57,7 @@ Hold **Ctrl** and scroll, or use the zoom buttons. Press `0` to show the whole r
 2. Enter what gets done.
 3. Choose a performer. To add one, choose **New performer…** and enter a name. The first task in a project asks for the name directly. **Nobody yet** adds the task without a performer, which is a Problem until you choose one.
 4. Enter the duration.
-5. Choose when the task starts. **After another task** opens a list that you can search by name, performer, day, or time. **At a time** asks for the day and the time.
+5. Choose when the task starts. **After another task** opens a list that you can search by name, performer, day, or time. **At a time** asks for the day and the time. You can write a time as `09:30`, `930`, `9.30`, or `9:30 am`, and a duration as `45`, `1h 15m`, `1h 15`, or `1:15`.
 6. Select **Add task**.
 
 Studio adds a new performer to **Objects** as an actor, in the same step as the task. You can change the performer of an existing task in the Inspector.
