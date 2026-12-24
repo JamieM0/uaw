@@ -227,18 +227,15 @@ export const sets = {
     const scale = ppu(model);
     const number = Number(value);
     const box = plan(model).boxes.get(studio.selection.id);
-    if ((value.trim() !== '' && !Number.isFinite(number)) || (/width|height/.test(side) && !(number > 0))) {
-      return refuse(
-        /width|height/.test(side) ? 'Enter a size above 0, in metres.' : 'Enter a number, in metres.'
-      );
-    }
+    const empty = value.trim() === '';
+    /* A height is optional. The two sides of the floor are not. */
+    if (side === 'elevation' || /^[xy]$/.test(side)) {
+      if (!Number.isFinite(number)) return refuse('Enter a number, in metres.');
+    } else if (!(number > 0) && !(empty && side === 'depth'))
+      return refuse('Enter a size above 0, in metres.');
     on((l) => {
       if (!sized(l)) setShape(l, box);
-      edits.setAt(
-        l,
-        ['shape', side],
-        value.trim() === '' ? undefined : Math.round(number * scale * 1000) / 1000
-      );
+      edits.setAt(l, ['shape', side], empty ? undefined : Math.round(number * scale * 1000) / 1000);
     });
   }
 };

@@ -114,7 +114,7 @@ export function readDuration(text) {
   const words = String(text).trim().toLowerCase();
   if (!words) return null;
   if (/^\d+(\.\d+)?$/.test(words)) return +words;
-  const match = words.match(/^(\d+):(\d{2})$/);
+  const match = words.match(/^(\d+):([0-5]\d)$/);
   if (match) return +match[1] * 60 + +match[2];
   let total = 0;
   const rest = words.replace(

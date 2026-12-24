@@ -337,6 +337,8 @@ export const acts = {
       { flash: true }
     )
 };
+/* An amount that cannot be less than nothing. */
+const NOT_BELOW_0 = new Set(['capacity', 'cost_per_hour', 'quantity']);
 export const sets = {
   library: (value) =>
     edit(
@@ -380,7 +382,9 @@ export const sets = {
           : field?.[2] === 'number' && value.trim() !== ''
             ? null
             : typed(value, field?.[2] === 'text' ? (was ?? '') : was);
-    if (next === null) return refuse(`${field[1]} needs a number.`);
+    if (next === null || (typeof was === 'number' && value.trim() !== '' && typeof next !== 'number'))
+      return refuse(`${field?.[1] || prop(property).name} needs a number.`);
+    if (next < 0 && NOT_BELOW_0.has(property)) return refuse(`${field[1]} is 0 or more.`);
     setField(['properties', property], next === '' && was === undefined ? undefined : next);
   }
 };

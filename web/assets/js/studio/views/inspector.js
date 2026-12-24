@@ -168,16 +168,23 @@ export const acts = {
   'duplicate-item': duplicateSelected,
   'edit-changes': (id) => panels.editChanges(id)
 };
+/* One emoji can be several characters in a row. Letters and digits are never one. */
+const oneSign = (text) =>
+  !/[\p{L}\p{N}]/u.test(text.replace(/\p{Regional_Indicator}|[0-9#*]\ufe0f?\u20e3/gu, '')) &&
+  [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].length === 1;
 export const sets = {
   id: renameId,
   name: (value) => {
     const trimmed = value.trim();
-    if (studio.selection.kind === 'task')
-      return setField('name', trimmed && trimmed !== humanise(studio.selection.id) ? trimmed : undefined);
     if (!trimmed) return refuse('It needs a name.');
+    if (studio.selection.kind === 'task' && trimmed === humanise(studio.selection.id))
+      return setField('name', undefined);
     setField('name', trimmed);
   },
-  emoji: (value) => setField('emoji', value.trim()),
+  emoji: (value) => {
+    if (value.trim() && !oneSign(value.trim())) return refuse('Use one emoji, or leave it empty.');
+    setField('emoji', value.trim());
+  },
   description: (value) => setField('description', value.trim()),
   location: (value) => setField('location', value)
 };

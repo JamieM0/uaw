@@ -113,7 +113,7 @@ test('time: a clock-only project has no date, a dated one shows its own zone', a
   assert.equal(report.end - report.start, 120);
   assert.match(label(april, report.start), /15 Apr|Apr 15/);
   assert.match(label(april, report.start), /10:32$/);
-  assert.deepEqual(['30m', '2h', '1h 30m', '90'].map(readDuration), [30, 120, 90, 90]);
+  assert.deepEqual(['30m', '2h', '1h 30m', '90', '9:99'].map(readDuration), [30, 120, 90, 90, null]);
 });
 
 test('an update from WorkSpec 1 changes no outcome', async () => {
@@ -212,4 +212,18 @@ test('template layout never reaches the page, and spaces between words do', asyn
     '<p class="x">Hello <b>A &amp; B</b> and more</p><div class="tools"></div>'
   );
   assert.equal(String(html`<i>${1} ${2}</i>`), '<i>1 2</i>');
+});
+
+test('a field keeps its error while a sample turns into a copy, and drops it for another selection', async () => {
+  const { studio: state } = await studio('state.js');
+  const { errorIn, reject, setting } = await studio('field-errors.js');
+  state.project = { id: 'sample' };
+  state.selection = { kind: 'task', id: 'bake' };
+  const box = { dataset: { set: 'duration' }, value: 'banana' };
+  setting(box, () => reject('Enter a length of time.'));
+  state.project.id = 'a-copy';
+  assert.deepEqual(errorIn('duration'), { text: 'Enter a length of time.', value: 'banana' });
+  state.selection = { kind: 'task', id: 'cool' };
+  assert.equal(errorIn('duration'), undefined);
+  assert.equal(reject('No field is being set.'), false);
 });

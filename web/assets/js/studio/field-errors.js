@@ -3,15 +3,19 @@
 import { studio } from './state.js';
 
 const wrong = new Map();
-let owner = '';
+/* The project itself, and not its ID: a sample gets a new ID when it becomes someone's own copy. */
+let owner = {};
 let current = null;
 const keyOf = (set, arg) => `${set} ${arg ?? ''}`;
 const keyFor = (el) => keyOf(el.dataset.set, el.dataset.arg);
-const subject = () => `${studio.project?.id} ${studio.selection?.kind} ${studio.selection?.id}`;
+const isOwner = () =>
+  owner.project === studio.project &&
+  owner.kind === studio.selection?.kind &&
+  owner.id === studio.selection?.id;
 
 /* What is wrong with this field, as { text, value }. What was typed for one thing never shows on another. */
 export function errorIn(set, arg) {
-  if (owner !== subject()) wrong.clear();
+  if (!isOwner()) wrong.clear();
   return wrong.get(keyOf(set, arg));
 }
 /* Runs the setter of a field. Returns true when an earlier error in it was put right. */
@@ -28,7 +32,7 @@ export function setting(el, run) {
 /* Called by a setter that cannot use its value. False when no field is being set. */
 export function reject(text) {
   if (!current) return false;
-  owner = subject();
+  owner = { project: studio.project, kind: studio.selection?.kind, id: studio.selection?.id };
   wrong.set(keyFor(current), { text, value: current.value });
   return true;
 }
