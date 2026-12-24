@@ -417,8 +417,51 @@ button.token:hover {
   flex: none;
   width: 0.875rem;
   height: 0.875rem;
-  margin: 0.125rem 0 0;
-  accent-color: var(--ink);
+  margin: 0.1875rem 0 0;
+}
+/* Drawn here, because a browser's own are grey on a dark ground */
+input:is([type='checkbox'], [type='radio']) {
+  display: grid;
+  place-content: center;
+  appearance: none;
+  border: 1px solid var(--control);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--on-ink);
+}
+input[type='radio'] {
+  border-radius: 50%;
+}
+input:is([type='checkbox'], [type='radio']):hover {
+  border-color: var(--soft);
+}
+input:is([type='checkbox'], [type='radio']):checked {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+input[type='checkbox']:checked::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.25rem;
+  border: solid currentColor;
+  border-width: 0 0 1.5px 1.5px;
+  translate: 0 -1px;
+  rotate: -45deg;
+}
+input[type='radio']:checked::before {
+  content: '';
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+input:is([type='checkbox'], [type='radio']):disabled {
+  border-color: var(--line);
+}
+@media (forced-colors: active) {
+  input:is([type='checkbox'], [type='radio']) {
+    appearance: auto;
+  }
 }
 .check small {
   display: block;
