@@ -47,9 +47,10 @@ function doing(model, performer) {
     };
   if (!performer.tasks.length) return { text: 'No tasks' };
   const next = performer.tasks.find((task) => task.start > time);
-  return next
-    ? { text: html`Free, then ${next.name}`, until: when(model, next.start) }
-    : { text: 'Finished' };
+  if (next) return { text: html`Free, then ${next.name}`, until: when(model, next.start) };
+  /* A run that stops early leaves work that nobody gets to. */
+  const missed = performer.tasks.find((task) => !(status(task, Infinity) === 'done'));
+  return { text: missed ? html`Not reached: ${missed.name}` : 'Finished' };
 }
 const person = (model, performer) => {
   const { task, text, until = '' } = doing(model, performer);

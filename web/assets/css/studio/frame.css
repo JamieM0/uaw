@@ -730,6 +730,10 @@ button.entry:hover {
   min-width: 0;
   line-height: 1.3;
 }
+/* The panel for the moment gives the reason in full. */
+body:has(.halt) .halted > :is(p, .i) {
+  display: none;
+}
 
 /* These buttons fill their bar, so the ring goes inside them. */
 :is(.steps, .tl-head) .btn:focus-visible {
