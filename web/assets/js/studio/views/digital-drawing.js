@@ -19,6 +19,7 @@ import { studio } from '../session.js';
 import { status } from '../model.js';
 import { icon } from '../ui.js';
 import { plural } from '../format.js';
+import { wires } from '../wires.js';
 
 /* The end chosen first, while two things are being joined. */
 export const joining = { from: null };
@@ -42,7 +43,7 @@ function layout(space, cam, boxes) {
       all: space.digital_objects.filter((o) => home(o) === location.id)
     };
   });
-  const at = new Map(stores.map((s) => [s.location.id, s.rect]));
+  const at = new Map(stores.map((s) => [s.location.id, { card: s.rect }]));
   const items = [];
   for (const store of stores) {
     const { rect, location } = store;
@@ -54,75 +55,14 @@ function layout(space, cam, boxes) {
     store.tall = tall;
     store.more = store.all.slice(fits);
     store.all.forEach((item, index) => {
-      if (index >= fits)
-        return at.set(item.id, { x: rect.x + 8, y: rect.y + rect.h - 20, w: rect.w - 16, h: 8 });
+      if (index >= fits) return at.set(item.id, { card: rect, row: { y: rect.y + rect.h - 26, h: 20 } });
       const b = { x: rect.x + 6, y: rect.y + HEAD * px + 4 + index * ROW * px, w: rect.w - 12, h: ROW * px };
-      at.set(item.id, { x: rect.x, y: b.y, w: rect.w, h: b.h });
+      at.set(item.id, { card: rect, row: { y: b.y, h: b.h } });
       items.push({ item, box: b });
     });
     store.rest = { x: rect.x + 6, y: rect.y + HEAD * px + 4 + fits * ROW * px };
   }
   return { stores, items, at };
-}
-/* A line leaves from the side that faces what it goes to, and arrives square on. */
-function curve(fromBox, toBox, item, item2, others = []) {
-  const mid = (r) => [r.x + r.w / 2, r.y + r.h / 2];
-  const [startX, startY] = mid(fromBox);
-  const [endX, endY] = mid(toBox);
-  const apart = toBox.x > fromBox.x + fromBox.w ? 1 : fromBox.x > toBox.x + toBox.w ? -1 : 0;
-  if (!apart && item && item2) {
-    const right = Math.max(fromBox.x + fromBox.w, toBox.x + toBox.w) + 6;
-    const bend = Math.min(44, 18 + Math.abs(endY - startY) / 3);
-    return {
-      d: `M${fixed(fromBox.x + fromBox.w)} ${fixed(startY)}C${fixed(right + bend)} ${fixed(startY)} ${fixed(right + bend)} ${fixed(endY)} ${fixed(toBox.x + toBox.w + 5)} ${fixed(endY)}`,
-      x: right + bend * 0.7,
-      y: (startY + endY) / 2
-    };
-  }
-  const side = (rect, cx, cy, toX, toY, fixed) =>
-    fixed || apart
-      ? { x: toX >= cx ? rect.x + rect.w : rect.x, y: cy, nx: toX >= cx ? 1 : -1, ny: 0 }
-      : { x: cx, y: toY >= cy ? rect.y + rect.h : rect.y, nx: 0, ny: toY >= cy ? 1 : -1 };
-  const exit = side(fromBox, startX, startY, endX, endY, item);
-  const entry = side(toBox, endX, endY, exit.x, startY, item2);
-  const reach = Math.max(28, Math.min(140, Math.hypot(entry.x - exit.x, entry.y - exit.y) * 0.45));
-  const tipX = entry.x + entry.nx * 5;
-  const tipY = entry.y + entry.ny * 5;
-  const exitControl = [exit.x + exit.nx * reach, exit.y + exit.ny * reach];
-  const entryControl = [tipX + entry.nx * reach, tipY + entry.ny * reach];
-  /* A box in the way is passed above or below, whichever is nearer. */
-  const [left, right] = [Math.min(exit.x, tipX), Math.max(exit.x, tipX)];
-  const [top, bottom] = [Math.min(exit.y, tipY), Math.max(exit.y, tipY)];
-  const block = apart
-    ? others.filter(
-        (other) =>
-          other.x < right - 4 &&
-          other.x + other.w > left + 4 &&
-          other.y < bottom + 2 &&
-          other.y + other.h > top - 2 &&
-          other.x > left - 4 &&
-          other.x + other.w < right + 4
-      )
-    : [];
-  if (block.length) {
-    const up = Math.min(...block.map((o) => o.y)) - 16;
-    const down = Math.max(...block.map((o) => o.y + o.h)) + 16;
-    const y = (exit.y + tipY) / 2 - up < down - (exit.y + tipY) / 2 ? up : down;
-    const nearX = apart > 0 ? Math.min(...block.map((o) => o.x)) : Math.max(...block.map((o) => o.x + o.w));
-    const farX = apart > 0 ? Math.max(...block.map((o) => o.x + o.w)) : Math.min(...block.map((o) => o.x));
-    const firstReach = (nearX - exit.x) / 2;
-    const secondReach = (tipX - farX) / 2;
-    return {
-      d: `M${fixed(exit.x)} ${fixed(exit.y)}C${fixed(exit.x + firstReach)} ${fixed(exit.y)} ${fixed(exit.x + firstReach)} ${fixed(y)} ${fixed(nearX)} ${fixed(y)}H${fixed(farX)}C${fixed(farX + secondReach)} ${fixed(y)} ${fixed(farX + secondReach)} ${fixed(tipY)} ${fixed(tipX)} ${fixed(tipY)}`,
-      x: (nearX + farX) / 2,
-      y
-    };
-  }
-  return {
-    d: `M${fixed(exit.x)} ${fixed(exit.y)}C${fixed(exitControl[0])} ${fixed(exitControl[1])} ${fixed(entryControl[0])} ${fixed(entryControl[1])} ${fixed(tipX)} ${fixed(tipY)}`,
-    x: (exit.x + 3 * exitControl[0] + 3 * entryControl[0] + tipX) / 8,
-    y: (exit.y + 3 * exitControl[1] + 3 * entryControl[1] + tipY) / 8
-  };
 }
 export const fixed = (value) => value.toFixed(1);
 const tip = (id, cls) =>
@@ -147,13 +87,6 @@ export function drawing(space, cam, boxes, model) {
         .map((f) => ({ ...f, task: model.taskById.get(f.task_id) }))
         .filter((f) => f.task && status(f.task, time) === 'active')
     : [];
-  const inItem = (id) => space.digital_objects.some((o) => o.id === id);
-  const rects = (from, to) =>
-    stores
-      .filter(
-        (store) => ![from, to].some((id) => id === store.location.id || store.all.some((o) => o.id === id))
-      )
-      .map((s) => s.rect);
   const carried = model && canvas.carrying();
   const tag = model ? 'button' : 'span';
   const on = (kind, id) =>
@@ -162,35 +95,30 @@ export function drawing(space, cam, boxes, model) {
         aria-pressed="${String(picked(kind, id))}"`
       : '';
   const flow = (c) => live.find((f) => f.source === c.from && f.destination === c.to);
-  const wires = space.connections
+  const lines = space.connections
     .filter((connection) => at.has(connection.from) && at.has(connection.to))
-    .map((connection) => ({
-      connection,
-      path: curve(
-        at.get(connection.from),
-        at.get(connection.to),
-        inItem(connection.from),
-        inItem(connection.to),
-        rects(connection.from, connection.to)
-      ),
-      flow: flow(connection)
-    }));
+    .map((connection) => ({ connection, flow: flow(connection), from: connection.from, to: connection.to }));
   for (const flow of live)
-    if (!wires.some((wire) => wire.flow === flow) && at.has(flow.source) && at.has(flow.destination))
-      wires.push({
+    if (!lines.some((line) => line.flow === flow) && at.has(flow.source) && at.has(flow.destination))
+      lines.push({
         connection: { id: flow.id, type: 'data_flow' },
-        path: curve(
-          at.get(flow.source),
-          at.get(flow.destination),
-          inItem(flow.source),
-          inItem(flow.destination),
-          rects(flow.source, flow.destination)
-        ),
         flow,
+        from: flow.source,
+        to: flow.destination,
         loose: true
       });
+  const routes = wires(
+    stores.map((store) => store.rect),
+    lines.map(({ connection, from, to }) => ({
+      id: connection.id,
+      from: at.get(from),
+      to: at.get(to),
+      both: connection.type === 'sync'
+    }))
+  );
+  for (const line of lines) line.path = routes.get(line.connection.id);
   const busy = new Map(
-    wires
+    lines
       .filter((wire) => wire.flow)
       .flatMap((wire) =>
         [wire.flow.source, wire.flow.destination].map((id) => [id, wire.flow.task.performer])
@@ -229,7 +157,7 @@ export function drawing(space, cam, boxes, model) {
     })}
     <svg class="wires" ${model ? '' : html`aria-hidden="true"`}>
       <defs>${['', 'ink'].map((marker) => tip(`tip-${key}${marker}`, marker))}</defs>
-      ${wires.map(({ connection, path, flow, loose }, index) => {
+      ${lines.map(({ connection, path, flow, loose }, index) => {
         const sel = model && picked('connection', connection.id);
         const marker = flow ? `f${index}` : sel ? 'ink' : '';
         return html`<g
@@ -286,7 +214,7 @@ export function drawing(space, cam, boxes, model) {
             }</span
           >`
       )}
-    ${wires
+    ${lines
       .filter((wire) => wire.flow)
       .map(
         ({ path: p, flow: f }) =>

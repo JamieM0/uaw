@@ -575,3 +575,47 @@ test('rules: what the form writes, it can read, change and take away again', asy
     }
   }
 });
+
+test('connections keep their own ports, go round cards, and stop short of them alike', async () => {
+  const { wires } = await studio('wires.js');
+  const card = (x, y) => ({ x, y, w: 200, h: 140 });
+  const [one, two, far, below] = [card(0, 0), card(300, 0), card(600, 0), card(320, 260)];
+  const cards = [one, two, far, below];
+  const row = (box, index) => ({ card: box, row: { y: box.y + 36 + 28 * index, h: 28 } });
+  const links = [
+    { id: 'level', from: row(one, 0), to: row(two, 0) },
+    { id: 'step', from: row(one, 0), to: row(two, 1) },
+    { id: 'loop', from: row(one, 1), to: row(one, 0) },
+    { id: 'past', from: row(one, 0), to: { card: far }, both: true },
+    { id: 'down', from: row(two, 1), to: { card: below } }
+  ];
+  const routes = wires(cards, links);
+  const points = (id) => routes.get(id).points;
+  const ports = [points('past')[0], points('level')[0], points('step')[0], points('loop').at(-1)].map(
+    ([, y]) => y
+  );
+  ports.sort((a, b) => a - b);
+  assert.deepEqual(
+    ports.slice(1).map((y, index) => Math.round(y - ports[index])),
+    [7, 7, 7],
+    'four lines share the height of one row'
+  );
+  assert.equal(points('level').length, 2, 'a line between two rows side by side is straight');
+  assert.equal(points('down')[0][1], two.y + two.h, 'a line to a card below leaves from the bottom edge');
+  assert.equal(points('down').at(-1)[1], below.y - 5.5);
+  assert.equal(points('level').at(-1)[0], two.x - 5.5);
+  assert.equal(points('past')[0][0], one.x + one.w + 5.5, 'an arrow at the start has the same gap');
+  for (const [id, { points: line }] of routes)
+    for (const [index, [x2, y2]] of line.slice(1).entries()) {
+      const [x1, y1] = line[index];
+      assert.ok(Math.abs(x1 - x2) < 0.2 || Math.abs(y1 - y2) < 0.2, `${id} is square`);
+      for (const { x, y, w, h } of cards)
+        assert.ok(
+          Math.max(x1, x2) <= x ||
+            Math.min(x1, x2) >= x + w ||
+            Math.max(y1, y2) <= y ||
+            Math.min(y1, y2) >= y + h,
+          `${id} runs over a card`
+        );
+    }
+});
