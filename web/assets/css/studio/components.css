@@ -276,7 +276,7 @@ textarea.input {
   left: 0.5rem;
 }
 .unit .pre + .input {
-  padding-left: calc(0.75rem + 1ch);
+  padding-left: 1.625rem;
 }
 .two {
   display: grid;
@@ -350,12 +350,23 @@ textarea.input {
 .props .with-start {
   gap: var(--s1);
 }
+.props .with-start .input:first-child {
+  padding: 0;
+  text-align: center;
+}
+.with-start .input:first-child::placeholder {
+  font-size: var(--t-12);
+}
 .props > .check {
   margin-left: calc(var(--label) + var(--s2));
 }
 .props .tokens {
   align-items: center;
   min-height: var(--row);
+}
+/* The button that adds one more stays on the line of a long name. */
+.props .tokens .token {
+  max-width: calc(100% - 1.75rem);
 }
 .props .tokens .btn {
   height: 1.5rem;
@@ -840,6 +851,16 @@ button.token:hover {
   height: 0.875rem;
   margin: 0;
   accent-color: var(--ink);
+}
+/* One line for each choice: its name, and what it is */
+.choice.lines label {
+  grid-template-columns: 1rem 7rem minmax(0, 1fr);
+}
+.choice.samples label {
+  grid-template-columns: 1rem minmax(0, 1fr) 3.5rem 9rem;
+}
+.choice:is(.lines, .samples) small {
+  grid-column: auto;
 }
 .choice small {
   grid-column: 2 / -1;

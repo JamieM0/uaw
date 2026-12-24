@@ -191,13 +191,13 @@ function newObject(type, at) {
   });
 }
 const typeList = (types, on) =>
-  html`<div class="choice scroll" data-types>
+  html`<div class="choice lines" data-types>
     ${types.map(
       ([id, name, hint]) =>
         html`<label
           ><input type="radio" name="type" value="${id}" ${id === on ? html`checked` : ''} /><span
             >${name}</span
-          ><small>${hint}</small></label
+          ><small class="cut" title="${hint}">${hint}</small></label
         >`
     )}
   </div>`;

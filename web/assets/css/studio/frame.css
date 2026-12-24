@@ -348,9 +348,16 @@ button.entry:hover {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  max-width: 11rem;
+  max-width: 9.5rem;
   overflow: hidden;
   white-space: nowrap;
+}
+/* Where there is not room for both, the old value gives way before the new one. */
+.moved > .cut {
+  flex: 0 100 auto;
+}
+.moved .i {
+  flex: none;
 }
 .moved b {
   overflow: hidden;

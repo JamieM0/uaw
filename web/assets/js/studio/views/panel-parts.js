@@ -31,10 +31,14 @@ export const nameField = (emoji, name) =>
   group(
     'Name',
     html`<div class="with-start">
-      ${input('emoji', emoji || '', { max: 8, label: 'Icon, one emoji' })}${input('name', name || '', {
-        max: 200,
-        label: 'Name'
-      })}
+      ${input('emoji', emoji || '', { max: 8, label: 'Icon, one emoji', placeholder: 'Icon' })}${input(
+        'name',
+        name || '',
+        {
+          max: 200,
+          label: 'Name'
+        }
+      )}
     </div>`
   );
 /* A part of a panel, which folds away and stays that way for every item of the same kind.
@@ -89,9 +93,9 @@ export const moved = (model, change) =>
   html`${
       change.from === undefined
         ? ''
-        : html`${
-            change.property === 'location' ? model.place(change.from) : show(change.from)
-          }${icon('arrow')}`
+        : html`<span class="cut"
+              >${change.property === 'location' ? model.place(change.from) : show(change.from)}</span
+            >${icon('arrow')}`
     }<b>${word(model, change)}</b>`;
 
 /* ---------- What the fields do ---------- */

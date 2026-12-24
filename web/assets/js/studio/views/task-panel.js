@@ -244,12 +244,15 @@ function reserve() {
       </div>`
     )}${field('Amount, for part of its capacity', input(null, '1', { name: 'amount', number: true }))}`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Reserve', { cls: 'main', type: 'submit' })}`,
-    submit: (form) => {
+    submit: (form, handle) => {
+      const part = form.get('mode') === 'capacity';
+      if (part && !(Number(form.get('amount')) > 0))
+        return handle.wrong('amount', 'Enter an amount above 0.');
       onTask((task) => {
         (Array.isArray(task.reservations) ? task.reservations : (task.reservations = [])).push({
           resource: form.get('resource'),
           mode: form.get('mode'),
-          ...(form.get('mode') === 'capacity' ? { amount: +form.get('amount') || 1 } : {})
+          ...(part ? { amount: +form.get('amount') } : {})
         });
       });
       return true;

@@ -8,7 +8,7 @@ import { sample } from './samples.js';
 import { blank } from '../project-files.js';
 import { exportZip, exportParts } from '../transfer.js';
 import { download } from '../events.js';
-import { ago } from '../format.js';
+import { ago, plural } from '../format.js';
 import { play } from '../clock.js';
 
 /* ---------- Opening and creating ---------- */
@@ -56,20 +56,22 @@ export function newProject(from = '') {
     body: html`${field('Name', input(null, 'Untitled project', { name: 'name', focus: true, max: 120 }))}
     ${group(
       'Start from',
-      html`<div class="choice scroll">
+      html`<div class="choice samples">
         <label
           ><input type="radio" name="from" value="" ${from ? '' : html`checked`} /><span
             >An empty project</span
           ></label
         >${studio.samples.map(
           (sample) =>
-            html`<label
+            html`<label title="${sample.text}"
               ><input
                 type="radio"
                 name="from"
                 value="${sample.id}"
                 ${from === sample.id ? html`checked` : ''}
-              /><span>${sample.name}</span>${fingerprint(sample.summary)}<small>${sample.text}</small></label
+              /><span class="cut">${sample.name}</span
+              ><small>${sample.summary ? plural(sample.summary.tasks, 'task') : ''}</small
+              >${fingerprint(sample.summary)}</label
             >`
         )}
       </div>`

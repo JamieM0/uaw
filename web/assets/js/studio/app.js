@@ -209,10 +209,13 @@ function place() {
     const [from, until, width, words] = n.dataset.band.split(',').map(Number);
     const done = clamp((time - from) / (until - from), 0, 1);
     n.style.setProperty('--done', (done * 100).toFixed(1));
-    /* The value steps in front of the playhead while the line would run through it. */
+    /* While the line would run through the value, the value steps in front of it. Without room for that it
+       goes, because the start of the row says the same. */
     const line = done * width;
-    const steps = line > 4 && line < words && line + words <= width;
+    const meets = line > 4 && line < words;
+    const steps = meets && line + words <= width;
     n.style.setProperty('--step', `${steps ? line.toFixed(1) : 0}px`);
+    n.style.setProperty('--word', meets && !steps ? 0 : 1);
   }
   for (const n of $$('[data-clock]')) {
     const f = face(model).s;
