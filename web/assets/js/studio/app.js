@@ -39,6 +39,7 @@ import * as settings from './views/settings.js';
 import * as version from './views/version.js';
 import { panels } from './views/panels.js';
 import { html, patch, $, $$ } from './html.js';
+import { token } from './parts.js';
 import { listen, rowKeys, tabKeys, tips } from './events.js';
 import { layerKeys, layerOpen, menu } from './layers.js';
 import { wide, resizeBy, dragSplit } from './split.js';
@@ -223,10 +224,14 @@ function place() {
   for (const n of $$('[data-moment]')) n.textContent = label(model, time);
   for (const node of $$('[data-now]')) {
     node.textContent = clockAt(model.frame, time);
-    const at = node.offsetLeft;
+    /* The time stays over its own column: at either end it stops there and the line runs on under it. */
+    const line = node.offsetLeft;
     const half = node.offsetWidth / 2 + 6;
+    const end = half - 4;
+    const at = clamp(line, end, node.parentElement.clientWidth + token('--gutter') - end);
     for (const tick of $$('.tick', node.parentElement))
       tick.style.visibility = Math.abs(tick.offsetLeft - at) < half + tick.offsetWidth / 2 ? 'hidden' : '';
+    node.style.setProperty('--aside', `${(at - line).toFixed(1)}px`);
   }
   for (const node of $$('.strip .ticks span')) {
     const row = node.parentElement;

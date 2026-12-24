@@ -405,7 +405,7 @@ button.tl-label:hover {
   z-index: 6;
   bottom: 0.25rem;
   left: calc(var(--now) * 1%);
-  translate: -50% 0;
+  translate: calc(-50% + var(--aside, 0px)) 0;
   padding: 0 0.4rem;
   border-radius: 2px;
   background: var(--ink);
@@ -413,7 +413,7 @@ button.tl-label:hover {
   font-size: var(--t-12);
   font-weight: var(--strong);
   line-height: 1.25rem;
-  box-shadow: 0 0 0 4px var(--surface);
+  box-shadow: 0 0 0 2px var(--surface);
   white-space: nowrap;
   pointer-events: none;
 }
