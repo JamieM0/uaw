@@ -153,10 +153,11 @@ function newObject(type, at) {
       input(null, '', {
         name: 'name',
         focus: true,
-        placeholder: type === 'actor' ? 'For example, Baker' : 'For example, Oven',
+        placeholder:
+          type === 'actor' ? 'For example, Baker' : type ? 'For example, Oven' : 'For example, Baker or Oven',
         max: 120
       })
-    )}${group('Type', typeList(types, type || 'actor'))}${field(
+    )}${group('Type', typeList(types, type))}${field(
       'Location',
       select(
         null,
@@ -174,6 +175,7 @@ function newObject(type, at) {
     submit: (data, handle) => {
       const name = String(data.get('name')).trim();
       if (!name) return handle.wrong('name', 'Give the object a name.');
+      if (!data.get('type')) return handle.wrong('type', `Choose what ${name} is.`);
       const id = edit(
         (sim) =>
           addObject(
