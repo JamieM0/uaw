@@ -307,8 +307,8 @@ textarea.input {
   grid-template-columns: var(--control-h) minmax(0, 1fr);
   gap: var(--s2);
 }
-/* A property grid: the label beside its value, one height for every row. Fields are quiet until the pointer
-   or the keyboard is on them, so a panel reads as facts first and as a form second. */
+/* A property grid: the label beside its value, one height for every row. Fields have a fine edge until the
+   pointer or the keyboard is on them, so a panel reads as facts first and as a form second. */
 .props {
   --label: 5rem;
   display: grid;
@@ -334,13 +334,16 @@ textarea.input {
   grid-column: 2;
   padding-bottom: var(--s1);
 }
-.props .input:not(:hover, :focus, [aria-invalid='true']) {
-  border-color: transparent;
+.props .input:not(:focus, [aria-invalid='true']) {
+  border-color: var(--line);
+}
+.props .input:not(:focus, [aria-invalid='true']):hover {
+  border-color: var(--control);
 }
 .props .input {
   background-color: var(--hover);
 }
-.props .input:disabled {
+.props .input:not(:focus, [aria-invalid='true']):disabled {
   background-color: transparent;
   border-color: transparent;
 }
@@ -358,8 +361,19 @@ textarea.input {
   padding: 0;
   text-align: center;
 }
-.with-start .input:first-child::placeholder {
-  font-size: var(--t-12);
+.face .i {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  color: var(--faint);
+  pointer-events: none;
+}
+.face .input:is(:focus, :not(:placeholder-shown)) + .i {
+  display: none;
+}
+.props .face .input:placeholder-shown:not(:focus, [aria-invalid='true']) {
+  border-style: dashed;
+  border-color: var(--control);
 }
 .props > .check {
   margin-left: calc(var(--label) + var(--s2));
