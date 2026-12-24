@@ -12,8 +12,19 @@
   ascent-override: 95%;
   descent-override: 21%;
   line-gap-override: 0%;
-  /* Its degree sign is too small to read, so that glyph comes from the fallback. */
-  unicode-range: U+0-AF, U+B1-FFFF;
+}
+/* Its figures have different widths, so numbers under each other do not line up. These are Inter's
+   tabular figures at the same height, with the signs that stand beside a number: % + . : ° × and minus.
+   scripts/make-figures.py makes the file. */
+@font-face {
+  font-family: 'Clash Grotesk';
+  src: url('/assets/InterFigures/InterFigures-Variable.woff2') format('woff2');
+  font-weight: 200 700;
+  font-display: swap;
+  ascent-override: 95%;
+  descent-override: 21%;
+  line-gap-override: 0%;
+  unicode-range: U+25, U+2B, U+2E, U+30-3A, U+B0, U+D7, U+2212;
 }
 
 :root {

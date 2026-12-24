@@ -904,6 +904,27 @@ visit('the values that hold now stand in one column beside the playhead', async 
   }
 });
 
+visit('figures have one width, so times line up and the clock never moves', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  await go(page, 'Model');
+  const widths = await page.evaluate(() => {
+    const clock = document.querySelector('#dock [data-clock]');
+    const range = document.createRange();
+    return [420, 500, 600].flatMap((weight) =>
+      [12, 13, 20].map((size) => {
+        clock.style.font = `${weight} ${size}px 'Clash Grotesk'`;
+        const seen = [...'0123456789'].map((digit) => {
+          clock.textContent = `${digit}${digit}:${digit}${digit}`;
+          range.selectNodeContents(clock);
+          return range.getBoundingClientRect().width.toFixed(1);
+        });
+        return new Set(seen).size;
+      })
+    );
+  });
+  assert.deepEqual(widths, Array(9).fill(1));
+});
+
 visit(
   'without the code editor from the network, a plain text box edits the same files',
   async (page) => {

@@ -466,9 +466,4 @@ export function code(text) {
   out.push(text.slice(last));
   return html`<pre class="snip"><code>${out}</code></pre>`;
 }
-/* Big clock digits: hours end at the colon and minutes start from it, so nothing shifts as they change. */
-export const clockFace = (text) => {
-  const [height, min] = text.split(':');
-  return min === undefined ? html`${text}` : html`<span>${height}</span><i>:</i><span>${min}</span>`;
-};
 export { typeIcon };

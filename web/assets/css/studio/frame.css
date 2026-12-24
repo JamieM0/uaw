@@ -641,11 +641,7 @@ button.entry:hover {
   width: 0.875rem;
   height: 0.875rem;
 }
-/* Hours end at the colon and minutes start from it. Neither side moves when a digit changes width. */
 .clock {
-  display: grid;
-  grid-template-columns: auto auto 1.32em;
-  justify-content: start;
   min-width: 0;
   font-size: var(--t-20);
   font-weight: var(--strong);
@@ -653,13 +649,7 @@ button.entry:hover {
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
-.clock i {
-  padding: 0 0.04em;
-  translate: 0 -0.04em;
-}
 .clock.long {
-  display: block;
-  margin: 0;
   font-size: var(--t-13);
   letter-spacing: 0;
   line-height: 1.25rem;

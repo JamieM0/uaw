@@ -46,7 +46,7 @@ import { layerKeys, layerOpen, menu } from './layers.js';
 import { wide, resizeBy, dragSplit } from './split.js';
 import { putBack, tryAgain } from './field-errors.js';
 import * as panelParts from './views/panel-parts.js';
-import { el, root, head, dock, banners, fault, bar, VIEW, face, dark, system } from './shell.js';
+import { el, root, head, dock, banners, fault, bar, VIEW, dark, system } from './shell.js';
 import * as sourcePane from './views/source-pane.js';
 import * as monaco from './monaco.js';
 import * as physicalPanel from './views/physical-panel.js';
@@ -223,11 +223,7 @@ function place() {
     n.style.setProperty('--step', `${(before ? line - words + 2 : line).toFixed(1)}px`);
     n.style.setProperty('--word', (before ? line : width - line) >= words ? 1 : 0);
   }
-  for (const n of $$('[data-clock]')) {
-    const f = face(model).s;
-    if (n.innerHTML !== f) n.innerHTML = f;
-  }
-  for (const n of $$('[data-moment]')) n.textContent = label(model, time);
+  for (const n of $$('[data-clock], [data-moment]')) n.textContent = label(model, time);
   for (const node of $$('[data-now]')) {
     node.textContent = clockAt(model.frame, time);
     /* The time stays over its own column: at either end it stops there and the line runs on under it. */
@@ -612,7 +608,7 @@ addEventListener('beforeunload', (event) => {
 async function start() {
   restorePrefs();
   await Promise.all([
-    document.fonts.load('500 13px "Clash Grotesk"').catch(() => {}),
+    document.fonts.load('500 13px "Clash Grotesk"', 'Aa 09:00').catch(() => {}),
     samples.loadSamples().catch(() => {
       studio.samples = [];
     }),

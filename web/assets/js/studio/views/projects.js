@@ -5,7 +5,7 @@ import { play } from '../clock.js';
 import { readImport } from '../transfer.js';
 import { plural, ago, minutes, sentence, showAs } from '../format.js';
 import { label, status, value, SEPARATOR } from '../model.js';
-import { fingerprint, lane, plot, clockFace, tickText, ticksOf } from '../parts.js';
+import { fingerprint, lane, plot, tickText, ticksOf } from '../parts.js';
 import { panels } from './panels.js';
 import { html } from '../html.js';
 import { dialog, confirm, menu, toast } from '../layers.js';
@@ -265,7 +265,7 @@ function hero(width) {
       >
         ${icon(studio.playing ? 'pause' : 'play')}
       </button>
-      <div class="clock" data-clock>${clockFace(label(model, studio.time))}</div>
+      <div class="clock" data-clock>${label(model, studio.time)}</div>
       <p>
         <b>${sample(DEMO).name}</b
         ><span class="soft"

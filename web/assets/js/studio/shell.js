@@ -9,8 +9,7 @@ import { plural } from './format.js';
 import { status, DAY, label } from './model.js';
 import { domain, axis } from './time-axis.js';
 import { range } from './clock.js';
-import { strip, ticksOf, tickText, flags, clockFace } from './parts.js';
-import { clockAt } from './calendar.js';
+import { strip, ticksOf, tickText, flags } from './parts.js';
 import * as process from './views/process.js';
 import * as objects from './views/objects.js';
 import * as timeline from './views/timeline.js';
@@ -162,7 +161,7 @@ export function dock() {
       >
         ${icon(studio.playing ? 'pause' : 'play')}
       </button>
-      <div class="clock ${model.multi ? 'long' : ''}" data-clock>${face(model)}</div>
+      <div class="clock ${model.multi ? 'long' : ''}" data-clock>${label(model, studio.time)}</div>
       <span class="doing cut">${doing(model)}</span>
       <div class="steps">
         ${btn('step', '', { icon: 'back', cls: 'icon', label: 'Previous change', arg: -1 })}${btn(
@@ -208,8 +207,6 @@ export function dock() {
       ></button>
     </div>`;
 }
-export const face = (model) =>
-  model.multi ? html`${label(model, studio.time)}` : clockFace(clockAt(model.frame, studio.time));
 
 /* ---------- Main ---------- */
 export const VIEW = {
