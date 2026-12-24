@@ -15,6 +15,12 @@ WorkSpec Studio is an application for building, running, and inspecting WorkSpec
 
 Studio runs a project each time you change it. You then move through the run, see what is true at any moment, and find the moment a rule breaks. WorkSpec remains usable without Studio through the CLI or JavaScript package.
 
+## Take the tutorial
+
+The tutorial builds one small project in eight steps: a packer who makes a kit from parts. You say what exists, draw a place, add a task, say what it changes, run it, and add a rule. You then break the rule and find the cause.
+
+To start it, select **Take the tutorial** on the first screen. It is also in the help menu, at the top right of the window. You do each step with the same controls as in your own project, and **Change it for me** does a step for you. Select **Show the source** to see the code that Studio writes. At the end, select **Start your own project**.
+
 ## Try a sample first
 
 1. Open Studio. The first screen shows a sample project.

@@ -1,37 +1,120 @@
-/* The tutorial: a real project on loan. The person's own work is set aside and given back at the end. */
+/* The tutorial: a real project on loan. The person's own work is set aside and given back at the end.
+   Its steps are done with the same controls as any project, and a step is done when the project shows it. */
 import { btn, icon } from '../ui.js';
-import { studio, store, enter, change, recompute, render, refreshRows, openProblems } from '../session.js';
+import {
+  studio,
+  store,
+  enter,
+  change,
+  edit,
+  recompute,
+  render,
+  refreshRows,
+  openProblems,
+  goTo,
+  select
+} from '../session.js';
 import { play, setTime } from '../clock.js';
 import { value } from '../model.js';
-import { commitAll, openAt } from '../source.js';
+import { commitAll } from '../source.js';
 import { html, raw } from '../html.js';
 import { confirm, toast } from '../layers.js';
+import { addLocation, addTask, item, setAt } from '../edit.js';
+import { addChange } from '../changes-source.js';
+import { addRule, checkFor } from '../rules-source.js';
+import { readingOf } from '../run.js';
+import { newProject } from './project-dialogs.js';
 
 const CONTENT = '/assets/static/tutorial-content.json';
 let steps = null;
 /* A step is done when the project itself shows it. */
 const ends = (model, id) => model && value(model, id, 'quantity', model.end);
+const has = (id) => studio.model?.byId.get(id)?.properties?.quantity;
+const brokeParts = () => openProblems().find((problem) => problem.objects?.includes('parts'));
 const DONE = {
-  parts_three: () => studio.model?.byId.get('parts')?.properties?.quantity === 3,
-  problems_seen: () => studio.screen === 'simulate' && studio.view.simulate === 'problems',
-  kit_packed: () => ends(studio.model, 'parts') === 2 && ends(studio.model, 'kits') === 1,
-  finished: () => Boolean(studio.model) && studio.time >= studio.model.end - 0.01,
+  parts_three: () => has('parts') === 3,
+  place_drawn: () => studio.model?.locations.length > 1,
+  task_added: () => studio.model?.timed.some((task) => task.performerId),
+  kit_packed: () => ends(studio.model, 'parts') < has('parts') && ends(studio.model, 'kits') > 0,
+  finished: () => studio.model?.timed.length > 0 && studio.time >= studio.model.end - 0.01,
+  rule_added: () => studio.model?.constraints.length > 0,
   violation_followed: () => {
-    if (
-      studio.view.simulate === 'problems' &&
-      studio.screen === 'simulate' &&
-      openProblems().some(
-        (problem) => problem.metric_id === 'inventory.parts_non_negative' && problem.time === 550
-      )
-    )
+    if (studio.screen === 'simulate' && studio.view.simulate === 'problems' && brokeParts())
       studio.lesson.saw = true;
-    return (
-      Boolean(studio.lesson.saw) &&
-      studio.model?.byId.get('parts')?.properties?.quantity === 3 &&
-      !openProblems().length
-    );
+    return Boolean(studio.lesson.saw) && !openProblems().length;
   }
 };
+/* What the button that helps does. Someone who skips a step gets the same, so the next one has what it needs. */
+const write = (part, text) => {
+  change({ [part]: text }, { flash: true });
+  recompute();
+  render();
+};
+const setParts = (quantity) => {
+  edit((sim) => setAt(item(sim, 'object', 'parts'), 'properties.quantity', quantity), { flash: true });
+  select('object', 'parts', { inspect: 'start', stay: true });
+};
+const HELP = {
+  parts_three: () => setParts(3),
+  place_drawn: () => {
+    const shape = { x: 280, y: 40, width: 120, height: 120 };
+    const id = edit((sim) => addLocation(sim, { name: 'Finished kits', shape }), { flash: true });
+    select('location', id);
+  },
+  task_added: () => {
+    const { frame } = studio.model;
+    const id = edit(
+      (sim) => addTask(sim, frame, { name: 'Pack kit', performer: 'packer', start: 540, duration: 10 }),
+      { flash: true }
+    );
+    select('task', id);
+  },
+  kit_packed: () => {
+    const { id } = studio.model.timed.at(-1);
+    let text = studio.project.files.changes;
+    for (const [target, by] of [
+      ['parts', -1],
+      ['kits', 1]
+    ])
+      text = addChange(text, readingOf(text), id, {
+        kind: 'change',
+        phase: 'completion',
+        target,
+        property: 'quantity',
+        value: by
+      });
+    write('changes', text);
+  },
+  rule_added: () => {
+    const message = 'Parts quantity is never below 0';
+    const rule = {
+      kind: 'limit',
+      object: 'parts',
+      property: 'quantity',
+      limit: 'min',
+      value: 0,
+      severity: 'error',
+      message
+    };
+    write(
+      'constraints',
+      addRule(studio.project.files.constraints, 'parts.min_quantity', message, checkFor(rule)).text
+    );
+  },
+  violation_followed: () => {
+    if (!brokeParts()) return setParts(0);
+    if (studio.lesson.saw) return setParts(3);
+    studio.problemKey = brokeParts().key;
+    return goTo('simulate', 'problems');
+  }
+};
+/* Breaking a rule has three parts, so its button says which one is next. */
+const helpText = ({ help, done }) =>
+  done !== 'violation_followed' || !brokeParts()
+    ? help
+    : studio.lesson.saw
+      ? 'Put the parts back'
+      : 'Open the problem';
 const step = () => steps[studio.lesson.step];
 /* Called on every redraw, so the panel knows the moment a step is done. */
 const finished = () => {
@@ -51,10 +134,19 @@ export function lesson() {
     </div>
     <div class="acts">
       ${studio.lesson.step ? btn('lesson-back', 'Back') : ''}${
-        current.help && !done ? btn('lesson-help', current.help.text, { cls: 'line' }) : ''
-      }${
+        current.help && !done ? btn('lesson-help', helpText(current), { cls: 'line' }) : ''
+      }${btn('lesson-source', studio.sidePanel === 'source' ? 'Hide the source' : 'Show the source', {
+        cls: 'line',
+        icon: 'code'
+      })}${
         last
-          ? btn('lesson-end', 'Finish', { cls: 'main' })
+          ? html`${btn('lesson-end', 'Finish', { cls: 'line' })}${btn(
+              'lesson-own',
+              'Start your own project',
+              {
+                cls: 'main'
+              }
+            )}`
           : done
             ? btn('lesson-next', 'Next', { cls: 'main' })
             : btn('lesson-next', 'Skip this step', { cls: 'line' })
@@ -63,24 +155,20 @@ export function lesson() {
   </section>`;
 }
 function arrive() {
-  const project = step();
-  const place = project.open || {};
-  studio.screen = place.screen;
-  if (place.view) studio.view[place.screen] = place.view;
-  if (place.panes) studio.panes = [...place.panes];
-  studio.selection = null;
-  studio.sidePanel = 'inspector';
+  const { open, source } = step();
+  studio.screen = open.screen;
+  studio.view[open.screen] = open.view;
+  studio.tool = 'select';
+  studio.inspect = 'now';
+  /* The source stays beside the work once someone has asked for it. */
+  studio.sidePanel = studio.sidePanel === 'source' ? 'source' : 'inspector';
+  studio.file = source;
   studio.editorScope = 'whole';
   studio.playing = false;
-  if (project.files && studio.lesson.step && !studio.lesson.put[project.id]) {
-    studio.lesson.put[project.id] = true;
-    change(project.files, { flash: true });
-    recompute();
-  }
+  const task = open.select === 'task' && studio.model?.timed.at(-1);
+  studio.selection = task ? { kind: 'task', id: task.id } : null;
   render();
-  if (place.time != null) setTime(place.time, { force: true });
-  const at = place.find ? studio.project.files.start.indexOf(place.find) : -1;
-  if (at >= 0) openAt('start', at + place.find.length, { editor: true });
+  if (open.time != null) setTime(open.time, { force: true });
 }
 async function start() {
   if (studio.lesson) return;
@@ -90,19 +178,21 @@ async function start() {
   const p = await store.borrow(steps[0].files);
   play(false);
   enter(p, {
-    lesson: { step: 0, done: {}, put: {}, saw: false, from, panes: [...studio.panes] },
-    screen: 'editor',
+    lesson: { step: 0, done: {}, saw: false, from, panel: studio.sidePanel, file: studio.file },
+    screen: 'model',
     fresh: true
   });
+  studio.sidePanel = 'inspector';
   arrive();
 }
 async function end() {
   commitAll();
-  const { from, panes } = studio.lesson;
+  const { from, panel, file } = studio.lesson;
   const project = store.giveBack();
   studio.lesson = null;
   studio.playing = false;
-  studio.panes = panes;
+  studio.sidePanel = panel;
+  studio.file = file;
   if (project) enter(project, { screen: from === 'projects' ? 'model' : from });
   if (!project || from === 'projects') {
     if (!project) {
@@ -118,6 +208,9 @@ export const acts = {
   tutorial: start,
   'lesson-next': () => {
     commitAll();
+    const { done } = step();
+    /* The story goes on from what this step would have made. The last two change nothing that is needed. */
+    if (!finished() && done !== 'violation_followed') HELP[done]?.();
     studio.lesson.step = Math.min(studio.lesson.step + 1, steps.length - 1);
     arrive();
   },
@@ -127,12 +220,17 @@ export const acts = {
     arrive();
   },
   'lesson-help': () => {
-    const { file, from, to, append } = step().help;
-    const text = studio.project.files[file];
     commitAll();
-    change({ [file]: append ? `${text.trimEnd()}\n\n${append}\n` : text.replace(from, to) }, { flash: true });
-    recompute();
+    HELP[step().done]();
+  },
+  'lesson-source': () => {
+    studio.sidePanel = studio.sidePanel === 'source' ? 'inspector' : 'source';
+    studio.file = step().source;
     render();
+  },
+  'lesson-own': async () => {
+    await end();
+    newProject();
   },
   'lesson-end': async () => {
     await end();

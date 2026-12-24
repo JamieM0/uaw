@@ -79,7 +79,7 @@ Studio checks and runs the project after each edit. To stop this, turn off **Run
 
 If a source has a syntax error, Studio shows its line and keeps the last good run on screen. While the Starting State has one, forms that add to it do not open, and an Inspector field keeps what you typed. Correct the line, then press **Enter** in that field.
 
-During the tutorial, Studio saves nothing. The tutorial borrows the editors, and your project returns when you leave it.
+During the tutorial, Studio saves nothing. Your own project returns when you leave it.
 
 > **Warning:** Review project JavaScript before you trust a project. Studio executes it on every run.
 

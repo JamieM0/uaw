@@ -1042,6 +1042,112 @@ visit('a project of several days: tasks are grouped, found and chosen by day', a
   await page.keyboard.press('Escape');
 });
 
+visit('the tutorial is done with the same controls as any project, and leads to one', async (page) => {
+  await page.locator('.home [data-act=tutorial]').click();
+  const lesson = page.locator('.lesson');
+  const side = page.locator('#side');
+  const save = page.locator('.dialog [type=submit]');
+  const met = () => lesson.locator('.met').waitFor();
+  const next = () => lesson.locator('[data-act=lesson-next]').click();
+  const at = async (words) => assert.match(await lesson.locator('h2').textContent(), words);
+
+  await at(/exists at the start.*1 of 8/);
+  await page.locator('.table [data-arg=parts]').click();
+  await side.locator('[data-act=inspect][data-arg=start]').click();
+  const quantity = side.locator('.field', { hasText: 'Quantity' }).locator('input');
+  await quantity.fill('3');
+  await quantity.press('Enter');
+  await met();
+  await next();
+
+  await at(/Draw where it happens/);
+  await page.locator('.bar [data-act=add-location]').click();
+  const floor = await page.locator('.floor').boundingBox();
+  await page.mouse.move(floor.x + floor.width * 0.9, floor.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(floor.x + floor.width * 0.98, floor.y + 160, { steps: 5 });
+  await page.mouse.up();
+  await met();
+  await next();
+
+  await at(/Add a task/);
+  await page.locator('.bar [data-act=add-task], .begin [data-act=add-task]').first().click();
+  await page.locator('.dialog [name=name]').fill('Pack kit');
+  await page.locator('.dialog [name=duration]').fill('10');
+  await page.locator('.dialog [name=at]').fill('09:00');
+  await save.click();
+  await met();
+  await next();
+
+  await at(/what the task changes/);
+  for (const [target, how] of [
+    ['parts', 'down'],
+    ['kits', 'up']
+  ]) {
+    await side.locator('[data-act=add-change]').click();
+    await page.locator('.dialog [name=target]').selectOption(target);
+    await page.locator('.dialog [name=how]').selectOption(how);
+    await page.locator('.dialog [name=amount], .dialog [name=value]').first().fill('1');
+    await save.click();
+  }
+  await met();
+  await lesson.locator('[data-act=lesson-source]').click();
+  await page.waitForFunction(() =>
+    /change\(.parts., .quantity., -1\)/.test(
+      document.querySelector('#side').innerText.replace(/\u00a0/g, ' ')
+    )
+  );
+  await lesson.locator('[data-act=lesson-source]').click();
+  await next();
+
+  await at(/Run it/);
+  await page.keyboard.press('End');
+  await met();
+  await next();
+
+  await at(/must stay true/);
+  await page.locator('[data-act=add-rule]').first().click();
+  await page.locator('.dialog [name=object]').selectOption('parts');
+  await save.click();
+  await met();
+  await next();
+
+  /* The button that helps goes through the three parts of this step. */
+  await at(/Break the rule/);
+  const help = lesson.locator('[data-act=lesson-help]');
+  await help.click();
+  assert.match(await page.locator('#head .health').textContent(), /1 problem/);
+  assert.match(await help.textContent(), /Open the problem/);
+  await help.click();
+  assert.match(await page.locator('.pdet').textContent(), /Pack kit/);
+  assert.match(await help.textContent(), /Put the parts back/);
+  await help.click();
+  await met();
+  await next();
+
+  await at(/You are ready/);
+  await lesson.locator('[data-act=lesson-own]').click();
+  await page.locator('.dialog [name=name]').fill('My own');
+  await save.click();
+  await page.waitForFunction(() => document.querySelector('.crumb.name')?.textContent.includes('My own'));
+  assert.equal(await lesson.count(), 0);
+  assert.equal(await page.evaluate(() => WorkSpecStudio.studio.model.tasks.length), 0);
+});
+
+visit('skipping every step of the tutorial still leads to a finished project', async (page) => {
+  await page.locator('.home [data-act=tutorial]').click();
+  const next = page.locator('.lesson [data-act=lesson-next]');
+  await next.waitFor();
+  while (await next.count()) await next.click();
+  const made = await page.evaluate(() => {
+    const { model } = WorkSpecStudio.studio;
+    return [model.locations.length, model.tasks.length, model.constraints.length, model.problems.length];
+  });
+  assert.deepEqual(made, [2, 1, 1, 0]);
+  await page.locator('.lesson [data-act=lesson-end]').click();
+  await page.locator('.home').waitFor();
+});
+
 visit('several tasks or objects are chosen, moved, given away, copied and deleted together', async (page) => {
   await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
   await page.evaluate(() => WorkSpecStudio.run('view-model', 'process'));

@@ -28,12 +28,12 @@ import {
 } from './project-dialogs.js';
 
 /* ---------- The screen ---------- */
-const starts = (main) =>
+const starts = () =>
   html`<div class="acts">
     ${btn('import', 'Import', { icon: 'import', cls: 'line' })}${btn('open-folder', 'Open folder', {
       icon: 'folder',
       cls: 'line'
-    })}${btn('new', 'New project', { icon: 'plus', cls: main ? 'main' : 'line' })}
+    })}${btn('new', 'New project', { icon: 'plus', cls: 'main' })}
   </div>`;
 /* Every list here has the same columns, so the runs in all of them can be compared. */
 const WIDTHS = [
@@ -199,10 +199,15 @@ export function projects(width) {
   if (first)
     return html`<div class="work">
       <div class="home">
-        <h1>Run the work before you do it</h1>
+        <div class="top">
+          <h1>Run the work before you do it</h1>
+          ${starts()}
+        </div>
         <p class="lead">
           Describe who does what, and when. Studio runs it, shows what is true at every minute, and points to
-          the moment a rule breaks.
+          the moment a rule breaks. New to it?
+          <button type="button" class="link" data-act="tutorial">Take the tutorial</button>, in eight short
+          steps.
         </p>
         ${hero(width)}
         <p class="note">
@@ -210,15 +215,13 @@ export function projects(width) {
         </p>
         <h2>More samples</h2>
         ${sampleList(more)}
-        <h2>Start your own</h2>
-        ${starts(false)}
       </div>
     </div>`;
   return html`<div class="work">
     <div class="home plain">
       <div class="top">
         <h1>Projects</h1>
-        ${starts(true)}
+        ${starts()}
       </div>
       ${studio.projectRows.length ? projectList() : ''}${oldRows()}
       <h2>Samples</h2>
