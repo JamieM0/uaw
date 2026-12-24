@@ -179,6 +179,15 @@ export function taskBar(model, task, timeAxis, name, options = {}) {
     type="button"
     class="task ${state} ${performerClass(task.performer)}${left < 0.2 ? ' edge' : ''}"
     data-key="${task.id}"
+  /* For the playhead, which fades the letters it crosses: a time, pixels for each minute, where in the
+     name that time is, and how long the name is. */
+  const rate = (timeAxis.percentAt(task.start + 1) - timeAxis.percentAt(task.start)) * (options.width / 100);
+  const cross =
+    name?.at === 'after'
+      ? [task.end, rate, 2, name.room]
+      : name?.at === 'before'
+        ? [task.start, rate, name.room, name.room]
+        : [];
     data-act="select-task"
     data-arg="${task.id}"
     data-bar="${task.id}"
@@ -196,7 +205,11 @@ export function taskBar(model, task, timeAxis, name, options = {}) {
     <span class="paint" aria-hidden="true"><span>${text}</span><span class="fill">${text}</span></span
     >${
       name?.at === 'after' || name?.at === 'before'
-        ? html`<span class="beside ${name.at}" aria-hidden="true" style="width:${name.room.toFixed(1)}px"
+        ? html`<span
+            class="beside ${name.at}"
+            aria-hidden="true"
+            data-cross="${cross.map((n) => +n.toFixed(3)).join()}"
+            style="width:${name.room.toFixed(1)}px"
             ><b>${name.text}</b></span
           >`
         : ''
@@ -220,7 +233,7 @@ export function lane(model, tasks, timeAxis, width, options = {}) {
   lines.forEach((line, index) => {
     if (index) top += GAP;
     for (const [task, name] of line) {
-      bars.push(taskBar(model, task, timeAxis, name, { top, drag: options.drag, skip: options.skip }));
+      bars.push(taskBar(model, task, timeAxis, name, { top, width, drag: options.drag, skip: options.skip }));
       at.set(task.id, top);
     }
     top += BAR_HEIGHT;

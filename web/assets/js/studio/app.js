@@ -206,6 +206,13 @@ function place() {
       node.style.setProperty('--done', done);
     }
   }
+  for (const n of $$('[data-cross]')) {
+    const [from, rate, start, room] = n.dataset.cross.split(',').map(Number);
+    const at = (time - from) * rate + start;
+    const crossed = at > -10 && at < room + 10;
+    if (crossed) n.style.setProperty('--cut', `${at.toFixed(1)}px`);
+    if (crossed !== n.hasAttribute('data-crossed')) n.toggleAttribute('data-crossed', crossed);
+  }
   for (const n of $$('[data-meter], [data-fill]')) {
     const task = model.taskById.get(n.dataset.meter || n.dataset.fill);
     if (task) n.style.setProperty('--done', (progress(task, time) * 100).toFixed(1));
@@ -231,8 +238,13 @@ function place() {
     const half = node.offsetWidth / 2 + 6;
     const end = half - 4;
     const at = clamp(line, end, node.parentElement.clientWidth + token('--gutter') - end);
+    const marks = $$('.flag:not(.here)', node.parentElement).map((flag) => [flag.offsetLeft, 10]);
     for (const tick of $$('.tick', node.parentElement))
-      tick.style.visibility = Math.abs(tick.offsetLeft - at) < half + tick.offsetWidth / 2 ? 'hidden' : '';
+      tick.style.visibility = [...marks, [at, half]].some(
+        ([x, room]) => Math.abs(tick.offsetLeft - x) < room + tick.offsetWidth / 2
+      )
+        ? 'hidden'
+        : '';
     node.style.setProperty('--aside', `${(at - line).toFixed(1)}px`);
   }
   for (const node of $$('.strip .ticks span')) {

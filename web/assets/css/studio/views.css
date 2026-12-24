@@ -269,7 +269,7 @@
 /* The name after a bar too narrow to hold it, or before it. The lead ties it to its bar. */
 .beside {
   position: absolute;
-  z-index: 5;
+  z-index: 2;
   top: 0;
   left: 100%;
   display: flex;
@@ -599,21 +599,23 @@ button.tl-label:hover {
   color: var(--ink);
   font-weight: var(--medium);
 }
-/* Words stand in front of the playhead on a ground of their own, so the line never runs through one.
-   What is done and what is to come have different grounds, so each has its own copy of the words. */
-.task .paint > span {
-  z-index: 5;
-  --ground: var(--tint);
-}
-.task .paint > .fill {
-  --ground: var(--c);
+/* The playhead is one whole line in front of every name. The letters it crosses fade, so it never runs
+   through a word. --cut is where the line is, from the start of the name. */
+.beside[data-crossed],
+.task.active .paint b {
+  mask-image: linear-gradient(
+    90deg,
+    var(--ink) calc(var(--cut) - 0.5rem),
+    transparent calc(var(--cut) - 0.125rem) calc(var(--cut) + 0.125rem),
+    var(--ink) calc(var(--cut) + 0.5rem)
+  );
 }
 .task.active .paint b {
-  height: calc(100% - 3px);
-  line-height: calc(var(--row) - 7px);
-  margin-inline: -0.1875rem;
-  padding-inline: 0.1875rem;
-  background: var(--ground);
+  --cut: calc(
+    var(--done) * 1% + var(--done) / 100 * (0.75rem + var(--before, 0px) + var(--after, 0px)) - 0.375rem -
+      var(--before, 0px)
+  );
+  flex: 1;
 }
 /* The value that holds now keeps to the playhead, so the values form a column there. */
 .band.on b {
