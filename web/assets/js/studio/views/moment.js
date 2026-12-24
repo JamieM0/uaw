@@ -119,6 +119,7 @@ export function moment(model) {
   );
   return html`<header class="side-head">
       <h2>At <span data-moment>${label(model, time)}</span></h2>
+      <span class="btns">${btn('moment', '', { icon: 'x', cls: 'icon', label: 'Close' })}</span>
     </header>
     <div class="side-body">
       ${model.blocked ? blocked(model.blocked) : ''}${broke.map(

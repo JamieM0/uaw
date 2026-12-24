@@ -121,6 +121,14 @@ const LIST = [
     'mod+e',
     () => model() && studio.screen !== 'editor'
   ],
+  [
+    'moment',
+    'Studio',
+    'Show what happens at the current moment',
+    'panel',
+    '',
+    () => model() && !!document.querySelector('.bar [data-act="moment"]')
+  ],
   ['agent', 'Studio', 'Agent', 'agent', '', here],
   ['settings', 'Studio', 'Settings', 'gear', 'mod+comma'],
   ['theme', 'Studio', 'Change theme', 'moon'],

@@ -1,5 +1,6 @@
 /* The side panel: the moment, or whatever is selected, with forms that edit the Starting State. */
 import { btn, icon, tabs } from '../ui.js';
+import { momentOpen, savePrefs } from '../state.js';
 import { studio, edit, render, select as choose, openProblems } from '../session.js';
 import { label, status } from '../model.js';
 import { glyph, performerMark } from '../parts.js';
@@ -7,7 +8,7 @@ import * as edits from '../edit.js';
 import { humanise, ID_PATTERN, plural, prop } from '../format.js';
 import { panels } from './panels.js';
 import { moment } from './moment.js';
-import { html } from '../html.js';
+import { html, $ } from '../html.js';
 import { menu, toast } from '../layers.js';
 import { taskPanel } from './task-panel.js';
 import { objectPanel } from './object-panel.js';
@@ -148,6 +149,16 @@ export const acts = {
   },
   'side-close': () => {
     studio.sidePanel = 'inspector';
+    render();
+  },
+  /* With something selected, the panel holds the inspector: this puts the moment back in its place. */
+  moment: () => {
+    const shown = studio.sidePanel === 'inspector' && !studio.selection && momentOpen();
+    studio.moment = !shown;
+    studio.sidePanel = 'inspector';
+    if (!shown) choose(null);
+    else $('.bar [data-act="moment"]')?.focus();
+    savePrefs();
     render();
   },
   source: () => {

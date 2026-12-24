@@ -17,7 +17,9 @@ order: 50
 
 Each performer has a lane, and each task is a bar in that lane. The colour identifies the performer, and stays with them when you edit the project. A task fills with colour as the clock passes through it, so the page shows what is done, active, and still to come.
 
-A task's name is inside its bar when it fits, and otherwise beside the bar. Where neither has room, the name stands above, tied to the bar's start.
+A task's name is inside its bar. A name longer than its bar ends with an ellipsis. When a bar is too narrow for a name, the name follows the bar, joined to it by a short line in the performer's colour. When bars follow each other too closely for their names, the lane takes another row. Point to a bar to read a shortened name in full.
+
+Select **Now** to open or close the panel that describes the current moment. In a window narrower than 1360 pixels, it starts closed so that the timeline has the room.
 
 **Busy** shows the part of the run in which a performer works.
 

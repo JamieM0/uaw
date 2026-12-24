@@ -438,6 +438,60 @@ visit('project text is never markup, and a file asks for trust before it runs', 
   assert.equal(await page.evaluate(() => window.__hit), undefined);
 });
 
+/* Where each name in the timeline is, against the one rule: in its bar, or directly after it on its lead. */
+const misplacedNames = () =>
+  [...document.querySelectorAll('.tl-row.lane')].flatMap((lane) => {
+    const bars = [...lane.querySelectorAll('.task')].map((node) => [node, node.getBoundingClientRect()]);
+    return bars.flatMap(([node, bar]) => {
+      const inside = node.querySelector('.paint > span:not(.fill) b');
+      const after = node.querySelector('.after b');
+      const said = node.getAttribute('aria-label').split(', ')[0];
+      const name = inside || after;
+      if (!name) return node.dataset.tip.includes(said) ? [] : [`${said}: lost`];
+      const box = name.getBoundingClientRect();
+      const out = [];
+      if (inside && after) out.push(`${said}: named twice`);
+      if (inside && (box.left < bar.left - 1 || box.right > bar.right + 1))
+        out.push(`${said}: leaves its bar`);
+      if (after && Math.abs(box.left - bar.right - 6) > 2) out.push(`${said}: away from its bar`);
+      if (
+        after &&
+        bars.some(
+          ([other, r]) =>
+            other !== node && Math.abs(r.top - bar.top) < 4 && r.left < box.right && r.right > box.left
+        )
+      )
+        out.push(`${said}: runs into another bar`);
+      if (name.scrollWidth > name.clientWidth + 1 && !node.dataset.tip.includes(said))
+        out.push(`${said}: cut, and not in the tip`);
+      return out;
+    });
+  });
+visit('a name in the timeline is in its bar or directly after it, whatever the width', async (page) => {
+  for (const sample of ['restaurant_kitchen', 'steam_sterilisation', 'ecommerce_order']) {
+    await page.evaluate((id) => WorkSpecStudio.run('open-sample', id), sample);
+    await go(page, 'Simulate');
+    await page.locator('.tl .task').first().waitFor();
+    for (const width of [1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      /* Until the page is drawn at this width, the button still says what it said before. */
+      await page.waitForFunction((w) => innerWidth === w, width);
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      );
+      const now = page.locator('.bar [data-act=moment]');
+      /* Both ways round, so the widths are tried with the panel open and closed. */
+      for (let turn = 0; turn < 2; turn++) {
+        const open = (await now.getAttribute('aria-pressed')) === 'true';
+        await now.click();
+        await page.waitForSelector(`.bar [data-act=moment][aria-pressed=${!open}]`);
+        assert.equal(await page.locator('#side.moment').isVisible(), !open);
+        assert.deepEqual(await page.evaluate(misplacedNames), [], `${sample} at ${width}`);
+      }
+    }
+  }
+});
+
 visit(
   'without the code editor from the network, a plain text box edits the same files',
   async (page) => {

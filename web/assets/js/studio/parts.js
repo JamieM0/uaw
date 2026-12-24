@@ -53,114 +53,107 @@ export const token = (name) => {
 };
 
 /* ---------- Naming bars ----------
-   One rule. A name sits inside its bar when it fits, or beside the bar when nothing else is there.
-   Only then does it fly from a pole planted at the start of the bar, on a line of its own above. Poles
-   are staggered so that no name covers another name or its pole. */
+   One rule. A name is inside its bar, cut short with an ellipsis when it is longer than the bar. A bar too
+   narrow for a few letters has its name directly after it, on a short lead in the performer's colour, and
+   cut short where the next bar starts. A name is never before its bar and never above it. Where bars
+   follow each other too closely for that, the lane takes one more row of bars. The full name is always in
+   the tip, in the accessible name and in the panel. */
 const NAME = 0.75;
-const MAX_ROWS = 5;
-function nameBars(tasks, timeAxis, width, inside) {
-  const size = remPixels() * NAME;
+/* In rem: the narrowest bar that holds a name, and the narrowest one that may when there is no room after
+   it; the least room for a name after a bar; the lead to such a name with the air behind it; the padding
+   inside a bar. */
+const HOLDS = 3.25;
+const HOLDS_LEAST = 2;
+const AFTER = 2.75;
+const LEAD = 1;
+const INSET = 0.75;
+/* The bars of one row in pixels, each with the length of its name. */
+const measure = (tasks, timeAxis, width) => {
+  const px = remPixels();
   const xOf = (t) => (timeAxis.percentAt(t) / 100) * width;
-  const bars = tasks.map((task) => [xOf(task.start), Math.max(xOf(task.end), xOf(task.start) + 3)]);
-  const wide = (task) => textWidth(task.name, size) + 12;
-  const place = (order) => {
-    const out = new Map();
-    const flags = [];
-    const beside = [];
-    const clear = ([from, to]) =>
-      from >= 0 && to <= width && [...bars, ...beside].every((other) => to <= other[0] || from >= other[1]);
-    const free = (span, x, row) =>
-      flags.every(
-        (flag) =>
-          (flag.row !== row || span[1] <= flag.span[0] || span[0] >= flag.span[1]) &&
-          !(flag.row <= row && x > flag.span[0] && x < flag.span[1]) &&
-          !(flag.row >= row && flag.x > span[0] && flag.x < span[1])
-      );
-    for (const task of order) {
-      const start = xOf(task.start);
-      const x = Math.max(0, start);
-      const end = xOf(task.end);
-      const room = Math.min(width, end) - x;
-      const long = wide(task);
-      if (task.emoji && long + size * 1.7 <= room) {
-        out.set(task, { at: 'in', text: `${task.emoji} ${task.name}` });
-        continue;
-      }
-      if (long <= room) {
-        out.set(task, { at: 'in', text: task.name });
-        continue;
-      }
-      const side = [
-        ['right', [end + 0.5, end + long]],
-        ['left', [start - long, start - 0.5]]
-      ].find(([, span]) => clear(span));
-      if (side) {
-        beside.push(side[1]);
-        out.set(task, { at: side[0], text: task.name });
-        continue;
-      }
-      if (inside || task.start < timeAxis.from) {
-        out.set(task, { at: 'none' });
-        continue;
-      }
-      /* Right of its pole, or left of it, or across the top of it when neither side has room. */
-      const over = x + long > width;
-      const sides = !over
-        ? [[x, x + long], x >= long && [x - long, x]]
-        : x >= long
-          ? [[x - long, x]]
-          : [[width - long, width]];
-      let found;
-      for (const span of sides) {
-        if (found || !span || span[0] < 0) continue;
-        for (let r = 0; r < MAX_ROWS; r++)
-          if (free(span, x, r)) {
-            found = { x, span, row: r };
-            break;
-          }
-      }
-      if (!found) {
-        out.set(task, { at: 'none' });
-        continue;
-      }
-      flags.push(found);
-      out.set(task, {
-        at: 'flag',
-        text: task.name,
-        row: found.row,
-        left: found.span[1] === x,
-        slide: found.span[1] === x ? 0 : x - found.span[0]
-      });
-    }
+  return tasks.map((task) => {
+    const start = xOf(task.start);
+    const end = Math.max(xOf(task.end), start + 3);
+    const from = Math.max(0, start);
+    const to = Math.min(width, end);
+    return { task, start, end, from, to, room: to - from, words: textWidth(task.name, px * NAME) };
+  });
+};
+/* Where the name of a bar goes when the next bar in its row starts at `next`. */
+function nameOf(bar, next, quiet) {
+  const px = remPixels();
+  const long = bar.words + INSET * px;
+  const need = bar.words + LEAD * px;
+  const inside = () => {
+    const picture = bar.task.emoji && long + px * 1.3 <= bar.room;
     return {
-      of: (t) => out.get(t),
-      flags: flags.length,
-      rows: flags.length ? Math.max(...flags.map((f) => f.row)) + 1 : 0
+      at: 'in',
+      text: picture ? `${bar.task.emoji} ${bar.task.name}` : bar.task.name,
+      cut: long > bar.room,
+      before: bar.from - bar.start,
+      after: bar.end - bar.to
     };
   };
-  /* The order decides who gets the free room, so several are tried. The best one loses no name, then
-     needs the fewest lines, then has the fewest names above their bars. */
-  const late = [...tasks].sort((a, b) => b.start - a.start);
-  const turns = (t) => xOf(t.start) + wide(t) > width;
-  const lost = (p) => late.filter((t) => p.of(t).at === 'none').length;
-  const cost = (p) => lost(p) * 1e6 + p.rows * 1e3 + p.flags;
-  const best = (orders) => {
-    let top;
-    for (const order of orders) {
-      const names = place(order);
-      if (!top || cost(names) < cost(top)) top = names;
-      if (!cost(top)) break;
-    }
-    return top;
+  if (bar.room >= Math.min(long, HOLDS * px)) return inside();
+  const free = next - bar.end;
+  if (!quiet && bar.end > 0 && free >= Math.min(need, AFTER * px))
+    return { at: 'after', text: bar.task.name, cut: need > free, room: Math.min(free, need + 1) };
+  return bar.room >= HOLDS_LEAST * px ? { ...inside(), least: true } : { at: 'none', cut: true };
+}
+const loss = (name) => (name.at === 'none' ? 1 : name.least ? 0.5 : 0);
+const WAYS = 100;
+/* Shares the bars of one row between `count` rows so that the fewest names are lost, then the fewest are
+   cut short. What matters about the bars already placed is only which one is last in each row. */
+function share(bars, count, edge) {
+  const cost = (bar, next) => {
+    const name = nameOf(bar, next);
+    return loss(name) * 1e3 + (name.at === 'after' && name.cut ? 10 : 0);
   };
-  const early = late.filter(turns).reverse();
-  const rest = late.filter((t) => !turns(t));
-  const names = best([late, [...late].reverse(), [...early, ...rest], [...rest, ...early]]);
-  /* When there is no room for every name, the picked task keeps its own first, then those under way. */
-  const rank = (t) => (picked('task', t.id) ? 0 : status(t, studio.time) === 'active' ? 1 : 2);
-  if (!late.some((t) => rank(t) < 2 && names.of(t).at === 'none')) return names;
-  const again = place([...late].sort((a, b) => rank(a) - rank(b)));
-  return { of: again.of, rows: Math.max(names.rows, again.rows) };
+  let states = new Map([['', { cost: 0, last: Array(count).fill(null), row: [] }]]);
+  bars.forEach((bar, index) => {
+    const next = new Map();
+    for (const state of states.values())
+      for (let row = 0; row < count; row++) {
+        const before = state.last[row];
+        const last = state.last.map((old, i) => (i === row ? index : old));
+        const sum = state.cost + (before === null ? 0 : cost(bars[before], bar.start)) + row * 0.01;
+        const key = last.join();
+        if (!next.has(key) || next.get(key).cost > sum)
+          next.set(key, { cost: sum, last, row: [...state.row, row] });
+        if (before === null) break;
+      }
+    /* A long lane has too many arrangements to follow them all: the most promising ones are enough. */
+    states =
+      next.size > WAYS ? new Map([...next].sort((a, b) => a[1].cost - b[1].cost).slice(0, WAYS)) : next;
+  });
+  let top;
+  for (const state of states.values()) {
+    const sum = state.last.reduce(
+      (all, index) => all + (index === null ? 0 : cost(bars[index], edge)),
+      state.cost
+    );
+    if (!top || sum < top.cost) top = { cost: sum, row: state.row };
+  }
+  return Array.from({ length: count }, (_, row) => bars.filter((_, index) => top.row[index] === row)).filter(
+    (row) => row.length
+  );
+}
+const MOST_ROWS = 3;
+const MANY = 40;
+/* The rows for bars that do not overlap, each bar with its name. */
+function named(tasks, timeAxis, width, quiet) {
+  const bars = measure(tasks, timeAxis, width);
+  /* The name of the last bar may run into the margin at the end of the track. */
+  const edge = width + 0.875 * remPixels();
+  const name = (row) => row.map((bar, i) => [bar.task, nameOf(bar, row[i + 1]?.start ?? edge, quiet)]);
+  const lost = (rows) => rows.flat().reduce((sum, [, name]) => sum + loss(name), 0);
+  let best = [name(bars)];
+  if (quiet || bars.length > MANY) return best;
+  for (let count = 2; count <= MOST_ROWS && lost(best); count++) {
+    const rows = share(bars, count, edge).map(name);
+    if (lost(rows) < lost(best)) best = rows;
+  }
+  return best;
 }
 const when = (model, task) =>
   `${label(model, task.start)} to ${model.multi && Math.floor(task.end / DAY) !== Math.floor(task.start / DAY) ? label(model, task.end) : clockAt(model.frame, task.end)}`;
@@ -180,47 +173,44 @@ export function taskBar(model, task, timeAxis, name, options = {}) {
     ${attr('tabindex', options.skip && '-1')}
     aria-pressed="${String(picked('task', task.id))}"
     aria-label="${task.name}, ${task.performerName}, ${when(model, task)}, ${(STATUS_WORDS[state] || state).toLowerCase()}"
-    data-tip="${name?.at === 'none' ? `${task.name}, ` : ''}${when(model, task)}"
-    style="left:${left.toFixed(4)}%;width:max(3px, calc(${length.toFixed(4)}% - 2px));top:${options.top || 0}rem;height:${BAR_HEIGHT}rem;--done:${(progress(task, studio.time) * 100).toFixed(2)}"
+    data-tip="${name?.cut ? `${task.name}, ` : ''}${when(model, task)}"
+    style="left:${left.toFixed(4)}%;width:max(3px, calc(${length.toFixed(4)}% - 2px));top:${options.top || 0}rem;height:${BAR_HEIGHT}rem;--done:${(progress(task, studio.time) * 100).toFixed(2)}${
+      name?.before || name?.after
+        ? `;--before:${name.before.toFixed(1)}px;--after:${name.after.toFixed(1)}px`
+        : ''
+    }"
   >
     <span class="paint" aria-hidden="true"><span>${text}</span><span class="fill">${text}</span></span
     >${
-      name?.at === 'flag'
-        ? html`<span
-            class="flagged ${name.left ? 'left' : ''}"
-            aria-hidden="true"
-            style="--line:${name.row};--slide:${(name.slide || 0).toFixed(1)}px"
-            ><i></i><b>${name.text}</b></span
+      name?.at === 'after'
+        ? html`<span class="after" aria-hidden="true" style="width:${name.room.toFixed(1)}px"
+            ><b>${name.text}</b></span
           >`
-        : /left|right/.test(name?.at)
-          ? html`<span class="beside ${name.at}" aria-hidden="true"><b>${name.text}</b></span>`
-          : ''
+        : ''
     }${options.drag ? html`<i class="grab" data-edge="end" aria-hidden="true"></i>` : ''}
   </button>`;
 }
-/* In rem: a bar, the line above it for a name that fits nowhere else, and the air around it. */
+/* In rem: a bar, the air above and below a lane, and the air between its rows. */
 export const BAR_HEIGHT = 1.5;
-const LINE = 1;
 const PAD = 0.25;
 const GAP = 0.125;
-/* One performer's work: overlapping tasks take rows of their own, each with room for its names. */
+/* One performer's work. Overlapping tasks take rows of their own, and so do bars whose names need room. */
 export function lane(model, tasks, timeAxis, width, options = {}) {
+  const quiet = timeAxis.step >= 360;
   const { rows, count } = pack(tasks);
+  const together = Array.from({ length: count }, (_, row) => tasks.filter((_, index) => rows[index] === row));
+  const lines = together.flatMap((mine) => named(mine, timeAxis, width, quiet));
   const bars = [];
   const at = new Map();
   let top = PAD;
-  for (let row = 0; row < count; row++) {
-    const mine = tasks.filter((_, index) => rows[index] === row);
-    const names = nameBars(mine, timeAxis, width, options.inside || timeAxis.step >= 360);
-    top += (row ? GAP : 0) + names.rows * LINE;
-    for (const task of mine) {
-      bars.push(
-        taskBar(model, task, timeAxis, names.of(task), { top, drag: options.drag, skip: options.skip })
-      );
+  lines.forEach((line, index) => {
+    if (index) top += GAP;
+    for (const [task, name] of line) {
+      bars.push(taskBar(model, task, timeAxis, name, { top, drag: options.drag, skip: options.skip }));
       at.set(task.id, top);
     }
     top += BAR_HEIGHT;
-  }
+  });
   return { bars, at, height: top + PAD };
 }
 export const ticksOf = (m, timeAxis, edge = 1) =>

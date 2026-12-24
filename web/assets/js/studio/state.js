@@ -64,6 +64,8 @@ export const studio = {
   sidePanel: 'inspector',
   inspect: 'now',
   sideWidth: { inspector: 320, source: 544, agent: 400 },
+  /* Whether the moment is open beside the timeline. Until someone chooses, the window decides. */
+  moment: null,
   /* The sections of the panel that are folded away, by name. */
   folded: [],
   dock: 'right',
@@ -121,19 +123,24 @@ const store = (key, value) => {
 };
 export function restorePrefs() {
   const p = load(PREFS);
-  for (const key of ['speed', 'sideWidth', 'folded', 'paneRatio', 'dock', 'snapping', 'autoCheck'])
+  for (const key of ['speed', 'sideWidth', 'moment', 'folded', 'paneRatio', 'dock', 'snapping', 'autoCheck'])
     if (p[key] !== undefined) studio[key] = key === 'sideWidth' ? { ...studio.sideWidth, ...p[key] } : p[key];
 }
 export const savePrefs = () =>
   store(PREFS, {
     speed: studio.speed,
     sideWidth: studio.sideWidth,
+    moment: studio.moment,
     folded: studio.folded,
     paneRatio: studio.paneRatio,
     dock: studio.dock,
     snapping: studio.snapping,
     autoCheck: studio.autoCheck
   });
+/* From this width the moment stays in sight on every view, beside the inspector. */
+export const roomy = () => innerWidth >= 1800;
+/* A narrower window keeps its width for the timeline, and the moment is one click away. */
+export const momentOpen = () => studio.moment ?? innerWidth >= 1360;
 /* Where the person was in each project, so opening it again puts them back. */
 export const layoutOf = (id) => load(LAYOUT)[id];
 export function saveLayout() {

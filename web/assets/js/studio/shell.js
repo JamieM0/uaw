@@ -2,7 +2,7 @@
 import { $, raw, html } from './html.js';
 import { btn, icon, tabs, count, empty } from './ui.js';
 import * as commands from './commands.js';
-import { studio, SCREENS, VIEWS } from './state.js';
+import { studio, momentOpen, roomy, SCREENS, VIEWS } from './state.js';
 import { openProblems } from './session.js';
 import * as projects from './views/projects.js';
 import { plural } from './format.js';
@@ -254,7 +254,15 @@ export function bar(model) {
         cls: 'opt',
         pressed: studio.sidePanel === 'source',
         title: `Show the source beside this, ${commands.keyText('mod+e')}`
-      })}
+      })}${
+        on === 'timeline' || roomy()
+          ? btn('moment', 'Now', {
+              icon: 'panel',
+              pressed: studio.sidePanel === 'inspector' && !studio.selection && momentOpen(),
+              title: 'Show what happens at the current moment'
+            })
+          : ''
+      }
     </div>
   </div>`;
 }

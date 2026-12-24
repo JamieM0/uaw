@@ -66,7 +66,7 @@ The [project files guide](/docs/studio/projects/) explains source files, `.uaw` 
 
 Studio needs a desktop browser, a mouse, and a keyboard. Its window must be at least 1024 pixels wide. A narrower window shows a notice instead. Make the window wider, zoom out, or select **Continue anyway** to open Studio at that width and scroll sideways.
 
-A larger window shows more, not larger. The timeline gains state rows, tables gain columns, and from 1800 pixels the current moment stays open beside the Inspector.
+A larger window shows more, not larger. The timeline gains state rows, tables gain columns, and from 1800 pixels the current moment stays open beside the Inspector unless you close it.
 
 ## Side panel
 
@@ -78,7 +78,7 @@ Three panels share the space beside a view:
 | **Source** | One source file, open beside the view you work in. |
 | **Agent** | An optional assistant that proposes edits. It needs a local bridge. |
 
-When nothing is selected in **Simulate**, the panel describes the current moment. It lists what each performer does now, how busy they are, the last change, the next tasks, and facts about the whole run.
+When nothing is selected in the timeline, the panel describes the current moment. Select **Now** to open or close it. It lists what each performer does now, how busy they are, the last change, the next tasks, and facts about the whole run.
 
 Select the heading of a section to fold it. Studio remembers which sections are folded.
 

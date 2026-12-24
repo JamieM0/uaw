@@ -1,5 +1,5 @@
 /* Starts Studio, draws the frame around the views and sends every event to the view it belongs to. */
-import { studio, SPEEDS, restorePrefs, savePrefs } from './state.js';
+import { studio, SPEEDS, momentOpen, restorePrefs, roomy, savePrefs } from './state.js';
 import {
   hooks,
   store,
@@ -59,15 +59,13 @@ import * as performers from './views/performers.js';
 import * as startingPoints from './views/starting-points.js';
 import * as projectDialogs from './views/project-dialogs.js';
 
-/* On a large screen the moment stays in sight, beside the inspector when something is selected. */
-const roomy = () => innerWidth >= 1800;
 function sideShown() {
   if (studio.screen === 'projects' || !studio.project) return false;
   if (studio.sidePanel === 'agent') return true;
   if (!wide() || (studio.fault && !studio.model)) return false;
   if (studio.sidePanel === 'source') return true;
-  if (studio.screen === 'simulate') return studio.view.simulate === 'timeline';
-  return Boolean(studio.selection) || roomy();
+  if (studio.selection) return true;
+  return momentOpen() && (roomy() || (studio.screen === 'simulate' && studio.view.simulate === 'timeline'));
 }
 
 /* ---------- Render ---------- */
@@ -95,7 +93,8 @@ function draw() {
   ]
     .filter(Boolean)
     .join(' ');
-  const both = side && roomy() && studio.sidePanel === 'inspector' && Boolean(studio.selection && model);
+  const both =
+    side && roomy() && momentOpen() && studio.sidePanel === 'inspector' && Boolean(studio.selection && model);
   const wanted = studio.sideWidth[below ? 'low' : studio.sidePanel] || 320;
   root.style.setProperty(
     below ? '--low' : '--side',
