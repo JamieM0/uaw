@@ -193,7 +193,12 @@ visit('a first task can name its performer, and one undo removes both', async (p
   await page.locator('.dialog [type=submit]').click();
   await page.locator('.health').getByText('1 problem').click();
   assert.match(await page.locator('.pdet h2').innerText(), /has no performer/);
+  /* WorkSpec's own words are for whoever asks. */
+  assert.doesNotMatch(await page.locator('.pdet').innerText(), /task\.actor|actor_id/);
+  await page.getByText('Technical details').click();
   assert.match(await page.locator('.reports').innerText(), /task\.actor\.type/);
+  await page.getByText('Technical details').click();
+  assert.equal(await page.locator('.reports').count(), 0);
   await page.locator('.fix [data-act=new-performer]').click();
   await page.locator('.dialog input').fill('Ben');
   await page.locator('.dialog [type=submit]').click();
@@ -1729,4 +1734,30 @@ visit('what was added gets the keyboard, and an object says what it is', async (
   assert.equal(await page.evaluate(() => WorkSpecStudio.studio.model.byId.get('proofer').type), 'equipment');
   await page.evaluate(() => WorkSpecStudio.run('add-object', 'actor'));
   assert.equal(await page.locator('.dialog [name=type]:checked').inputValue(), 'actor');
+});
+
+visit('a start that is too early can be changed, or taken away', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  const early = () =>
+    page.evaluate(async () => {
+      const { edit } = await import('/assets/js/studio/session.js');
+      edit((sim) => {
+        sim.process.tasks.find((task) => task.id === 'knead_dough').start = '07:00';
+      });
+      WorkSpecStudio.studio.screen = 'simulate';
+      WorkSpecStudio.studio.view.simulate = 'problems';
+      WorkSpecStudio.render();
+    });
+  const start = () =>
+    page.evaluate(() => {
+      const task = WorkSpecStudio.studio.model.taskById.get('knead_dough');
+      return [task.start, task.fixed];
+    });
+  await early();
+  await page.locator('.pdet').getByText('Start it at 07:15').click();
+  assert.deepEqual(await start(), [435, true]);
+  await page.evaluate(() => WorkSpecStudio.run('undo'));
+  await page.locator('.pdet').getByText('Start it when Mix dough finishes').click();
+  assert.deepEqual(await start(), [435, false]);
+  await page.locator('.health').getByText('No problems').waitFor();
 });

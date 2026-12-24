@@ -13,7 +13,7 @@ import {
 import { dependencies, item, setDependencies } from '../edit.js';
 import { toast } from '../layers.js';
 import { pause, setTime } from '../clock.js';
-import { SEPARATOR, label } from '../model.js';
+import { BLOCKING, SEPARATOR, label } from '../model.js';
 import { plot, remPixels, ring, textWidth, ticksOf, tickText, track, token } from '../parts.js';
 import { openProblem } from '../source.js';
 import { readRules } from '../custom-rules.js';
@@ -319,15 +319,42 @@ function whoDoesIt(model, task) {
 /* Every report behind this entry, as WorkSpec worded it. */
 const advice = (problem) => (problem.suggestions || []).filter((text) => typeof text === 'string').join(' ');
 const reworded = (problem) => problem.also.length > 0 || problem.message !== problem.original;
-const reports = (problem) =>
-  reworded(problem)
-    ? html`<h3>What WorkSpec reports</h3>
-        <ul class="reports">
-          ${[problem, ...problem.also].map(
-            (report) => html`<li>${report.original} ${advice(report)}<small>${report.metric_id}</small></li>`
-          )}
-        </ul>`
-    : '';
+/* It is for whoever reads the files, so it stays folded away until someone asks for it. */
+const TECHNICAL = 'technical-open';
+function reports(problem) {
+  const open = studio.folded.includes(TECHNICAL);
+  return html`<h3 class="technical">
+      <button
+        type="button"
+        class="folder"
+        data-act="fold"
+        data-arg="${TECHNICAL}"
+        aria-expanded="${String(open)}"
+      >
+        ${icon(open ? 'down' : 'right')}Technical details
+      </button>
+    </h3>
+    ${
+      open
+        ? html`<ul class="reports">
+            ${[problem, ...problem.also].map(
+              (report) =>
+                html`<li>${report.original} ${advice(report)}<small>${report.metric_id}</small></li>`
+            )}
+          </ul>`
+        : ''
+    }`;
+}
+/* A task with a start of its own that is too early can start when what it waits for has finished instead. */
+function freed(model, problem) {
+  const task = problem.metric_id === BLOCKING && model.taskById.get(problem.context?.task_id);
+  const waits = task && !task.made && task.fixed ? [...task.all, ...task.any] : [];
+  return waits.length === 1
+    ? `Start it when ${model.taskById.get(waits[0])?.name || 'the other task'} finishes`
+    : waits.length
+      ? 'Start it when the others finish'
+      : '';
+}
 function detail(model, problem, width) {
   const violation = problem.violation;
   const fix = correct(problem);
@@ -346,7 +373,8 @@ function detail(model, problem, width) {
   const rule = model.constraints.find((constraint) => constraint.id === problem.metric_id);
   const nobody = task && !task.made && PERFORMER.test(problem.metric_id);
   const ways = waysOut(model, problem);
-  const hasFix = fix || nobody || ways;
+  const free = freed(model, problem);
+  const hasFix = fix || nobody || ways || free;
   const read = tracks.length ? evidence(model, problem, tracks, width) : '';
   const beside = read && width >= BESIDE * remPixels();
   /* When a value broke a rule, the title says when. */
@@ -355,7 +383,7 @@ function detail(model, problem, width) {
   const facts = html`<h2>${problem.message}${dated ? ` at ${label(model, problem.time)}` : ''}</h2>
     <p class="by">
       ${told && same(told) !== same(problem.message) ? `${dated ? 'The rule: ' : ''}${sentence(told).replace(/\.$/, '')}. ` : ''}Found
-      ${WHERE[origin(problem)]}${reworded(problem) ? '' : html` by <b>${problem.metric_id}</b>`}${
+      ${WHERE[origin(problem)]}${problem.violation && !reworded(problem) ? html` by <b>${problem.metric_id}</b>` : ''}${
         problem.time != null && !dated
           ? html`, ${problem.times.length > 1 ? 'first ' : ''}at <b>${label(model, problem.time)}</b>`
           : ''
@@ -366,6 +394,14 @@ function detail(model, problem, width) {
       ${
         fix
           ? btn('apply-fix', `Start it at ${suggestedStart(problem)}`, { cls: 'main', arg: problem.key })
+          : ''
+      }${
+        free
+          ? btn('drop-start', free, {
+              cls: fix ? 'line' : 'main',
+              arg: task.id,
+              title: 'Takes away its fixed start, so it moves with what it waits for'
+            })
           : ''
       }${
         ways
@@ -689,6 +725,9 @@ export const acts = {
       recompute();
       render();
     }
+  },
+  'drop-start': (id) => {
+    edit((sim) => delete item(sim, 'task', id).start, { flash: true });
   },
   'open-task': (id) => {
     studio.screen = 'simulate';
