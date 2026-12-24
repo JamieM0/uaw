@@ -68,26 +68,34 @@ export const input = (set, value, options = {}) => {
   const error = set && errorIn(set, options.arg);
   const id = error && `error-${set}-${options.arg ?? ''}`.replace(/[^\w-]/g, '-');
   const box = html`<input
-    class="input${options.mono ? ' mono' : ''}"
-    ${attr('type', options.type)}
-    ${attr('data-set', set)}
-    ${attr('data-arg', options.arg)}
-    ${attr('name', options.name)}
-    value="${error ? error.value : (value ?? '')}"
-    ${attr('aria-invalid', error && 'true')}
-    ${attr('aria-describedby', id)}
-    ${attr('placeholder', options.placeholder)}
-    ${attr('aria-label', options.label)}
-    ${attr('title', options.pre && options.label)}
-    ${attr('inputmode', options.number ? 'decimal' : null)}
-    ${attr('list', options.list)}
-    ${attr('maxlength', options.max)}
-    ${attr('required', !!options.required)}
-    ${attr('disabled', !!options.disabled)}
-    ${attr('data-focus', !!options.focus)}
-    autocomplete="off"
-    spellcheck="false"
-  />`;
+      class="input${options.mono ? ' mono' : ''}"
+      ${attr('type', options.type)}
+      ${attr('data-set', set)}
+      ${attr('data-arg', options.arg)}
+      ${attr('name', options.name)}
+      value="${error ? error.value : (value ?? '')}"
+      ${attr('aria-invalid', error && 'true')}
+      ${attr('aria-describedby', id)}
+      ${attr('placeholder', options.placeholder)}
+      ${attr('aria-label', options.label)}
+      ${attr('title', options.pre && options.label)}
+      ${attr('inputmode', options.number ? 'decimal' : null)}
+      ${attr('list', options.list)}
+      ${attr('maxlength', options.max)}
+      ${attr('required', !!options.required)}
+      ${attr('disabled', !!options.disabled)}
+      ${attr('data-focus', !!options.focus)}
+      ${attr('list', options.choices?.length ? `list-${options.name}` : null)}
+      autocomplete="off"
+      spellcheck="false"
+    />${
+      /* Values that are offered, though any other can be typed. */
+      options.choices?.length
+        ? html`<datalist id="list-${options.name}">
+            ${options.choices.map((value) => html`<option value="${value}"></option>`)}
+          </datalist>`
+        : ''
+    }`;
   return html`${
     options.unit || options.pre
       ? html`<span class="unit"

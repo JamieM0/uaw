@@ -61,6 +61,20 @@ Hold **Ctrl** and scroll, or use the zoom buttons. Press `0` to show the whole r
 
 Studio adds a new performer to **Objects** as an actor, in the same step as the task. You can change the performer of an existing task in the Inspector.
 
+## Say what a task changes
+
+A task can change the project's objects: use up flour, start a machine, or move a tray. You do not need to write code for this.
+
+1. Select the task. The Inspector lists its **Changes** as sentences.
+2. Select **Add change**.
+3. Choose when it happens: **When it starts**, **Only while it runs**, or **When it finishes**. A change that lasts only while the task runs is put back when the task ends.
+4. Choose the object, the property, and how it changes. A number can become a value, or go up or down by an amount. **Location** moves the object.
+5. Read the sentence at the end of the form, then select **Add change**.
+
+Select a sentence to edit it, or the cross beside it to delete it. Each step can be undone.
+
+Studio writes these as ordinary code in `changes.workspec.js`, and leaves the rest of that file as it is. A change that the form cannot show, such as a loop or a calculated amount, appears as **Custom code**. Select **Edit code** to open it. The [Changes reference](/docs/workspec/changes/authoring/) covers everything the source can do.
+
 ## Edit tasks on the timeline
 
 | Edit | Pointer | Keyboard |

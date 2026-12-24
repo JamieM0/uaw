@@ -56,6 +56,7 @@ import * as timelineGestures from './views/timeline-gestures.js';
 import * as samples from './views/samples.js';
 import * as libraries from './views/libraries.js';
 import * as taskPanel from './views/task-panel.js';
+import * as taskChanges from './views/task-changes.js';
 import * as objectPanel from './views/object-panel.js';
 import * as performers from './views/performers.js';
 import * as startingPoints from './views/starting-points.js';
@@ -354,6 +355,7 @@ const acts = Object.assign(
   inspector.acts,
   panelParts.acts,
   taskPanel.acts,
+  taskChanges.acts,
   performers.acts,
   startingPoints.acts,
   objectPanel.acts,

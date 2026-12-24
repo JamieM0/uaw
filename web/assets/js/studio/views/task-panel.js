@@ -8,7 +8,7 @@ import { html } from '../html.js';
 import { head, byName, nowhere, idField, nameField, props, refuse, section } from './panel-parts.js';
 import { humanise, minutes, parseClock } from '../format.js';
 import { icon, field, input, group, select, pick, btn, area } from '../ui.js';
-import { code } from '../parts.js';
+import { changesSection } from './task-changes.js';
 import { toast, dialog, menu } from '../layers.js';
 
 /* ---------- A task ---------- */
@@ -180,14 +180,7 @@ export function taskPanel(model, task) {
               ${icon('problem')}<b>${problem.message}</b>
             </button>
           </div>`
-      )}${section('task-about', 'Properties', about)}${section('task-timing', 'Timing', timing)}${section(
-        'task-changes',
-        'Changes',
-        task.source
-          ? code(trim(task.source.text))
-          : html`<p class="soft">Nothing yet. Write what is different when it starts or finishes.</p>`,
-        btn('edit-changes', task.source ? 'Edit' : 'Write', { cls: 'link', arg: task.id })
-      )}
+      )}${section('task-about', 'Properties', about)}${section('task-timing', 'Timing', timing)}${changesSection(model, task)}
     </div>`;
 }
 const reserved = (model, task) =>
@@ -207,13 +200,6 @@ const reserved = (model, task) =>
       label: task.reservations.length ? 'Reserve something else' : null
     })}
   </div>`;
-/* The body of the handler, without its wrapper, at a readable indent. */
-const trim = (text) => {
-  const lines = text.split('\n');
-  const body = lines.length > 2 ? lines.slice(1, -1) : lines;
-  const least = Math.min(...body.filter((l) => l.trim()).map((l) => l.match(/^\s*/)[0].length));
-  return body.map((l) => l.slice(least).replace(/ {4}/g, '  ')).join('\n');
-};
 const onTask = (f) =>
   edit(
     (sim) =>

@@ -285,8 +285,10 @@ async function run() {
     assert.deepEqual(readRules({ customMetrics: { catalog: JSON.stringify([{ id: 'custom.mine', source: 'custom', function: 'mine' }, { id: 'resource.flow.negative_stock' }]) } }).rules.map((rule) => rule.id), ['custom.mine'], 'Studio runs legacy built-in metrics');
 
     assert.match(sources['source.js'], /registerCodeActionProvider/, 'Starting State corrections are not exposed as code actions');
-    assert.match(sources['views/process.js'], /data-act="edit-changes"/, 'Process view does not expose Changes handler references');
-    assert.match(sources['views/task-panel.js'], /edit-changes/, 'Inspector does not expose Changes references');
+    assert.match(sources['views/process.js'], /data-act="show-changes"/, 'Process view does not expose the Changes of a task');
+    assert.match(sources['views/task-panel.js'], /changesSection\(/, 'Inspector does not show the Changes of a task');
+    assert.match(sources['views/task-changes.js'], /edit-changes/, 'Inspector does not expose Changes references');
+    assert.match(sources['run.js'], /\.compileChanges\(/, 'Studio does not take the effects of Changes from the package');
     assert.match(sources['app.js'], /run\('tutorial'\)/, 'Studio does not expose the guided tutorial');
     // Authored JavaScript runs in the package runtime. The one exception is a custom rule, which
     // runs in a worker that has lost the network and storage first.

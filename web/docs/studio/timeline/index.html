@@ -100,6 +100,17 @@
 <li>Select <strong>Add task</strong>.</li>
 </ol>
 <p>Studio adds a new performer to <strong>Objects</strong> as an actor, in the same step as the task. You can change the performer of an existing task in the Inspector.</p>
+<h2 id="say-what-a-task-changes">Say what a task changes</h2>
+<p>A task can change the project's objects: use up flour, start a machine, or move a tray. You do not need to write code for this.</p>
+<ol>
+<li>Select the task. The Inspector lists its <strong>Changes</strong> as sentences.</li>
+<li>Select <strong>Add change</strong>.</li>
+<li>Choose when it happens: <strong>When it starts</strong>, <strong>Only while it runs</strong>, or <strong>When it finishes</strong>. A change that lasts only while the task runs is put back when the task ends.</li>
+<li>Choose the object, the property, and how it changes. A number can become a value, or go up or down by an amount. <strong>Location</strong> moves the object.</li>
+<li>Read the sentence at the end of the form, then select <strong>Add change</strong>.</li>
+</ol>
+<p>Select a sentence to edit it, or the cross beside it to delete it. Each step can be undone.</p>
+<p>Studio writes these as ordinary code in <code>changes.workspec.js</code>, and leaves the rest of that file as it is. A change that the form cannot show, such as a loop or a calculated amount, appears as <strong>Custom code</strong>. Select <strong>Edit code</strong> to open it. The <a href="/docs/workspec/changes/authoring/">Changes reference</a> covers everything the source can do.</p>
 <h2 id="edit-tasks-on-the-timeline">Edit tasks on the timeline</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -140,7 +151,7 @@
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#read-the-timeline">Read the timeline</a></li><li class="toc-level-2"><a href="#play-the-run">Play the run</a></li><li class="toc-level-2"><a href="#move-to-a-time">Move to a time</a></li><li class="toc-level-2"><a href="#zoom">Zoom</a></li><li class="toc-level-2"><a href="#add-a-task">Add a task</a></li><li class="toc-level-2"><a href="#edit-tasks-on-the-timeline">Edit tasks on the timeline</a></li><li class="toc-level-2"><a href="#inspect-state-at-a-time">Inspect state at a time</a></li><li class="toc-level-2"><a href="#use-day-week-and-month-views">Use day, week, and month views</a></li><li class="toc-level-2"><a href="#follow-a-problem-to-the-timeline">Follow a Problem to the timeline</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#read-the-timeline">Read the timeline</a></li><li class="toc-level-2"><a href="#play-the-run">Play the run</a></li><li class="toc-level-2"><a href="#move-to-a-time">Move to a time</a></li><li class="toc-level-2"><a href="#zoom">Zoom</a></li><li class="toc-level-2"><a href="#add-a-task">Add a task</a></li><li class="toc-level-2"><a href="#say-what-a-task-changes">Say what a task changes</a></li><li class="toc-level-2"><a href="#edit-tasks-on-the-timeline">Edit tasks on the timeline</a></li><li class="toc-level-2"><a href="#inspect-state-at-a-time">Inspect state at a time</a></li><li class="toc-level-2"><a href="#use-day-week-and-month-views">Use day, week, and month views</a></li><li class="toc-level-2"><a href="#follow-a-problem-to-the-timeline">Follow a Problem to the timeline</a></li></ol></aside>
             </div>
         </main>
     </div>

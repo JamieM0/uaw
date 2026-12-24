@@ -929,6 +929,9 @@ button.tl-label:hover {
 .table .c-num {
   width: 6rem;
 }
+.table .c-changes {
+  width: 5.5rem;
+}
 .table .c-run {
   width: 14%;
 }

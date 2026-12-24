@@ -92,7 +92,7 @@ export function process(model) {
         <col class="c-run" />
         ${placed ? html`<col class="c-mid d3" />` : ''}${holding ? html`<col class="c-mid d2" />` : ''}
         <col class="c-mid d1" />
-        <col class="c-short d3" />
+        <col class="c-changes d3" />
       </colgroup>
       <thead>
         <tr>
@@ -141,8 +141,8 @@ export function process(model) {
               <td class="d3">
                 ${
                   task.source
-                    ? html`<button type="button" class="link" data-act="edit-changes" data-arg="${task.id}">
-                        ${task.effects ? plural(task.effects, 'effect') : 'Open'}
+                    ? html`<button type="button" class="link" data-act="show-changes" data-arg="${task.id}">
+                        ${task.effects ? plural(task.effects, 'change') : 'Code'}
                       </button>`
                     : ''
                 }

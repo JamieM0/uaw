@@ -368,3 +368,107 @@ test('store: a sample that closed while it became a project is a project next ti
   await later.recoverNew();
   assert.equal((await later.list()).length, 1);
 });
+
+/* ---------- Changes as sentences ---------- */
+const CHANGES = `// Everything here is written by hand.
+WorkSpec.task("mix", (task) => {
+    task.onStart(() => set("worker", "state", "busy", { temporary: true }));
+    task.onComplete((context) => {
+        // Flour is weighed once.
+        context.change("oven", "temperature", -3);
+        for (const id of ["worker"]) {
+            set(id, "state", "tired");
+        }
+        move("worker", "prep");
+    });
+});
+WorkSpec.task("bake").onStart(() => { set("oven", "state", "hot"); });
+["cool"].forEach((id) => WorkSpec.task(id).onStart(() => set("oven", "state", "cold")));
+`;
+test('changes: plain calls read as sentences, and anything else stays code', async () => {
+  const { readChanges, sayInCode } = await studio('changes-source.js');
+  const { readingOf } = await studio('run.js');
+  const say = (id) =>
+    readChanges(CHANGES, readingOf(CHANGES), id).items.map((item) =>
+      item.custom ? 'code' : `${item.phase}: ${sayInCode(item)}`
+    );
+  assert.deepEqual(say('mix'), [
+    "start: set('worker', 'state', 'busy', { temporary: true })",
+    "completion: change('oven', 'temperature', -3)",
+    'code',
+    "completion: move('worker', 'prep')"
+  ]);
+  assert.deepEqual(say('bake'), ["start: set('oven', 'state', 'hot')"]);
+  /* The package runs the loop, so it knows of an effect that no handler in the text shows. */
+  assert.deepEqual(readChanges(CHANGES, readingOf(CHANGES), 'cool'), { items: [], elsewhere: 1 });
+  /* Something that only looks like the helper is not one. */
+  const other = `WorkSpec.task('a').onStart(() => { const set = () => {}; set('oven', 'state', 'hot'); });`;
+  assert.deepEqual(
+    readChanges(other, readingOf(other), 'a').items.map((item) => Boolean(item.custom)),
+    [true, true]
+  );
+});
+
+test('changes: adding, editing and deleting one leaves the rest of the source as it was', async () => {
+  const { addChange, dropChange, onlyTask, putChange, readChanges } = await studio('changes-source.js');
+  const { readingOf } = await studio('run.js');
+  const wanted = {
+    kind: 'change',
+    target: "baker's",
+    property: 'n',
+    value: -1.5,
+    held: false,
+    phase: 'completion'
+  };
+  let text = addChange('', readingOf(''), 'mix', wanted);
+  assert.equal(text, `WorkSpec.task('mix').onComplete(() => {\n  change('baker\\'s', 'n', -1.5);\n});\n`);
+  text = addChange(text, readingOf(text), 'mix', { ...wanted, value: 2 });
+  assert.match(text, /-1\.5\);\n {2}change\('baker\\'s', 'n', 2\);\n\}\);/);
+  /* Without its last change a task has nothing to say. */
+  for (let left = 2; left; left--)
+    text = dropChange(text, readingOf(text), readChanges(text, readingOf(text), 'mix').items[0]);
+  assert.equal(text.trim(), '');
+
+  const reading = readingOf(CHANGES);
+  const items = readChanges(CHANGES, reading, 'mix').items;
+  const edited = putChange(CHANGES, reading, items[1], { ...items[1], value: -4 });
+  assert.equal(edited, CHANGES.replace('-3', '-4'));
+  const added = addChange(CHANGES, reading, 'mix', { ...wanted, phase: 'start' });
+  assert.equal(
+    added,
+    CHANGES.replace(
+      '(() => set("worker", "state", "busy", { temporary: true }))',
+      `(() => {\n        set("worker", "state", "busy", { temporary: true });\n        change("baker's", "n", -1.5);\n    })`
+    )
+  );
+  const later = putChange(CHANGES, reading, items[0], { ...items[0], held: false, phase: 'completion' });
+  assert.doesNotMatch(later, /onStart\(\(\) => set\("worker"/);
+  for (const next of [edited, added, later])
+    assert.ok(onlyTask(reading.effects, readingOf(next).effects, 'mix'));
+  assert.ok(!onlyTask(reading.effects, readingOf(CHANGES.replace('hot', 'warm')).effects, 'mix'));
+});
+
+test('changes: every call in the samples is a sentence that can be edited', async () => {
+  const { addChange, dropChange, onlyTask, putChange, readChanges } = await studio('changes-source.js');
+  const { readingOf } = await studio('run.js');
+  const library = JSON.parse(
+    readFileSync(new URL('../assets/static/simulation-library.json', import.meta.url))
+  );
+  for (const { id: sample, changes: text = '' } of library.simulations || library) {
+    const reading = readingOf(text);
+    for (const id of new Set(reading.analysis.handlers.map((handler) => handler.taskId))) {
+      const { items, elsewhere } = readChanges(text, reading, id);
+      assert.equal(elsewhere, 0, `${sample} ${id}`);
+      const [item] = items;
+      assert.ok(
+        items.every((x) => !x.custom),
+        `${sample} ${id}`
+      );
+      if (item.kind !== 'move') assert.equal(putChange(text, reading, item, item), text);
+      const without = dropChange(text, reading, item);
+      const back = addChange(without, readingOf(without), id, item);
+      assert.ok(onlyTask(reading.effects, readingOf(without).effects, id));
+      assert.equal(readChanges(back, readingOf(back), id).items.length, items.length, `${sample} ${id}`);
+    }
+  }
+});

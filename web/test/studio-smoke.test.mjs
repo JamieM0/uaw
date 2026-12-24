@@ -363,7 +363,11 @@ visit('a click anywhere on a row opens its inspector, and a link in the row stil
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => WorkSpecStudio.studio.selection.id), 'rinse_and_dry');
-  await page.locator('.table [data-act=edit-changes]').first().click();
+  const link = page.locator('.table [data-act=show-changes]').first();
+  const id = await link.getAttribute('data-arg');
+  await link.click();
+  assert.equal(await page.evaluate(() => WorkSpecStudio.studio.selection.id), id);
+  await page.locator('#side [data-act=edit-changes]').click();
   assert.equal(await page.evaluate(() => WorkSpecStudio.studio.sidePanel), 'source');
 });
 
@@ -548,6 +552,60 @@ visit('while the Starting State cannot be read, nothing takes input that would b
   await page.waitForFunction(() => /"duration": "41m"/.test(WorkSpecStudio.studio.project.files.start));
   assert.equal(await page.locator('#side .error').count(), 0);
 });
+
+visit(
+  'a form says what a task changes, and its sentences can be edited, deleted and undone',
+  async (page) => {
+    await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+    await page.locator('[data-act=select-task][data-arg=measure_flour]').first().click();
+    const section = page.locator('#side [data-key=task-changes]');
+    const rows = section.locator('.does-row');
+    assert.deepEqual(await rows.allInnerTexts(), ['Baker becomes working']);
+    const before = (await files(page)).changes;
+
+    await section.getByRole('button', { name: 'Add change' }).click();
+    const form = page.locator('.dialog');
+    await form.locator('[name=target]').selectOption('flour');
+    await form.locator('[name=property]').selectOption('quantity');
+    await form.locator('[name=how]').selectOption('down');
+    await form.locator('[type=submit]').click();
+    assert.match(await form.locator('.error').innerText(), /Enter a number/);
+    await form.locator('[name=value]').fill('3');
+    assert.equal(
+      await form.locator('[data-say]').innerText(),
+      'When Measure flour finishes, Flour quantity goes down by 3 kg.'
+    );
+    await form.locator('[type=submit]').click();
+    await form.waitFor({ state: 'detached' });
+    assert.deepEqual(await rows.allInnerTexts(), [
+      'Baker becomes working',
+      'Flour quantity goes down by 3 kg'
+    ]);
+    assert.match((await files(page)).changes, /change\("flour", "quantity", -3\);/);
+    /* It is a Change like any other: the run has it. */
+    assert.equal(
+      await page.evaluate(
+        () => WorkSpecStudio.studio.model.series.get(`flour${WorkSpecStudio.KEY}quantity`).points[1].value
+      ),
+      47
+    );
+
+    /* The keyboard alone: open it, and make it a move that lasts only while the task runs. */
+    await rows.nth(1).press('Enter');
+    await form.getByRole('button', { name: 'Only while it runs' }).press('Enter');
+    await form.locator('[name=property]').selectOption('location');
+    await form.locator('[name=value]').selectOption('oven_area');
+    await form.locator('[type=submit]').press('Enter');
+    await form.waitFor({ state: 'detached' });
+    assert.deepEqual(await rows.allInnerTexts(), ['Baker becomes working', 'Flour moves to Oven Area']);
+    assert.match((await files(page)).changes, /move\("flour", "oven_area", \{ temporary: true \}\);/);
+
+    await section.getByRole('button', { name: /^Delete: Flour/ }).click();
+    assert.equal(await rows.count(), 1);
+    for (let step = 0; step < 3; step++) await page.evaluate(() => WorkSpecStudio.run('undo'));
+    assert.equal((await files(page)).changes, before);
+  }
+);
 
 visit('project text is never markup, and a file asks for trust before it runs', async (page) => {
   const hostile = '<img src=x onerror="window.__hit=1">';

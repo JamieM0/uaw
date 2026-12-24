@@ -805,6 +805,18 @@ button.token:hover {
   margin-right: auto;
 }
 
+/* What the form says so far, in one sentence */
+.result-line {
+  min-height: 2rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--r1);
+  background: var(--press);
+}
+.result-line:empty::before {
+  content: 'Fill in the rest to see it as a sentence.';
+  color: var(--soft);
+}
+
 /* What went wrong with the form, above it */
 .dialog-error {
   padding: var(--s2) var(--s3);

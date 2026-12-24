@@ -103,3 +103,15 @@ export const analyse = (changes, taskIds) =>
     handlers: [],
     targetReferences: []
   };
+/* The Changes source as the package reads it: where its handlers are, and what each one does. */
+let reading = null;
+export function readingOf(changes) {
+  if (reading?.changes === changes) return reading;
+  let effects = null;
+  try {
+    effects = runtime().compileChanges(changes);
+  } catch {
+    /* The run already reports why it cannot load. */
+  }
+  return (reading = { changes, analysis: analyse(changes), effects, again: readingOf });
+}

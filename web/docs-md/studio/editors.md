@@ -57,6 +57,8 @@ Drag the panel's edge to resize it. Press **Cmd/Ctrl+J** to find the selected it
 
 Studio configures JSON Schema assistance for WorkSpec 2.2 Starting State documents.
 
+You do not need the editor for a plain change to a value or a location. The Inspector of a task has a form for it. See [Say what a task changes](/docs/studio/timeline/#say-what-a-task-changes).
+
 The JavaScript editors load type declarations for Changes, Generator, and Constraints. These declarations provide completion and type information for each source API.
 
 Changes also reports references to tasks that do not exist. Studio marks Problems on their lines, and offers a correction where the package supplies one.
