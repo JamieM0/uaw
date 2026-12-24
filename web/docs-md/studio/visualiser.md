@@ -27,6 +27,8 @@ These views update Starting State. Use [Starting State reference pages](/docs/wo
 
 Select any item to edit it in the Inspector. In **Process** and **Objects**, select anywhere on a row, or use the up and down arrows and **Enter**. An object has three tabs: its state at the current time, its **Starting State**, and its **History** during the run. You can edit only the Starting State, because the run calculates the rest.
 
+**Process** also shows where each task sits in the run, its location, and what it reserves. **Objects** shows each object's state over the whole run. A narrow window leaves out some columns.
+
 An empty view offers starting points. **Process** has short patterns of work, **Objects** has the common types, and **Physical** has simple floor plans.
 
 ## Edit the physical layout

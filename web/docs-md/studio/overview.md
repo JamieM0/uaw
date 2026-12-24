@@ -11,7 +11,7 @@ order: 10
 
 # WorkSpec Studio overview
 
-WorkSpec Studio is a browser application for building, running, and inspecting WorkSpec projects.
+WorkSpec Studio is an application for building, running, and inspecting WorkSpec projects. It runs in a desktop browser.
 
 Studio runs a project each time you change it. You then move through the run, see what is true at any moment, and find the moment a rule breaks. WorkSpec remains usable without Studio through the CLI or JavaScript package.
 
@@ -62,9 +62,11 @@ The [project files guide](/docs/studio/projects/) explains source files, `.uaw` 
 4. Select **Go to** and the time to move the clock to that moment.
 5. Correct the project, and check that the Problem is gone.
 
-## On a phone
+## Use a desktop browser
 
-Studio works on a phone for reading, playing, and small edits. The workspaces move to the bottom of the screen. Drawings stand above a list of their contents, and share numbers with it where names do not fit. Use a larger screen to draw or arrange.
+Studio needs a desktop browser, a mouse, and a keyboard. Its window must be at least 1024 pixels wide. A narrower window shows a notice instead. Make the window wider, zoom out, or select **Continue anyway** to open Studio at that width and scroll sideways.
+
+A larger window shows more, not larger. The timeline gains state rows, tables gain columns, and from 1800 pixels the current moment stays open beside the Inspector.
 
 ## Side panel
 
@@ -75,6 +77,12 @@ Three panels share the space beside a view:
 | **Inspector** | The selected item: its fields, and its values at the current time. |
 | **Source** | One source file, open beside the view you work in. |
 | **Agent** | An optional assistant that proposes edits. It needs a local bridge. |
+
+When nothing is selected in **Simulate**, the panel describes the current moment. It lists what each performer does now, how busy they are, the last change, the next tasks, and facts about the whole run.
+
+Select the heading of a section to fold it. Studio remembers which sections are folded.
+
+When a field cannot use a value, it keeps what you typed and says why. Correct the value, or press **Escape** to put the old one back.
 
 ## Settings
 

@@ -17,9 +17,11 @@ order: 50
 
 Each performer has a lane, and each task is a bar in that lane. The colour identifies the performer, and stays with them when you edit the project. A task fills with colour as the clock passes through it, so the page shows what is done, active, and still to come.
 
-A task's name is inside its bar when it fits. Otherwise the name stands above the bar, tied to the bar's start.
+A task's name is inside its bar when it fits, and otherwise beside the bar. Where neither has room, the name stands above, tied to the bar's start.
 
-Below the lanes, **State over time** shows how object values change. Select **Choose** to choose which values to show. A red mark shows the moment a Problem starts.
+**Busy** shows the part of the run in which a performer works.
+
+Below the lanes, **State over time** shows how object values change. Studio shows as many values as fit. Select **Choose** to choose your own. A red mark shows the moment a Problem starts.
 
 The timeline is a view of the resolved run. The [runtime execution model](/docs/workspec/runtime/execution-model/) owns the normative execution contract.
 
@@ -51,7 +53,7 @@ Hold **Ctrl** and scroll, or use the zoom buttons. Press `0` to show the whole r
 
 1. Select **Add task**.
 2. Enter what gets done.
-3. Choose a performer. To add one, choose **New performer…** and enter a name. The first task in a project asks for the name directly.
+3. Choose a performer. To add one, choose **New performer…** and enter a name. The first task in a project asks for the name directly. **Nobody yet** adds the task without a performer, which is a Problem until you choose one.
 4. Enter the duration, and when the task starts.
 5. Select **Add task**.
 
@@ -77,7 +79,7 @@ The [snapshot reference](/docs/workspec/runtime/snapshots/) defines resolved-sta
 
 ## Use day, week, and month views
 
-A project that covers several days adds **Day**, **Week**, and **Month**. Use the arrows to turn to the next or previous day or week. Select a day in **Month** to open it.
+A project that covers several days adds **Day**, **Week**, and **Month**. Use the arrows to turn to the next or previous day or week. **Month** lists the tasks of each day. Select a day to open it.
 
 ## Follow a Problem to the timeline
 

@@ -69,12 +69,12 @@ web/
 | `shell.js`, `split.js` | The header, toolbar, messages, and playback dock; dragging the dividers |
 | `project-store.js` | Projects in a folder, in the browser, or in memory; trust, checkpoints, images |
 | `project-files.js`, `directories.js`, `old-projects.js` | The files of a project, how to read and write them, and projects from earlier versions |
-| `run.js`, `model.js`, `time-axis.js`, `code-scan.js` | One call to the WorkSpec package, and the questions views ask of its result |
+| `run.js`, `model.js`, `time-axis.js`, `tracks.js`, `code-scan.js` | One call to the WorkSpec package, and the questions views ask of its result |
 | `edit.js`, `source-tools.js`, `corrections.js` | Edits to the Starting State that change only the affected lines |
 | `source.js`, `plain-editor.js`, `monaco.js`, `source-diff.js` | The source files as text, the plain editor that shows at once, the code editor that takes over, and comparing versions |
 | `wording.js` | Plain words for the package's Problems. The package's own message is always kept beside them |
 | `clock.js`, `calendar.js` | The one clock, playback, and time formats |
-| `html.js`, `ui.js`, `layers.js`, `events.js` | Safe markup, controls, menus and dialogs, and the one event listener |
+| `html.js`, `ui.js`, `layers.js`, `events.js`, `field-errors.js` | Safe markup, controls, menus and dialogs, the one event listener, and errors shown at a field |
 | `icons.js`, `parts.js`, `pictures.js`, `canvas.js` | Icons, the drawing of tasks and values, images, and the shared canvas |
 | `commands.js` | Every command and shortcut, once |
 | `transfer.js`, `upgrade.js`, `custom-rules.js` | Import and export, WorkSpec updates, older custom rules |
@@ -86,6 +86,9 @@ To skip formatting commits in blame, run `git config blame.ignoreRevsFile .git-b
 Rules:
 - WorkSpec's rules belong to `packages/workspec`. Studio calls the package and never repeats its checks.
 - Write markup with the `html` template from `html.js`. It escapes every value. `raw()` is only for Studio's own icons and logo, and a test lists each use.
+- Studio is a desktop application. 1024 pixels is the least width, and there is no phone or touch layout. Test at 1024, 1280, 1440, 1920, and 2560.
+- Keep it dense. Rows and controls are 28px, body text is 13px, and nothing is under 12px. No size depends on the window: a larger one shows more rows, columns, or panels.
+- A setter that cannot use its value calls `refuse()`, and a dialog returns `handle.wrong(field, reason)`. Both put the reason at the field.
 - Take colours, sizes, and spacing from `assets/css/studio/tokens.css`. No raw colours elsewhere.
 - A performer's hue means who. Red means broken. Everything else is ink.
 - After any change to Studio's scripts or styles, run `npm run studio:version -- YYYYMMDDx` to stamp the page. `npm run studio:version -- --check` verifies it, and the tests run that check.
