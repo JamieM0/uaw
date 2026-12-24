@@ -28,9 +28,27 @@ export interface WorkSpecSnapshot {
     problems: readonly WorkSpecProblem[];
 }
 
+/** One effect that the run kept, and the task or the Generator that had it. */
+export interface WorkSpecEffect {
+    time: number;
+    source: 'task' | 'generator';
+    /** The task that had the effect. Absent when the source is the Generator. */
+    task_id?: string;
+    phase?: 'start' | 'completion' | 'interruption';
+    object_id: string;
+    /** Absent when the object itself was created or deleted. */
+    property?: string;
+    /** 'restore' puts back what a temporary effect replaced. */
+    operation: 'set' | 'to' | 'delta' | 'multiply' | 'append' | 'remove' | 'restore' | 'create' | 'delete' | string;
+    value?: unknown;
+    temporary?: boolean;
+}
+
 export interface WorkSpecRun {
     problems: WorkSpecProblem[];
     history: readonly Readonly<Record<string, unknown>>[];
+    /** Every effect in the order it happened. */
+    effects: readonly WorkSpecEffect[];
     resolvedThrough: number;
     requestedHorizon?: number | null;
     complete: boolean;
@@ -84,6 +102,8 @@ export interface WorkSpecRuntime {
     snapshotRunAt(run: WorkSpecRun, time: WorkSpecTime): WorkSpecSnapshot;
     snapshotProjectAt(documentValue: unknown, changesSource: string, generatorSource: string, time: WorkSpecTime, options?: Readonly<Record<string, unknown>>): WorkSpecSnapshot;
     serialiseState(run: WorkSpecRun): WorkSpecSnapshot;
+    /** The effects that gave a property the value it has at a time. Without a property: all that happened to the object then. */
+    causesOf(run: WorkSpecRun, objectId: string, property?: string | null, time?: WorkSpecTime): WorkSpecEffect[];
     [key: string]: any;
 }
 

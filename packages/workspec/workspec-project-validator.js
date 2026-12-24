@@ -51,7 +51,20 @@
         }, scope, source);
     }
 
-    function constraintViolationProblem(violation) {
+    // The tasks, or the Generator, behind the values a violated Constraint names.
+    function violationCauses(violation, run) {
+        if (!run || !runtime.causesOf) return [];
+        const seen = new Set();
+        return (violation.objects || [])
+            .flatMap((id) => runtime.causesOf(run, id, violation.property, violation.time))
+            .filter((effect) => {
+                const key = stableJson(effect);
+                return !seen.has(key) && seen.add(key);
+            });
+    }
+
+    function constraintViolationProblem(violation, run) {
+        const causes = violationCauses(violation, run);
         const metricId = violation.constraint_id || 'runtime.constraint';
         return scopedProblem({
             type: `${NS}/errors/${metricId}`,
@@ -65,7 +78,8 @@
                 objects: violation.objects || [],
                 ...(violation.property ? { property: violation.property } : {}),
                 ...(Object.prototype.hasOwnProperty.call(violation, 'observed') ? { observed: violation.observed } : {}),
-                ...(Object.prototype.hasOwnProperty.call(violation, 'expected') ? { expected: violation.expected } : {})
+                ...(Object.prototype.hasOwnProperty.call(violation, 'expected') ? { expected: violation.expected } : {}),
+                ...(causes.length ? { causes } : {})
             },
             suggestions: [],
             violation
@@ -214,7 +228,7 @@
                 problems.push(...constraintResult.problems
                     .filter((problem) => !runProblemIdentities.has(problemIdentity(problem)))
                     .map((problem) => scopedProblem(problem, 'runtime', 'resolved-history')));
-                problems.push(...constraintResult.violations.map(constraintViolationProblem));
+                problems.push(...constraintResult.violations.map((violation) => constraintViolationProblem(violation, run)));
             }
         }
 

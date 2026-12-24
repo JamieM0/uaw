@@ -1904,7 +1904,22 @@
         return true;
     }
 
-    function validateClaims(candidateTasks, claimMap, state, runtimeProblems) {
+    // Who else needs a resource, and for how long the needs overlap. A task
+    // that could not start has only its planned end.
+    function clashContext(claim, others, time, timings) {
+        const endOf = (taskId) => timings?.get(taskId)?.end;
+        const ids = [...new Set(others.map((entry) => entry.task))];
+        const otherEnds = ids.map(endOf).filter(Number.isFinite);
+        const ends = [endOf(claim.task), otherEnds.length ? Math.max(...otherEnds) : NaN].filter(Number.isFinite);
+        return {
+            task_id: claim.task,
+            conflicting_tasks: ids,
+            time,
+            ...(ends.length ? { overlap: { start: time, end: Math.min(...ends) } } : {})
+        };
+    }
+
+    function validateClaims(candidateTasks, claimMap, state, runtimeProblems, time, timings) {
         const blocked = new Set();
         const allNew = candidateTasks.flatMap((task) => claimMap.get(task.id) || []);
         allNew.forEach((claim) => {
@@ -1914,13 +1929,13 @@
             const active = state.reservations.filter((entry) => entry.resource === claim.resource);
             const peers = allNew.filter((entry) => entry.resource === claim.resource && entry.task !== claim.task);
             if (claim.mode === 'exclusive') {
-                if (active.length || peers.length) { runtimeProblems.push(problem('reservation.exclusive.conflict', `Exclusive reservation '${claim.resource}' conflicts.`, claim.instance, { resource: claim.resource })); blocked.add(claim.task); peers.forEach((entry) => blocked.add(entry.task)); }
+                if (active.length || peers.length) { runtimeProblems.push(problem('reservation.exclusive.conflict', `Exclusive reservation '${claim.resource}' conflicts.`, claim.instance, { resource: claim.resource, ...clashContext(claim, active.concat(peers), time, timings) })); blocked.add(claim.task); peers.forEach((entry) => blocked.add(entry.task)); }
                 return;
             }
             const capacity = entity.properties && entity.properties.capacity;
             if (typeof capacity !== 'number' || capacity < 0 || typeof claim.amount !== 'number' || claim.amount <= 0) { runtimeProblems.push(problem('reservation.capacity.invalid', `Capacity reservation '${claim.resource}' requires positive numeric amount and numeric non-negative properties.capacity.`, claim.instance)); blocked.add(claim.task); return; }
             const used = active.reduce((sum, entry) => sum + entry.amount, 0) + allNew.filter((entry) => entry.resource === claim.resource && entry.mode === 'capacity').reduce((sum, entry) => sum + entry.amount, 0);
-            if (used > capacity) { runtimeProblems.push(problem('reservation.capacity.exceeded', `Reservations for '${claim.resource}' exceed capacity ${capacity}.`, claim.instance, { resource: claim.resource, capacity, used })); blocked.add(claim.task); peers.forEach((entry) => blocked.add(entry.task)); }
+            if (used > capacity) { runtimeProblems.push(problem('reservation.capacity.exceeded', `Reservations for '${claim.resource}' exceed capacity ${capacity}.`, claim.instance, { resource: claim.resource, capacity, used, ...clashContext(claim, active.concat(peers), time, timings) })); blocked.add(claim.task); peers.forEach((entry) => blocked.add(entry.task)); }
             if (active.some((entry) => entry.mode === 'exclusive') || peers.some((entry) => entry.mode === 'exclusive')) { blocked.add(claim.task); }
         });
         return blocked;
@@ -1981,6 +1996,25 @@
             ));
         } else if (hasConfiguredMaxEvents) {
             maxEvents = configuredMaxEvents;
+        }
+        // What changed each object, in the order it took effect. It is only
+        // reported: nothing in the run reads it. commitTaskWrites decides
+        // which writes count, so a write that failed is never listed.
+        const effects = [];
+        function recordEffects(writes, failed, time, phase) {
+            writes.forEach((write) => {
+                if (failed.has(write.task)) return;
+                const generated = write.task === '$generator';
+                effects.push({
+                    time,
+                    source: generated ? 'generator' : 'task',
+                    ...(generated ? {} : { task_id: write.task, phase }),
+                    object_id: write.id,
+                    ...(write.kind === 'property'
+                        ? { property: write.property, operation: write.operation, value: clone(write.value), ...(write.temporary ? { temporary: true } : {}) }
+                        : { operation: write.kind })
+                });
+            });
         }
         const eventBudgetExhausted = Object.freeze({ code: 'WORKSPEC_EVENT_BUDGET_EXHAUSTED' });
         let eventCount = 0;
@@ -2063,10 +2097,15 @@
             state.statuses.set(task.id, next); return true;
         }
 
-        function restoreTemporary(tasksToClean) {
+        function restoreTemporary(tasksToClean, time, phase) {
             tasksToClean.forEach((task) => {
                 const captures = state.temporary.get(task.id) || [];
-                captures.forEach((capture) => { const entity = ownedForWrite(state, 'objects', capture.id); if (entity) restoreProperty(entity, capture); });
+                captures.forEach((capture) => {
+                    const entity = ownedForWrite(state, 'objects', capture.id);
+                    if (!entity) return;
+                    restoreProperty(entity, capture);
+                    effects.push({ time, source: 'task', task_id: task.id, phase, object_id: capture.id, property: capture.property, operation: 'restore', temporary: true });
+                });
                 state.temporary.delete(task.id);
             });
         }
@@ -2099,7 +2138,7 @@
                     transition(task, 'interrupted', time); state.active.delete(task.id);
                     setReservations(state, state.reservations.filter((claim) => claim.task !== task.id));
                 });
-                restoreTemporary(failing); changed = true;
+                restoreTemporary(failing, time, 'interruption'); changed = true;
             }
             runtimeProblems.push(problem('task.while.stabilization.failed', `Active invariants did not stabilize at ${time}.`, index.tasksBase, { time }));
             return changed;
@@ -2201,6 +2240,7 @@
             const stateBeforeStep = cloneState(state);
             const previousTime = currentTime;
             const problemCountBeforeStep = runtimeProblems.length;
+            const effectCountBeforeStep = effects.length;
             try {
                 currentTime = next;
 
@@ -2208,7 +2248,7 @@
             const beforeCompletion = stateBeforeStep;
             const finishing = tasks.filter((task) => state.statuses.get(task.id) === 'active' && timings.get(task.id)?.end === currentTime);
             finishing.forEach(() => consumeWork());
-            restoreTemporary(finishing);
+            restoreTemporary(finishing, currentTime, 'completion');
             // The snapshots below are read only on behalf of the tasks they
             // are for, so they are not taken when there are none.
             const finishSnapshot = finishing.length ? cloneState(state) : null;
@@ -2220,6 +2260,7 @@
                 return writes;
             }).filter((write) => !completionFailures.has(write.task));
             commitTaskWrites(state, finishWrites, runtimeProblems).forEach((taskId) => completionFailures.add(taskId));
+            recordEffects(finishWrites, completionFailures, currentTime, 'completion');
             const postCompletion = finishing.length ? cloneState(state) : null;
             finishing.forEach((task) => {
                 transition(task, completionFailures.has(task.id) ? 'failed' : 'completed', currentTime); captureProgress(task, currentTime, postCompletion);
@@ -2232,6 +2273,7 @@
             const generatedWrites = currentTime === nextGeneratorTime ? generatorWritesAt(currentTime) : [];
             const completionKeys = generatedWrites.length ? changedObjectProperties(beforeCompletion, state) : new Set();
             const generatorFailures = commitTaskWrites(state, generatedWrites, runtimeProblems);
+            recordEffects(generatedWrites, generatorFailures, currentTime);
             const generatorKeys = generatorFailures.has('$generator') ? new Set() : new Set(generatedWrites.map(writeKey));
             if (!generatorFailures.has('$generator')) {
                 generatedWrites.forEach((write) => {
@@ -2265,7 +2307,7 @@
                     candidates.push(task);
                 });
                 const claimMap = new Map(candidates.map((task) => [task.id, reservationClaims(task, expressionContext(index, state, timings, task, currentTime, history), runtimeProblems)]));
-                const blocked = validateClaims(candidates, claimMap, state, runtimeProblems);
+                const blocked = validateClaims(candidates, claimMap, state, runtimeProblems, currentTime, timings);
                 const starting = candidates.filter((task) => !blocked.has(task.id));
                 candidates.filter((task) => blocked.has(task.id)).forEach((task) => transition(task, 'blocked', currentTime));
                 const startSnapshot = starting.length ? cloneState(state) : null;
@@ -2283,6 +2325,7 @@
                     return false;
                 });
                 commitTaskWrites(state, acceptedStartWrites, runtimeProblems).forEach((taskId) => startFailures.add(taskId));
+                recordEffects(acceptedStartWrites, startFailures, currentTime, 'start');
                 starting.forEach((task) => {
                     if (startFailures.has(task.id)) {
                         transition(task, 'failed', currentTime);
@@ -2305,6 +2348,7 @@
                 if (error !== eventBudgetExhausted) throw error;
                 replaceState(state, stateBeforeStep);
                 runtimeProblems.splice(problemCountBeforeStep);
+                effects.splice(effectCountBeforeStep);
                 currentTime = previousTime;
                 eventLimitReached = true;
             }
@@ -2320,14 +2364,14 @@
             const a = timings.get(task.id); const b = timings.get(otherId);
             const aEnd = state.taskRuntime.get(task.id)?.actual_end ?? a.end;
             const bEnd = state.taskRuntime.get(otherId)?.actual_end ?? b.end;
-            if (a.start < bEnd && b.start < aEnd) runtimeProblems.push(problem('timing.not_overlap.violation', `Tasks '${task.id}' and '${otherId}' overlap.`, taskInstance(task, index, `timing/${indexValue}`)));
+            if (a.start < bEnd && b.start < aEnd) runtimeProblems.push(problem('timing.not_overlap.violation', `Tasks '${task.id}' and '${otherId}' overlap.`, taskInstance(task, index, `timing/${indexValue}`), { task_id: task.id, conflicting_tasks: [otherId], time: Math.max(a.start, b.start), overlap: { start: Math.max(a.start, b.start), end: Math.min(aEnd, bEnd) } }));
         }));
         const finiteHistoryTimes = history.map((entry) => entry.time).filter(Number.isFinite);
         const resolvedThrough = eventLimitReached
             ? currentTime
             : (Number.isFinite(until) ? until : (finiteHistoryTimes.length ? Math.max(...finiteHistoryTimes) : -Infinity));
         delete index.__consumeWork;
-        return { index, timings, state, problems: runtimeProblems, history, initialState: { time: initialHistoryTime, state: initialState }, eventLimitReached, resolvedThrough, processedWorkUnits: eventCount, maxEvents };
+        return { index, timings, state, problems: runtimeProblems, history, effects, initialState: { time: initialHistoryTime, state: initialState }, eventLimitReached, resolvedThrough, processedWorkUnits: eventCount, maxEvents };
     }
 
     function replay(documentValue, options) {
@@ -2376,12 +2420,19 @@
         }
         const sourceProblems = [...index.problems, ...validateStatic(index)];
         const runtimeProblems = [...sourceProblems, ...generatorProblems, ...finalProblems, ...missedStartProblems, ...selectedRun.problems];
-        const seenProblems = new Set();
+        // Several clashes over one resource read the same, so they stay one
+        // Problem. Its context then lists every clash.
+        const seenProblems = new Map();
+        const clashOf = ({ context }) => ({ task_id: context.task_id, conflicting_tasks: context.conflicting_tasks, time: context.time, ...(context.overlap ? { overlap: context.overlap } : {}) });
         const uniqueProblems = runtimeProblems.filter((entry) => {
             const key = `${entry.metric_id}|${entry.instance}|${entry.detail}`;
-            if (seenProblems.has(key)) return false;
-            seenProblems.add(key);
-            return true;
+            const first = seenProblems.get(key);
+            if (!first) { seenProblems.set(key, entry); return true; }
+            if (first.context?.conflicting_tasks && entry.context?.conflicting_tasks) {
+                first.context.clashes = first.context.clashes || [clashOf(first)];
+                first.context.clashes.push(clashOf(entry));
+            }
+            return false;
         });
         return {
             index,
@@ -2390,6 +2441,7 @@
             problems: uniqueProblems,
             sourceProblems,
             history: selectedRun.history,
+            effects: selectedRun.effects,
             initialState: selectedRun.initialState,
             seed: options?.seed ?? 1,
             horizon: Number.isFinite(until) ? until : null,
@@ -2845,6 +2897,30 @@
         return serialiseState({ ...run, state, history });
     }
 
+    // The effects that gave a property the value it has at a time: the last one
+    // that set it, and every amount added to it after that at the same time.
+    // Without a property, everything that happened to the object at that time.
+    // The run's own log answers this, so it is never inferred from timing.
+    function causesOf(run, objectId, property, time) {
+        const at = constraintTimeMinutes(time) ?? Infinity;
+        const causes = [];
+        const log = run?.effects || [];
+        for (let index = log.length - 1; index >= 0; index -= 1) {
+            const effect = log[index];
+            if (effect.time > at || effect.object_id !== objectId) continue;
+            if (property === undefined || property === null) {
+                if (effect.time === at) causes.unshift(effect);
+                continue;
+            }
+            const whole = effect.property === undefined;
+            if (!whole && effect.property !== property) continue;
+            if (causes.length && effect.time !== causes[0].time) break;
+            causes.unshift(effect);
+            if (whole || !['delta', 'multiply', 'append', 'remove'].includes(effect.operation)) break;
+        }
+        return causes.map(clone);
+    }
+
     function compileConstraints(source) {
         if (typeof source !== 'string' || !source.trim()) return [];
         const registered = [];
@@ -2982,5 +3058,5 @@
         return runConstraintsOnResult(run, constraintSource, requestedTime === null ? {} : { time: requestedTime });
     }
 
-    return { parseDurationToMinutes, parseTaskStart, parseOffset, formatCompactReference, normalizeValueExpression, isValueReference, evaluateValue, evaluateCondition, buildIndex, resolveTimings, replay, serialiseState, snapshotAt, validate, validateSource, analyzeChanges, compileChanges, compileGenerator, applyChanges, runProject, snapshotRunAt, snapshotProjectAt, runConstraintsOnResult, runConstraints, seededRandom, OBJECT_FIELDS: [...OBJECT_FIELDS], TASK_FIELDS: [...TASK_FIELDS], LOCATION_FIELDS: [...LOCATION_FIELDS] };
+    return { parseDurationToMinutes, parseTaskStart, parseOffset, formatCompactReference, normalizeValueExpression, isValueReference, evaluateValue, evaluateCondition, buildIndex, resolveTimings, replay, serialiseState, snapshotAt, validate, validateSource, analyzeChanges, compileChanges, compileGenerator, applyChanges, runProject, snapshotRunAt, snapshotProjectAt, runConstraintsOnResult, runConstraints, causesOf, seededRandom, OBJECT_FIELDS: [...OBJECT_FIELDS], TASK_FIELDS: [...TASK_FIELDS], LOCATION_FIELDS: [...LOCATION_FIELDS] };
 }));

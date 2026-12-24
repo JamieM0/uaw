@@ -44,6 +44,7 @@ The [Problems reference](/docs/workspec/problems/) owns the semantic contract fo
 |---|---|---|
 | `problems` | `WorkSpecProblem[]` | Execution diagnostics |
 | `history` | read-only record array | Resolved history entries |
+| `effects` | read-only `WorkSpecEffect[]` | Every effect the run kept, in order |
 | `resolvedThrough` | `number` | Last safe inspection time |
 | `requestedHorizon` | `number \| null` | Requested finite horizon |
 | `complete` | `boolean` | Completion state |
@@ -52,6 +53,22 @@ The [Problems reference](/docs/workspec/problems/) owns the semantic contract fo
 | `processedWorkUnits` | `number` | Consumed work units |
 
 The interface permits additional runtime fields. Those fields are not stable unless another reference section documents them.
+
+## `WorkSpecEffect`
+
+One effect that the run kept, and what had it. [`runtime.causesOf()`](/docs/api/runtime/#what-caused-a-value) returns these.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `time` | `number` | When it happened, in minutes |
+| `source` | `"task" \| "generator"` | What had the effect |
+| `task_id` | `string` | The task. Absent for the Generator |
+| `phase` | `"start" \| "completion" \| "interruption"` | The point in the task. Absent for the Generator |
+| `object_id` | `string` | The object that changed |
+| `property` | `string` | The property that changed. Absent when the object was created or deleted |
+| `operation` | `string` | What was done, such as `set`, `delta`, `create`, or `delete`. `restore` puts back what a temporary effect replaced |
+| `value` | `unknown` | The value or amount given |
+| `temporary` | `boolean` | `true` for an effect that lasts only while the task runs |
 
 ## `WorkSpecSnapshot`
 

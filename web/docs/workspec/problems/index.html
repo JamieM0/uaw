@@ -148,6 +148,46 @@
 <p>The <code>scope</code> tells you which evidence can support the diagnostic. The <code>provenance</code> identifies the producing layer and source.</p>
 <p>A <code>document</code> Problem concerns <code>start.workspec.json</code>. A <code>runtime</code> Problem concerns resolved execution or history.</p>
 <p>A <code>source</code> Problem concerns executable source compilation or analysis. A <code>constraint</code> Problem is a reported Constraint violation, converted to a Problem by project validation. Its <code>violation</code> field holds the original violation. Failures to compile or run Constraints are <code>runtime</code> Problems with metric IDs such as <code>constraint.compile.failed</code>.</p>
+<h2 id="causes-in-the-context">Causes in the context</h2>
+<p>Some Problems name what caused them in <code>context</code>, so that a tool does not have to infer it from timing.</p>
+<p>A violated Constraint has <code>causes</code> when an effect gave the value it names. Each cause is a <a href="/docs/api/types/#workspeceffect"><code>WorkSpecEffect</code></a>.</p>
+<p>These Problems name the tasks that clash: <code>reservation.exclusive.conflict</code>, <code>reservation.capacity.exceeded</code>, and <code>timing.not_overlap.violation</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Context field</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>task_id</code></td>
+<td>string</td>
+<td>The task the Problem is about</td>
+</tr>
+<tr>
+<td><code>conflicting_tasks</code></td>
+<td>string array</td>
+<td>The other tasks in the clash</td>
+</tr>
+<tr>
+<td><code>time</code></td>
+<td>number</td>
+<td>When the clash starts, in minutes</td>
+</tr>
+<tr>
+<td><code>overlap</code></td>
+<td>object</td>
+<td>The <code>start</code> and <code>end</code> of the time they share, from planned ends where a task could not start</td>
+</tr>
+<tr>
+<td><code>clashes</code></td>
+<td>array</td>
+<td>Every clash, with the four fields above, when one Problem stands for several</td>
+</tr>
+</tbody>
+</table></div>
 <h2 id="metric-id-stability">Metric ID stability</h2>
 <p>Use <code>metric_id</code> for automation. Treat titles, details, context fields, and suggestions as explanatory data that can evolve.</p>
 <p>Constraint violations are domain results, not generic Problems. Constraint documentation owns their return shape and reporting conversion.</p>
@@ -156,7 +196,7 @@
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#problem-fields">Problem fields</a></li><li class="toc-level-2"><a href="#example">Example</a></li><li class="toc-level-2"><a href="#instance-pointers">Instance pointers</a></li><li class="toc-level-2"><a href="#scope-and-provenance">Scope and provenance</a></li><li class="toc-level-2"><a href="#metric-id-stability">Metric ID stability</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#problem-fields">Problem fields</a></li><li class="toc-level-2"><a href="#example">Example</a></li><li class="toc-level-2"><a href="#instance-pointers">Instance pointers</a></li><li class="toc-level-2"><a href="#scope-and-provenance">Scope and provenance</a></li><li class="toc-level-2"><a href="#causes-in-the-context">Causes in the context</a></li><li class="toc-level-2"><a href="#metric-id-stability">Metric ID stability</a></li></ol></aside>
             </div>
         </main>
     </div>

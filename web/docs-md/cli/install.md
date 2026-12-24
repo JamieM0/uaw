@@ -44,10 +44,10 @@ workspec --version
 Expected output for the documented package release:
 
 ```text
-1.3.1
+1.3.2
 ```
 
 To check command discovery and available options, run `workspec --help`.
 
-> **Note:** The npm package version and the WorkSpec language version are separate. Package `1.3.1` documents WorkSpec language `2.2`.
+> **Note:** The npm package version and the WorkSpec language version are separate. Package `1.3.2` documents WorkSpec language `2.2`.
 

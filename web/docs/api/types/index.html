@@ -121,6 +121,11 @@
 <td>Resolved history entries</td>
 </tr>
 <tr>
+<td><code>effects</code></td>
+<td>read-only <code>WorkSpecEffect[]</code></td>
+<td>Every effect the run kept, in order</td>
+</tr>
+<tr>
 <td><code>resolvedThrough</code></td>
 <td><code>number</code></td>
 <td>Last safe inspection time</td>
@@ -153,6 +158,64 @@
 </tbody>
 </table></div>
 <p>The interface permits additional runtime fields. Those fields are not stable unless another reference section documents them.</p>
+<h2 id="workspeceffect"><code>WorkSpecEffect</code></h2>
+<p>One effect that the run kept, and what had it. <a href="/docs/api/runtime/#what-caused-a-value"><code>runtime.causesOf()</code></a> returns these.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>time</code></td>
+<td><code>number</code></td>
+<td>When it happened, in minutes</td>
+</tr>
+<tr>
+<td><code>source</code></td>
+<td><code>"task" | "generator"</code></td>
+<td>What had the effect</td>
+</tr>
+<tr>
+<td><code>task_id</code></td>
+<td><code>string</code></td>
+<td>The task. Absent for the Generator</td>
+</tr>
+<tr>
+<td><code>phase</code></td>
+<td><code>"start" | "completion" | "interruption"</code></td>
+<td>The point in the task. Absent for the Generator</td>
+</tr>
+<tr>
+<td><code>object_id</code></td>
+<td><code>string</code></td>
+<td>The object that changed</td>
+</tr>
+<tr>
+<td><code>property</code></td>
+<td><code>string</code></td>
+<td>The property that changed. Absent when the object was created or deleted</td>
+</tr>
+<tr>
+<td><code>operation</code></td>
+<td><code>string</code></td>
+<td>What was done, such as <code>set</code>, <code>delta</code>, <code>create</code>, or <code>delete</code>. <code>restore</code> puts back what a temporary effect replaced</td>
+</tr>
+<tr>
+<td><code>value</code></td>
+<td><code>unknown</code></td>
+<td>The value or amount given</td>
+</tr>
+<tr>
+<td><code>temporary</code></td>
+<td><code>boolean</code></td>
+<td><code>true</code> for an effect that lasts only while the task runs</td>
+</tr>
+</tbody>
+</table></div>
 <h2 id="workspecsnapshot"><code>WorkSpecSnapshot</code></h2>
 <p>The snapshot contains <code>objects</code>, <code>locations</code>, task status and runtime maps, active tasks, reservations, collections, work definitions, task instances, usage, and Problems.</p>
 <p>Snapshot collections use read-only declaration types. Do not depend on object identity across calls.</p>
@@ -212,7 +275,7 @@
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#workspectime">WorkSpecTime</a></li><li class="toc-level-2"><a href="#workspecproblem">WorkSpecProblem</a></li><li class="toc-level-2"><a href="#workspecrun">WorkSpecRun</a></li><li class="toc-level-2"><a href="#workspecsnapshot">WorkSpecSnapshot</a></li><li class="toc-level-2"><a href="#runtimeserialisestaterun">runtime.serialiseState(run)</a></li><li class="toc-level-2"><a href="#other-public-interfaces">Other public interfaces</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#workspectime">WorkSpecTime</a></li><li class="toc-level-2"><a href="#workspecproblem">WorkSpecProblem</a></li><li class="toc-level-2"><a href="#workspecrun">WorkSpecRun</a></li><li class="toc-level-2"><a href="#workspeceffect">WorkSpecEffect</a></li><li class="toc-level-2"><a href="#workspecsnapshot">WorkSpecSnapshot</a></li><li class="toc-level-2"><a href="#runtimeserialisestaterun">runtime.serialiseState(run)</a></li><li class="toc-level-2"><a href="#other-public-interfaces">Other public interfaces</a></li></ol></aside>
             </div>
         </main>
     </div>
