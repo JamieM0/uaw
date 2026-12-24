@@ -425,24 +425,39 @@ button.entry:hover {
   color: var(--soft);
   font-size: var(--t-12);
 }
-.entry .t.moved {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  max-width: 9.5rem;
-  overflow: hidden;
-  white-space: nowrap;
+/* In line with the names above it. */
+.link.rest-of {
+  margin-left: 2rem;
+  padding: 0;
+  font-size: var(--t-12);
 }
-/* Where there is not room for both, the old value gives way before the new one. */
-.moved > .cut {
-  flex: 0 100 auto;
+/* The property on the left and its values on the right. Long values take another line. */
+.entry.changed {
+  align-items: start;
+  gap: 0 0.5rem;
+}
+.entry.changed .glyph {
+  grid-row: span 2;
+}
+.changed > :nth-child(2) {
+  grid-column: 2 / -1;
+}
+.was {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2 / -1;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+  font-size: var(--t-12);
+}
+.was > .moved {
+  margin-left: auto;
+  text-align: right;
 }
 .moved .i {
-  flex: none;
-}
-.moved b {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: inline-block;
+  margin: 0 0.25rem;
+  vertical-align: -0.1em;
 }
 .moved b {
   font-weight: var(--medium);

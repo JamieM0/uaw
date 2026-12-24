@@ -98,8 +98,7 @@ export const moved = (model, change) =>
   html`${
       change.from === undefined
         ? ''
-        : html`<span class="cut"
-              >${change.property === 'location' ? model.place(change.from) : show(change.from)}</span
+        : html`<span>${change.property === 'location' ? model.place(change.from) : show(change.from)}</span
             >${icon('arrow')}<span class="sr"> to </span>`
     }<b>${word(model, change)}</b>`;
 

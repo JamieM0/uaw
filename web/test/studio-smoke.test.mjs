@@ -776,6 +776,35 @@ visit('a name in the timeline is whole, in its bar or beside it, whatever the wi
   }
 });
 
+visit('the last change names every object and property whole, and each object once', async (page) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'steam_sterilisation'));
+  await go(page, 'Simulate');
+  await page.evaluate(() => WorkSpecStudio.run('go-time', '555'));
+  const side = page.locator('#side');
+  assert.equal((await side.boundingBox()).width, 360);
+  const last = side.locator('[data-key="moment-changes"]');
+  const cycle = last.locator('.caused').filter({ hasText: 'Run pre vacuum cycle finished' });
+  assert.deepEqual(
+    (await cycle.locator('.changed').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim()),
+    [
+      'Pre-vacuum Steam Steriliser State running to cooling Mechanical result running to pass',
+      'Packaged Implant Trays State loaded to depleted'
+    ]
+  );
+  const before = await last.locator('.was').count();
+  await last.getByRole('button', { name: /^Show \d+ more$/ }).click();
+  assert.ok((await last.locator('.was').count()) > before);
+  const cut = await side.evaluate((panel) =>
+    [...panel.querySelectorAll('.person > span, .changed *')]
+      .filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow === 'ellipsis')
+      .map((e) => e.textContent)
+  );
+  assert.deepEqual(cut, []);
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await page.waitForFunction(() => document.querySelector('#side').offsetWidth === 420);
+});
+
 visit('a larger window shows more, not the same things larger', async (page) => {
   const wide = (selector) =>
     page.evaluate((s) => document.querySelector(s).getBoundingClientRect().width, selector);

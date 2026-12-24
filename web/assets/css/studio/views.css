@@ -2580,7 +2580,7 @@ tr.over .slot {
 }
 
 /* A wider window gives its room to what is drawn against time, and to what is read in full. */
-@container main (min-width: 1580px) {
+@container main (min-width: 1540px) {
   .table.tasks .c-lead,
   .table.things .c-lead {
     width: 19rem;

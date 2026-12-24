@@ -5,6 +5,11 @@ import { render } from './session.js';
 import { el } from './shell.js';
 
 /* ---------- Resizing ---------- */
+/* Until someone drags it, a panel in a larger window has room for longer names. */
+export const widthOf = (panel) =>
+  studio.sideWidth[panel] ||
+  (panel !== 'inspector' || innerWidth < 1600 ? 320 : innerWidth < 2200 ? 360 : 420);
+
 export function resizeBy(split, delta) {
   if (split.dataset.split === 'panes') studio.paneRatio = clamp(studio.paneRatio + (delta / 16) * 2, 20, 80);
   else {
@@ -12,7 +17,7 @@ export function resizeBy(split, delta) {
     const panel = low ? 'low' : studio.sidePanel;
     const sign = studio.sidePanel === 'source' && studio.dock === 'left' ? 1 : -1;
     studio.sideWidth[panel] = clamp(
-      (studio.sideWidth[panel] || 320) + sign * delta,
+      widthOf(panel) + sign * delta,
       low ? 160 : studio.sidePanel === 'inspector' ? 280 : 340,
       low ? innerHeight * 0.6 : innerWidth * 0.6
     );

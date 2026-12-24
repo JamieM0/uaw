@@ -43,7 +43,7 @@ import { html, patch, $, $$ } from './html.js';
 import { token } from './parts.js';
 import { listen, rowKeys, tabKeys, tips } from './events.js';
 import { layerKeys, layerOpen, menu } from './layers.js';
-import { wide, resizeBy, dragSplit } from './split.js';
+import { wide, widthOf, resizeBy, dragSplit } from './split.js';
 import { putBack, tryAgain } from './field-errors.js';
 import * as panelParts from './views/panel-parts.js';
 import { el, root, head, dock, banners, fault, bar, VIEW, dark, system } from './shell.js';
@@ -59,6 +59,7 @@ import * as taskPanel from './views/task-panel.js';
 import * as taskChanges from './views/task-changes.js';
 import * as objectPanel from './views/object-panel.js';
 import * as causes from './views/causes.js';
+import * as momentPanel from './views/moment.js';
 import * as performers from './views/performers.js';
 import * as startingPoints from './views/starting-points.js';
 import * as projectDialogs from './views/project-dialogs.js';
@@ -99,7 +100,7 @@ function draw() {
     .join(' ');
   const both =
     side && roomy() && momentOpen() && studio.sidePanel === 'inspector' && Boolean(studio.selection && model);
-  const wanted = studio.sideWidth[below ? 'low' : studio.sidePanel] || 320;
+  const wanted = widthOf(below ? 'low' : studio.sidePanel);
   root.style.setProperty(
     below ? '--low' : '--side',
     `${Math.min(both ? wanted * 2 : wanted, (below ? innerHeight : innerWidth) * 0.6)}px`
@@ -355,6 +356,7 @@ const acts = Object.assign(
   taskChanges.acts,
   performers.acts,
   causes.acts,
+  momentPanel.acts,
   startingPoints.acts,
   objectPanel.acts,
   canvas.acts,

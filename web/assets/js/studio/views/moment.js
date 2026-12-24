@@ -1,6 +1,6 @@
 /* The panel for a moment: who is doing what, what just changed, what comes next, and the run as a whole. */
 import { btn, icon } from '../ui.js';
-import { studio, openProblems } from '../session.js';
+import { studio, openProblems, render } from '../session.js';
 import { busyShare, idleTime, label, status } from '../model.js';
 import { glyph, performerClass, performerMark } from '../parts.js';
 import { clockAt, dayName } from '../calendar.js';
@@ -59,7 +59,7 @@ const person = (model, performer) => {
       data-act="${task ? 'select-task' : 'select-object'}"
       data-arg="${task ? task.id : performer.id}"
     >
-      ${performerMark(performer)}<span class="cut">${performer.name}</span
+      ${performerMark(performer)}<span>${performer.name}</span
       ><span class="n">${busyShare(model, performer)}%</span
       ><span class="n">${brief(model.multi ? performer.busy : idleTime(performer))}</span
       ><span class="now-doing cut">${text}</span><span class="until">${until}</span>${
@@ -106,11 +106,19 @@ function summary(model) {
     <dd>${quiet ? html`${minutes(quiet)}, first at ${jump(first)}` : 'Never'}</dd>
   </dl>`;
 }
-/* What just changed, under the task or the Generator that changed it. */
+/* What just changed, under the task or the Generator that changed it. Each object is named once, whole,
+   with a line for each of its values. */
 const MOST = 6;
+let all = null;
+const byObject = (changes) => {
+  const out = new Map();
+  for (const change of changes) out.set(change.object, [...(out.get(change.object) || []), change]);
+  return [...out];
+};
 function lastChange(model, last) {
   const groups = new Map();
-  for (const change of last.slice(0, MOST)) {
+  const shown = all === last[0].time || last.length === MOST + 1 ? last : last.slice(0, MOST);
+  for (const change of shown) {
     const causes = causesOf(model, change.object, change.property, change.time);
     const key = causes.map((cause) => cause.key).join();
     if (!groups.has(key)) groups.set(key, { key, causes, changes: [] });
@@ -121,26 +129,37 @@ function lastChange(model, last) {
       html`<div class="caused" data-key="${key}">
         ${causes.length ? html`<h4 class="when">${causeLinks(model, causes)}</h4>` : ''}
         <ul>
-          ${changes.map(
-            (change) =>
+          ${byObject(changes).map(
+            ([id, values]) =>
               html`<li>
-                <button
-                  type="button"
-                  class="entry"
-                  data-act="select-object"
-                  data-arg="${change.object}"
-                  title="${model.nameOf(change.object)}, ${prop(change.property).name}"
-                >
-                  ${glyph(model.byId.get(change.object))}<span class="cut"
-                    >${model.nameOf(change.object)}</span
-                  ><span class="t moved">${moved(model, change)}</span>
+                <button type="button" class="entry changed" data-act="select-object" data-arg="${id}">
+                  ${glyph(model.byId.get(id))}<span>${model.nameOf(id)}</span>${values.map(
+                    (change) =>
+                      html`<span class="was"
+                        ><span class="soft">${prop(change.property).name}</span
+                        ><span class="moved">${moved(model, change)}</span></span
+                      >`
+                  )}
                 </button>
               </li>`
           )}
         </ul>
       </div>`
-  )}${last.length > MOST ? html`<p class="soft">and ${last.length - MOST} more</p>` : ''}`;
+  )}${
+    shown.length < last.length
+      ? btn('all-changes', `Show ${last.length - shown.length} more`, {
+          cls: 'link rest-of',
+          arg: last[0].time
+        })
+      : ''
+  }`;
 }
+export const acts = {
+  'all-changes': (time) => {
+    all = Number(time);
+    render();
+  }
+};
 export function moment(model) {
   const time = studio.time;
   const next = model.timed.filter((task) => task.start > time).slice(0, 4);

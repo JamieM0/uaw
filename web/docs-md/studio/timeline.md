@@ -19,7 +19,7 @@ Each performer has a lane, and each task is a bar in that lane. The colour ident
 
 A task's name is inside its bar. When a bar is too short for the name, the name is after the bar, or before it, joined to it by a short line in the performer's colour. When bars follow each other too closely for their names, the lane takes another row. A name ends with an ellipsis only when none of these has room for it. Point to a bar to read a shortened name in full.
 
-Select **Now** to open or close the panel that describes the current moment. In a window narrower than 1360 pixels, it starts closed so that the timeline has the room.
+Select **Now** to open or close the panel that describes the current moment. In a window narrower than 1360 pixels, it starts closed so that the timeline has the room. The last change names each object once, with a line for each property: its old value, then its new one.
 
 **Busy** shows the part of the run in which a performer works.
 

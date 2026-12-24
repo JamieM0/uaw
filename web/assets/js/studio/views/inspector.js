@@ -1,6 +1,7 @@
 /* The side panel: the moment, or whatever is selected, with forms that edit the Starting State. */
 import { btn, icon, tabs } from '../ui.js';
 import { momentOpen, savePrefs } from '../state.js';
+import { widthOf } from '../split.js';
 import { studio, edit, render, select as choose, openProblems } from '../session.js';
 import { label, status } from '../model.js';
 import { glyph, performerMark } from '../parts.js';
@@ -13,7 +14,7 @@ import { menu, toast } from '../layers.js';
 import { taskPanel } from './task-panel.js';
 import { objectPanel } from './object-panel.js';
 import { correct, suggestedStart } from '../corrections.js';
-import { running, refuse, setField, moved, now } from './panel-parts.js';
+import { running, refuse, setField, now } from './panel-parts.js';
 
 const modes = () =>
   html`<div class="side-modes">
@@ -48,7 +49,7 @@ export function side(model, pair) {
       tabindex="0"
       aria-orientation="${studio.dock === 'bottom' && studio.sidePanel === 'source' ? 'horizontal' : 'vertical'}"
       aria-label="Resize the panel"
-      aria-valuenow="${studio.sideWidth[studio.sidePanel]}"
+      aria-valuenow="${widthOf(studio.sidePanel)}"
       aria-valuemin="280"
       aria-valuemax="900"
       data-split="side"

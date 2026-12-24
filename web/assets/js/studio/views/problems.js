@@ -466,7 +466,7 @@ const LIST = 22;
 const PAD = 1;
 const WIDEST = 72;
 const NAMES = 20;
-const BESIDE = 100;
+const BESIDE = 97;
 const FACTS = 34;
 const BETWEEN = 1.5;
 function evidence(model, problem, tracks, width) {

@@ -63,7 +63,7 @@ export const studio = {
   /* The panel at the side. */
   sidePanel: 'inspector',
   inspect: 'now',
-  sideWidth: { inspector: 320, source: 544, agent: 400 },
+  sideWidth: { source: 544, agent: 400 },
   /* Whether the moment is open beside the timeline. Until someone chooses, the window decides. */
   moment: null,
   /* The sections of the panel that are folded away, by name. */
@@ -125,6 +125,8 @@ export function restorePrefs() {
   const p = load(PREFS);
   for (const key of ['speed', 'sideWidth', 'moment', 'folded', 'paneRatio', 'dock', 'snapping', 'autoCheck'])
     if (p[key] !== undefined) studio[key] = key === 'sideWidth' ? { ...studio.sideWidth, ...p[key] } : p[key];
+  /* An older Studio kept the default as if it had been chosen. */
+  if (studio.sideWidth.inspector === 320) delete studio.sideWidth.inspector;
 }
 export const savePrefs = () =>
   store(PREFS, {
