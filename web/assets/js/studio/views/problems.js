@@ -13,6 +13,7 @@ import { plotted, tracksOf } from '../tracks.js';
 import { correct, suggestedStart } from '../corrections.js';
 import { performersOf, performerOptions } from './performers.js';
 import { ruleStarts, workStarts } from './starting-points.js';
+import { causeLinks, namedCauses } from './causes.js';
 
 const LAYER = {
   document: 'start',
@@ -308,7 +309,7 @@ function detail(model, problem, width) {
           : ''
       }.
     </p>
-    ${nobody ? whoDoesIt(model, task) : ''}
+    ${causes(model, problem, objects, id)}${nobody ? whoDoesIt(model, task) : ''}
     <div class="acts">
       ${
         fix
@@ -404,6 +405,18 @@ function detail(model, problem, width) {
         : ''
     }
     ${reports(problem)}`;
+}
+/* The task or the Generator behind the value that broke a rule, from the package's own report. */
+function causes(model, problem, objects, property) {
+  if (!problem.violation) return '';
+  const found = namedCauses(model, problem.context?.causes || []);
+  if (found.length)
+    return html`<p class="by">
+      Caused by ${causeLinks(model, found, { open: 'open-task', at: problem.time })}
+    </p>`;
+  return objects.length && model.series.has(`${objects[0]}${SEPARATOR}${property}`)
+    ? html`<p class="by">The value comes from the Starting State. Nothing had changed it.</p>`
+    : '';
 }
 /* The values the rule read, on the same clock as everything else. In rem: the list beside them, the air
    on both sides, the widest they get, and the names in front of them. */

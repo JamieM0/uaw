@@ -58,6 +58,7 @@ import * as libraries from './views/libraries.js';
 import * as taskPanel from './views/task-panel.js';
 import * as taskChanges from './views/task-changes.js';
 import * as objectPanel from './views/object-panel.js';
+import * as causes from './views/causes.js';
 import * as performers from './views/performers.js';
 import * as startingPoints from './views/starting-points.js';
 import * as projectDialogs from './views/project-dialogs.js';
@@ -357,6 +358,7 @@ const acts = Object.assign(
   taskPanel.acts,
   taskChanges.acts,
   performers.acts,
+  causes.acts,
   startingPoints.acts,
   objectPanel.acts,
   canvas.acts,

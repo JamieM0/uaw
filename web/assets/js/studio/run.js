@@ -92,6 +92,9 @@ export function resolve(files, { seed = 1 } = {}) {
       ]
     };
   const model = read({ doc, run, result, text: files });
+  /* The effects behind a value, as the package recorded them while it ran the project. */
+  model.causesOf = (id, property, time) =>
+    attempt(() => runtime().causesOf(run, id, property, time + model.frame.offset)) || [];
   model.blocked =
     model.problems.find((problem) => problem.metric_id === BLOCKING && problem.severity === 'error') || null;
   return { model };

@@ -20,6 +20,7 @@ import {
 import { symbol, humanise, prop, showAs, minutes, show, slug } from '../format.js';
 import { pick, icon, select, input, field, group, btn } from '../ui.js';
 import { clockAt } from '../calendar.js';
+import { causeLinks, causesOf } from './causes.js';
 import { ring } from '../parts.js';
 import * as edits from '../edit.js';
 import { dialog } from '../layers.js';
@@ -87,7 +88,14 @@ function objectNow(model, object, person) {
                 series.property === 'location'
                   ? model.place(series.now.value)
                   : showAs(series.property, series.now.value)
-              }${since ? html`<small>since ${label(model, series.now.time)}</small>` : ''}
+              }${
+                since
+                  ? html`<small
+                      >since ${label(model, series.now.time)}
+                      ${causeLinks(model, causesOf(model, object.id, series.property, series.now.time))}</small
+                    >`
+                  : ''
+              }
             </dd>`;
         })}${still.map(
         ([key, value]) =>
@@ -124,24 +132,33 @@ function objectLog(model, object) {
     <ul class="list">
       ${log.slice(0, 200).map(
         (entry) =>
-          html`<li>
-            <button type="button" class="entry" data-act="go-time" data-arg="${entry.time}">
-              ${icon('clock', entry.time > time ? 'faint' : '')}<span>${prop(entry.property).name}</span
-              ><span class="t">${label(model, entry.time)}</span
-              ><span class="d"
+          html`<li class="entry event">
+            ${icon('clock', entry.time > time ? 'faint' : '')}<span>${prop(entry.property).name}</span
+            ><button type="button" class="t" data-act="go-time" data-arg="${entry.time}">
+              ${label(model, entry.time)}</button
+            ><span class="d"
+              ><span
                 >${
                   entry.many
                     ? html`between <b>${showAs(entry.property, entry.lowest)}</b> and
                         <b>${showAs(entry.property, entry.highest)}</b> until ${label(model, entry.last)}`
                     : moved(model, entry)
                 }</span
-              >
-            </button>
+              >${causeLinks(model, causesBehind(model, entry), { most: 2 })}</span
+            >
           </li>`
       )}
     </ul>
   </div>`;
 }
+/* A row that stands for many changes can have several causes. Each is named once. */
+const causesBehind = (model, entry) => [
+  ...new Map(
+    entry.times
+      .flatMap((time) => causesOf(model, entry.object, entry.property, time))
+      .map((cause) => [entry.many ? cause.text : cause.key, cause])
+  ).values()
+];
 /* A number written every minute reads as one line, not thirty. */
 function compress(log) {
   const out = [];
@@ -154,6 +171,7 @@ function compress(log) {
     );
     if (property) {
       property.last = change.time;
+      property.times.push(change.time);
       property.lowest = Math.min(property.lowest, change.to);
       property.highest = Math.max(property.highest, change.to);
       property.many = true;
@@ -161,6 +179,7 @@ function compress(log) {
       out.push({
         ...change,
         last: change.time,
+        times: [change.time],
         lowest: Math.min(change.from ?? change.to, change.to),
         highest: Math.max(change.from ?? change.to, change.to)
       });

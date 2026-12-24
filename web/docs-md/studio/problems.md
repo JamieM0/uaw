@@ -25,6 +25,7 @@ Select a Problem in the list. Studio shows:
 
 - what is wrong, and the rule that found it;
 - the time it starts, and every later time it happens;
+- the task, or the Generator, that caused the value which broke a rule;
 - what happened, and what the rule expects;
 - the values that the rule read, drawn over the run;
 - the objects and tasks involved.

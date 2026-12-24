@@ -762,6 +762,58 @@ visit('a name in the timeline is in its bar or directly after it, whatever the w
   }
 });
 
+visit('every change and every broken rule names the task, or the Generator, that caused it', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  await go(page, 'Simulate');
+  await page.evaluate(() => WorkSpecStudio.run('go-time', '440'));
+  const side = page.locator('#side');
+  await side.locator('[data-key="moment-changes"]').getByText('Mix dough finished').waitFor();
+  await page.evaluate(() => WorkSpecStudio.run('select-object', 'flour'));
+  await side.getByText('since 07:15').getByText('Mix dough finished').waitFor();
+  await side.getByText('History', { exact: true }).click();
+  assert.match(
+    (await side.locator('.event').innerText()).replace(/\s+/g, ' '),
+    /^Quantity 07:15 50 to 47 kg Mix dough finished$/
+  );
+  await side.locator('.event .cause').click();
+  assert.match(await side.locator('h2').innerText(), /Mix dough/);
+
+  await page.evaluate(() => {
+    WorkSpecStudio.studio.project.files.constraints = `module.exports = {
+      'flour.low': (ctx) => {
+        for (const time of ctx.times()) {
+          const value = ctx.getAt(time, 'flour', 'quantity');
+          if (value === undefined || value >= 49) continue;
+          return { time, objects: ['flour'], property: 'quantity', observed: value, expected: { min: 49 } };
+        }
+        return null;
+      }
+    };`;
+    WorkSpecStudio.recompute();
+    WorkSpecStudio.render();
+  });
+  await page.locator('#head .health').click();
+  await page
+    .locator('.pdet')
+    .getByText('Caused by')
+    .getByRole('button', { name: 'Mix dough finished' })
+    .click();
+  assert.match(await side.locator('h2').innerText(), /Mix dough/);
+
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'steam_sterilisation'));
+  await page.evaluate(() => {
+    const { model } = WorkSpecStudio.studio;
+    const made = model.events.find(({ object, property, time }) =>
+      model.causesOf(object, property, time).some((cause) => cause.source === 'generator')
+    );
+    WorkSpecStudio.run('select-object', made.object);
+    WorkSpecStudio.studio.inspect = 'log';
+    WorkSpecStudio.render();
+  });
+  await side.locator('.event').getByText('The Generator').first().click();
+  await page.waitForFunction(() => WorkSpecStudio.studio.file === 'generator');
+});
+
 visit('the values that hold now stand in one column beside the playhead', async (page) => {
   await page.evaluate(() => WorkSpecStudio.run('open-sample', 'restaurant_kitchen'));
   await go(page, 'Simulate');

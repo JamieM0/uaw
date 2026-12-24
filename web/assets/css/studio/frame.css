@@ -297,6 +297,23 @@ button.saved:hover {
 .sec h4.when:first-of-type {
   margin-top: 0.125rem;
 }
+/* What caused a change, as a link beside it. */
+.btn.cause {
+  height: auto;
+  min-height: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  font-size: inherit;
+  text-align: left;
+  white-space: normal;
+}
+.cause + .cause::before {
+  content: ', ';
+}
+.caused + .caused {
+  margin-top: var(--s1);
+}
 .does li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -374,6 +391,26 @@ button.saved:hover {
   padding: 0.25rem 0.375rem;
   border-radius: var(--r1);
 }
+/* A change in an object's history. The time is its button, and covers the row under the link. */
+.event {
+  position: relative;
+}
+.event button.t::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r1);
+  content: '';
+}
+.event .d {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s3);
+}
+.event .cause {
+  position: relative;
+  z-index: 1;
+}
+.event:hover,
 button.entry:hover {
   background: var(--hover);
 }

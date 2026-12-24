@@ -78,7 +78,7 @@ Three panels share the space beside a view:
 | **Source** | One source file, open beside the view you work in. |
 | **Agent** | An optional assistant that proposes edits. It needs a local bridge. |
 
-When nothing is selected in the timeline, the panel describes the current moment. Select **Now** to open or close it. It lists what each performer does now, how busy they are, the last change, the next tasks, and facts about the whole run.
+When nothing is selected in the timeline, the panel describes the current moment. Select **Now** to open or close it. It lists what each performer does now, how busy they are, the last change and the task that made it, the next tasks, and facts about the whole run.
 
 Select the heading of a section to fold it. Studio remembers which sections are folded.
 

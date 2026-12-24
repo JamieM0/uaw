@@ -87,7 +87,7 @@ Press **Escape** during a drag to cancel it. A task that starts after other task
 
 ## Inspect state at a time
 
-Select a task or object to open it in the Inspector. The Inspector shows its values at the current time, and what changed them last.
+Select a task or object to open it in the Inspector. The Inspector shows an object's values at the current time, when each one last changed, and the task that changed it. **History** lists every change with its cause. Select the name of the task to open it. A change that no task makes names the Generator.
 
 Studio reads these values from runtime snapshots, which include Changes and Generator effects. Objects that the run creates appear after they are created. Deleted objects disappear after their removal time.
 

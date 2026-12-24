@@ -8,6 +8,7 @@ import { minutes, plural, prop } from '../format.js';
 import { html } from '../html.js';
 import { correct, suggestedStart } from '../corrections.js';
 import { moved, running, section } from './panel-parts.js';
+import { causeLinks, causesOf } from './causes.js';
 
 /* Why the clock cannot run, and the way out. */
 function blocked(problem) {
@@ -105,6 +106,41 @@ function summary(model) {
     <dd>${quiet ? html`${minutes(quiet)}, first at ${jump(first)}` : 'Never'}</dd>
   </dl>`;
 }
+/* What just changed, under the task or the Generator that changed it. */
+const MOST = 6;
+function lastChange(model, last) {
+  const groups = new Map();
+  for (const change of last.slice(0, MOST)) {
+    const causes = causesOf(model, change.object, change.property, change.time);
+    const key = causes.map((cause) => cause.key).join();
+    if (!groups.has(key)) groups.set(key, { key, causes, changes: [] });
+    groups.get(key).changes.push(change);
+  }
+  return html`${[...groups.values()].map(
+    ({ key, causes, changes }) =>
+      html`<div class="caused" data-key="${key}">
+        ${causes.length ? html`<h4 class="when">${causeLinks(model, causes)}</h4>` : ''}
+        <ul>
+          ${changes.map(
+            (change) =>
+              html`<li>
+                <button
+                  type="button"
+                  class="entry"
+                  data-act="select-object"
+                  data-arg="${change.object}"
+                  title="${model.nameOf(change.object)}, ${prop(change.property).name}"
+                >
+                  ${glyph(model.byId.get(change.object))}<span class="cut"
+                    >${model.nameOf(change.object)}</span
+                  ><span class="t moved">${moved(model, change)}</span>
+                </button>
+              </li>`
+          )}
+        </ul>
+      </div>`
+  )}${last.length > MOST ? html`<p class="soft">and ${last.length - MOST} more</p>` : ''}`;
+}
 export function moment(model) {
   const time = studio.time;
   const next = model.timed.filter((task) => task.start > time).slice(0, 4);
@@ -152,25 +188,7 @@ export function moment(model) {
                 ? section(
                     'moment-changes',
                     'Last change',
-                    html`<ul>
-                        ${last.slice(0, 6).map(
-                          (change) =>
-                            html`<li>
-                              <button
-                                type="button"
-                                class="entry"
-                                data-act="select-object"
-                                data-arg="${change.object}"
-                                title="${model.nameOf(change.object)}, ${prop(change.property).name}"
-                              >
-                                ${glyph(model.byId.get(change.object))}<span class="cut"
-                                  >${model.nameOf(change.object)}</span
-                                ><span class="t moved">${moved(model, change)}</span>
-                              </button>
-                            </li>`
-                        )}
-                      </ul>
-                      ${last.length > 6 ? html`<p class="soft">and ${last.length - 6} more</p>` : ''}`,
+                    lastChange(model, last),
                     html`<span>${label(model, at)}</span>`
                   )
                 : ''

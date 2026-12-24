@@ -88,14 +88,19 @@ const word = (model, change) =>
     ? change.to
       ? model.place(change.to)
       : 'nowhere'
-    : showAs(change.property, change.to);
+    : showAs(change.property, change.to) + unitOf(model, change);
+/* A quantity is in the unit that its object says. */
+const unitOf = (model, change) => {
+  const unit = change.property === 'quantity' && model.byId.get(change.object)?.properties?.unit;
+  return typeof unit === 'string' && unit ? ` ${unit}` : '';
+};
 export const moved = (model, change) =>
   html`${
       change.from === undefined
         ? ''
         : html`<span class="cut"
               >${change.property === 'location' ? model.place(change.from) : show(change.from)}</span
-            >${icon('arrow')}`
+            >${icon('arrow')}<span class="sr"> to </span>`
     }<b>${word(model, change)}</b>`;
 
 /* ---------- What the fields do ---------- */
