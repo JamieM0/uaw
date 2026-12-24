@@ -634,8 +634,8 @@ button.tl-label:hover {
 }
 .plot path {
   fill: none;
-  stroke: var(--line);
-  stroke-width: 2;
+  stroke: var(--control);
+  stroke-width: 1;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
@@ -647,6 +647,7 @@ button.tl-label:hover {
   left: calc(var(--now) * 1%);
   translate: -50% -50%;
   width: 0.5rem;
+  stroke-width: 2;
   height: 0.5rem;
   border-radius: 50%;
   background: var(--ink);
