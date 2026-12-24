@@ -74,7 +74,7 @@
 </tr>
 <tr>
 <td><strong>Not saved</strong></td>
-<td>The last save failed. Select <strong>Try again</strong> or <strong>Allow access</strong>.</td>
+<td>The last save failed, or the project changed somewhere else. The message under the header says which, and what you can do.</td>
 </tr>
 </tbody>
 </table></div>
@@ -154,6 +154,30 @@
 </tbody>
 </table></div>
 <p>The <a href="/docs/workspec/sources/authoring/">executable source reference</a> defines the four source roles. Studio does not change their WorkSpec semantics.</p>
+<h2 id="work-in-two-tabs-or-in-another-editor">Work in two tabs, or in another editor</h2>
+<p>A project can be open in several tabs, and in your own editor, Git, or the <code>workspec</code> command line at the same time. Studio compares the stored files with its own when you return to its window, when another tab saves, and before each write.</p>
+<ul>
+<li>When you have no unsaved change, Studio loads the newer files and says so. Select <strong>Undo</strong> to return to what you had.</li>
+<li>When you have an unsaved change, Studio writes nothing. It shows both versions and asks you to choose.</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Load the newer version</strong></td>
+<td>The stored version opens. Your version is kept as a checkpoint.</td>
+</tr>
+<tr>
+<td><strong>Keep mine as a copy</strong></td>
+<td>Your version becomes a new project in this browser, with its images. The stored version stays as it is.</td>
+</tr>
+</tbody>
+</table></div>
 <h2 id="create-a-project">Create a project</h2>
 <ol>
 <li>Open <strong>Projects</strong>.</li>
@@ -195,7 +219,7 @@
 <p>Studio saves the open project first. It then copies the sources, images, checkpoints, seed, and settings into a new project in this browser. The name ends with <code>copy</code>.</p>
 <h2 id="save-a-checkpoint">Save a checkpoint</h2>
 <p>Press <strong>Cmd/Ctrl+S</strong>, or select <strong>Save a checkpoint</strong> in the project menu. Studio stores all four sources under <code>.uaw/checkpoints/</code>.</p>
-<p>Studio keeps the newest 20 checkpoints. You do not need a checkpoint to save your work, because Studio saves each change.</p>
+<p>Studio keeps the newest 20 checkpoints. You do not need a checkpoint to save your work, because Studio saves each change at once.</p>
 <h2 id="restore-a-checkpoint">Restore a checkpoint</h2>
 <ol>
 <li>Select the project name in the header.</li>
@@ -221,7 +245,7 @@
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#where-a-project-is-kept">Where a project is kept</a></li><li class="toc-level-2"><a href="#project-folder-structure">Project folder structure</a></li><li class="toc-level-2"><a href="#create-a-project">Create a project</a></li><li class="toc-level-2"><a href="#save-a-project-to-a-folder">Save a project to a folder</a></li><li class="toc-level-2"><a href="#open-an-existing-project-folder">Open an existing project folder</a></li><li class="toc-level-2"><a href="#return-to-your-last-project">Return to your last project</a></li><li class="toc-level-2"><a href="#duplicate-a-project">Duplicate a project</a></li><li class="toc-level-2"><a href="#save-a-checkpoint">Save a checkpoint</a></li><li class="toc-level-2"><a href="#restore-a-checkpoint">Restore a checkpoint</a></li><li class="toc-level-2"><a href="#remove-a-project">Remove a project</a></li><li class="toc-level-2"><a href="#move-a-project-from-an-earlier-version">Move a project from an earlier version</a></li><li class="toc-level-2"><a href="#update-an-older-workspec-document">Update an older WorkSpec document</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#where-a-project-is-kept">Where a project is kept</a></li><li class="toc-level-2"><a href="#project-folder-structure">Project folder structure</a></li><li class="toc-level-2"><a href="#work-in-two-tabs-or-in-another-editor">Work in two tabs, or in another editor</a></li><li class="toc-level-2"><a href="#create-a-project">Create a project</a></li><li class="toc-level-2"><a href="#save-a-project-to-a-folder">Save a project to a folder</a></li><li class="toc-level-2"><a href="#open-an-existing-project-folder">Open an existing project folder</a></li><li class="toc-level-2"><a href="#return-to-your-last-project">Return to your last project</a></li><li class="toc-level-2"><a href="#duplicate-a-project">Duplicate a project</a></li><li class="toc-level-2"><a href="#save-a-checkpoint">Save a checkpoint</a></li><li class="toc-level-2"><a href="#restore-a-checkpoint">Restore a checkpoint</a></li><li class="toc-level-2"><a href="#remove-a-project">Remove a project</a></li><li class="toc-level-2"><a href="#move-a-project-from-an-earlier-version">Move a project from an earlier version</a></li><li class="toc-level-2"><a href="#update-an-older-workspec-document">Update an older WorkSpec document</a></li></ol></aside>
             </div>
         </main>
     </div>

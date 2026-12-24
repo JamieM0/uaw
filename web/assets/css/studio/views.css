@@ -2137,6 +2137,16 @@ button.tl-label:hover {
   border-radius: var(--r1);
   overflow: hidden;
 }
+/* What the two sides of a comparison are, above them. */
+.versions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  color: var(--soft);
+  font-size: var(--t-12);
+}
+.versions span + span {
+  padding-left: var(--s3);
+}
 
 /* ---------- Assets ---------- */
 .assets {

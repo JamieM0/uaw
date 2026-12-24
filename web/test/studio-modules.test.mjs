@@ -227,3 +227,144 @@ test('a field keeps its error while a sample turns into a copy, and drops it for
   assert.equal(errorIn('duration'), undefined);
   assert.equal(reject('No field is being set.'), false);
 });
+
+/* ---------- Two writers of one project ---------- */
+const shelf = () => {
+  const kept = {};
+  const methods = {
+    getItem: (key) => kept[key] ?? null,
+    setItem: (key, value) => {
+      kept[key] = String(value);
+    },
+    removeItem: (key) => {
+      delete kept[key];
+    }
+  };
+  for (const [name, value] of Object.entries(methods)) Object.defineProperty(kept, name, { value });
+  return kept;
+};
+const readAt = async (dir, name) => (await (await dir.getFileHandle(name)).getFile()).text();
+const writeAt = async (dir, name, text) => {
+  const writer = await (await dir.getFileHandle(name, { create: true })).createWritable();
+  await writer.write(text);
+  await writer.close();
+};
+const PART_FILES = {
+  start: 'start.workspec.json',
+  changes: 'changes.workspec.js',
+  generator: 'generator.workspec.js',
+  constraints: 'constraints.workspec.js'
+};
+async function stored(hooks = {}) {
+  const { ProjectStore } = await studio('project-store.js');
+  const store = new ProjectStore({ env: { crypto: globalThis.crypto, localStorage: shelf() }, ...hooks });
+  const project = await store.create({ name: 'Shared', files: files(document()) });
+  /* The same folder in memory, treated as one that other programs can reach. */
+  project.place = 'folder';
+  return { store, project };
+}
+
+test('store: no save replaces a file that something else changed', async () => {
+  for (const [part, name] of Object.entries(PART_FILES)) {
+    const clashes = [];
+    const { store, project } = await stored({ clashed: (_, error) => clashes.push(error.name) });
+    await writeAt(project.dir, name, '/* theirs */');
+    project.files.changes = '/* mine */';
+    store.touch();
+    await store.chain.catch(() => {});
+    assert.equal(await readAt(project.dir, name), '/* theirs */', part);
+    assert.equal(store.status.state, 'newer');
+    assert.deepEqual(clashes, ['NewerVersionError']);
+    /* And it stays so for every later edit, until someone chooses. */
+    store.touch();
+    await assert.rejects(store.save(), { name: 'NewerVersionError' });
+    assert.equal(await readAt(project.dir, name), '/* theirs */', part);
+  }
+});
+
+test('store: the newer version loads at once, or beside unsaved work after a checkpoint of it', async () => {
+  const loads = [];
+  const { store, project } = await stored({ loaded: (_, next) => loads.push(Object.keys(next)) });
+  await writeAt(project.dir, PART_FILES.generator, '/* one */');
+  assert.equal(await store.check(), true);
+  assert.deepEqual(loads, [['generator']]);
+  assert.equal(project.files.generator, '/* one */');
+  assert.equal(store.status.state, 'saved');
+  assert.equal(await store.check(), false);
+
+  await writeAt(project.dir, PART_FILES.generator, '/* two */');
+  project.files.changes = '/* mine */';
+  store.touch();
+  await store.chain.catch(() => {});
+  await store.loadNewer();
+  assert.equal(project.files.generator, '/* two */');
+  assert.equal(project.files.changes, '');
+  const [kept] = project.checkpoints.slice(-1);
+  assert.equal((await store.readCheckpoint(kept.id)).changes, '/* mine */');
+  assert.equal(store.status.state, 'saved');
+});
+
+test('store: mine can be kept as a copy, and theirs stays as it is', async () => {
+  const { store, project } = await stored();
+  await writeAt(project.dir, PART_FILES.changes, '/* theirs */');
+  project.files.changes = '/* mine */';
+  store.touch();
+  await store.chain.catch(() => {});
+  const copy = await store.keepMine();
+  assert.notEqual(copy.id, project.id);
+  assert.equal(copy.name, 'Shared copy');
+  assert.equal(await readAt(copy.dir, PART_FILES.changes), '/* mine */');
+  assert.equal(await readAt(project.dir, PART_FILES.changes), '/* theirs */');
+  assert.equal(store.current, copy);
+  assert.equal(store.status.state, 'saved');
+});
+
+test('store: an edit saves at once, typing waits, and both are kept if the page closes first', async () => {
+  const { store, project } = await stored();
+  project.files.changes = '/* a click */';
+  store.touch();
+  assert.equal(store.timer, null);
+  assert.equal(store.journal(), true);
+  assert.equal(
+    Object.keys(store.env.localStorage).filter((key) => key.includes(project.id)).length > 0,
+    true
+  );
+  await store.flush();
+  assert.equal(await readAt(project.dir, PART_FILES.changes), '/* a click */');
+
+  project.files.changes = '/* typed */';
+  store.touch({ typed: true });
+  assert.notEqual(store.timer, null);
+  store.journal();
+  clearTimeout(store.timer);
+  assert.equal(await readAt(project.dir, PART_FILES.changes), '/* a click */');
+  /* The next visit: the same browser, and nothing in memory but the folder. */
+  const { ProjectStore } = await studio('project-store.js');
+  const later = new ProjectStore({ env: store.env, trust: async () => true });
+  const again = await later.openFolder(project.dir);
+  assert.equal(again.files.changes, '/* typed */');
+  await later.flush();
+  assert.equal(await readAt(project.dir, PART_FILES.changes), '/* typed */');
+});
+
+test('store: a sample that closed while it became a project is a project next time, once', async () => {
+  const { ProjectStore } = await studio('project-store.js');
+  const env = { crypto: globalThis.crypto, localStorage: shelf() };
+  const store = new ProjectStore({ env });
+  await store.openSample({ id: 'bread', name: 'Bread', files: files(document()) });
+  store.current.files.changes = '/* mine */';
+  store.touch();
+  store.journal();
+  /* What the browser holds at the moment the page is gone. */
+  const left = Object.assign(shelf(), env.localStorage);
+  const later = new ProjectStore({ env: { ...env, localStorage: left } });
+  await later.recoverNew();
+  const list = await later.list();
+  assert.deepEqual(
+    list.map((row) => row.name),
+    ['Bread']
+  );
+  assert.equal((await later.peek(list[0].id)).files.changes, '/* mine */');
+  await later.recoverNew();
+  assert.equal((await later.list()).length, 1);
+});

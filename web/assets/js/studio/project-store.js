@@ -28,9 +28,23 @@ const LAST_VALID = 'last-valid-start.workspec.json';
 const ASSET_DIR = 'assets';
 const ASSET_META = 'assets.json';
 const KEPT_CHECKPOINTS = 20;
-const SAVE_DELAY = 700;
+const TYPING_PAUSE = 500;
 const TRUSTED = 'uaw:trusted-projects';
 const LAST = 'uaw:last-project';
+const UNSAVED = 'uaw:unsaved:';
+/* The lock for a project that is being made, before it has an id of its own. */
+const NEW = 'new';
+const CHANNEL = 'uaw-studio-projects';
+/* The stored project is not the one this tab last read or wrote. Nothing was overwritten. */
+export class NewerVersion extends Error {
+  constructor(gone) {
+    super(
+      gone ? 'The project is no longer where Studio kept it.' : 'The project was changed somewhere else.'
+    );
+    this.name = 'NewerVersionError';
+    this.gone = Boolean(gone);
+  }
+}
 
 /* place: 'folder' (on the computer), 'browser' (private storage), 'memory' (this tab), 'sample' (not kept yet). */
 export class ProjectStore {
@@ -39,9 +53,15 @@ export class ProjectStore {
     trust = async () => false,
     validate = () => true,
     summary = () => null,
-    changed = () => {}
+    changed = () => {},
+    settle = () => {},
+    loaded = () => {},
+    clashed = () => {},
+    heard = () => {}
   } = {}) {
-    Object.assign(this, { env, trust, validate, summary, changed });
+    /* settle: finish what is half typed. loaded: a newer version was read. clashed: it was, but there is
+       unsaved work here. heard: another tab changed the list of projects. */
+    Object.assign(this, { env, trust, validate, summary, changed, settle, loaded, clashed, heard });
     this.current = null;
     this.status = { state: 'none' };
     this.old = [];
@@ -53,7 +73,31 @@ export class ProjectStore {
     this.paused = null;
     this.db = null;
     this.remembers = true;
+    this.clash = null;
     this.ready = this.#openDatabase();
+    this.#listen();
+  }
+  /* ---------- Other tabs ---------- */
+  #listen() {
+    if (typeof this.env.BroadcastChannel !== 'function') return;
+    this.channel = new this.env.BroadcastChannel(CHANNEL);
+    this.channel.onmessage = ({ data }) => {
+      if (data?.id && data.id === this.current?.id) this.check();
+      this.heard(data);
+    };
+    this.channel.unref?.();
+  }
+  #tell(id) {
+    try {
+      this.channel?.postMessage({ id });
+    } catch {
+      /* The revision is still checked before the next write. */
+    }
+  }
+  /* One tab at a time reads and writes a stored project. */
+  #alone(id, work) {
+    const locks = this.env.navigator?.locks;
+    return locks ? locks.request(`uaw-project:${id}`, work) : work();
   }
   #say(state, extra = {}) {
     this.status = { state, ...extra };
@@ -202,7 +246,7 @@ export class ProjectStore {
   }
 
   /* ---------- Reading and writing ---------- */
-  async read(dir, project = {}) {
+  async read(dir, project = {}, { peek = false } = {}) {
     const inner = await subdir(dir, META_DIR);
     const meta = inner ? await readJson(inner, META, {}) : {};
     const files = {};
@@ -213,7 +257,7 @@ export class ProjectStore {
     }
     if (disk.start === null)
       throw new Error(`The folder “${dir.name}” has no ${FILE.start} file, so it is not a WorkSpec project.`);
-    this.written.set(dir, disk);
+    if (!peek) this.written.set(dir, disk);
     const lastValid = inner ? (await readText(inner, LAST_VALID)) || '' : '';
     disk.lastValid = lastValid;
     return {
@@ -224,6 +268,7 @@ export class ProjectStore {
       createdAt: meta.createdAt || null,
       updatedAt: meta.updatedAt || null,
       seed: Number.isInteger(meta.seed) ? meta.seed : 1,
+      revision: Number.isInteger(meta.revision) ? meta.revision : 0,
       checkpoints: Array.isArray(meta.checkpoints) ? meta.checkpoints : [],
       files,
       lastValid,
@@ -247,32 +292,248 @@ export class ProjectStore {
       agentThreadId: project.agentThreadId || null,
       settings: project.settings || {},
       seed: project.seed,
+      revision: project.revision,
       checkpoints: project.checkpoints.map(({ id, label, createdAt }) => ({ id, label, createdAt }))
     };
+  }
+  /* What is stored now, compared with what this tab last read or wrote. Editors, Git and other tabs all
+     change these files, so this is asked before every write. */
+  async #isNewer(project) {
+    const known = this.written.get(project.dir);
+    if (!known) return false;
+    const start = await readText(project.dir, FILE.start);
+    const inner = await subdir(project.dir, META_DIR);
+    if (start === null && !inner) throw Object.assign(new Error('Not there.'), { name: 'NotFoundError' });
+    const meta = inner ? await readJson(inner, META, null).catch(() => null) : null;
+    if (meta && (Number.isInteger(meta.revision) ? meta.revision : 0) !== project.revision) return true;
+    let newer = false;
+    for (const part of PARTS) {
+      const text = part === 'start' ? start : await readText(project.dir, FILE[part]);
+      if (text === null) known[part] = null;
+      else if (text !== known[part]) newer = true;
+    }
+    return newer;
   }
   async #write(project) {
     if (!(await this.allowed(project.dir)))
       throw Object.assign(new Error(`Studio no longer has access to the folder “${project.dir?.name}”.`), {
         name: 'NotAllowedError'
       });
-    project.updatedAt = new Date().toISOString();
-    project.createdAt ||= project.updatedAt;
-    const inner = await project.dir.getDirectoryHandle(META_DIR, { create: true });
-    const disk = this.written.get(project.dir) || {};
-    this.written.set(project.dir, disk);
-    for (const part of PARTS)
-      if (disk[part] !== project.files[part]) {
-        const text = project.files[part];
-        await write(project.dir, FILE[part], text);
-        disk[part] = text;
+    await this.#alone(project.id, async () => {
+      if (await this.#isNewer(project)) throw new NewerVersion();
+      const updatedAt = new Date().toISOString();
+      const inner = await project.dir.getDirectoryHandle(META_DIR, { create: true });
+      const disk = this.written.get(project.dir) || {};
+      this.written.set(project.dir, disk);
+      /* The sources go first, so they are safe even if the page closes a moment later. */
+      for (const part of PARTS)
+        if (disk[part] !== project.files[part]) {
+          const text = project.files[part];
+          await write(project.dir, FILE[part], text);
+          disk[part] = text;
+        }
+      project.updatedAt = updatedAt;
+      project.createdAt ||= updatedAt;
+      const next = { ...project, revision: (project.revision || 0) + 1 };
+      await write(inner, META, JSON.stringify(this.#metadata(next), null, 2));
+      project.revision = next.revision;
+      if (disk.start !== project.lastValid && this.validate(disk.start)) project.lastValid = disk.start;
+      if (project.lastValid && disk.lastValid !== project.lastValid) {
+        await write(inner, LAST_VALID, project.lastValid);
+        disk.lastValid = project.lastValid;
       }
-    if (project.lastValid && disk.lastValid !== project.lastValid) {
-      await write(inner, LAST_VALID, project.lastValid);
-      disk.lastValid = project.lastValid;
-    }
-    await write(inner, META, JSON.stringify(this.#metadata(project), null, 2));
+    });
     project.summary = this.summary(project) || project.summary;
     await this.#remember(project);
+    this.#tell(project.id);
+  }
+
+  /* ---------- When something else changed the project ---------- */
+  /* Another tab may have moved the project to a folder. */
+  async #follow(project) {
+    const record = await this.record(project.id);
+    const dir = record && (await this.#locate(record).catch(() => null));
+    if (!dir || (await dir.isSameEntry?.(project.dir).catch(() => false))) return false;
+    if (!(await this.allowed(dir))) return false;
+    this.written.set(dir, this.written.get(project.dir));
+    Object.assign(project, { dir, place: record.place });
+    return true;
+  }
+  /* Reads the stored version when it is newer. Called when the window gets the focus back and when
+     another tab saves. Unsaved work here is never replaced: then the person chooses. */
+  check() {
+    const project = this.current;
+    if (!project?.dir || this.paused || project.place === 'memory' || this.clash)
+      return Promise.resolve(false);
+    const run = async () => {
+      if (this.current !== project || this.paused || this.clash) return false;
+      try {
+        if (!(await this.allowed(project.dir))) return false;
+        this.settle();
+        const look = () => this.#alone(project.id, () => this.#isNewer(project));
+        const newer = await look().catch(async (error) => {
+          if (!missing(error)) throw error;
+          if (await this.#follow(project)) return look();
+          throw new NewerVersion(true);
+        });
+        if (!newer) return false;
+        if (this.dirty) throw new NewerVersion();
+        await this.#take(project);
+        return true;
+      } catch (error) {
+        if (error instanceof NewerVersion) this.#clash(project, error);
+        return false;
+      }
+    };
+    return (this.chain = this.chain.then(run, run));
+  }
+  #clash(project, error) {
+    if (this.current !== project || this.clash) return;
+    this.dirty = true;
+    this.clash = error;
+    this.#say('newer', { error });
+    this.clashed(project, error);
+  }
+  async #take(project) {
+    const outside = project.revision;
+    const fresh = await this.#alone(project.id, () => this.read(project.dir, project));
+    const next = Object.fromEntries(
+      PARTS.filter((part) => fresh.files[part] !== project.files[part]).map((part) => [
+        part,
+        fresh.files[part]
+      ])
+    );
+    const { name, settings, seed, revision, checkpoints, updatedAt, lastValid, meta } = fresh;
+    Object.assign(project, { name, settings, seed, revision, checkpoints, updatedAt, lastValid, meta });
+    this.dirty = false;
+    this.clash = null;
+    this.loaded(project, next, { tab: outside !== revision });
+    Object.assign(project.files, next);
+    this.dirty = false;
+    this.#say('saved', { at: updatedAt });
+  }
+  /* The files as they are stored now. */
+  async stored() {
+    const project = this.current;
+    return (await this.#alone(project.id, () => this.read(project.dir, project, { peek: true }))).files;
+  }
+  /* Load the newer version. The one here is kept as a checkpoint of the stored project first. */
+  async loadNewer() {
+    const project = this.current;
+    if (!project || !this.clash) return null;
+    const checkpoint = {
+      id: this.id(),
+      label: 'My version, before loading the newer one',
+      createdAt: new Date().toISOString()
+    };
+    await this.#alone(project.id, () => this.#keep(project, checkpoint, project.files));
+    await this.#take(project);
+    this.#forgetUnsaved(project.id);
+    return project;
+  }
+  /* Adds a checkpoint to the stored project and changes nothing else in it. */
+  async #keep(project, checkpoint, files) {
+    const inner = await project.dir.getDirectoryHandle(META_DIR, { create: true });
+    const dir = await inner.getDirectoryHandle(CHECKPOINTS, { create: true });
+    for (const key of PARTS) await write(dir, `${checkpoint.id}.${FILE[key]}`, files[key]);
+    const meta = await readJson(inner, META, {});
+    const list = [...(Array.isArray(meta.checkpoints) ? meta.checkpoints : []), checkpoint];
+    const revision = (Number.isInteger(meta.revision) ? meta.revision : 0) + 1;
+    await write(inner, META, JSON.stringify({ ...meta, revision, checkpoints: list }, null, 2));
+    return { list, revision };
+  }
+  /* Keep the version here as a project of its own, with the images. The newer one stays as it is. */
+  async keepMine() {
+    const project = this.current;
+    if (!project || !this.clash) return null;
+    const copy = {
+      ...project,
+      files: { ...project.files },
+      meta: { ...project.meta },
+      id: this.id(),
+      name: `${project.name} copy`,
+      revision: 0,
+      createdAt: new Date().toISOString()
+    };
+    await this.#house(copy, null);
+    await copyDirectory(project.dir, copy.dir).catch((error) => {
+      if (!missing(error)) throw error;
+    });
+    await this.#write(copy);
+    this.setTrusted(copy.id);
+    this.#forgetUnsaved(project.id);
+    this.dirty = false;
+    return this.#install(copy);
+  }
+
+  /* ---------- Work that was not written when the page closed ----------
+     Writing a file takes a moment, and a page that closes does not get one. What is unsaved then goes
+     to localStorage, which is written at once, and into the project when it is next opened. */
+  journal() {
+    const project = this.paused ? this.paused.project : this.current;
+    if (!project) return true;
+    if (!this.dirty && !this.writing) return true;
+    const { id, name, files, seed, settings, revision = 0 } = project;
+    try {
+      this.env.localStorage.setItem(
+        UNSAVED + id,
+        JSON.stringify({ id, name, files, seed, settings, revision, at: new Date().toISOString() })
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  #unsaved(id) {
+    try {
+      const kept = JSON.parse(this.env.localStorage.getItem(UNSAVED + id));
+      return kept && typeof kept.files?.start === 'string' ? kept : null;
+    } catch {
+      return null;
+    }
+  }
+  #forgetUnsaved(id) {
+    try {
+      this.env.localStorage?.removeItem(UNSAVED + id);
+    } catch {
+      /* Nothing was kept. */
+    }
+  }
+  /* Puts what was unsaved into a project that was just read. When the stored one has moved on, it becomes
+     a checkpoint instead. */
+  async #recover(project) {
+    const kept = this.#unsaved(project.id);
+    if (!kept) return;
+    const files = complete(kept.files);
+    const same = PARTS.every((part) => files[part] === project.files[part]);
+    if (same) return this.#forgetUnsaved(project.id);
+    if (kept.revision === project.revision) {
+      Object.assign(project, { files, seed: kept.seed, settings: kept.settings || project.settings });
+      project.recovered = 'files';
+      return;
+    }
+    const checkpoint = { id: this.id(), label: 'Unsaved work from another visit', createdAt: kept.at };
+    const { list, revision } = await this.#alone(project.id, () => this.#keep(project, checkpoint, files));
+    Object.assign(project, { checkpoints: list, revision, recovered: 'checkpoint' });
+    this.#forgetUnsaved(project.id);
+  }
+  /* A sample that was changed for the first time may have closed before it became a project. Then no
+     project has the id its work was kept under. The lock keeps a second tab from taking a sample that
+     the first is still making a project of. */
+  recoverNew() {
+    return this.#alone(NEW, async () => {
+      const keys = Object.keys(this.env.localStorage || {}).filter((key) => key.startsWith(UNSAVED));
+      for (const id of keys.map((key) => key.slice(UNSAVED.length))) {
+        if (await this.record(id)) continue;
+        const kept = this.#unsaved(id);
+        if (kept) {
+          const { name, files, seed, settings } = kept;
+          const project = await this.create({ name, files, seed, settings, open: false });
+          this.setLast(project.id);
+        }
+        this.#forgetUnsaved(id);
+      }
+    });
   }
 
   /* ---------- Trust ----------
@@ -337,37 +598,41 @@ export class ProjectStore {
   }
   #install(project) {
     this.current = project;
+    this.clash = null;
+    this.dirty = false;
     this.setLast(project.id);
     this.#say(project.place === 'sample' ? 'sample' : 'saved', { at: project.updatedAt });
     return project;
   }
   openSample(sample) {
-    return this.flush()
-      .catch(() => {})
-      .then(() =>
-        this.#install({
-          id: `sample:${sample.id}`,
-          sample: sample.id,
-          name: sample.name,
-          place: 'sample',
-          files: complete(sample.files),
-          seed: 1,
-          settings: {},
-          checkpoints: [],
-          lastValid: '',
-          dir: null,
-          createdAt: null,
-          updatedAt: null
-        })
-      );
+    return this.#leave().then(() =>
+      this.#install({
+        id: `sample:${sample.id}`,
+        sample: sample.id,
+        name: sample.name,
+        place: 'sample',
+        files: complete(sample.files),
+        seed: 1,
+        settings: {},
+        checkpoints: [],
+        lastValid: '',
+        dir: null,
+        createdAt: null,
+        updatedAt: null
+      })
+    );
   }
   /* Returns the project, or null when the person declined to trust it, or { locked } without permission. */
-  async open(id, { ask = false } = {}) {
+  /* A folder that cannot be written must not stop someone leaving it. Its unsaved work is kept here. */
+  async #leave() {
     try {
       await this.flush();
     } catch {
-      /* A folder that cannot be written must not stop someone leaving it. */
+      this.journal();
     }
+  }
+  async open(id, { ask = false } = {}) {
+    await this.#leave();
     if (this.current?.id === id) return this.current;
     const record = this.memory.get(id) || (await this.record(id));
     if (!record) return null;
@@ -393,7 +658,10 @@ export class ProjectStore {
       await this.#forget(id);
       await this.#remember(project);
     }
-    return this.#install(project);
+    await this.#recover(project);
+    this.#install(project);
+    if (project.recovered === 'files') this.touch();
+    return project;
   }
   /* A listed project's files, to export without opening it. Nothing in them is run or shown. */
   async peek(id) {
@@ -423,13 +691,12 @@ export class ProjectStore {
       if (!(await this.trust({ name: project.name, folder: dir.name }))) return null;
       this.setTrusted(project.id);
     }
-    try {
-      await this.flush();
-    } catch {
-      /* As in open(). */
-    }
+    await this.#leave();
+    await this.#recover(project);
     await this.#remember(project);
-    return this.#install(project);
+    this.#install(project);
+    if (project.recovered === 'files') this.touch();
+    return project;
   }
   /* parent: a directory the person chose. Without one the project stays in this browser. */
   async create({
@@ -456,6 +723,7 @@ export class ProjectStore {
       lastValid: '',
       createdAt: now,
       updatedAt: now,
+      revision: 0,
       archived: false,
       ...extra
     };
@@ -465,11 +733,7 @@ export class ProjectStore {
     if (trusted) this.setTrusted(project.id);
     for (const asset of assets) await this.putAsset(asset, project);
     if (!open) return project;
-    try {
-      await this.flush();
-    } catch {
-      /* As in open(). */
-    }
+    await this.#leave();
     return this.#install(project);
   }
   async #house(project, parent) {
@@ -529,6 +793,7 @@ export class ProjectStore {
     const project = await this.read(dir, record || {});
     const copy = { ...project, id: this.id(), name: `${project.name} copy`, meta: { ...project.meta } };
     copy.createdAt = new Date().toISOString();
+    copy.revision = 0;
     await this.#house(copy, parent);
     await copyDirectory(dir, copy.dir);
     await this.#write(copy);
@@ -565,30 +830,42 @@ export class ProjectStore {
         if (!missing(event)) throw event;
       });
     if (this.last() === id) this.setLast('');
+    this.#forgetUnsaved(id);
+    this.#tell(id);
   }
 
   /* ---------- Saving ---------- */
-  /* Call after any change to current.files, seed or settings. A sample becomes a project on its first edit. */
-  touch({ quiet = false } = {}) {
+  /* Call after any change to current.files, seed or settings. A sample becomes a project on its first edit.
+     An edit is saved at once. Only typing waits for a pause. */
+  touch({ quiet = false, typed = false } = {}) {
     const project = this.current;
     if (!project || this.paused || (quiet && project.place === 'sample')) return;
     clearTimeout(this.timer);
+    this.timer = null;
     this.dirty = true;
+    /* Until someone chooses a version, nothing here is written over the other one. */
+    if (this.clash) return;
     if (this.status.state !== 'failed' && this.status.state !== 'locked') this.#say('saving');
-    this.timer = setTimeout(() => this.save().catch(() => {}), SAVE_DELAY);
+    const save = () => this.save().catch(() => {});
+    if (typed) this.timer = setTimeout(save, TYPING_PAUSE);
+    else save();
   }
   get pending() {
-    return Boolean(this.dirty || this.timer) && !this.paused;
+    return Boolean(this.dirty || this.timer || this.writing) && !this.paused;
   }
+  /* What closing the page would lose, or leave only in this browser. */
   get atRisk() {
     return (
-      this.pending ||
-      ['failed', 'locked'].includes(this.status.state) ||
+      ['failed', 'locked', 'newer'].includes(this.status.state) ||
       (this.current?.place === 'memory' && Boolean(this.current.updatedAt))
     );
   }
   async #adopt(project) {
+    const was = project.id;
     project.id = this.id();
+    /* No project has this id yet, so what it holds is kept until one does. */
+    this.journal();
+    this.#forgetUnsaved(was);
     delete project.sample;
     await this.#house(project, null);
     project.createdAt = new Date().toISOString();
@@ -601,22 +878,44 @@ export class ProjectStore {
     this.timer = null;
     const project = this.current;
     if (this.paused || !project) return Promise.resolve(null);
+    if (this.clash) return Promise.reject(this.clash);
+    /* Edits that come while a save waits its turn go with it. */
+    if (this.queued?.project === project) return this.queued.done;
     const run = async () => {
+      if (this.queued?.project === project) this.queued = null;
       if (this.paused || this.current !== project) return project;
+      if (this.clash) throw this.clash;
+      this.writing = true;
       try {
         this.dirty = false;
-        if (project.place === 'sample') await this.#adopt(project);
-        if (this.validate(project.files.start)) project.lastValid = project.files.start;
-        await this.#write(project);
-        if (this.current === project && !this.timer) this.#say('saved', { at: project.updatedAt });
+        if (project.place === 'sample')
+          await this.#alone(NEW, async () => {
+            await this.#adopt(project);
+            await this.#write(project);
+          });
+        else
+          await this.#write(project).catch(async (error) => {
+            if (!missing(error)) throw error;
+            if (!(await this.#follow(project))) throw new NewerVersion(true);
+            await this.#write(project);
+          });
+        this.writing = false;
+        if (this.current === project && !this.dirty) {
+          this.#forgetUnsaved(project.id);
+          this.#say('saved', { at: project.updatedAt });
+        }
         return project;
       } catch (error) {
+        this.writing = false;
         this.dirty = true;
-        if (this.current === project) this.#say(refused(error) ? 'locked' : 'failed', { error });
+        if (error instanceof NewerVersion) this.#clash(project, error);
+        else if (this.current === project) this.#say(refused(error) ? 'locked' : 'failed', { error });
         throw error;
       }
     };
-    return (this.chain = this.chain.then(run, run));
+    const done = (this.chain = this.chain.then(run, run));
+    this.queued = { project, done };
+    return done;
   }
   async flush() {
     if (this.pending) await this.save();
@@ -712,6 +1011,7 @@ export class ProjectStore {
       ASSET_META,
       JSON.stringify([...old.filter((x) => x.id !== id), item], null, 2)
     );
+    this.#tell(project.id);
     return item;
   }
   async removeAsset(id, project = this.current) {
@@ -730,6 +1030,7 @@ export class ProjectStore {
         2
       )
     );
+    this.#tell(project.id);
   }
 
   /* ---------- The tutorial borrows the workspace ----------
@@ -760,6 +1061,7 @@ export class ProjectStore {
     this.paused = null;
     this.current = held.project;
     this.status = held.project ? held.status : { state: 'none' };
+    this.check();
     return held.project;
   }
 

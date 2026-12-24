@@ -69,7 +69,7 @@ Studio does not make the source APIs interchangeable. Use these references for t
 
 ## Save and check edits
 
-Studio saves about 700 milliseconds after an edit. If you close the tab before then, Studio saves at once, and the browser asks you to confirm.
+Studio saves each edit at once, and text that you type when you pause. If you close the tab in the middle of an edit, Studio keeps the edit and puts it into the project when you next open it. The browser asks you to confirm only when Studio cannot save.
 
 Edits in **Model** and on the timeline change only the affected lines. Studio keeps the rest of the file as you wrote it, including fields it does not know.
 

@@ -382,6 +382,134 @@ visit('work kept in the browser is there after a reload', async (page) => {
   assert.match(kept.start, /"duration": "11m"/);
 });
 
+/* Makes a project in this browser, and adds a task to it with the dialog. */
+const emptyProject = async (page, name) => {
+  await page.evaluate(() => WorkSpecStudio.run('new'));
+  await page.locator('.dialog [name=name]').fill(name);
+  await page.locator('.dialog [type=submit]').click();
+  await page.waitForFunction((n) => document.querySelector('.crumb.name')?.textContent.includes(n), name);
+};
+const addTask = async (page, name) => {
+  await page.locator('[data-act=add-task]').first().click();
+  await page.locator('.dialog [name=name]').fill(name);
+  const person = page.locator('.dialog [name=person]');
+  if (await person.count()) await person.fill('Baker');
+  await page.locator('.dialog [type=submit]').click();
+  await page.waitForFunction(() => !document.querySelector('.dialog') || WorkSpecStudio.store.clash);
+};
+const taskIds = (page) =>
+  page.evaluate(() =>
+    JSON.parse(WorkSpecStudio.studio.project.files.start).simulation.process.tasks.map((task) => task.id)
+  );
+/* Another program: it writes the file and tells Studio nothing. */
+const outside = (page, name, text) =>
+  page.evaluate(
+    async ([file, add]) => {
+      const handle = await WorkSpecStudio.studio.project.dir.getFileHandle(file, { create: true });
+      const was = await (await handle.getFile()).text();
+      const writer = await handle.createWritable();
+      await writer.write(add.task ? was.replace('"tasks": [', `"tasks": [${add.task},`) : was + add.text);
+      await writer.close();
+    },
+    [name, text]
+  );
+const task = (id) => ({ task: JSON.stringify({ id, start: '12:00', duration: '5m' }) });
+
+visit('two tabs on one project see each other’s work, and neither loses any', async (page) => {
+  await emptyProject(page, 'Shared');
+  await addTask(page, 'From one');
+  await saved(page, 'Saved in this browser');
+  const other = await page.context().newPage();
+  await load(other);
+  assert.deepEqual(await taskIds(other), ['from_one']);
+  await addTask(other, 'From two');
+  await page.waitForFunction(() => /from_two/.test(WorkSpecStudio.studio.project.files.start));
+  await other.close();
+  await page.locator('[data-act=select-task][data-arg=from_one]').first().click();
+  await page.locator('#side [data-set=duration]').fill('45m');
+  await page.locator('#side [data-set=duration]').press('Tab');
+  await saved(page, 'Saved in this browser');
+  await load(page);
+  await page.waitForSelector('#head .crumb.name');
+  assert.deepEqual((await taskIds(page)).sort(), ['from_one', 'from_two']);
+  assert.match((await files(page)).start, /"duration": "45m"/);
+});
+
+visit('files changed outside Studio are loaded, or offered beside unsaved work', async (page) => {
+  await emptyProject(page, 'On disk');
+  await addTask(page, 'First');
+  await saved(page, 'Saved in this browser');
+  /* Nothing unsaved here: each of the four files is simply read again. */
+  await outside(page, 'start.workspec.json', task('from_disk'));
+  for (const file of ['changes', 'generator', 'constraints'])
+    await outside(page, `${file}.workspec.js`, { text: `\n// ${file} from disk\n` });
+  await page.evaluate(() => dispatchEvent(new Event('focus')));
+  await page.waitForFunction(() => /from_disk/.test(WorkSpecStudio.studio.project.files.start));
+  for (const file of ['changes', 'generator', 'constraints'])
+    assert.match((await files(page))[file], new RegExp(`// ${file} from disk`));
+  assert.match(await page.locator('#toast').innerText(), /outside Studio/);
+  assert.equal(await page.locator('.dialog').count(), 0);
+
+  /* An edit here meets a change there. Nothing is written until someone chooses. */
+  const stored = () =>
+    page.evaluate(async () =>
+      (await (await WorkSpecStudio.studio.project.dir.getFileHandle('start.workspec.json')).getFile()).text()
+    );
+  await outside(page, 'start.workspec.json', task('second_from_disk'));
+  const before = await stored();
+  await addTask(page, 'Mine');
+  const choice = page.locator('.dialog').filter({ hasText: 'has two versions' });
+  await choice.waitFor();
+  assert.equal(await stored(), before);
+  assert.match(await page.locator('.saved').innerText(), /Not saved/);
+  await choice.getByRole('button', { name: 'Load the newer version' }).click();
+  await page.waitForFunction(() => /second_from_disk/.test(WorkSpecStudio.studio.project.files.start));
+  assert.ok(!(await taskIds(page)).includes('mine'));
+  const kept = await page.evaluate(async () => {
+    const [last] = WorkSpecStudio.studio.project.checkpoints.slice(-1);
+    return (await WorkSpecStudio.store.readCheckpoint(last.id)).start;
+  });
+  assert.match(kept, /"mine"/);
+
+  /* The other choice: a project of its own, and the stored one stays as it is. */
+  await outside(page, 'start.workspec.json', task('third_from_disk'));
+  const theirs = await stored();
+  await addTask(page, 'Mine again');
+  await page.getByRole('button', { name: 'Keep mine as a copy' }).click();
+  await page.waitForFunction(() => WorkSpecStudio.studio.project.name === 'On disk copy');
+  assert.ok((await taskIds(page)).includes('mine_again'));
+  await page.evaluate(async () => {
+    const row = (await WorkSpecStudio.store.list()).find((project) => project.name === 'On disk');
+    WorkSpecStudio.enter(await WorkSpecStudio.store.open(row.id));
+  });
+  assert.equal((await files(page)).start, theirs);
+});
+
+visit('an edit is kept however soon the page closes after it', async (page) => {
+  await emptyProject(page, 'In a hurry');
+  for (const wait of [0, 40, 150]) {
+    await addTask(page, `After ${wait}`);
+    await page.waitForTimeout(wait);
+    await load(page);
+    await page.waitForSelector('#head .crumb.name');
+    assert.ok((await taskIds(page)).includes(`after_${wait}`), `lost after ${wait} ms`);
+  }
+  /* A field that still has the cursor, and the first change to a sample. */
+  await page.locator('[data-act=select-task][data-arg=after_0]').first().click();
+  await page.locator('#side [data-set=duration]').fill('77m');
+  await load(page);
+  await page.waitForSelector('#head .crumb.name');
+  assert.match((await files(page)).start, /"duration": "77m"/);
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  await page.locator('[data-act=select-task]').first().click();
+  await page.locator('#side [data-set=name]').fill('Weigh it all');
+  await page.locator('#side [data-set=name]').press('Tab');
+  await load(page);
+  await page.waitForSelector('#head .crumb.name');
+  assert.match((await files(page)).start, /Weigh it all/);
+  assert.notEqual(await page.evaluate(() => WorkSpecStudio.studio.project.place), 'sample');
+});
+
 visit('project text is never markup, and a file asks for trust before it runs', async (page) => {
   const hostile = '<img src=x onerror="window.__hit=1">';
   const doc = {

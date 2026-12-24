@@ -17,6 +17,7 @@ export const btn = (act, text, options = {}) =>
         : attr('title', options.title)
     }
     ${attr('aria-haspopup', options.menu && 'menu')}
+    ${attr('value', options.value)}
     ${attr('disabled', !!options.disabled)}
     ${attr('data-focus', !!options.focus)}
   >

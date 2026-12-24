@@ -387,6 +387,7 @@ export function saved() {
     </button>`;
   const keep = btn('save-folder', 'Save to a folder', { icon: 'folder', cls: 'line keep' });
   if (state === 'lesson') return text('', 'Tutorial, nothing here is saved');
+  if (state === 'newer') return text('problem', 'Not saved', 'bad');
   if (state === 'failed' || state === 'locked')
     return html`${text('problem', 'Not saved', 'bad')}${btn(
       state === 'locked' ? 'restore-access' : 'retry',
@@ -436,6 +437,21 @@ export function banners() {
           saved.
         </p>
         ${btn('restore-access', 'Allow access', { cls: 'main' })}${btn('export', 'Export', { cls: 'line' })}
+      </div>`
+    );
+  if (state === 'newer')
+    out.push(
+      html`<div class="banner bad" role="alert">
+        ${icon('problem')}
+        <p>
+          ${
+            error.gone
+              ? 'This project is no longer where Studio kept it.'
+              : 'This project was changed somewhere else.'
+          }
+          Your latest changes are not saved until you choose what to keep.
+        </p>
+        ${btn('choose-version', 'Choose a version', { cls: 'main' })}
       </div>`
     );
   if (state === 'failed')

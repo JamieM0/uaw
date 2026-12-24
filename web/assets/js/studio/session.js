@@ -10,7 +10,15 @@ import { domain, dayRange } from './time-axis.js';
 import { toast } from './layers.js';
 
 /* Filled in by app.js and source.js, so this module needs neither. */
-export const hooks = { render() {}, place() {}, text() {}, trust: async () => false, entered() {} };
+export const hooks = {
+  render() {},
+  place() {},
+  text() {},
+  settle() {},
+  clashed() {},
+  trust: async () => false,
+  entered() {}
+};
 export const render = () => hooks.render();
 
 /* A project's timeline in a few numbers, so the list can draw it without reading the project. */
@@ -40,8 +48,21 @@ export const store = new ProjectStore({
   trust: (o) => hooks.trust(o),
   validate: isValid,
   summary: (p) => (p === studio.project ? summaryOf(studio.model) : null),
-  changed: () => hooks.render()
+  changed: () => hooks.render(),
+  settle: () => hooks.settle(),
+  loaded: reloaded,
+  clashed: (project, error) => hooks.clashed(project, error),
+  heard: () => (studio.screen === 'projects' ? refreshRows() : refreshAssets())
 });
+/* A newer version was read from where the project is kept. It becomes one step of undo, like any edit. */
+function reloaded(project, files, { tab }) {
+  if (project !== studio.project) return;
+  change(files, { flash: true, stored: true });
+  recompute();
+  if (studio.selection && !exists(studio.selection)) studio.selection = null;
+  render();
+  toast(tab ? 'Loaded the changes made in another tab.' : 'Loaded the changes made outside Studio.');
+}
 
 /* ---------- Problems ---------- */
 /* Everything found: by the package, and by rules kept in the project's settings. */
@@ -100,7 +121,7 @@ export function recompute() {
 /* ---------- Changing text ---------- */
 const settle = (files, options) => {
   hooks.text(files, options);
-  store.touch();
+  if (!options.stored) store.touch({ typed: options.typed });
 };
 /* next: the files that change. key: edits with the same key close together count as one. */
 export function change(next, options = {}) {

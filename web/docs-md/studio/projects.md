@@ -23,7 +23,7 @@ The header always states whether the project is saved, beside its name:
 | **Saved in this browser only** | The project is in this browser's private storage. |
 | **Saved** | The project is in a folder that you chose. |
 | **In this tab only** | The browser gave Studio no storage. Closing the tab deletes the project. |
-| **Not saved** | The last save failed. Select **Try again** or **Allow access**. |
+| **Not saved** | The last save failed, or the project changed somewhere else. The message under the header says which, and what you can do. |
 
 Select **Saved** or **Saved in this browser only** to see where the project is, with the folder's name. The same menu saves to a folder, exports, and saves a checkpoint.
 
@@ -63,6 +63,18 @@ PROJECT_FOLDER/
 | `.uaw/checkpoints/` | Studio | Up to 20 local source checkpoints. |
 
 The [executable source reference](/docs/workspec/sources/authoring/) defines the four source roles. Studio does not change their WorkSpec semantics.
+
+## Work in two tabs, or in another editor
+
+A project can be open in several tabs, and in your own editor, Git, or the `workspec` command line at the same time. Studio compares the stored files with its own when you return to its window, when another tab saves, and before each write.
+
+- When you have no unsaved change, Studio loads the newer files and says so. Select **Undo** to return to what you had.
+- When you have an unsaved change, Studio writes nothing. It shows both versions and asks you to choose.
+
+| Choice | Result |
+|---|---|
+| **Load the newer version** | The stored version opens. Your version is kept as a checkpoint. |
+| **Keep mine as a copy** | Your version becomes a new project in this browser, with its images. The stored version stays as it is. |
 
 ## Create a project
 
@@ -118,7 +130,7 @@ Studio saves the open project first. It then copies the sources, images, checkpo
 
 Press **Cmd/Ctrl+S**, or select **Save a checkpoint** in the project menu. Studio stores all four sources under `.uaw/checkpoints/`.
 
-Studio keeps the newest 20 checkpoints. You do not need a checkpoint to save your work, because Studio saves each change.
+Studio keeps the newest 20 checkpoints. You do not need a checkpoint to save your work, because Studio saves each change at once.
 
 ## Restore a checkpoint
 

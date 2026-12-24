@@ -37,6 +37,7 @@ import * as agent from './views/agent.js';
 import * as tutorial from './views/tutorial.js';
 import * as settings from './views/settings.js';
 import * as version from './views/version.js';
+import * as twoVersions from './views/two-versions.js';
 import { panels } from './views/panels.js';
 import { html, patch, $, $$ } from './html.js';
 import { token } from './parts.js';
@@ -261,7 +262,7 @@ function place() {
 }
 /* A message about an earlier save must not outlast a save that failed. */
 let trouble = false;
-const failing = () => /failed|locked/.test(store.status.state);
+const failing = () => /failed|locked|newer/.test(store.status.state);
 hooks.render = () => {
   if (failing() !== trouble) {
     trouble = !trouble;
@@ -276,6 +277,8 @@ hooks.render = () => {
 };
 hooks.place = place;
 hooks.trust = projects.trust;
+hooks.settle = source.commitAll;
+hooks.clashed = () => twoVersions.chooseVersion();
 
 /* ---------- Actions ---------- */
 export const setTheme = (name) => {
@@ -367,6 +370,7 @@ const acts = Object.assign(
   agent.acts,
   tutorial.acts,
   settings.acts,
+  twoVersions.acts,
   version.acts,
   {
     undo: source.undo,
@@ -569,20 +573,30 @@ system.addEventListener('change', () => {
 });
 
 /* ---------- Leaving ---------- */
-addEventListener('pagehide', () => {
+/* A field takes its value when it loses the focus, which closing the page does not do. */
+const settle = () => {
+  const el = document.activeElement;
+  if (el?.matches?.('#side :is(input, textarea)[data-set]') && el.value !== el.defaultValue) el.blur();
   source.commitAll();
   saveLayout();
-  store.flush().catch(() => {});
+};
+addEventListener('pagehide', () => {
+  settle();
+  store.journal();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     source.commitAll();
     saveLayout();
+    store.journal();
     store.flush().catch(() => {});
-  }
+  } else store.check();
 });
+/* Someone who comes back from another program may have changed the files there. */
+addEventListener('focus', () => store.check());
 addEventListener('beforeunload', (event) => {
-  if (store.atRisk && !studio.lesson) {
+  settle();
+  if (!store.journal() || (store.atRisk && !studio.lesson)) {
     event.preventDefault();
     event.returnValue = '';
   }
@@ -596,7 +610,11 @@ async function start() {
     samples.loadSamples().catch(() => {
       studio.samples = [];
     }),
-    refreshRows()
+    /* Work that never became a project joins the list before it is read. */
+    store
+      .recoverNew()
+      .catch(() => {})
+      .then(refreshRows)
   ]);
   const last = store.last();
   studio.ready = true;

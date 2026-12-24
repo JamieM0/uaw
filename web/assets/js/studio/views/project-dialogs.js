@@ -13,7 +13,8 @@ import { play } from '../clock.js';
 
 /* ---------- Opening and creating ---------- */
 const failed = (title) => (error) => {
-  if (error?.name === 'AbortError') return;
+  /* The choice between two versions has a dialog of its own. */
+  if (/^(AbortError|NewerVersionError)$/.test(error?.name)) return;
   dialog({
     title,
     body: html`<p>${error.message || String(error)}</p>`,
