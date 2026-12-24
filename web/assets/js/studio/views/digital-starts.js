@@ -122,6 +122,139 @@ export const STARTS = [
         { id: 'website_to_bookings', from: 'website', to: 'bookings', type: 'data_flow', properties: {} }
       ]
     }
+  ],
+  [
+    'folders',
+    'In, work and out',
+    'Files that move from folder to folder as work is done.',
+    {
+      digital_locations: [
+        ['incoming', 'Incoming', 4],
+        ['in_work', 'In work', 16.5],
+        ['finished', 'Finished', 29]
+      ].map(([id, name, x]) => ({
+        id,
+        name,
+        type: 'file_system',
+        storage_type: 'file_system',
+        x,
+        y: 4,
+        width: 10.5,
+        height: 9
+      })),
+      digital_objects: [
+        {
+          id: 'request',
+          name: 'Request',
+          type: 'document',
+          properties: { location_id: 'incoming', permissions: 'read_write' }
+        }
+      ],
+      connections: [
+        { id: 'incoming_to_in_work', from: 'incoming', to: 'in_work', type: 'data_flow', properties: {} },
+        { id: 'in_work_to_finished', from: 'in_work', to: 'finished', type: 'data_flow', properties: {} }
+      ]
+    }
+  ],
+  [
+    'cloud',
+    'Office and cloud',
+    'A server on site that keeps a copy in the cloud.',
+    {
+      digital_locations: [
+        {
+          id: 'office_server',
+          name: 'Office server',
+          type: 'server',
+          storage_type: 'server',
+          x: 4,
+          y: 4,
+          width: 13.5,
+          height: 9
+        },
+        {
+          id: 'cloud_storage',
+          name: 'Cloud',
+          type: 'cloud',
+          storage_type: 'cloud',
+          x: 22.5,
+          y: 4,
+          width: 13.5,
+          height: 9
+        }
+      ],
+      digital_objects: [
+        {
+          id: 'project_files',
+          name: 'Project files',
+          type: 'folder',
+          properties: { location_id: 'office_server', permissions: 'read_write' }
+        },
+        {
+          id: 'cloud_copy',
+          name: 'Cloud copy',
+          type: 'folder',
+          properties: { location_id: 'cloud_storage', permissions: 'read_only' }
+        }
+      ],
+      connections: [
+        {
+          id: 'project_files_to_cloud',
+          from: 'project_files',
+          to: 'cloud_copy',
+          type: 'sync',
+          properties: {}
+        }
+      ]
+    }
+  ],
+  [
+    'readings',
+    'Machine readings',
+    'A machine writes a log, and a report is made from it.',
+    {
+      digital_locations: [
+        {
+          id: 'machine_controller',
+          name: 'Controller',
+          type: 'network',
+          storage_type: 'network',
+          x: 4,
+          y: 4,
+          width: 13.5,
+          height: 9
+        },
+        {
+          id: 'records_database',
+          name: 'Records',
+          type: 'database',
+          storage_type: 'database',
+          x: 22.5,
+          y: 4,
+          width: 13.5,
+          height: 12
+        }
+      ],
+      digital_objects: [
+        ['machine_log', 'Machine log', 'log', 'machine_controller'],
+        ['readings', 'Readings', 'database', 'records_database'],
+        ['daily_report', 'Daily report', 'document', 'records_database']
+      ].map(([id, name, type, location]) => ({
+        id,
+        name,
+        type,
+        properties: { location_id: location, permissions: 'read_write' }
+      })),
+      connections: [
+        {
+          id: 'machine_log_to_readings',
+          from: 'machine_log',
+          to: 'readings',
+          type: 'data_flow',
+          properties: {}
+        }
+      ]
+    }
   ]
 ];
 export function still(space) {

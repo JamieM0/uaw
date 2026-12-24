@@ -32,7 +32,7 @@ const colour = (value) =>
     : null;
 const LOOK = {
   button: 'edge round center',
-  textbox: 'edge round entry',
+  textbox: 'edge round typed',
   label: '',
   panel: 'edge part tall',
   menu: 'edge round tall rows',

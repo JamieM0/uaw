@@ -29,7 +29,7 @@ Select any item to edit it in the Inspector. In **Process** and **Objects**, sel
 
 **Process** also shows where each task sits in the run, its location, and what it reserves. **Objects** shows each object's state over the whole run. A narrow window leaves out some columns.
 
-An empty view offers starting points. **Process** has short patterns of work, **Objects** has the common types, and **Physical** has simple floor plans.
+An empty view offers starting points. **Process** has short patterns of work, **Objects** has the common types, and **Physical** has simple floor plans. **Rules** in Simulate has examples of what a project can be tested for. In a project with no objects, an example adds the object that it tests.
 
 ## Edit the physical layout
 

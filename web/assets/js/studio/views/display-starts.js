@@ -75,6 +75,71 @@ export const STARTS = [
         shape('button', 420, 400, 340, 64, 'Stop', { id: 'stop_button' })
       ]
     }
+  ],
+  [
+    'list',
+    'Work list',
+    'The next jobs, and a button to take one.',
+    {
+      name: 'Work list',
+      width: 1024,
+      height: 768,
+      rectangles: [
+        shape('navbar', 0, 0, 1024, 88, 'Work list', {
+          id: 'title_bar',
+          look: { background: '#12162d', border: 'none', text_color: '#ffffff' }
+        }),
+        shape('list', 40, 128, 600, 600, 'Order 101\nOrder 102\nOrder 103\nOrder 104', { id: 'jobs' }),
+        shape('card', 680, 128, 304, 400, 'Order 101', { id: 'job_details' }),
+        shape('button', 680, 568, 304, 72, 'Start', {
+          id: 'start_button',
+          look: { background: '#12162d', border: 'none', text_color: '#ffffff' }
+        }),
+        shape('button', 680, 656, 304, 72, 'Finish', { id: 'finish_button' })
+      ]
+    }
+  ],
+  [
+    'form',
+    'Form',
+    'Something that people fill in and send.',
+    {
+      name: 'Form',
+      width: 900,
+      height: 640,
+      rectangles: [
+        shape('label', 60, 40, 600, 52, 'New booking', { id: 'form_title' }),
+        shape('label', 60, 116, 360, 36, 'Name', { id: 'name_label' }),
+        shape('textbox', 60, 156, 780, 64, '', { id: 'name_field' }),
+        shape('label', 60, 244, 360, 36, 'Day', { id: 'day_label' }),
+        shape('dropdown', 60, 284, 380, 64, 'Monday', { id: 'day_field' }),
+        shape('checkbox', 60, 392, 600, 48, 'Send a reminder', { id: 'reminder' }),
+        shape('button', 60, 504, 260, 72, 'Send', {
+          id: 'send_button',
+          look: { background: '#12162d', border: 'none', text_color: '#ffffff' }
+        }),
+        shape('button', 344, 504, 260, 72, 'Cancel', { id: 'cancel_button' })
+      ]
+    }
+  ],
+  [
+    'phone',
+    'Phone screen',
+    'What someone carries with them.',
+    {
+      name: 'Phone screen',
+      width: 390,
+      height: 780,
+      rectangles: [
+        shape('label', 24, 40, 342, 48, 'Your task', { id: 'screen_title' }),
+        shape('card', 24, 112, 342, 230, 'Now', { id: 'now_card' }),
+        shape('list', 24, 366, 342, 260, 'Next\nLater', { id: 'next_tasks' }),
+        shape('button', 24, 664, 342, 76, 'Done', {
+          id: 'done_button',
+          look: { background: '#12162d', border: 'none', text_color: '#ffffff' }
+        })
+      ]
+    }
   ]
 ];
 export function still(display) {

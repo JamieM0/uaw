@@ -1676,7 +1676,7 @@ button.tl-label:hover {
   height: calc(16px * var(--k));
   margin: 0 calc(8px * var(--k));
 }
-.screen .entry {
+.screen .typed {
   background: var(--screen);
 }
 .screen .bare {
@@ -1844,7 +1844,7 @@ button.tl-label:hover {
 }
 .starters {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 20rem));
   gap: var(--s4);
   margin-top: var(--s4);
 }
@@ -1855,6 +1855,11 @@ button.tl-label:hover {
 @container (max-width: 56rem) {
   .begin .starters {
     grid-template-columns: minmax(0, 1fr);
+@container (min-width: 98rem) {
+  .begin .starters {
+    grid-template-columns: repeat(6, minmax(0, 20rem));
+  }
+}
     gap: var(--s4);
   }
   .begin .starters button {
@@ -1908,10 +1913,7 @@ button.tl-label:hover {
   color: var(--soft);
 }
 .begin {
-  width: 100%;
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: var(--s5) var(--s5) var(--s6);
+  padding: var(--s4) var(--edge) var(--s6);
 }
 .begin h3 {
   margin-top: var(--s5);
@@ -2054,6 +2056,21 @@ button.tl-label:hover {
 .mini-limit {
   position: absolute;
   inset: 0 0 auto;
+.mini-nobody {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.125rem;
+  color: var(--bad);
+}
+.mini.mini-code {
+  gap: 0.125rem;
+}
+.mini-code code {
+  line-height: 1.25;
+  color: var(--soft);
+  white-space: pre;
+}
   border-top: 1.5px dashed var(--soft);
 }
 .mini-broke {

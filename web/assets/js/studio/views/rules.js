@@ -2,8 +2,9 @@
    without knowing the language. A rule about the run becomes a Constraint. Older checks of the
    Starting State live in the project's settings and still run. */
 import { btn, icon, field, group, input, area, select, empty } from '../ui.js';
-import { studio, change, configure, recompute, render, undo } from '../session.js';
+import { studio, change, edit, configure, recompute, render, undo } from '../session.js';
 import { resolve } from '../run.js';
+import { addObject, item } from '../edit.js';
 import { addRule, checkFor, dropRule, placeOf, putRule, ruleFrom } from '../rules-source.js';
 import { SEPARATOR, label } from '../model.js';
 import { openAt } from '../source.js';
@@ -15,7 +16,7 @@ import { dialog, confirm, menu, toast } from '../layers.js';
 import { isNumber } from '../time-axis.js';
 import { tracksOf } from '../tracks.js';
 import { FILE } from '../project-files.js';
-import { ruleStarts, workStarts } from './starting-points.js';
+import { RULES, ruleStarts } from './starting-points.js';
 
 const SEVERITY = [
   ['error', 'Error'],
@@ -29,9 +30,9 @@ export function rules(model) {
     return html`<div class="work">
       ${empty(
         'What must always be true?',
-        `A rule is tested against every moment of the run. When one breaks, Studio shows you the minute it happened and what caused it.${model.tasks.length ? '' : ' First, add some work, so that there is a run to test.'}`,
-        btn('open-file', 'Write one in Constraints', { icon: 'code', cls: 'line', arg: 'constraints' }),
-        model.tasks.length ? ruleStarts() : workStarts()
+        `A rule is tested against every moment of the run. When one breaks, Studio shows you the minute it happened and what caused it.${model.tasks.length ? '' : ' There is no run yet, so a rule waits for your first task.'}`,
+        model.tasks.length ? '' : btn('add-task', 'Add your first task', { icon: 'plus', cls: 'line' }),
+        ruleStarts()
       )}
     </div>`;
   const result = (event, off) =>
@@ -149,8 +150,8 @@ const valuesOf = (id, property) => [
       .filter((value) => value != null && typeof value !== 'object')
   )
 ];
-const words = (rule) => {
-  const what = `${thing(rule.object)} ${prop(rule.property).name.toLowerCase()}`;
+const words = (rule, name = thing(rule.object)) => {
+  const what = `${name} ${prop(rule.property).name.toLowerCase()}`;
   return rule.kind === 'limit'
     ? `${what} ${rule.limit === 'min' ? 'never drops below' : 'never goes above'} ${show(rule.value)}`
     : rule.kind === 'end'
@@ -174,6 +175,7 @@ function put(constraints) {
 function ruleForm({ wanted, was, copy } = {}) {
   const model = studio.model;
   if (!model) return;
+  const most = wanted === 'most';
   const kind = KINDS.some(([id]) => id === wanted) ? wanted : 'limit';
   const first =
     model.byId.get(
@@ -182,11 +184,11 @@ function ruleForm({ wanted, was, copy } = {}) {
     (kind === 'limit' && model.objects.find((object) => propertiesOf(object.id, true).length)) ||
     model.objects[0];
   const draft = {
-    group: 'run',
+    group: wanted === 'model' ? 'model' : 'run',
     kind: model.objects.length ? kind : 'write',
     object: first?.id,
     property: '',
-    limit: 'min',
+    limit: most ? 'max' : 'min',
     value: '',
     severity: 'error',
     message: '',
@@ -205,7 +207,14 @@ function ruleForm({ wanted, was, copy } = {}) {
     }
     if (draft.value === '' && draft.property) {
       const value = valuesOf(draft.object, draft.property);
-      draft.value = draft.kind === 'limit' ? 0 : draft.kind === 'end' ? (value.at(-1) ?? '') : '';
+      draft.value =
+        draft.kind === 'limit'
+          ? most
+            ? Math.max(...value.filter((x) => typeof x === 'number'), 0)
+            : 0
+          : draft.kind === 'end'
+            ? (value.at(-1) ?? '')
+            : '';
     }
   };
   const body = () => {
@@ -425,6 +434,30 @@ const cast = (value) =>
         ? false
         : value;
 
+/* An example in a project with nothing to test: the thing it is about comes with it. */
+function startRule(kind) {
+  const { with: example } = RULES.find((start) => start.kind === kind);
+  if (!example || studio.model.objects.length) return ruleForm({ wanted: kind });
+  const { object, values, rule } = example;
+  let made;
+  edit(
+    (sim) => {
+      made = addObject(sim, object, studio.project.settings);
+      Object.assign(item(sim, 'object', made).properties, values);
+    },
+    {
+      flash: true,
+      sources: () => {
+        const message = words(rule, object.name);
+        const id = `${made}.${rule.kind === 'limit' ? rule.limit : rule.kind}_${rule.property}`;
+        const check = checkFor({ ...rule, object: made, message, severity: 'error' });
+        return { constraints: addRule(studio.project.files.constraints, id, message, check).text };
+      }
+    }
+  );
+  toast(`Added ${object.name} and the rule. Open the rule to change it.`);
+}
+
 /* ---------- Checks kept in settings ---------- */
 const camel = (text) => {
   const words = slug(text).split('_');
@@ -625,7 +658,8 @@ function remove(id) {
   toast(`Deleted “${sentence(constraint.note) || humanise(id)}”.`, { text: 'Undo', run: undo });
 }
 export const acts = {
-  'add-rule': (wanted) => ruleForm({ wanted }),
+  'add-rule': () => ruleForm(),
+  'start-rule': startRule,
   'open-rule': editRule,
   'edit-rule': editCustom,
   'custom-menu': customMenu,
