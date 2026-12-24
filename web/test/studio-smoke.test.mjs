@@ -315,6 +315,63 @@ visit('an empty project offers starting points that make a project with no probl
   assert.deepEqual(await files(page), before);
 });
 
+visit(
+  'every starting point of every empty view makes a sound project, and one undo takes it back',
+  async (page) => {
+    await page.locator('[data-act=new]').first().click();
+    await page.locator('.dialog [type=submit]').click();
+    await page.waitForSelector('#head .crumb.name');
+    const before = await files(page);
+    const show = (screen, view) =>
+      page.evaluate(
+        ([screen, view]) => {
+          const { studio, render } = window.WorkSpecStudio;
+          studio.screen = screen;
+          studio.view[screen] = view;
+          render();
+        },
+        [screen, view]
+      );
+    for (const [screen, view, act] of [
+      ['model', 'process', 'start-work'],
+      ['model', 'physical', 'start-places'],
+      ['model', 'digital', 'start-digital'],
+      ['model', 'displays', 'start-display'],
+      ['simulate', 'rules', 'start-rule']
+    ]) {
+      await show(screen, view);
+      const all = page.locator(`.starters [data-act=${act}]`);
+      assert.equal(await all.count(), 6, `${view} fills its rows`);
+      assert.equal(await page.locator('.begin').evaluate((n) => n.getBoundingClientRect().left), 0);
+      for (let index = 0; index < 6; index++) {
+        const name = await all.nth(index).locator('b').last().innerText();
+        await all.nth(index).click();
+        /* These two are written by hand: they open the form for it. */
+        if (await page.locator('.dialog').count()) {
+          assert.ok(view === 'rules' && index > 3, `${name} opens a form`);
+          assert.equal(
+            await page.locator('.dialog [name=kind]:checked').getAttribute('value'),
+            index === 4 ? 'model' : 'write'
+          );
+          await page.keyboard.press('Escape');
+          await page.waitForSelector('.dialog', { state: 'detached' });
+          continue;
+        }
+        assert.notDeepEqual(await files(page), before, name);
+        /* A rule waits for something to run, and the package says so. */
+        assert.deepEqual(
+          await page.evaluate(() => window.WorkSpecStudio.problems().map((problem) => problem.message)),
+          view === 'rules' ? ['Rules cannot be tested yet, because there are no tasks to run'] : [],
+          name
+        );
+        await page.evaluate(() => window.WorkSpecStudio.run('undo'));
+        assert.deepEqual(await files(page), before, `${name} is one undo step`);
+        await show(screen, view);
+      }
+    }
+  }
+);
+
 visit('a plan stays in sight when a panel opens beside it, in the smallest window too', async (page) => {
   const cut = () =>
     page.evaluate(() => {
@@ -709,6 +766,35 @@ visit('project text is never markup, and a file asks for trust before it runs', 
 });
 
 /* Where each name in the timeline is, against the one rule: in its bar, or directly after it on its lead. */
+visit('the playhead is one whole line: a name fades where it crosses', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  for (const [time, crossed] of [
+    [500, ['Clean equipment']],
+    [470, ['Knead dough', 'Mix dough', 'Prepare ingredients']],
+    [620, []]
+  ]) {
+    await page.evaluate((time) => {
+      const { studio, render } = window.WorkSpecStudio;
+      studio.screen = 'simulate';
+      studio.view.simulate = 'timeline';
+      studio.time = time;
+      render();
+    }, time);
+    const found = await page.evaluate(() => {
+      const line = document.querySelector('.tl .head-line').getBoundingClientRect();
+      const at = line.left + line.width / 2;
+      return [...document.querySelectorAll('.tl .beside')].flatMap((name) => {
+        const box = name.getBoundingClientRect();
+        const over = at > box.left && at < box.right;
+        const cut = name.hasAttribute('data-crossed') && parseFloat(name.style.getPropertyValue('--cut'));
+        return over ? [{ text: name.textContent.trim(), off: Math.abs(box.left + cut - at) }] : [];
+      });
+    });
+    assert.deepEqual(found.map((name) => name.text).sort(), crossed);
+    for (const name of found) assert.ok(name.off < 1.5, `${name.text} fades ${name.off}px from the line`);
+  }
+});
+
 /* Every name against the rule: whole in its bar, whole beside it, and cut short only when neither fits. */
 const misplacedNames = () =>
   [...document.querySelectorAll('.tl-row.lane')].flatMap((lane) => {
@@ -784,7 +870,7 @@ visit('the last change names every object and property whole, and each object on
   const side = page.locator('#side');
   assert.equal((await side.boundingBox()).width, 360);
   const last = side.locator('[data-key="moment-changes"]');
-  const cycle = last.locator('.caused').filter({ hasText: 'Run pre vacuum cycle finished' });
+  const cycle = last.locator('.caused').filter({ hasText: 'Run pre-vacuum cycle finished' });
   assert.deepEqual(
     (await cycle.locator('.changed').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim()),
     [

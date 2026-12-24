@@ -69,7 +69,11 @@ export function menu(anchor, items, options = {}) {
           </button>`;
   const layer = popover(
     anchor,
-    html`<div class="menu" role="menu" aria-label="${options.label || 'Menu'}">
+    html`<div
+      class="menu ${options.narrow ? 'narrow' : ''}"
+      role="menu"
+      aria-label="${options.label || 'Menu'}"
+    >
       ${items.filter(Boolean).map(row)}
     </div>`,
     on

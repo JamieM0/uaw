@@ -25,6 +25,7 @@ const PATHS = {
   more: '<path d="M3 8h.1M8 8h.1M13 8h.1" stroke-width="2.4" stroke-linecap="round"/>',
   sun: '<circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>',
   moon: '<path d="M13.2 9.7A5.6 5.6 0 0 1 6.3 2.8a5.6 5.6 0 1 0 6.9 6.9z" stroke-linejoin="round"/>',
+  face: '<circle cx="8" cy="8" r="5.6"/><path d="M6 6.4v.1M10 6.4v.1M5.6 9.4c1.2 1.6 3.6 1.6 4.8 0"/>',
   help: '<circle cx="8" cy="8" r="6"/><path d="M6.2 6.4c0-1 .8-1.7 1.8-1.7s1.8.7 1.8 1.6c0 1.2-1.8 1.4-1.8 2.7M8 11.2v.1"/>',
   agent: '<path d="M8 1.8 9.4 6.6 14.2 8 9.4 9.4 8 14.2 6.6 9.4 1.8 8l4.8-1.4z" stroke-linejoin="round"/>',
   code: '<path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/>',

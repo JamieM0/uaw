@@ -412,7 +412,7 @@ acts.speed = (_, event) =>
         render();
       }
     })),
-    { label: 'Playback speed' }
+    { label: 'Playback speed', narrow: true }
   );
 const sets = Object.assign(
   {

@@ -647,13 +647,13 @@ button.tl-label:hover {
 }
 .plot .past {
   stroke: var(--ink);
+  stroke-width: 2;
 }
 .plot .pt {
   position: absolute;
   left: calc(var(--now) * 1%);
   translate: -50% -50%;
   width: 0.5rem;
-  stroke-width: 2;
   height: 0.5rem;
   border-radius: 50%;
   background: var(--ink);
@@ -1132,9 +1132,6 @@ button.tl-label:hover {
 }
 .outline > button > .i {
   color: var(--soft);
-}
-.outline > button > .glyph {
-  margin-left: -0.125rem;
 }
 .outline .thing {
   padding-left: calc(1.75rem + var(--deep, 0) * 1rem);
@@ -1854,18 +1851,18 @@ button.tl-label:hover {
   gap: var(--s4);
   margin-top: var(--s4);
 }
-/* Three across, or a list with each drawing beside its words. Never two and one alone. */
+/* Six across, three across, or a list with each drawing beside its words: a set always fills its rows. */
 .work:has(> .begin) {
   container-type: inline-size;
 }
-@container (max-width: 56rem) {
-  .begin .starters {
-    grid-template-columns: minmax(0, 1fr);
 @container (min-width: 98rem) {
   .begin .starters {
     grid-template-columns: repeat(6, minmax(0, 20rem));
   }
 }
+@container (max-width: 56rem) {
+  .begin .starters {
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s4);
   }
   .begin .starters button {
@@ -2059,9 +2056,6 @@ button.tl-label:hover {
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
 }
-.mini-limit {
-  position: absolute;
-  inset: 0 0 auto;
 .mini-nobody {
   display: grid;
   place-items: center;
@@ -2077,6 +2071,9 @@ button.tl-label:hover {
   color: var(--soft);
   white-space: pre;
 }
+.mini-limit {
+  position: absolute;
+  inset: 0 0 auto;
   border-top: 1.5px dashed var(--soft);
 }
 .mini-broke {
@@ -2442,7 +2439,8 @@ button.tl-label:hover {
 .slot {
   display: grid;
   place-items: center;
-  width: 5.5rem;
+  width: 100%;
+  min-width: 5.5rem;
   height: 4rem;
   padding: var(--s1);
   border: 1px dashed var(--control);
@@ -2654,7 +2652,7 @@ tr.over .slot {
   border: 0;
 }
 .setting b {
-  font-weight: var(--medium);
+  font-weight: var(--regular);
 }
 .setting small {
   display: block;

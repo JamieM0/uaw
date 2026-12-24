@@ -31,14 +31,12 @@ export const nameField = (emoji, name) =>
   group(
     'Name',
     html`<div class="with-start">
-      ${input('emoji', emoji || '', { max: 8, label: 'Icon, one emoji', placeholder: 'Icon' })}${input(
-        'name',
-        name || '',
-        {
-          max: 200,
-          label: 'Name'
-        }
-      )}
+      <span class="face" title="Icon: one emoji"
+        >${input('emoji', emoji || '', { max: 8, label: 'Icon, one emoji', placeholder: ' ' })}${icon('face')}</span
+      >${input('name', name || '', {
+        max: 200,
+        label: 'Name'
+      })}
     </div>`
   );
 /* A part of a panel, which folds away and stays that way for every item of the same kind.

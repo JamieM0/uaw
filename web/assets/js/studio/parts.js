@@ -13,7 +13,11 @@ import { axis, domain, pack, isNumber } from './time-axis.js';
 export const performerClass = (performer) =>
   performer ? `p${(performer.slot % 8) + 1}${performer.slot > 7 ? ' woven' : ''}` : 'p0';
 export const performerMark = (performer) =>
-  html`<i class="who ${performerClass(performer)}" aria-hidden="true">${performer?.tag || '?'}</i>`;
+  html`<i
+    class="who ${performerClass(performer)}${/[MW]{2}/.test(performer?.tag) ? ' wide' : ''}"
+    aria-hidden="true"
+    >${performer?.tag || '?'}</i
+  >`;
 export const glyph = (object) =>
   html`<span class="glyph" aria-hidden="true"
     >${symbol(object?.emoji) || typeIcon(object?.type || 'location')}</span
@@ -175,10 +179,6 @@ export function taskBar(model, task, timeAxis, name, options = {}) {
   const length = timeAxis.percentAt(task.end) - left;
   const state = status(task, studio.time);
   const text = name?.at === 'in' ? html`<b>${name.text}</b>` : '';
-  return html`<button
-    type="button"
-    class="task ${state} ${performerClass(task.performer)}${left < 0.2 ? ' edge' : ''}"
-    data-key="${task.id}"
   /* For the playhead, which fades the letters it crosses: a time, pixels for each minute, where in the
      name that time is, and how long the name is. */
   const rate = (timeAxis.percentAt(task.start + 1) - timeAxis.percentAt(task.start)) * (options.width / 100);
@@ -188,6 +188,10 @@ export function taskBar(model, task, timeAxis, name, options = {}) {
       : name?.at === 'before'
         ? [task.start, rate, name.room, name.room]
         : [];
+  return html`<button
+    type="button"
+    class="task ${state} ${performerClass(task.performer)}${left < 0.2 ? ' edge' : ''}"
+    data-key="${task.id}"
     data-act="select-task"
     data-arg="${task.id}"
     data-bar="${task.id}"
