@@ -34,6 +34,8 @@ If one broken task stops others, the list shows them folded under it: **4 tasks 
 
 The [Problems reference](/docs/workspec/problems/) defines Problem fields, scopes, provenance, and stable metric IDs. The [Constraint violations reference](/docs/workspec/constraints/violations/) defines domain violation results.
 
+When a value breaks a rule, the Problem says what the value did: **Flour quantity fell to -1 kg at 08:30**. The rule is named below it.
+
 Studio says what is wrong in plain words. When these differ from WorkSpec's own message, or one cause has several reports, **What WorkSpec reports** lists every message with its metric ID.
 
 ## Fix a file that cannot be read

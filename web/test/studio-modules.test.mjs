@@ -448,6 +448,29 @@ test('changes: adding, editing and deleting one leaves the rest of the source as
   assert.ok(!onlyTask(reading.effects, readingOf(CHANGES.replace('hot', 'warm')).effects, 'mix'));
 });
 
+test('a broken rule says what the value did, and keeps the words of the rule', async () => {
+  const { resolve } = await studio('run.js');
+  const { addRule, checkFor } = await studio('rules-source.js');
+  const doc = document();
+  const id = doc.simulation.process.tasks[0].id;
+  const oven = doc.simulation.world.objects.find((object) => object.id === 'oven');
+  oven.properties = { ...oven.properties, temperature_c: 20, state: 'off' };
+  const changes = `WorkSpec.task('${id}').onComplete(() => { change('oven', 'temperature_c', -25); set('oven', 'state', 'on'); });`;
+  const said = (rule, note = 'It holds') => {
+    const whole = { severity: 'error', object: 'oven', message: note, ...rule };
+    const constraints = addRule('', 'a.rule', note, checkFor(whole)).text;
+    const { model } = resolve({ ...files(doc), changes, constraints });
+    const [problem] = model.problems.filter((one) => one.metric_id === 'a.rule');
+    assert.equal(problem.original, `${note}.`);
+    return problem.message;
+  };
+  const heat = { property: 'temperature_c' };
+  assert.equal(said({ ...heat, kind: 'limit', limit: 'min', value: 0 }), 'Oven temperature fell to -5 °C');
+  assert.equal(said({ ...heat, kind: 'limit', limit: 'max', value: 10 }), 'Oven temperature was 20 °C');
+  assert.equal(said({ ...heat, kind: 'end', value: 20 }), 'Oven temperature ended as -5 °C, not 20 °C');
+  assert.equal(said({ property: 'state', kind: 'never', value: 'on' }), 'Oven state became on');
+});
+
 test('undo: an edit is named from what it changed', async () => {
   const { nameEdit } = await studio('edit-names.js');
   const doc = document();

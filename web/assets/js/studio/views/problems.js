@@ -147,7 +147,11 @@ export function problems(model, width) {
                       ${mark(problem)}<b>${problem.message}</b
                       ><time>${problem.time != null ? label(model, problem.time) : ''}</time
                       ><small
-                        >${sentence(WHERE[origin(problem)])}${untested(problem)}${
+                        >${
+                          problem.violation && reworded(problem)
+                            ? `Rule: ${problem.original.replace(/\.$/, '')}`
+                            : `${problem.violation ? 'Broken rule ' : ''}${problem.violation ? WHERE[origin(problem)] : sentence(WHERE[origin(problem)])}`
+                        }${untested(problem)}${
                           problem.times.length > 1 ? `, ${problem.times.length} times` : ''
                         }</small
                       >
@@ -345,11 +349,14 @@ function detail(model, problem, width) {
   const hasFix = fix || nobody || ways;
   const read = tracks.length ? evidence(model, problem, tracks, width) : '';
   const beside = read && width >= BESIDE * remPixels();
-  const facts = html`<h2>${problem.message}</h2>
+  /* When a value broke a rule, the title says when. */
+  const dated = problem.violation && reworded(problem) && problem.time != null;
+  const told = rule?.note || (dated ? problem.original : '');
+  const facts = html`<h2>${problem.message}${dated ? ` at ${label(model, problem.time)}` : ''}</h2>
     <p class="by">
-      ${rule?.note && same(rule.note) !== same(problem.message) ? `${sentence(rule.note).replace(/\.$/, '')}. ` : ''}Found
+      ${told && same(told) !== same(problem.message) ? `${dated ? 'The rule: ' : ''}${sentence(told).replace(/\.$/, '')}. ` : ''}Found
       ${WHERE[origin(problem)]}${reworded(problem) ? '' : html` by <b>${problem.metric_id}</b>`}${
-        problem.time != null
+        problem.time != null && !dated
           ? html`, ${problem.times.length > 1 ? 'first ' : ''}at <b>${label(model, problem.time)}</b>`
           : ''
       }.

@@ -1,7 +1,7 @@
 /* Problems in plain words. WorkSpec writes for whoever reads the files. The most common problems also
    get a sentence for whoever does the work, and the original stays on the Problems screen beside it.
    Nothing here decides what is a problem. */
-import { listed, show } from './format.js';
+import { listed, lower, prop, show, showAs } from './format.js';
 
 /* Each takes the problem and names for things, and returns a sentence, or '' to keep WorkSpec's own. */
 const PLAIN = {
@@ -56,6 +56,27 @@ function clashIn({ context }, { taskById, span }) {
   const { start, end } = context.overlap || {};
   return { tasks: listed(names), when: end > start ? `from ${span(start, end)}` : 'at once' };
 }
+/* What broke a rule: the value that the rule itself reports, and how it got there. Only for a rule about
+   one value. Any other keeps the words its author gave it. */
+const BOUND = /^(?:min|max|not)$/;
+function broke({ violation, objects, time }, { byId, nameOf, valueOf, placeOf }) {
+  const { property, observed, expected } = violation || {};
+  if (!property || observed === null || !/^(?:number|string|boolean)$/.test(typeof observed)) return '';
+  const keys = expected && typeof expected === 'object' ? Object.keys(expected) : null;
+  if (keys ? keys.length !== 1 || !BOUND.test(keys[0]) : typeof expected !== typeof observed) return '';
+  const about = objects.filter((id) => byId.has(id) && valueOf(id, property, time ?? Infinity) === observed);
+  if (about.length !== 1) return '';
+  const [id] = about;
+  if (property === 'location') return `${nameOf(id)} was at ${placeOf(observed)}`;
+  const own = property === 'quantity' ? byId.get(id).properties?.unit : '';
+  const said = (value) => `${showAs(property, value)}${own && typeof value === 'number' ? ` ${own}` : ''}`;
+  const what = `${nameOf(id)} ${lower(prop(property).name)}`;
+  if (!keys) return `${what} ended as ${said(observed)}, not ${said(expected)}`;
+  const was = time == null ? undefined : valueOf(id, property, time - 1e-6);
+  if (typeof observed !== 'number' || typeof was !== 'number')
+    return `${what} ${was === undefined || was === observed ? 'was' : 'became'} ${said(observed)}`;
+  return `${what} ${observed < was ? 'fell to' : observed > was ? 'rose to' : 'was'} ${said(observed)}`;
+}
 export function plainly(problem, model) {
   const { taskById, byId, nameOf } = model;
   const task = taskById.get(problem.context?.task_id);
@@ -64,6 +85,7 @@ export function plainly(problem, model) {
     .map((id) => taskById.get(id))
     .filter((other) => other && !(other.end <= task.start));
   return (
+    broke(problem, model) ||
     PLAIN[problem.metric_id]?.(
       { ...problem, context: problem.context || {} },
       {
@@ -74,6 +96,7 @@ export function plainly(problem, model) {
         idle: !taskById.size,
         clash: clashIn(problem, model)
       }
-    ) || ''
+    ) ||
+    ''
   );
 }

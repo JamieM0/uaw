@@ -208,6 +208,7 @@ export function read({ doc, run, result, text, limit = null }) {
   );
   const multi = end - start > DAY || start >= DAY;
   const span = (from, to) => between({ multi, frame: timeFrame }, from - off, to - off);
+  const valueIn = (id, property, time) => valueAt(series.get(id + SEPARATOR + property) || NONE, time)?.value;
   /* The package names things by ID. People know them by name. */
   for (const problem of problems.flatMap((lead) => [lead, ...lead.also])) {
     problem.tasks = tasksIn(problem).filter((id) => taskById.has(id));
@@ -215,7 +216,9 @@ export function read({ doc, run, result, text, limit = null }) {
       (problem.metric_id === 'generator.execution.failed'
         ? `The Generator stopped: ${names(problem.detail)}`
         : names(problem.detail)) || sentence(problem.title);
-    problem.message = plainly(problem, { taskById, byId, nameOf, span }) || problem.original;
+    problem.message =
+      plainly(problem, { taskById, byId, nameOf, span, placeOf: place, valueOf: valueIn }) ||
+      problem.original;
   }
   followed(problems, taskById);
   return {
