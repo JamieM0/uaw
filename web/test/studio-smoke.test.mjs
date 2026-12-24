@@ -925,16 +925,33 @@ visit('a larger window shows more, not the same things larger', async (page) => 
   await page.locator('.thing-in .st').first().waitFor();
   const zoom = parseInt(await page.locator('.zoom').innerText(), 10);
   assert.ok(zoom <= 200, `the plan fits itself at ${zoom}%`);
-  const silent = await page.evaluate(() =>
-    [...document.querySelectorAll('.thing-in')]
+  /* A thing is silent only where its name and its value have no room side by side. Words are wider on some
+     systems than on others, so the room is measured here: 44px is the mark, the gaps and the padding. */
+  const silent = await page.evaluate(() => {
+    const wide = (text, like) => {
+      const ruler = document.body.appendChild(document.createElement('span'));
+      const { fontFamily, fontSize, fontWeight, letterSpacing } = getComputedStyle(like);
+      Object.assign(ruler.style, { position: 'fixed', visibility: 'hidden', whiteSpace: 'pre' });
+      Object.assign(ruler.style, { fontFamily, fontSize, fontWeight, letterSpacing });
+      ruler.textContent = text;
+      const width = ruler.getBoundingClientRect().width;
+      ruler.remove();
+      return width;
+    };
+    return [...document.querySelectorAll('.thing-in')]
       .filter((thing) => /, ./.test(thing.ariaLabel) && !thing.querySelector('.st'))
-      .map((thing) => {
-        /* With the room it had, so a failure on another system says how far off it was. */
-        const name = thing.querySelector('.cut');
-        return `${thing.ariaLabel} (name ${name?.scrollWidth} in ${thing.style.width})`;
+      .filter((thing) => {
+        const name = thing.querySelector('.cut')?.firstChild?.textContent;
+        if (!name) return true;
+        const value = thing.ariaLabel.slice(name.length + 2);
+        const need = wide(name, thing.querySelector('.cut')) + wide(value, thing) + 44;
+        return need + 4 <= thing.getBoundingClientRect().width;
       })
-  );
-  assert.deepEqual(silent, [], 'every thing in the plan shows its value');
+      .map((thing) => `${thing.ariaLabel} in ${thing.style.width}`);
+  });
+  assert.deepEqual(silent, [], 'every thing with room for its value shows it');
+  const said = await page.locator('.thing-in .st').count();
+  assert.ok(said >= (await page.locator('.thing-in').count()) - 2, `only ${said} things show a value`);
 
   await page.evaluate(() => {
     const { files } = WorkSpecStudio.studio.project;
