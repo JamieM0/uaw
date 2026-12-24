@@ -505,12 +505,13 @@ button.entry:hover {
 }
 .transport {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-content: center;
+  grid-template: 1.1875rem 1rem / auto minmax(0, 1fr) auto;
+  align-content: end;
   align-items: center;
   gap: 0 var(--s2);
   min-width: 0;
-  padding: 0 var(--s1) 0 var(--edge);
+  /* The words under the clock and the times under the strip stand on one line, clear of the window's edge. */
+  padding: 0 var(--s1) 0.4375rem var(--edge);
   border-right: 1px solid var(--line);
 }
 .transport .playbtn {
@@ -535,6 +536,7 @@ button.entry:hover {
   grid-area: 2 / 2 / 3 / -1;
   color: var(--soft);
   font-size: var(--t-12);
+  line-height: 1rem;
 }
 .playbtn {
   display: grid;
@@ -589,7 +591,7 @@ button.entry:hover {
 }
 .marks {
   position: absolute;
-  inset: 0.25rem 0 1.125rem;
+  inset: 0.3125rem 0 1.5625rem;
 }
 .marks i,
 .print i {
@@ -604,8 +606,9 @@ button.entry:hover {
 }
 .strip .ticks {
   position: absolute;
-  inset: auto 0 0.125rem;
+  inset: auto 0 0.4375rem;
   height: 1rem;
+  line-height: 1rem;
 }
 .strip .ticks span {
   position: absolute;
@@ -616,7 +619,7 @@ button.entry:hover {
 }
 .window {
   position: absolute;
-  inset: 0.1875rem auto 0.875rem;
+  inset: 0.125rem auto 1.375rem;
   border: 1.5px solid var(--soft);
   border-radius: var(--r1);
   background: color-mix(in oklab, var(--ink) 5%, transparent);
