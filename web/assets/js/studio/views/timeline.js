@@ -240,18 +240,27 @@ export function timeline(model, width, height) {
         </div>`;
       })}
       <div class="tl-rest"><i></i><span></span></div>
+      ${
+        sel
+          ? html`<div class="tl-over tl-links" aria-hidden="true">
+              ${links(model, sel, lanes, timeAxis, trackWidth, ruler)}
+            </div>`
+          : ''
+      }
       <div class="tl-over" aria-hidden="true">
         ${openProblems()
           .filter((problem) => problem.time != null && problem.time >= from && problem.time <= to)
           .slice(0, 40)
           .map(
             (problem) => html`<i class="broke" style="left:${timeAxis.percentAt(problem.time)}%"></i>`
-          )}${sel ? links(model, sel, lanes, timeAxis, trackWidth, ruler) : ''}${seen ? html`<i class="head-line"></i>` : ''}
+          )}${seen ? html`<i class="head-line"></i>` : ''}
       </div>
     </div>
   </div>`;
 }
-/* The selected task's dependencies, drawn from the end of one bar to the start of the next. */
+/* The selected task's dependencies, drawn from the end of one bar to the start of the next. Between bars
+   too close together for an arrow, the other bar has an outline instead. */
+const SHORTEST = 16;
 function links(model, sel, lanes, timeAxis, trackWidth, ruler) {
   const px = remPixels();
   const at = new Map();
@@ -271,17 +280,23 @@ function links(model, sel, lanes, timeAxis, trackWidth, ruler) {
   return html`<svg class="links">
     ${pairs
       .filter(
-        ([earlier, later]) =>
-          earlier?.scheduled &&
-          later?.scheduled &&
-          at.has(earlier.id) &&
-          at.has(later.id) &&
-          at.get(earlier.id) !== at.get(later.id)
+        ([earlier, later]) => earlier?.scheduled && later?.scheduled && at.has(earlier.id) && at.has(later.id)
       )
       .map(([earlier, later]) => {
         const fromY = at.get(earlier.id);
         const toY = at.get(later.id);
         const down = toY > fromY;
+        if (Math.abs(toY - fromY) - thick < SHORTEST) {
+          const other = earlier === sel ? later : earlier;
+          const x = xOf(other.start);
+          return html`<rect
+            x="${x - 1.5}"
+            y="${at.get(other.id) - 1.5}"
+            width="${Math.max(xOf(other.end) - x + 1, 6)}"
+            height="${thick + 3}"
+            rx="4"
+          />`;
+        }
         const fromX = Math.max(xOf(earlier.start) + 4, xOf(earlier.end) - 6);
         const toX = xOf(later.start) + 7;
         const from = down ? fromY + thick : fromY;

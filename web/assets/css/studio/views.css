@@ -503,6 +503,10 @@ button.tl-label:hover {
 .tl-under {
   z-index: auto;
 }
+/* Over the bars and behind their names */
+.tl-links {
+  z-index: 1;
+}
 .links {
   position: absolute;
   inset: 0;
@@ -510,7 +514,7 @@ button.tl-label:hover {
   height: 100%;
   overflow: visible;
 }
-.links path {
+.links :is(path, rect) {
   fill: none;
   stroke: var(--soft);
   stroke-width: 1.5;
