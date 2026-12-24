@@ -102,8 +102,10 @@ export function objects(model) {
         const mine = list.filter((o) => o.type === group);
         return html`<tbody data-key="${group}">
           <tr class="group">
-            <th scope="rowgroup">${groupName(model, group)} <span>${mine.length}</span></th>
-            <td colspan="6"></td>
+            <th scope="rowgroup" colspan="4">${groupName(model, group)} <span>${mine.length}</span></th>
+            <td class="d3"></td>
+            <td class="d2"></td>
+            <td></td>
           </tr>
           ${mine.map((object) => {
             const quantity = value(model, object.id, 'quantity', time) ?? object.properties?.quantity;

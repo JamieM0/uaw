@@ -88,7 +88,7 @@ export function process(model) {
         <col class="c-lead" />
         <col class="c-perf" />
         <col class="c-when" />
-        <col class="c-short" />
+        <col class="c-short d3" />
         <col class="c-run" />
         ${placed ? html`<col class="c-mid d3" />` : ''}${holding ? html`<col class="c-mid d2" />` : ''}
         <col class="c-mid d1" />
@@ -99,7 +99,7 @@ export function process(model) {
           <th scope="col">Task</th>
           <th scope="col">Performer</th>
           <th scope="col">When</th>
-          <th scope="col">Duration</th>
+          <th scope="col" class="d3">Duration</th>
           <th scope="col">${spanHead(model, 'In the run')}</th>
           ${placed ? html`<th scope="col" class="d3">Location</th>` : ''}${
             holding ? html`<th scope="col" class="d2">Reserves</th>` : ''
@@ -133,7 +133,7 @@ export function process(model) {
                       : `${clockAt(model.frame, task.start)} to ${clockAt(model.frame, task.end)}`
                 }
               </td>
-              <td>${task.scheduled ? minutes(task.end - task.start) : ''}</td>
+              <td class="d3">${task.scheduled ? minutes(task.end - task.start) : ''}</td>
               <td class="tight">${inRun(model, task)}</td>
               ${placed ? words('d3', task.location ? model.place(task.location) : '') : ''}${
                 holding ? words('d2', held(model, task)) : ''

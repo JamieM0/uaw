@@ -56,26 +56,26 @@
   height: 1.5rem;
   background: none;
 }
-.proj .c-lead {
-  width: 24%;
+.table.proj .c-lead {
+  width: 17rem;
 }
-.proj .c-count {
+.table.proj .c-count {
   width: 4rem;
 }
-.proj .c-people {
+.table.proj .c-people {
   width: 5.5rem;
 }
-.proj .c-long {
+.table.proj .c-long {
   width: 6.5rem;
 }
-.proj .c-state {
-  width: 7.5rem;
+.table.proj .c-state {
+  width: 6.75rem;
 }
-.proj .c-kept {
-  width: 9rem;
+.table.proj .c-kept {
+  width: 8rem;
 }
-.proj .c-ago {
-  width: 7.5rem;
+.table.proj .c-ago {
+  width: 6.75rem;
 }
 .proj .called {
   display: flex;
@@ -2600,6 +2600,13 @@ tr.over .slot {
 @container main (max-width: 800px) {
   .table .d3 {
     display: none;
+  }
+  /* What the row is about keeps its name. */
+  .table .c-lead {
+    width: 30%;
+  }
+  .table .c-perf {
+    width: 22%;
   }
   .canvas {
     grid-template-columns: minmax(0, 1fr);

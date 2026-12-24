@@ -304,9 +304,6 @@ textarea.input {
   grid-template-columns: var(--control-h) minmax(0, 1fr);
   gap: var(--s2);
 }
-.form.snug {
-  gap: var(--s1);
-}
 /* A property grid: the label beside its value, one height for every row. Fields are quiet until the pointer
    or the keyboard is on them, so a panel reads as facts first and as a form second. */
 .props {
@@ -997,6 +994,9 @@ button.token:hover {
 }
 #app:not(.no-side, .below, .before) ~ #toast {
   --beside: var(--side);
+}
+#app.at-home ~ #toast {
+  left: 50%;
 }
 #toast:empty {
   display: none;

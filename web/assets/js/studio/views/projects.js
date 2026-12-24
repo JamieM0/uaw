@@ -3,7 +3,7 @@ import { btn, icon } from '../ui.js';
 import { studio, store, enter, render, refreshRows } from '../session.js';
 import { play } from '../clock.js';
 import { readImport } from '../transfer.js';
-import { plural, ago, minutes, showAs } from '../format.js';
+import { plural, ago, minutes, sentence, showAs } from '../format.js';
 import { label, status, value, SEPARATOR } from '../model.js';
 import { fingerprint, lane, plot, clockFace, tickText, ticksOf } from '../parts.js';
 import { panels } from './panels.js';
@@ -36,7 +36,7 @@ const starts = (main) =>
     })}${btn('new', 'New project', { icon: 'plus', cls: main ? 'main' : 'line' })}
   </div>`;
 /* Every list here has the same columns, so the runs in all of them can be compared. */
-const WIDTHS = ['c-lead', '', 'c-count', 'c-people', 'c-long', 'c-state', 'c-kept', 'c-ago', 'c-more'];
+const WIDTHS = ['c-lead', '', 'c-count', 'c-people d2', 'c-long', 'c-state', 'c-kept', 'c-ago', 'c-more'];
 const list = (name, last, rows) =>
   html`<table class="table proj">
     <caption class="sr">
@@ -50,7 +50,7 @@ const list = (name, last, rows) =>
         <th scope="col">Name</th>
         <th scope="col">Run</th>
         <th scope="col" class="end">Tasks</th>
-        <th scope="col" class="end">Performers</th>
+        <th scope="col" class="end d2">Performers</th>
         <th scope="col">Length</th>
         ${last}
       </tr>
@@ -65,9 +65,12 @@ const holds = (summary) =>
   summary?.tasks
     ? html`<td class="tight">${fingerprint(summary)}</td>
         <td class="end">${summary.tasks}</td>
-        <td class="end">${summary.performers}</td>
+        <td class="end d2">${summary.performers}</td>
         <td>${summary.marks?.length ? length(summary) : ''}</td>`
-    : html`<td colspan="4" class="soft">${summary ? 'No tasks yet' : ''}</td>`;
+    : html`<td class="soft">${summary ? 'No tasks yet' : ''}</td>
+        <td></td>
+        <td class="d2"></td>
+        <td></td>`;
 const named = (go, open) =>
   html`<td>
     <span class="called">${go}${open}</span>
@@ -131,7 +134,7 @@ function row(project) {
       }
     </td>
     <td class="soft" title="${kept}">${kept}</td>
-    <td class="soft">${project.updatedAt ? ago(project.updatedAt) : ''}</td>
+    <td class="soft">${project.updatedAt ? sentence(ago(project.updatedAt)) : ''}</td>
     <td class="tight">
       ${btn('project-menu', '', { cls: 'icon', icon: 'more', label: `More for ${name}`, arg: id, menu: true })}
     </td>
@@ -171,7 +174,7 @@ const oldRows = () =>
                   goButton('bring-old', id, called, 'Move', { icon: 'import', off: true }),
                   nameButton('bring-old', id, called)
                 )}
-                <td class="soft">${updatedAt ? ago(updatedAt) : ''}</td>
+                <td class="soft">${updatedAt ? sentence(ago(updatedAt)) : ''}</td>
                 <td class="tight">
                   ${btn('drop-old', '', { cls: 'icon', icon: 'trash', label: `Delete ${called}`, arg: id })}
                 </td>
