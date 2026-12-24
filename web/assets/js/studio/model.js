@@ -139,11 +139,16 @@ export function read({ doc, run, result, text, limit = null }) {
   const tag = (id) => tags.get(id) || tags.set(id, tagFor(nameOf(id), new Set(tags.values()))).get(id);
   for (const object of [...could.filter(isActor), ...could.filter((object) => !isActor(object))])
     tag(object.id);
-  [...performers]
+  /* People without a task are kept apart, so they can be given one. They have their colour already. */
+  const idle = objects
+    .filter((object) => isActor(object) && !performers.some((performer) => performer.id === object.id))
+    .map((object) => ({ id: object.id, name: nameOf(object.id), type: object.type }));
+  const everyone = [...performers, ...idle];
+  [...everyone]
     .sort((a, b) => rank(a.id) - rank(b.id))
     .forEach((performer, slot) => Object.assign(performer, { slot, tag: tag(performer.id) }));
-  const slots = new Map(performers.map((performer) => [performer.id, performer]));
-  for (const performer of performers) {
+  const slots = new Map(everyone.map((performer) => [performer.id, performer]));
+  for (const performer of everyone) {
     performer.tasks = timed.filter((task) => task.performerId === performer.id);
     performer.busy = union(performer.tasks);
   }
@@ -223,6 +228,7 @@ export function read({ doc, run, result, text, limit = null }) {
     timed,
     taskById,
     performers,
+    everyone,
     series,
     life,
     events,

@@ -151,7 +151,7 @@ export function physical(model, width, height) {
       model.timed.filter((task) => task.location === l.id && status(task, time) === 'active')
     ])
   );
-  const slots = new Map(model.performers.map((performer) => [performer.id, performer]));
+  const slots = new Map(model.everyone.map((performer) => [performer.id, performer]));
   const rooms = all.map((l) => ({
     location: l,
     box: canvas.boxOf(l.id, boxes.get(l.id)),

@@ -45,6 +45,7 @@ function doing(model, performer) {
       text: html`<b>${on[0].name}</b>${on.length > 1 ? ` and ${on.length - 1} more` : ''}`,
       until: `to ${when(model, on[0].end)}`
     };
+  if (!performer.tasks.length) return { text: 'No tasks' };
   const next = performer.tasks.find((task) => task.start > time);
   return next
     ? { text: html`Free, then ${next.name}`, until: when(model, next.start) }
@@ -193,7 +194,7 @@ export function moment(model) {
               'Performers',
               html`${loose.map((task) => running(model, task))}
                 <ul class="people">
-                  ${model.performers.map((performer) => person(model, performer))}
+                  ${model.everyone.map((performer) => person(model, performer))}
                 </ul>`,
               html`<span class="heads"
                 ><span title="Share of the run spent at work">Busy</span>${

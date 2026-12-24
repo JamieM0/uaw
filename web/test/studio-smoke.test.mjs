@@ -919,6 +919,69 @@ visit('every change and every broken rule names the task, or the Generator, that
   await page.waitForFunction(() => WorkSpecStudio.studio.file === 'generator');
 });
 
+visit('every actor has a lane, and idle equipment can be given a dragged task', async (page) => {
+  await emptyProject(page, 'Lanes');
+  await page.evaluate(() => {
+    const { studio, recompute, render } = WorkSpecStudio;
+    const doc = JSON.parse(studio.project.files.start);
+    const thing = (id, type, name) => ({ id, type, name, properties: { state: 'idle', role: 'baker' } });
+    doc.simulation.world.objects = [
+      thing('ann', 'actor', 'Ann'),
+      thing('bo', 'actor', 'Bo'),
+      thing('oven', 'equipment', 'Oven')
+    ];
+    const task = (id, actor_id, start) => ({ id, name: id, actor_id, start, duration: '30m' });
+    doc.simulation.process.tasks = [task('mix', 'ann', '08:00'), task('bake', 'bo', '09:00')];
+    studio.project.files.start = JSON.stringify(doc, null, 2);
+    recompute();
+    render();
+  });
+  await go(page, 'Simulate');
+  const lanes = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('.lane')].map((lane) => [
+        lane.dataset.lane,
+        [...lane.querySelectorAll('.task')].map((bar) => bar.dataset.bar).join()
+      ])
+    );
+  const colour = () => page.locator('.lane[data-lane=bo] .tl-label > :first-child').getAttribute('class');
+  const before = await colour();
+  const drag = async (task, lane) => {
+    const bar = await page.locator(`.tl [data-bar=${task}]`).boundingBox();
+    await page.mouse.move(bar.x + 8, bar.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(bar.x + 9, bar.y + 18, { steps: 3 });
+    const to = await page.locator(`[data-lane=${lane}]`).boundingBox();
+    await page.mouse.move(Math.min(Math.max(bar.x + 8, to.x + 8), to.x + to.width - 8), to.y + 10, {
+      steps: 4
+    });
+    await page.mouse.up();
+  };
+  await drag('bake', 'ann');
+  await page.waitForFunction(() => WorkSpecStudio.studio.model.taskById.get('bake').performerId === 'ann');
+  assert.deepEqual(await lanes(), [
+    ['ann', 'mix,bake'],
+    ['bo', '']
+  ]);
+  assert.equal(await colour(), before, 'an idle actor keeps the same colour');
+  const tall = (id) => page.locator(`.lane[data-lane=${id}]`).evaluate((lane) => lane.offsetHeight);
+  assert.equal(await tall('bo'), await tall('ann'), 'an idle lane is as tall as any other');
+  await drag('bake', 'bo');
+  await page.waitForFunction(() => WorkSpecStudio.studio.model.taskById.get('bake').performerId === 'bo');
+  assert.equal(await page.locator('.shelf').count(), 0);
+  await drag('bake', 'oven');
+  await page.waitForFunction(() => WorkSpecStudio.studio.model.taskById.get('bake').performerId === 'oven');
+  assert.deepEqual(
+    (await lanes()).map(([id]) => id),
+    ['ann', 'oven', 'bo']
+  );
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.deepEqual(await lanes(), [
+    ['ann', 'mix'],
+    ['bo', 'bake']
+  ]);
+});
+
 visit('a clash names its tasks and its time, in both of them, and offers two ways out', async (page) => {
   await emptyProject(page, 'Clash');
   await page.evaluate(() => {

@@ -225,7 +225,8 @@ export function lane(model, tasks, timeAxis, width, options = {}) {
     }
     top += BAR_HEIGHT;
   });
-  return { bars, at, height: top + PAD };
+  /* A lane without a task is as tall as a lane with one. */
+  return { bars, at, height: Math.max(top, PAD + BAR_HEIGHT) + PAD };
 }
 export const ticksOf = (m, timeAxis, edge = 1) =>
   timeAxis.ticks.filter(

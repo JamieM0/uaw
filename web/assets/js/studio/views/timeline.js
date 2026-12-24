@@ -16,6 +16,7 @@ import {
   remPixels
 } from '../parts.js';
 import { clamp, humanise, minutes, plural, prop, show, showAs } from '../format.js';
+import { baseType } from '../edit.js';
 import { html, attr } from '../html.js';
 import { dialog } from '../layers.js';
 import { axis } from '../time-axis.js';
@@ -68,9 +69,9 @@ export function tools(model) {
           ><span class="rule opt"></span>`
   }${btn('add-task', 'Add task', { icon: 'plus', cls: 'line' })}`;
 }
-/* Everyone who works, then anyone the schedule could not place. */
+/* Everyone who works, then every actor who could, then work that nobody does. */
 const lanesOf = (model) => {
-  const out = model.performers.map((performer) => ({
+  const out = model.everyone.map((performer) => ({
     performer,
     id: performer.id,
     tasks: performer.tasks
@@ -104,7 +105,13 @@ export function timeline(model, width, height) {
   const seen = time >= from && time <= to;
   const lanes = lanesOf(model)
     .map((row) => ({ ...row, seen: row.tasks.filter((task) => task.end > from && task.start < to) }))
-    .filter((row) => row.seen.length || !model.multi || studio.selection?.id === row.id)
+    .filter(
+      (row) =>
+        row.seen.length ||
+        !model.multi ||
+        baseType(model.sim, row.performer?.type) === 'actor' ||
+        studio.selection?.id === row.id
+    )
     .map((row) => ({ ...row, ...lane(model, row.seen, timeAxis, trackWidth, { drag: true }) }));
   const lost = model.tasks.filter((task) => !task.scheduled);
   const px = remPixels();

@@ -83,6 +83,8 @@ Studio writes these as ordinary code in `changes.workspec.js`, and leaves the re
 | Change its duration | Drag the end of the bar | **Shift+Alt** with left or right |
 | Give it to another performer | Drag it to another lane | **Alt** with up or down |
 
+Every actor has a lane, even one without tasks. Equipment and services without tasks appear along the bottom of the timeline while you drag a task. Drop the task on one to give it the task.
+
 Press **Escape** during a drag to cancel it. A task that starts after other tasks moves with them, so change its start in the Inspector.
 
 ## Inspect state at a time

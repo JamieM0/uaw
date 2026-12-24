@@ -115,8 +115,8 @@ export function panel(model, location) {
                   html`<li>
                     <button type="button" class="entry" data-act="select-object" data-arg="${object.id}">
                       ${
-                        model.performers.some((performer) => performer.id === object.id)
-                          ? performerMark(model.performers.find((performer) => performer.id === object.id))
+                        model.everyone.some((performer) => performer.id === object.id)
+                          ? performerMark(model.everyone.find((performer) => performer.id === object.id))
                           : glyph(object)
                       }<span class="cut">${model.nameOf(object.id)}</span
                       ><span class="t"

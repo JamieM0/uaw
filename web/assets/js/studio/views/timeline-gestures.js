@@ -5,9 +5,10 @@ import { domain } from '../time-axis.js';
 import { studio, render, edit } from '../session.js';
 import { pan, pause, setTime, zoom } from '../clock.js';
 import { clockAt } from '../calendar.js';
-import { $$, $ } from '../html.js';
-import { ready, moveTask, setDuration, item } from '../edit.js';
+import { html, $$, $ } from '../html.js';
+import { isPerformer, ready, moveTask, setDuration, item } from '../edit.js';
 import { toast } from '../layers.js';
+import { typeIcon } from '../icons.js';
 
 export const SNAP = 5;
 
@@ -71,6 +72,24 @@ export function pointer(event) {
   });
   return !band;
 }
+/* Equipment and services that do no task have no lane. They wait along the bottom while a task is dragged. */
+function shelf(model) {
+  const spare = model.objects.filter(
+    (object) =>
+      isPerformer(model.sim, object.type) && !model.everyone.some((performer) => performer.id === object.id)
+  );
+  const node = document.createElement('div');
+  node.className = 'shelf';
+  node.hidden = !spare.length;
+  node.innerHTML = html`<span>Or give it to</span>${spare.map(
+      (object) =>
+        html`<span class="spare" data-lane="${object.id}"
+          >${typeIcon(object.type)}${model.nameOf(object.id)}</span
+        >`
+    )}`;
+  $('#main').append(node);
+  return node;
+}
 function dragTask(event, el) {
   const model = studio.model;
   const task = model.taskById.get(el.dataset.bar);
@@ -85,6 +104,7 @@ function dragTask(event, el) {
   let end = task.end;
   let to = task.performerId;
   let note;
+  let spare;
   if (task.made) return false;
   const row = el.closest('.tl-row');
   document.addEventListener('click', stop, { capture: true, once: true });
@@ -107,6 +127,7 @@ function dragTask(event, el) {
         note = document.createElement('span');
         note.className = 'dim';
         el.append(note);
+        if (!size) spare = shelf(model);
       }
       const snapped = (x) => Math.round(x / SNAP) * SNAP;
       if (size) {
@@ -123,7 +144,7 @@ function dragTask(event, el) {
           .map((n) => n.closest?.('[data-lane]'))
           .find(Boolean);
         to = over?.dataset.lane || task.performerId;
-        for (const r of $$('.tl-row.drop')) r.classList.remove('drop');
+        for (const r of $$('[data-lane].drop')) r.classList.remove('drop');
         if (over && to !== task.performerId) over.classList.add('drop');
         const from = ready(model, task);
         note.textContent = `${from != null && start <= from ? 'As soon as it can' : clockAt(model.frame, start)}${to !== task.performerId ? `, ${model.nameOf(to)}` : ''}`;
@@ -134,10 +155,11 @@ function dragTask(event, el) {
       setTimeout(() => document.removeEventListener('click', stop, true));
       if (!on) return;
       note.remove();
+      spare?.remove();
       el.classList.remove('lifted');
       el.style.translate = '';
       row.style.zIndex = '';
-      for (const r of $$('.tl-row.drop')) r.classList.remove('drop');
+      for (const r of $$('[data-lane].drop')) r.classList.remove('drop');
       if (event.cancelled) return render();
       studio.selection = { kind: 'task', id: task.id };
       if (size) resize(task, end - task.start);
@@ -165,7 +187,7 @@ export function keys(event) {
     if (event.shiftKey) resize(task, task.end - task.start + direction * SNAP);
     else move(task, Math.round(task.start / SNAP) * SNAP + direction * SNAP);
   } else {
-    const ids = studio.model.performers.map((performer) => performer.id);
+    const ids = studio.model.everyone.map((performer) => performer.id);
     const next = ids[ids.indexOf(task.performerId) + direction];
     if (next) {
       move(task, undefined, next);
