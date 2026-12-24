@@ -776,6 +776,60 @@ visit('a name in the timeline is whole, in its bar or beside it, whatever the wi
   }
 });
 
+visit('a larger window shows more, not the same things larger', async (page) => {
+  const wide = (selector) =>
+    page.evaluate((s) => document.querySelector(s).getBoundingClientRect().width, selector);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const narrow = await wide('.proj td[colspan]');
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await page.waitForFunction((was) => {
+    const about = document.querySelector('.proj td[colspan]');
+    return about.getBoundingClientRect().width > was * 1.5;
+  }, narrow);
+
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'steam_sterilisation'));
+  const shares = await page.evaluate(() =>
+    [...document.querySelectorAll('.tasks th')].map((th) => [
+      th.innerText.trim(),
+      th.getBoundingClientRect().width
+    ])
+  );
+  const run = shares.find(([text]) => /10:35/.test(text));
+  assert.ok(
+    shares.every(([, width]) => width <= run[1]),
+    `the run is the widest column: ${JSON.stringify(shares)}`
+  );
+
+  await page.evaluate(() => WorkSpecStudio.run('view-model', 'physical'));
+  await page.locator('.thing-in .st').first().waitFor();
+  const zoom = parseInt(await page.locator('.zoom').innerText(), 10);
+  assert.ok(zoom <= 200, `the plan fits itself at ${zoom}%`);
+  const silent = await page.evaluate(() =>
+    [...document.querySelectorAll('.thing-in')]
+      .filter((thing) => /, ./.test(thing.ariaLabel) && !thing.querySelector('.st'))
+      .map((thing) => thing.ariaLabel)
+  );
+  assert.deepEqual(silent, [], 'every thing in the plan shows its value');
+
+  await page.evaluate(() => {
+    const { files } = WorkSpecStudio.studio.project;
+    files.constraints = `module.exports = {
+      'hot.enough': () => ({
+        time: 560, objects: ['steam_steriliser'], property: 'chamber_temperature_c',
+        observed: 100, expected: { min: 132 }
+      })
+    };`;
+    WorkSpecStudio.recompute();
+    WorkSpecStudio.render();
+  });
+  await page.locator('#head .health').click();
+  await page.locator('.evidence').waitFor();
+  const [facts, chart] = await page.evaluate(() =>
+    ['.versus', '.evidence'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON())
+  );
+  assert.ok(chart.left >= facts.right, 'the values stand beside the facts');
+});
+
 visit('every change and every broken rule names the task, or the Generator, that caused it', async (page) => {
   await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
   await go(page, 'Simulate');

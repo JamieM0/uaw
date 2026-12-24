@@ -36,7 +36,17 @@ const starts = (main) =>
     })}${btn('new', 'New project', { icon: 'plus', cls: main ? 'main' : 'line' })}
   </div>`;
 /* Every list here has the same columns, so the runs in all of them can be compared. */
-const WIDTHS = ['c-lead', '', 'c-count', 'c-people d2', 'c-long', 'c-state', 'c-kept', 'c-ago', 'c-more'];
+const WIDTHS = [
+  'c-lead',
+  'c-run',
+  'c-count',
+  'c-people d2',
+  'c-long',
+  'c-state',
+  'c-kept',
+  'c-ago',
+  'c-more'
+];
 const list = (name, last, rows) =>
   html`<table class="table proj">
     <caption class="sr">
@@ -219,7 +229,7 @@ export function projects(width) {
 function hero(width) {
   const model = studio.demo;
   if (!model) return html`<div class="hero wait"></div>`;
-  const trackWidth = Math.min(width, 1184) - 64 - 48;
+  const trackWidth = Math.min(width - 48, 1920) - 40;
   const [from, to] = domain(model);
   const timeAxis = axis(from, to, trackWidth);
   const heat = model.series.get(`steam_steriliser${SEPARATOR}chamber_temperature_c`);

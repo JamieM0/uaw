@@ -74,7 +74,7 @@ export function objects(model) {
   for (const event of model.events) changes.set(event.object, (changes.get(event.object) || 0) + 1);
   const slot = new Map(model.performers.map((performer) => [performer.id, performer]));
   return html`<div class="work">
-    <table class="table" data-axis="${domain(model).join()}">
+    <table class="table things" data-axis="${domain(model).join()}">
       <caption class="sr">
         Objects, with their state at ${label(model, time)}
       </caption>
@@ -83,7 +83,7 @@ export function objects(model) {
         <col class="c-perf" />
         <col class="c-num" />
         <col class="c-wide" />
-        <col class="d3" />
+        <col class="c-mid d3" />
         <col class="c-short d2" />
         <col class="c-short" />
       </colgroup>

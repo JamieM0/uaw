@@ -95,7 +95,7 @@ export function physical(model, width, height) {
       grid: pixels / 2,
       fine: pixels / 10,
       least: [pixels, pixels],
-      max: 3.2,
+      max: 2,
       pad: [52, 40, 64, 40],
       hold: (b) => b,
       place: (b) => `${num(b.x / pixels)}, ${num(b.y / pixels)} m`,

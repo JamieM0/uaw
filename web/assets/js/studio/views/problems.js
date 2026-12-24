@@ -314,7 +314,9 @@ function detail(model, problem, width) {
   const nobody = task && !task.made && PERFORMER.test(problem.metric_id);
   const ways = waysOut(model, problem);
   const hasFix = fix || nobody || ways;
-  return html`<h2>${problem.message}</h2>
+  const read = tracks.length ? evidence(model, problem, tracks, width) : '';
+  const beside = read && width >= BESIDE * remPixels();
+  const facts = html`<h2>${problem.message}</h2>
     <p class="by">
       ${rule?.note && same(rule.note) !== same(problem.message) ? `${sentence(rule.note).replace(/\.$/, '')}. ` : ''}Found
       ${WHERE[origin(problem)]}${reworded(problem) ? '' : html` by <b>${problem.metric_id}</b>`}${
@@ -384,7 +386,7 @@ function detail(model, problem, width) {
           </div>`
         : ''
     }
-    ${tracks.length ? evidence(model, problem, tracks, width) : ''}
+    ${beside ? '' : read}
     ${
       at.length
         ? html`<h3>Every time it happens</h3>
@@ -438,6 +440,12 @@ function detail(model, problem, width) {
         : ''
     }
     ${reports(problem)}`;
+  return beside
+    ? html`<div class="told">
+        <div>${facts}</div>
+        <div>${read}</div>
+      </div>`
+    : facts;
 }
 /* The task or the Generator behind the value that broke a rule, from the package's own report. */
 function causes(model, problem, objects, property) {
@@ -452,15 +460,20 @@ function causes(model, problem, objects, property) {
     : '';
 }
 /* The values the rule read, on the same clock as everything else. In rem: the list beside them, the air
-   on both sides, the widest they get, and the names in front of them. */
+   on both sides, the widest they get under the facts, and the names in front of them. In a wide window
+   they stand beside the facts. */
 const LIST = 22;
 const PAD = 1;
 const WIDEST = 72;
 const NAMES = 20;
+const BESIDE = 100;
+const FACTS = 34;
+const BETWEEN = 1.5;
 function evidence(model, problem, tracks, width) {
   const [from, to] = domain(model);
   const px = remPixels();
-  const across = Math.min(width - LIST * px - 2 * PAD * px, WIDEST * px);
+  const pane = width - (LIST + 2 * PAD) * px;
+  const across = width >= BESIDE * px ? pane - (FACTS + BETWEEN) * px : Math.min(pane, WIDEST * px);
   const trackWidth = Math.max(240, across - NAMES * px - token('--gutter') - 2);
   const timeAxis = axis(from, to, trackWidth);
   return html`<h3>What it read</h3>

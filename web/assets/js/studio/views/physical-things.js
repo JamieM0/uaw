@@ -2,7 +2,7 @@
 import { remPixels, textWidth, picked, performerMark, glyph } from '../parts.js';
 import { artFor } from '../pictures.js';
 import { value } from '../model.js';
-import { show } from '../format.js';
+import { clamp, show } from '../format.js';
 import { html, attr } from '../html.js';
 
 /* ---------- Things in a place ----------
@@ -24,12 +24,13 @@ export function arrange(model, list, space, slots, time, carried) {
             ? 3
             : 2;
   const sorted = [...list].sort((a, b) => rank(a) - rank(b));
+  const nameWidth = (object) => textWidth(model.nameOf(object.id), 12 * px, 420);
   const pad = 6;
   const innerWidth = space.w - pad * 2;
   const fullHeight = space.h - pad * 2;
   const arty = sorted.filter((o) => look.get(o.id));
   const side = Math.min(76 * px, fullHeight - (list.length > 1 ? 30 * px : 0));
-  const text = Math.max(0, ...arty.map((o) => textWidth(model.nameOf(o.id), 12 * px))) + 20 * px;
+  const text = Math.max(0, ...arty.map((o) => nameWidth(o))) + 20 * px;
   const cell = innerWidth >= side + 84 * px ? Math.min(side + text, innerWidth) : side + 6;
   const big = side >= 40 * px ? arty.slice(0, Math.floor(innerWidth / Math.min(cell, innerWidth))) : [];
   const top = big.length ? side + 6 * px : 0;
@@ -46,12 +47,19 @@ export function arrange(model, list, space, slots, time, carried) {
         ? ''
         : show(state);
   };
-  const long = Math.max(0, ...order.map((o) => textWidth(model.nameOf(o.id), 12 * px))) + 44 * px;
-  const cols = Math.max(1, Math.floor(innerWidth / Math.max(long, 118 * px)));
+  const long = Math.max(0, ...order.map((o) => nameWidth(o))) + 44 * px;
   const lines = Math.max(0, Math.floor(innerHeight / row));
+  /* A value beside each name comes before a second column of names. */
+  const said = Math.max(0, ...order.map((o) => textWidth(words(o), 12 * px))) + 2 * px;
+  const whole = long + clamp(said, 40 * px, 110 * px);
+  const wide = Math.floor(innerWidth / whole);
+  const state = wide > 0 && Math.ceil(order.length / wide) <= lines;
+  const cols = state ? wide : Math.max(1, Math.floor(innerWidth / Math.max(long, 118 * px)));
   const named = innerWidth >= 96 * px && Math.ceil(order.length / cols) <= lines;
-  const cellWidth = innerWidth / cols;
-  const state = cellWidth >= long + 62 * px;
+  /* A value stays near its name, however wide the room is. */
+  const cellWidth = Math.min(innerWidth / cols, state ? whole + 32 * px : Infinity);
+  const says = (object) =>
+    state || (cols === 1 && nameWidth(object) + textWidth(words(object), 12 * px) + 45 * px <= cellWidth);
   const out = [];
   const put = (object, x, y, width, kind, height) => {
     const now = words(object);
@@ -78,7 +86,7 @@ export function arrange(model, list, space, slots, time, carried) {
         aria-label="${name}${now ? `, ${now}` : ''}"
         ${attr(
           'data-tip',
-          kind === 'tiny' || kind === 'big bare' || (!state && !height)
+          kind === 'tiny' || kind === 'big bare' || (!height && !says(object))
             ? `${name}${now ? `, ${now}` : ''}`
             : null
         )}
@@ -95,7 +103,7 @@ export function arrange(model, list, space, slots, time, carried) {
             : html`<span class="cut"
                   >${name}${height && now ? html`<small class="cut">${now}</small>` : ''}</span
                 >${
-                  state && now && !height
+                  now && !height && says(object)
                     ? html`<span class="st cut ${changed ? 'changed' : ''}">${now}</span>`
                     : ''
                 }`

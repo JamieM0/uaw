@@ -1,6 +1,6 @@
 /* ---------- Projects ---------- */
 .home {
-  max-width: 84rem;
+  max-width: 123rem;
   margin: 0 auto;
   padding: var(--s5) var(--s5) var(--s6);
 }
@@ -58,6 +58,9 @@
 }
 .table.proj .c-lead {
   width: 17rem;
+}
+.table.proj .c-run {
+  width: auto;
 }
 .table.proj .c-count {
   width: 4rem;
@@ -772,6 +775,16 @@ button.tl-label:hover {
 }
 .pdet > * {
   max-width: 72rem;
+}
+/* From 1600px the values stand beside the facts. */
+.pdet > .told {
+  display: grid;
+  grid-template-columns: 34rem minmax(0, 1fr);
+  gap: 1.5rem;
+  max-width: none;
+}
+.pdet .told > :last-child h3 {
+  margin-top: 0;
 }
 .pdet h2 {
   max-width: 40rem;
@@ -2566,6 +2579,43 @@ tr.over .slot {
   color: var(--ink);
 }
 
+/* A wider window gives its room to what is drawn against time, and to what is read in full. */
+@container main (min-width: 1580px) {
+  .table.tasks .c-lead,
+  .table.things .c-lead {
+    width: 19rem;
+  }
+  .table.tasks .c-perf,
+  .table.things .c-perf {
+    width: 15rem;
+  }
+  .table.tasks .c-mid,
+  .table.things .c-mid {
+    width: 11rem;
+  }
+  .table.tasks .c-run,
+  .table.things .c-wide {
+    width: auto;
+  }
+}
+@container main (min-width: 2200px) {
+  .table.tasks .c-lead,
+  .table.things .c-lead {
+    width: 22rem;
+  }
+  .table.tasks .c-mid,
+  .table.things .c-mid {
+    width: 18rem;
+  }
+}
+@container main (min-width: 1360px) {
+  .table.proj .c-run {
+    width: 20rem;
+  }
+  .table.proj .c-kept {
+    width: auto;
+  }
+}
 @container main (max-width: 1300px) {
   .table .d1 {
     display: none;
