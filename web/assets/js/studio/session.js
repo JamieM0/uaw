@@ -4,6 +4,7 @@ import { studio, history, layoutOf, saveLayout } from './state.js';
 import { ProjectStore } from './project-store.js';
 import { parseTree, valueOf, rewrite } from './source-tools.js';
 import { resolve, isValid } from './run.js';
+import { nameEdit } from './edit-names.js';
 import { readRules, runRules } from './custom-rules.js';
 import { clamp } from './format.js';
 import { domain, dayRange } from './time-axis.js';
@@ -142,6 +143,7 @@ export function change(next, options = {}) {
   if (options.key && last?.key === options.key && entry.at - last.at < 900) {
     for (const key of changed) last.files[key] = [last.files[key]?.[0] ?? entry.files[key][0], next[key]];
     last.at = entry.at;
+    delete last.name;
   } else {
     history.past.push(entry);
     if (history.past.length > 300) history.past.shift();
@@ -192,6 +194,10 @@ export function edit(mutate, options = {}) {
   render();
   return value;
 }
+/* What Undo and Redo would do next, such as “move Bake bread”, or nothing. */
+const named = (entry) => entry && (entry.name ??= nameEdit(entry.files));
+export const undoes = () => named(history.past.at(-1));
+export const redoes = () => named(history.next.at(-1));
 function travel(from, to, side) {
   const entry = from.pop();
   if (!entry) return;
@@ -204,6 +210,7 @@ function travel(from, to, side) {
   if (entry.selection && side === 0) studio.selection = entry.selection;
   tidy();
   render();
+  toast(`${side ? 'Redone' : 'Undone'}: ${named(entry)}.`);
 }
 export const undo = () => travel(history.past, history.next, 0);
 export const redo = () => travel(history.next, history.past, 1);

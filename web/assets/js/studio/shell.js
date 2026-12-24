@@ -3,7 +3,7 @@ import { $, raw, html } from './html.js';
 import { btn, icon, tabs, count, empty } from './ui.js';
 import * as commands from './commands.js';
 import { studio, momentOpen, roomy, SCREENS, VIEWS } from './state.js';
-import { render, toFix } from './session.js';
+import { redoes, render, toFix, undoes } from './session.js';
 import * as projects from './views/projects.js';
 import { plural, sentence } from './format.js';
 import { status, DAY, label } from './model.js';
@@ -93,22 +93,35 @@ export function head() {
       )}
     </nav>
     ${end(
-      btn(
-        studio.needsCheck ? 'check' : 'view-simulate',
-        studio.fault
-          ? 'Cannot run'
-          : studio.needsCheck
-            ? 'Check now'
-            : count
-              ? plural(count, 'problem')
-              : 'No problems',
-        {
-          arg: studio.needsCheck ? null : 'problems',
-          icon: studio.fault || (known && count) ? 'problem' : studio.needsCheck ? 'refresh' : 'check',
-          cls: `health ${studio.fault || (known && count) ? 'broken' : 'ok'}`,
-          title: studio.fault ? studio.fault.message : 'Show problems'
-        }
-      )
+      html`<span class="btns travel"
+          >${[
+            ['undo', 'Undo', undoes(), 'mod+z'],
+            ['redo', 'Redo', redoes(), 'mod+shift+z']
+          ].map(([act, text, name, keys]) =>
+            btn(act, '', {
+              icon: act,
+              cls: 'icon',
+              label: name ? `${text} ${name}` : `Nothing to ${act}`,
+              title: name ? `${text} ${name} (${commands.keyText(keys)})` : `Nothing to ${act}`,
+              disabled: !name
+            })
+          )}</span
+        >${btn(
+          studio.needsCheck ? 'check' : 'view-simulate',
+          studio.fault
+            ? 'Cannot run'
+            : studio.needsCheck
+              ? 'Check now'
+              : count
+                ? plural(count, 'problem')
+                : 'No problems',
+          {
+            arg: studio.needsCheck ? null : 'problems',
+            icon: studio.fault || (known && count) ? 'problem' : studio.needsCheck ? 'refresh' : 'check',
+            cls: `health ${studio.fault || (known && count) ? 'broken' : 'ok'}`,
+            title: studio.fault ? studio.fault.message : 'Show problems'
+          }
+        )}`
     )}`;
 }
 

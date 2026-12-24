@@ -448,6 +448,48 @@ test('changes: adding, editing and deleting one leaves the rest of the source as
   assert.ok(!onlyTask(reading.effects, readingOf(CHANGES.replace('hot', 'warm')).effects, 'mix'));
 });
 
+test('undo: an edit is named from what it changed', async () => {
+  const { nameEdit } = await studio('edit-names.js');
+  const doc = document();
+  const from = (change) => {
+    const next = structuredClone(doc);
+    change(next.simulation);
+    return nameEdit({ start: [JSON.stringify(doc), JSON.stringify(next)] });
+  };
+  const task = (sim) => sim.process.tasks[0];
+  const name = doc.simulation.process.tasks[0].name || 'Mix';
+  assert.equal(
+    from((sim) => (task(sim).duration = '7m')),
+    `change the duration of ${name}`
+  );
+  assert.equal(
+    from((sim) => (task(sim).start = '09:59')),
+    `move ${name}`
+  );
+  assert.equal(
+    from((sim) => (task(sim).name = 'Other')),
+    'rename Other'
+  );
+  assert.equal(
+    from((sim) => (task(sim).id = 'other_id')),
+    'rename Other id'
+  );
+  assert.equal(
+    from((sim) => sim.process.tasks.push({ id: 'cool_down' })),
+    'add Cool down'
+  );
+  assert.equal(
+    from((sim) => sim.process.tasks.shift()),
+    `delete ${name}`
+  );
+  assert.equal(
+    from((sim) => (sim.meta = { title: 'New' })),
+    'edit Starting State'
+  );
+  assert.equal(nameEdit({ start: ['{', '{}'] }), 'edit Starting State');
+  assert.equal(nameEdit({ constraints: ['', 'a'] }), 'edit Constraints');
+});
+
 test('mistakes: a bracket or quote without its partner is named with its line', async () => {
   const { mistakeIn } = await studio('js-mistakes.js');
   const at = (text, said) => {

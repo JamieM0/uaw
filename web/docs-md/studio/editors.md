@@ -37,7 +37,7 @@ A project opens with **Starting State** and **Changes**. Drag the divider to cha
 
 Studio remembers the open sources and scroll positions for each project.
 
-Select **Format** to format a file. **Undo** and **Redo** apply to the whole project, including edits you make in other views.
+Select **Format** to format a file. **Undo** and **Redo** in the header apply to the whole project, including edits you make in other views. Point at one to see which edit it takes back or repeats, such as **Undo move Bake bread**. The keys are **Cmd+Z** and **Cmd+Shift+Z**, or **Ctrl** in place of **Cmd** on Windows and Linux.
 
 ## Open a source beside a view
 

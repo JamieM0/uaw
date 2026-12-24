@@ -1,6 +1,6 @@
 /* Every command once. The search box, the shortcuts, the menus and the list of shortcuts all read this. */
 import { icon, btn } from './ui.js';
-import { studio, history, undo, redo, openProblems } from './session.js';
+import { studio, history, undo, redo, undoes, redoes, openProblems } from './session.js';
 import { VIEWS, SCREENS } from './state.js';
 import { play, step, setTime, zoom, fit, pause, showing } from './clock.js';
 import { label, taskFinder, DAY } from './model.js';
@@ -263,7 +263,7 @@ export function search(query = '') {
   const model = here() ? studio.model : null;
   const runner = (command) => ({
     group: command.group,
-    text: command.text,
+    text: [command.text, { undo: undoes, redo: redoes }[command.id]?.()].filter(Boolean).join(' '),
     icon: command.icon,
     end: keyText(command.combo),
     act: command.act,

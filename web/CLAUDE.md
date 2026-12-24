@@ -65,7 +65,7 @@ web/
 | Module | Job |
 |---|---|
 | `app.js` | Starts Studio, draws the frame, and sends each event to its handler |
-| `state.js`, `session.js` | What is on screen; the open project, its run, and undo |
+| `state.js`, `session.js`, `edit-names.js` | What is on screen; the open project, its run, and undo; the name of each edit |
 | `shell.js`, `split.js` | The header, toolbar, messages, and playback dock; dragging the dividers |
 | `project-store.js` | Projects in a folder, in the browser, or in memory; trust, checkpoints, images |
 | `project-files.js`, `directories.js`, `old-projects.js` | The files of a project, how to read and write them, and projects from earlier versions |

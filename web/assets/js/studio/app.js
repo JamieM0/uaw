@@ -147,6 +147,12 @@ function followSelection() {
       block: 'nearest'
     });
 }
+/* The last edit undone leaves its button with nothing to do, so the focus goes to the other one. */
+function travel(go) {
+  const held = document.activeElement?.closest('.travel');
+  go();
+  if (held && !$('.travel button:enabled:focus')) $('.travel button:enabled')?.focus();
+}
 /* What stands above a view: its toolbar, and at times a banner or a lesson. A view that fills its room is
    drawn for the height that was left last time, and once more when that turns out to have changed. */
 let above = 44;
@@ -389,8 +395,8 @@ const acts = Object.assign(
   twoVersions.acts,
   version.acts,
   {
-    undo: source.undo,
-    redo: source.redo,
+    undo: () => travel(source.undo),
+    redo: () => travel(source.redo),
     ...Object.fromEntries(
       [
         ['zoom-in', () => canvas.zoomBy(1.25)],

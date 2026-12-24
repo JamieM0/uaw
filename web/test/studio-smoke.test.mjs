@@ -1316,7 +1316,9 @@ visit('several tasks or objects are chosen, moved, given away, copied and delete
   assert.deepEqual(await chosen(), []);
   await page.locator('#toast button', { hasText: 'Undo' }).click();
   assert.equal(await steps(), before + 3);
-  assert.equal(await page.locator('#toast').textContent(), '', 'the message goes with the edit it was about');
+  /* The message goes with the edit it was about, and so does its button. */
+  assert.equal(await page.locator('#toast').textContent(), 'Undone: delete 3 tasks.');
+  assert.equal(await page.locator('#toast button').count(), 0);
 
   /* Objects, and the menu where the pointer is, anywhere on a row. */
   await page.evaluate(() => WorkSpecStudio.run('view-model', 'objects'));
@@ -1609,3 +1611,28 @@ visit(
     assert.equal(await page.evaluate(() => globalThis.ran), undefined);
   }
 );
+
+visit('Undo and Redo are buttons that name the edit', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  const undo = page.locator('#head [data-act=undo]');
+  const redo = page.locator('#head [data-act=redo]');
+  assert.ok((await undo.isDisabled()) && (await redo.isDisabled()));
+  assert.equal(await undo.getAttribute('aria-label'), 'Nothing to undo');
+  const before = await files(page);
+  await page.evaluate(() => WorkSpecStudio.run('select-task', 'bake_bread'));
+  const duration = page.locator('#side [data-set=duration]');
+  await duration.fill('40m');
+  await duration.press('Tab');
+  assert.equal(await undo.getAttribute('aria-label'), 'Undo change the duration of Bake bread');
+  await undo.focus();
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await files(page), before);
+  await page.locator('#toast').getByText('Undone: change the duration of Bake bread.').waitFor();
+  /* The button that was pressed has nothing left to do, so the other one takes the focus. */
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.act), 'redo');
+  await page.keyboard.press('Enter');
+  assert.match((await files(page)).start, /"duration": "40m"/);
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.locator('.palette input').fill('undo');
+  await page.locator('.palette').getByText('Undo change the duration of Bake bread').waitFor();
+});
