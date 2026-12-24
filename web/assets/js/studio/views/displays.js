@@ -1,6 +1,6 @@
 /* Displays: the screens people read and press, drawn as they would see them. */
 import { btn, empty, icon, starter } from '../ui.js';
-import { studio, edit, render, select as choose } from '../session.js';
+import { editable, studio, edit, render, select as choose } from '../session.js';
 import * as canvas from '../canvas.js';
 import * as edits from '../edit.js';
 import { humanise, unique } from '../format.js';
@@ -341,6 +341,7 @@ const beside = (anchor) =>
     ? anchor
     : { x: innerWidth / 2 - 110, y: 90 };
 const newScreen = async () => {
+  if (!editable()) return;
   const name = await ask({ title: 'New screen', label: 'Name', value: '', yes: 'Add screen' });
   if (!name) return;
   const id = onDisplay((display) => {

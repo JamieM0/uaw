@@ -1,6 +1,6 @@
 /* Digital: where data is kept, what is in each place, and what moves between them. */
 import { btn, empty, icon, select, field, input, starter } from '../ui.js';
-import { studio, edit, render, select as choose } from '../session.js';
+import { editable, studio, edit, render, select as choose } from '../session.js';
 import { label } from '../model.js';
 import { picked } from '../parts.js';
 import * as canvas from '../canvas.js';
@@ -225,6 +225,7 @@ export const focusName = () =>
     f?.select();
   });
 function newItem() {
+  if (!editable()) return;
   const model = studio.model;
   const at =
     studio.selection?.kind === 'digital-location'

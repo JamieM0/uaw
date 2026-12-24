@@ -1,5 +1,5 @@
 /* Choosing who does a task, and naming someone new without leaving the task. */
-import { studio, edit, render } from '../session.js';
+import { editable, studio, edit, render } from '../session.js';
 import { html, $, patch } from '../html.js';
 import { field, input, select } from '../ui.js';
 import { ask, toast } from '../layers.js';
@@ -64,6 +64,7 @@ export const performerId = (sim, who) => (who.name ? hire(sim, who.name) : who.i
 export const givePerformer = (taskId, id) =>
   edit((sim) => setAt(item(sim, 'task', taskId), 'actor_id', id), { flash: true });
 async function newPerformer(taskId) {
+  if (!editable()) return render();
   const task = studio.model?.taskById.get(taskId);
   const name = await ask({
     title: 'New performer',

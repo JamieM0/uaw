@@ -29,11 +29,17 @@ export function setting(el, run) {
   }
   return had && !wrong.has(keyFor(el));
 }
-/* Called by a setter that cannot use its value. False when no field is being set. */
+/* Called by a setter that cannot use its value. False when no field that can hold text is being set. */
 export function reject(text) {
-  if (!current) return false;
+  if (!current || /^(select|checkbox|radio|range|color|textarea)/.test(current.type)) return false;
   owner = { project: studio.project, kind: studio.selection?.kind, id: studio.selection?.id };
   wrong.set(keyFor(current), { text, value: current.value });
+  return true;
+}
+/* Enter in a field whose value could not be used, and has not changed since: the reason may be gone. */
+export function tryAgain(el) {
+  if (!el.matches?.('[data-set][aria-invalid]') || wrong.get(keyFor(el))?.value !== el.value) return false;
+  el.dispatchEvent(new Event('change', { bubbles: true }));
   return true;
 }
 /* Escape: the field gets back what the project says. */

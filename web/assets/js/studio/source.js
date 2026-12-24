@@ -612,7 +612,7 @@ export function openProblem(problem) {
     return openAt('start', studio.fault?.offset ?? 0, { editor: true });
   }
 }
-const openFault = () => openAt('start', studio.fault?.offset ?? 0, { editor: true });
+export const openFault = () => openAt('start', studio.fault?.offset ?? 0, { editor: true });
 export async function format(at) {
   const slot = slots[at]
     ? at

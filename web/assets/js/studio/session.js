@@ -7,7 +7,8 @@ import { resolve, isValid } from './run.js';
 import { readRules, runRules } from './custom-rules.js';
 import { clamp } from './format.js';
 import { domain, dayRange } from './time-axis.js';
-import { toast } from './layers.js';
+import { confirm, submitting, toast } from './layers.js';
+import { reject } from './field-errors.js';
 
 /* Filled in by app.js and source.js, so this module needs neither. */
 export const hooks = {
@@ -16,6 +17,7 @@ export const hooks = {
   text() {},
   settle() {},
   clashed() {},
+  openFault() {},
   trust: async () => false,
   entered() {}
 };
@@ -146,16 +148,39 @@ export function change(next, options = {}) {
   settle(changed, options);
   return true;
 }
+/* The mistake that stops the Starting State from being read, if there is one. */
+function mistake() {
+  try {
+    parseTree(studio.project.files.start);
+    return null;
+  } catch (error) {
+    return error;
+  }
+}
+/* A form that changes the Starting State opens only while that file can be read. What someone typed
+   into it would be lost otherwise. */
+export function editable() {
+  const error = mistake();
+  if (!error) return true;
+  confirm({
+    title: `Fix line ${error.line} first`,
+    text: `Studio cannot read the Starting State: ${error.message} Nothing can be added until that line is right.`,
+    yes: `Open line ${error.line}`,
+    danger: false
+  }).then((yes) => yes && hooks.openFault());
+  return false;
+}
 /* A form or canvas edit. mutate gets a copy of the simulation; the smallest text change is worked out from the result. */
 export function edit(mutate, options = {}) {
   let doc;
   try {
     doc = valueOf(parseTree(studio.project.files.start));
   } catch (error) {
-    toast(`Fix line ${error.line} of the Starting State first.`, {
-      text: 'Open it',
-      run: () => goTo('editor')
-    });
+    const why = `Fix line ${error.line} of the Starting State first.`;
+    /* A form stays open with what is in it, and so does a field. Anything else gets a message. */
+    if (submitting()) throw new Error(`${why} What you entered stays here.`);
+    if (!reject(`${why} Then press Enter here.`))
+      toast(why, { text: `Open line ${error.line}`, run: () => hooks.openFault() });
     render();
     return undefined;
   }

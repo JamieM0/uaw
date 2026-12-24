@@ -1,5 +1,5 @@
 /* The New task dialog. */
-import { studio, edit, select as choose } from '../session.js';
+import { editable, studio, edit, select as choose } from '../session.js';
 import { clockAt, readDuration } from '../calendar.js';
 import { SNAP } from './timeline-gestures.js';
 import { dialog } from '../layers.js';
@@ -13,7 +13,7 @@ import { performersOf, performerFields, performerFrom, performerId, watchPerform
 
 export function newTask() {
   const model = studio.model;
-  if (!model) return;
+  if (!model || !editable()) return;
   const people = performersOf(model);
   const from = studio.selection?.kind === 'task' ? model.taskById.get(studio.selection.id) : null;
   const person =

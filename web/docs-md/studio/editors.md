@@ -75,7 +75,7 @@ Edits in **Model** and on the timeline change only the affected lines. Studio ke
 
 Studio checks and runs the project after each edit. To stop this, turn off **Run while I type** in **Settings**. Then press **Cmd/Ctrl+Enter** or select **Check now**. Review the result in [Validation and Problems](/docs/studio/problems/).
 
-If a source has a syntax error, Studio shows its line and keeps the last good run on screen.
+If a source has a syntax error, Studio shows its line and keeps the last good run on screen. While the Starting State has one, forms that add to it do not open, and an Inspector field keeps what you typed. Correct the line, then press **Enter** in that field.
 
 During the tutorial, Studio saves nothing. The tutorial borrows the editors, and your project returns when you leave it.
 

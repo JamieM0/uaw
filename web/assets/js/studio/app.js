@@ -44,7 +44,7 @@ import { token } from './parts.js';
 import { listen, rowKeys, tabKeys, tips } from './events.js';
 import { layerKeys, layerOpen, menu } from './layers.js';
 import { wide, resizeBy, dragSplit } from './split.js';
-import { putBack } from './field-errors.js';
+import { putBack, tryAgain } from './field-errors.js';
 import * as panelParts from './views/panel-parts.js';
 import { el, root, head, dock, banners, fault, bar, VIEW, face, dark, system } from './shell.js';
 import * as sourcePane from './views/source-pane.js';
@@ -278,6 +278,7 @@ hooks.render = () => {
 hooks.place = place;
 hooks.trust = projects.trust;
 hooks.settle = source.commitAll;
+hooks.openFault = source.openFault;
 hooks.clashed = () => twoVersions.chooseVersion();
 
 /* ---------- Actions ---------- */
@@ -505,6 +506,7 @@ document.addEventListener('keydown', (event) => {
     panels.keys?.(event)
   )
     return;
+  if (event.key === 'Enter' && tryAgain(event.target)) return;
   if (event.key === 'Escape' && !event.target.closest?.('.monaco-editor')) {
     if (event.target.matches?.('input, textarea')) {
       if (event.target.matches('#side [data-set]')) putBack(event.target, render);

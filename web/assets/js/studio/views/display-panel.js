@@ -1,6 +1,6 @@
 /* The side panels for a display and for the elements on it. */
 import { btn, area, select, field, group, input, check } from '../ui.js';
-import { studio, render } from '../session.js';
+import { editable, studio, render } from '../session.js';
 import * as edits from '../edit.js';
 import { humanise, plural } from '../format.js';
 import { TYPES, elementMenu } from './displays.js';
@@ -391,6 +391,7 @@ const describe = (model, display, lead) => {
   return `${wordFor(WHEN, lead.trigger)}: ${wordFor(DOES, lead.action).toLowerCase()}${what ? `, ${what}` : ''}`;
 };
 function newInteraction() {
+  if (!editable()) return;
   const model = studio.model;
   const display = current();
   const targets = [

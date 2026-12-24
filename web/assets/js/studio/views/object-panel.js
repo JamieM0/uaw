@@ -1,5 +1,5 @@
 /* The inspector for an object: its values now, its history, and what it starts with. */
-import { studio, edit } from '../session.js';
+import { editable, studio, edit } from '../session.js';
 import { busyShare, whereIs, label, objectAt, status } from '../model.js';
 import { html } from '../html.js';
 import {
@@ -309,6 +309,7 @@ export function typed(text, was) {
   return trimmed;
 }
 const addProperty = () =>
+  editable() &&
   dialog({
     title: 'Add a property',
     body: html`<div class="two">

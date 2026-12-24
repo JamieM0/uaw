@@ -92,6 +92,9 @@ export function menu(anchor, items, options = {}) {
 }
 
 let ids = 0;
+/* True while a dialog does what its main button says. An error then stays in the dialog. */
+let submits = 0;
+export const submitting = () => submits > 0;
 /* body: markup. foot: markup. submit(data, dialog): return false to stay open, or a value to close with. */
 export function dialog(options) {
   $('#toast').replaceChildren();
@@ -160,6 +163,7 @@ export function dialog(options) {
     event.preventDefault();
     if (busy) return;
     busy = true;
+    submits += 1;
     right();
     try {
       const value = await options.submit?.(
@@ -172,6 +176,7 @@ export function dialog(options) {
       layer.error(error.message || String(error));
     } finally {
       busy = false;
+      submits -= 1;
     }
   });
   const first =

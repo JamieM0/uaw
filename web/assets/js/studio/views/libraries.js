@@ -6,7 +6,7 @@ import { glyph } from '../parts.js';
 import { icon, btn } from '../ui.js';
 import { show, plural, humanise, listed, slug } from '../format.js';
 import { picture, pic, byName, everything } from '../pictures.js';
-import { edit, studio } from '../session.js';
+import { editable, edit, studio } from '../session.js';
 import { ask, menu, toast, dialog } from '../layers.js';
 
 export const libsOf = (model) => (model ? edits.librariesOf(model.sim) : {});
@@ -197,7 +197,8 @@ export const setSlot = (lib, look, state, id) =>
   });
 
 export const split = (arg) => arg.split('|');
-const named = (question, taken) =>
+const named = async (question, taken) =>
+  editable() &&
   ask({
     ...question,
     check: (value) =>
@@ -394,6 +395,7 @@ export const acts = {
     ]);
   },
   'library-objects': (id) => {
+    if (!editable()) return;
     const model = studio.model;
     dialog({
       title: `Objects that use ${humanise(id)}`,

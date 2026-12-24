@@ -1,7 +1,7 @@
 /* The inspector for a task. */
 import { performersOf, performerOptions } from './performers.js';
 import { STATUS_WORDS, status, DAY, label } from '../model.js';
-import { studio, openProblems, edit } from '../session.js';
+import { editable, studio, openProblems, edit } from '../session.js';
 import * as edits from '../edit.js';
 import { clockAt, readDuration } from '../calendar.js';
 import { html } from '../html.js';
@@ -223,6 +223,7 @@ const onTask = (f) =>
     }
   );
 function reserve() {
+  if (!editable()) return;
   const model = studio.model;
   const list = model.objects.filter((object) =>
     /equipment|resource|service/.test(edits.baseType(model.sim, object.type))

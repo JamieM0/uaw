@@ -510,6 +510,45 @@ visit('an edit is kept however soon the page closes after it', async (page) => {
   assert.notEqual(await page.evaluate(() => WorkSpecStudio.studio.project.place), 'sample');
 });
 
+visit('while the Starting State cannot be read, nothing takes input that would be lost', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  await page.locator('[data-act=select-task]').first().click();
+  const good = (await files(page)).start;
+  /* Another program leaves out a comma, or puts it back. */
+  const type = (text) =>
+    page.evaluate((next) => {
+      WorkSpecStudio.studio.project.files.start = next;
+      WorkSpecStudio.recompute();
+      WorkSpecStudio.render();
+    }, text);
+
+  /* A form that was already open keeps what is in it. */
+  await page.evaluate(() => WorkSpecStudio.run('add-task'));
+  await page.locator('.dialog [name=name]').fill('Dust the bench');
+  await type(good.replace('"domain": "Bakery Operations",', '"domain": "Bakery Operations"'));
+  await page.locator('.dialog [type=submit]').click();
+  assert.match(await page.locator('.dialog-error').innerText(), /Fix line 6 of the Starting State first/);
+  assert.equal(await page.locator('.dialog [name=name]').inputValue(), 'Dust the bench');
+  await page.keyboard.press('Escape');
+
+  /* A new one does not open. It says what to do, and goes there. */
+  await page.evaluate(() => WorkSpecStudio.run('add-task'));
+  assert.equal(await page.locator('.dialog [name=name]').count(), 0);
+  assert.match(await page.locator('.dialog h2').innerText(), /Fix line 6 first/);
+  await page.keyboard.press('Escape');
+
+  /* A field keeps what was typed, and takes it once the file can be read. */
+  const length = page.locator('#side [data-set=duration]');
+  await length.fill('41m');
+  await length.press('Tab');
+  assert.equal(await length.inputValue(), '41m');
+  assert.match(await page.locator('#side .error').innerText(), /Fix line 6/);
+  await type(good);
+  await length.press('Enter');
+  await page.waitForFunction(() => /"duration": "41m"/.test(WorkSpecStudio.studio.project.files.start));
+  assert.equal(await page.locator('#side .error').count(), 0);
+});
+
 visit('project text is never markup, and a file asks for trust before it runs', async (page) => {
   const hostile = '<img src=x onerror="window.__hit=1">';
   const doc = {
