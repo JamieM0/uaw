@@ -332,6 +332,13 @@ function joined(problems) {
 }
 export const open = (m) => m.problems.filter((problem) => problem.severity !== 'info');
 
+/* The time between someone's first and last task when they have no work. */
+export const idleTime = ({ tasks, busy }) =>
+  tasks.length ? Math.max(...tasks.map((task) => task.end)) - tasks[0].start - busy : 0;
+/* The part of the whole run in which a performer works, in percent. */
+export const busyShare = (model, performer) =>
+  Math.round((performer.busy / (model.end - model.start || 1)) * 100);
+
 /* ---------- Reading a moment ---------- */
 /* A plan is kept in pixels. This many make a metre. */
 export const ppu = (model) => model.sim.world?.layout?.meta?.pixels_per_unit || 20;

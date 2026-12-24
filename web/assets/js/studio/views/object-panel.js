@@ -1,8 +1,22 @@
 /* The inspector for an object: its values now, its history, and what it starts with. */
 import { studio, edit } from '../session.js';
-import { whereIs, label, objectAt, status } from '../model.js';
+import { busyShare, whereIs, label, objectAt, status } from '../model.js';
 import { html } from '../html.js';
-import { head, running, byName, nowhere, idField, setField, refuse, moved, now } from './panel-parts.js';
+import {
+  byName,
+  head,
+  idField,
+  moved,
+  named,
+  nameField,
+  now,
+  nowhere,
+  props,
+  refuse,
+  running,
+  section,
+  setField
+} from './panel-parts.js';
 import { symbol, humanise, prop, showAs, minutes, show, slug } from '../format.js';
 import { pick, icon, select, input, field, group, btn } from '../ui.js';
 import { clockAt } from '../calendar.js';
@@ -58,44 +72,48 @@ function objectNow(model, object, person) {
   );
   const still = model.run ? [] : Object.entries(object.properties || {});
   return html`${on.length ? html`<div class="sec">${on.map((x) => running(model, x))}</div>` : ''}
-    <div class="sec">
-      <dl class="facts">
-        ${live
-          .sort((a, b) => order(a) - order(b))
-          .filter((s) => s.now.value !== undefined)
-          .map((series) => {
-            const since = series.now.time !== -Infinity && series.now.time >= model.start;
-            return html`<dt>${prop(series.property).name}</dt>
-              <dd class="${since ? 'live' : ''}">
-                ${
-                  series.property === 'location'
-                    ? model.place(series.now.value)
-                    : showAs(series.property, series.now.value)
-                }${since ? html`<small>since ${label(model, series.now.time)}</small>` : ''}
-              </dd>`;
-          })}${still.map(
-          ([key, value]) =>
-            html`<dt>${prop(key).name}</dt>
-              <dd>${showAs(key, value)}</dd>`
-        )}
-      </dl>
-    </div>
-    ${
-      person
-        ? html`<div class="sec">
-            <h3>Work<span>${minutes(person.busy)}</span></h3>
-            ${person.tasks
-              .slice(0, 30)
-              .map(
-                (task) =>
-                  html`<button type="button" class="entry" data-act="select-task" data-arg="${task.id}">
-                    ${ring(task, time)}<span>${task.name}</span
-                    ><span class="t">${label(model, task.start)}</span>
-                  </button>`
-              )}
-          </div>`
-        : ''
-    }`;
+  ${section(
+    'object-now',
+    'Values',
+    html`<dl class="facts">
+      ${live
+        .sort((a, b) => order(a) - order(b))
+        .filter((s) => s.now.value !== undefined)
+        .map((series) => {
+          const since = series.now.time !== -Infinity && series.now.time >= model.start;
+          return html`<dt>${prop(series.property).name}</dt>
+            <dd class="${since ? 'live' : ''}">
+              ${
+                series.property === 'location'
+                  ? model.place(series.now.value)
+                  : showAs(series.property, series.now.value)
+              }${since ? html`<small>since ${label(model, series.now.time)}</small>` : ''}
+            </dd>`;
+        })}${still.map(
+        ([key, value]) =>
+          html`<dt>${prop(key).name}</dt>
+            <dd>${showAs(key, value)}</dd>`
+      )}
+    </dl>`
+  )}
+  ${
+    person
+      ? section(
+          'object-work',
+          'Work',
+          html`${person.tasks
+            .slice(0, 30)
+            .map(
+              (task) =>
+                html`<button type="button" class="entry" data-act="select-task" data-arg="${task.id}">
+                  ${ring(task, time)}<span class="cut">${task.name}</span
+                  ><span class="t">${label(model, task.start)}</span>
+                </button>`
+            )}`,
+          html`<span>${minutes(person.busy)}, ${busyShare(model, person)}% of the run</span>`
+        )
+      : ''
+  }`;
 }
 function objectLog(model, object) {
   const time = studio.time;
@@ -153,7 +171,7 @@ function objectForm(model, object) {
   const sim = model.sim;
   const raw = edits.item(sim, 'object', object.id);
   if (!raw) return '';
-  const props = raw.properties || {};
+  const values = raw.properties || {};
   const known = edits.fieldsOf(sim, raw.type);
   const types = edits.typesOf(sim, studio.project.settings);
   const libs = edits.librariesOf(sim);
@@ -161,7 +179,7 @@ function objectForm(model, object) {
   const used = new Set(['state', ...known.map((f) => f[0])]);
   const control = ([property, , kind, unit]) =>
     kind === 'display'
-      ? select('prop', [['', 'None'], ...model.displays.map(byName)], props[property] ?? '', {
+      ? select('prop', [['', 'None'], ...model.displays.map(byName)], values[property] ?? '', {
           arg: property
         })
       : kind === 'boolean'
@@ -171,14 +189,14 @@ function objectForm(model, object) {
               ['true', 'Yes'],
               ['false', 'No']
             ],
-            String(props[property] ?? false),
+            String(values[property] ?? false),
             { arg: property }
           )
         : input(
             'prop',
-            props[property] !== null && typeof props[property] === 'object'
-              ? JSON.stringify(props[property])
-              : (props[property] ?? ''),
+            values[property] !== null && typeof values[property] === 'object'
+              ? JSON.stringify(values[property])
+              : (values[property] ?? ''),
             {
               arg: property,
               number: kind === 'number',
@@ -186,56 +204,49 @@ function objectForm(model, object) {
               placeholder: kind === 'number' ? '' : undefined
             }
           );
-  const extra = Object.entries(props).filter(([key]) => !used.has(key));
+  const extra = Object.entries(values).filter(([key]) => !used.has(key));
   const states = lib?.states || [];
-  return html`<div class="sec form">
-      <div class="with-start">
-        ${field(
-          'Icon',
-          input('emoji', raw.emoji || '', { max: 8, label: 'Icon, one emoji' })
-        )}${field('Name', input('name', raw.name || '', { max: 200 }))}
-      </div>
-      <div class="two">
-        ${field(
-          'Type',
-          select(
-            'type',
-            [
-              ...types.map((x) => [x[0], x[1]]),
-              ...(types.some((x) => x[0] === raw.type) ? [] : [[raw.type, `${raw.type} (unknown)`]])
-            ],
-            raw.type
-          )
-        )}${field(
-          'Location',
-          select('location', [nowhere, ...model.locations.map(byName)], raw.location || '')
-        )}
-      </div>
-      ${field(
-        'State when the run starts',
+  return html`${section(
+    'object-about',
+    'Properties',
+    props(
+      nameField(raw.emoji, raw.name),
+      idField(raw.id),
+      field(
+        'Type',
+        select(
+          'type',
+          [
+            ...types.map((x) => [x[0], x[1]]),
+            ...(types.some((x) => x[0] === raw.type) ? [] : [[raw.type, `${raw.type} (unknown)`]])
+          ],
+          raw.type
+        )
+      ),
+      field('Location', select('location', [nowhere, ...model.locations.map(byName)], raw.location || ''))
+    )
+  )}${section(
+    'object-values',
+    'When the run starts',
+    named(
+      field(
+        'State',
         lib
           ? select(
               'prop',
               [
-                ...(states.includes(props.state)
+                ...(states.includes(values.state)
                   ? []
-                  : [[props.state ?? '', show(props.state ?? 'Not set')]]),
+                  : [[values.state ?? '', show(values.state ?? 'Not set')]]),
                 ...states.map((s) => [s, show(s)])
               ],
-              props.state,
+              values.state,
               { arg: 'state' }
             )
-          : input('prop', props.state ?? '', { arg: 'state' })
-      )}
-      ${pairs(known).map(
-        (row) =>
-          html`<div class="${row.length > 1 ? 'two' : ''}">
-            ${row.map((f) => field(f[1], control(f), { hint: f[4] }))}
-          </div>`
-      )}
-    </div>
-    <div class="sec form">
-      ${extra.map(([key, value]) =>
+          : input('prop', values.state ?? '', { arg: 'state' })
+      ),
+      known.map((one) => field(one[1], control(one), { tip: one[4] })),
+      extra.map(([key, value]) =>
         group(
           prop(key).name,
           html`<div class="with-end">
@@ -246,36 +257,40 @@ function objectForm(model, object) {
             )}${btn('drop-prop', '', { icon: 'x', cls: 'icon', label: `Remove ${prop(key).name}`, arg: key })}
           </div>`
         )
-      )}${btn('add-prop', 'Add a property', { icon: 'plus', cls: 'line' })}
-    </div>
-    <div class="sec form">
-      ${field(
-        'State Library',
+      )
+    ),
+    btn('add-prop', 'Add', { cls: 'link', label: 'Add a property' })
+  )}${section(
+    'object-looks',
+    'Pictures',
+    props(
+      field(
+        'Library',
         select(
           'library',
           [['', 'None'], ...Object.keys(libs).map((key) => [key, humanise(key)])],
           raw.state_library || ''
         ),
         {
+          tip: 'A State Library holds the states this object can be in, and a picture for each.',
           hint: Object.keys(libs).length
-            ? 'The states this object can be in, and a picture for each.'
-            : 'Create one in Assets to give each state a picture.'
+            ? ''
+            : 'Create a State Library in Assets to give each state a picture.'
         }
-      )}${
-        lib && Object.keys(lib.appearances || {}).length
-          ? field(
-              'Appearance',
-              select(
-                'appearance',
-                [['', 'None'], ...Object.keys(lib.appearances).map((key) => [key, humanise(key)])],
-                raw.appearance || ''
-              )
+      ),
+      lib && Object.keys(lib.appearances || {}).length
+        ? field(
+            'Appearance',
+            select(
+              'appearance',
+              [['', 'None'], ...Object.keys(lib.appearances).map((key) => [key, humanise(key)])],
+              raw.appearance || ''
             )
-          : ''
-      }${idField(raw.id)}
-    </div>`;
+          )
+        : ''
+    )
+  )}`;
 }
-const pairs = (l) => l.reduce((a, x, i) => (i % 2 ? a.at(-1).push(x) : a.push([x]), a), []);
 /* Text in a property box, as the value it most plainly means. */
 export function typed(text, was) {
   const trimmed = String(text).trim();
@@ -305,14 +320,9 @@ const addProperty = () =>
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add', { cls: 'main', type: 'submit' })}`,
     submit: (data, handle) => {
       const property = slug(data.get('name'));
-      if (!property) {
-        handle.error('Give the property a name.');
-        return false;
-      }
-      if (now().properties?.[property] !== undefined) {
-        handle.error('This object already has that property.');
-        return false;
-      }
+      if (!property) return handle.wrong('name', 'Give the property a name.');
+      if (now().properties?.[property] !== undefined)
+        return handle.wrong('name', 'This object already has that property.');
       setField(['properties', property], typed(data.get('value')) ?? '');
       return true;
     }

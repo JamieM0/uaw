@@ -134,11 +134,33 @@ export function dialog(options) {
     message.textContent = text;
     layer.body.scrollTop = 0;
   };
+  /* A field that cannot be used says so itself, and gets the cursor. Returns false, so submit can return it. */
+  layer.wrong = (name, text) => {
+    const control = $(`[name="${name}"]`, layer.form);
+    const error = document.createElement('span');
+    error.className = 'error';
+    error.id = `${id}-error`;
+    error.setAttribute('role', 'alert');
+    error.textContent = text;
+    control.closest('.field').append(error);
+    control.setAttribute('aria-invalid', 'true');
+    control.setAttribute('aria-describedby', error.id);
+    control.focus();
+    return false;
+  };
+  const right = () => {
+    $('.error', layer.form)?.remove();
+    const control = $('[aria-invalid]', layer.form);
+    control?.removeAttribute('aria-invalid');
+    control?.removeAttribute('aria-describedby');
+  };
+  layer.form.addEventListener('input', right);
   let busy = false;
   layer.form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (busy) return;
     busy = true;
+    right();
     try {
       const value = await options.submit?.(
         new FormData(layer.form, event.submitter),
@@ -206,10 +228,7 @@ export const ask = (options) =>
     submit: (data, handle) => {
       const value = String(data.get('value')).trim();
       const wrong = !value ? 'Enter a name.' : options.check?.(value);
-      if (wrong) {
-        handle.error(wrong);
-        return false;
-      }
+      if (wrong) return handle.wrong('value', wrong);
       return value;
     }
   }).done;
@@ -230,7 +249,7 @@ export function toast(text, action) {
     () => {
       node.textContent = '';
     },
-    action?.long ? 12000 : action ? 7000 : 3600
+    action ? 7000 : 3600
   );
 }
 /* Keys that belong to an open layer. Returns true when it used the event. */

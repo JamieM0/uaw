@@ -57,22 +57,11 @@ export function newTask() {
       const length = readDuration(data.get('duration'));
       const who = performerFrom(data);
       const clock = data.get('at') == null ? null : parseClock(data.get('at'));
-      if (!name) {
-        handle.error('Say what gets done.');
-        return false;
-      }
-      if (who.error) {
-        handle.error(who.error);
-        return false;
-      }
-      if (!(length > 0)) {
-        handle.error('Enter how long it takes, such as 30 or 1h 15m.');
-        return false;
-      }
-      if (data.get('starts') === 'at' && clock == null) {
-        handle.error('Enter a time, such as 09:30.');
-        return false;
-      }
+      if (!name) return handle.wrong('name', 'Say what gets done.');
+      if (who.error) return handle.wrong('person', who.error);
+      if (!(length > 0)) return handle.wrong('duration', 'Enter how long it takes, such as 30 or 1h 15m.');
+      if (data.get('starts') === 'at' && clock == null)
+        return handle.wrong('at', 'Enter a time, such as 09:30.');
       const id = edit(
         (sim) =>
           addTask(

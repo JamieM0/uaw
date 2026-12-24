@@ -55,7 +55,7 @@ export const studio = {
   playing: false,
   speed: 1,
 
-  /* The timeline. A null range shows the whole run. */
+  /* The timeline. A null range shows the whole run. Null tracks are chosen by Studio, to fill the room. */
   period: 'day',
   timeRange: null,
   tracks: null,
@@ -64,6 +64,8 @@ export const studio = {
   sidePanel: 'inspector',
   inspect: 'now',
   sideWidth: { inspector: 320, source: 544, agent: 400 },
+  /* The sections of the panel that are folded away, by name. */
+  folded: [],
   dock: 'right',
 
   /* The editor. */
@@ -96,8 +98,6 @@ export const studio = {
   oldProjects: [],
   samples: [],
   demo: null,
-  /* True once the introduction to saving has been read. */
-  noticed: false,
   /* True once the page has started and may be drawn. */
   ready: false
 };
@@ -121,18 +121,18 @@ const store = (key, value) => {
 };
 export function restorePrefs() {
   const p = load(PREFS);
-  for (const key of ['speed', 'sideWidth', 'paneRatio', 'dock', 'snapping', 'autoCheck', 'noticed'])
+  for (const key of ['speed', 'sideWidth', 'folded', 'paneRatio', 'dock', 'snapping', 'autoCheck'])
     if (p[key] !== undefined) studio[key] = key === 'sideWidth' ? { ...studio.sideWidth, ...p[key] } : p[key];
 }
 export const savePrefs = () =>
   store(PREFS, {
     speed: studio.speed,
     sideWidth: studio.sideWidth,
+    folded: studio.folded,
     paneRatio: studio.paneRatio,
     dock: studio.dock,
     snapping: studio.snapping,
-    autoCheck: studio.autoCheck,
-    noticed: studio.noticed
+    autoCheck: studio.autoCheck
   });
 /* Where the person was in each project, so opening it again puts them back. */
 export const layoutOf = (id) => load(LAYOUT)[id];

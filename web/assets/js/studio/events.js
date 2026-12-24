@@ -2,6 +2,8 @@
 import { stack, closeAll } from './layers.js';
 import { $$, $ } from './html.js';
 import { clamp } from './format.js';
+import { setting } from './field-errors.js';
+import { render } from './session.js';
 
 /* ---------- Events ----------
    data-act runs on click. data-set runs on change, data-live on every keystroke. A dialog's own handlers win. */
@@ -36,7 +38,9 @@ export function listen(acts, setters) {
   });
   document.addEventListener('change', (event) => {
     const x = event.target;
-    if (x.dataset?.set) run('set', x.dataset.set, x.type === 'checkbox' ? x.checked : x.value, x, event);
+    if (!x.dataset?.set) return;
+    const value = x.type === 'checkbox' ? x.checked : x.value;
+    if (setting(x, () => run('set', x.dataset.set, value, x, event))) render();
   });
   document.addEventListener('input', (event) => {
     const x = event.target;

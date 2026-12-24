@@ -1,15 +1,14 @@
 /* Projects: the first run, the list, and everything done to a project as a whole. */
 import { btn, icon } from '../ui.js';
 import { studio, store, enter, render, refreshRows } from '../session.js';
-import { savePrefs } from '../state.js';
 import { play } from '../clock.js';
 import { readImport } from '../transfer.js';
-import { plural, ago, showAs } from '../format.js';
+import { plural, ago, minutes, showAs } from '../format.js';
 import { label, status, value, SEPARATOR } from '../model.js';
 import { fingerprint, lane, plot, clockFace, tickText, ticksOf } from '../parts.js';
 import { panels } from './panels.js';
 import { html } from '../html.js';
-import { dialog, confirm, layerOpen, menu, toast } from '../layers.js';
+import { dialog, confirm, menu, toast } from '../layers.js';
 import { axis, domain } from '../time-axis.js';
 import { DEMO, sample } from './samples.js';
 import {
@@ -36,85 +35,117 @@ const starts = (main) =>
       cls: 'line'
     })}${btn('new', 'New project', { icon: 'plus', cls: main ? 'main' : 'line' })}
   </div>`;
-const sampleRow = (sample) =>
-  html`<li data-key="${sample.id}">
-    <button
-      type="button"
-      class="go"
-      data-act="run-sample"
-      data-arg="${sample.id}"
-      aria-label="Run ${sample.name}"
-    >
-      ${icon('play')}
-    </button>
-    <div class="nm">
-      <button type="button" class="cut" data-act="open-sample" data-arg="${sample.id}">${sample.name}</button>
-      <p class="cut" data-tip="${sample.text}">${sample.domain}</p>
-    </div>
-    ${fingerprint(sample.summary)}
-    <div class="st">
-      ${sample.summary ? html`<strong>${plural(sample.summary.tasks, 'task')}</strong>${sample.summary.label}` : ''}
-    </div>
-    <span></span>
-  </li>`;
-const PLACE = { folder: (r) => r.folder, browser: () => 'In this browser', memory: () => 'In this tab only' };
+/* Every list here has the same columns, so the runs in all of them can be compared. */
+const WIDTHS = ['c-lead', '', 'c-count', 'c-people', 'c-long', 'c-state', 'c-kept', 'c-ago', 'c-more'];
+const list = (name, last, rows) =>
+  html`<table class="table proj">
+    <caption class="sr">
+      ${name}
+    </caption>
+    <colgroup>
+      ${WIDTHS.map((width) => html`<col class="${width}" />`)}
+    </colgroup>
+    <thead>
+      <tr>
+        <th scope="col">Name</th>
+        <th scope="col">Run</th>
+        <th scope="col" class="end">Tasks</th>
+        <th scope="col" class="end">Performers</th>
+        <th scope="col">Length</th>
+        ${last}
+      </tr>
+    </thead>
+    <tbody>
+      ${rows}
+    </tbody>
+  </table>`;
+const length = ({ days, start, end }) => (days ? plural(days, 'day') : minutes(end - start));
+/* What a project holds, for the columns after its name. */
+const holds = (summary) =>
+  summary?.tasks
+    ? html`<td class="tight">${fingerprint(summary)}</td>
+        <td class="end">${summary.tasks}</td>
+        <td class="end">${summary.performers}</td>
+        <td>${summary.marks?.length ? length(summary) : ''}</td>`
+    : html`<td colspan="4" class="soft">${summary ? 'No tasks yet' : ''}</td>`;
+const named = (go, open) =>
+  html`<td>
+    <span class="called">${go}${open}</span>
+  </td>`;
+const goButton = (act, id, name, text, options = {}) =>
+  html`<button
+    type="button"
+    class="go ${options.off ? 'off' : ''}"
+    data-act="${act}"
+    data-arg="${id}"
+    aria-label="${text} ${name}"
+    ${options.dead ? html`disabled` : ''}
+  >
+    ${icon(options.icon || 'play')}
+  </button>`;
+const nameButton = (act, id, name, dead) =>
+  html`<button
+    type="button"
+    class="name cut"
+    data-act="${act}"
+    data-arg="${id}"
+    title="${name}"
+    ${dead ? html`disabled` : ''}
+  >
+    ${name}
+  </button>`;
+
+const sampleList = (samples) =>
+  list(
+    'Samples',
+    html`<th scope="col" colspan="4">About</th>`,
+    samples.map(
+      ({ id, name, text, summary }) =>
+        html`<tr data-key="${id}">
+          ${named(goButton('run-sample', id, name, 'Run'), nameButton('open-sample', id, name))}${holds(summary)}
+          <td colspan="4" class="soft" title="${text}">${text}</td>
+        </tr>`
+    )
+  );
+const PLACE = { folder: (r) => r.folder, browser: () => 'This browser', memory: () => 'This tab only' };
 function row(project) {
-  const count = project.summary?.problems;
-  const off = project.locked || project.gone;
-  return html`<li data-key="${project.id}">
-    ${
-      project.locked
-        ? html`<button
-            type="button"
-            class="go off"
-            data-act="unlock"
-            data-arg="${project.id}"
-            aria-label="Allow access to ${project.name}"
-          >
-            ${icon('lock')}
-          </button>`
-        : html`<button
-            type="button"
-            class="go ${project.gone ? 'off' : ''}"
-            data-act="run-project"
-            data-arg="${project.id}"
-            aria-label="Run ${project.name}"
-            ${project.gone ? html`disabled` : ''}
-          >
-            ${icon(project.gone ? 'x' : 'play')}
-          </button>`
-    }
-    <div class="nm">
-      <button
-        type="button"
-        class="cut"
-        data-act="${project.locked ? 'unlock' : 'open-project'}"
-        data-arg="${project.id}"
-        ${project.gone ? html`disabled` : ''}
-      >
-        ${project.name}
-      </button>
-      <p class="cut">${PLACE[project.place]?.(project) || ''}</p>
-    </div>
-    ${fingerprint(project.summary)}
-    <div class="st">
-      <strong class="${count && !off ? 'bad' : ''}"
-        >${
-          project.gone
-            ? 'Not found'
-            : project.locked
-              ? 'Needs access'
-              : count
-                ? html`${icon('problem')}${plural(count, 'problem')}`
-                : project.summary
-                  ? 'No problems'
-                  : ''
-        }</strong
-      >${project.updatedAt ? `Edited ${ago(project.updatedAt)}` : ''}
-    </div>
-    ${btn('project-menu', '', { cls: 'icon', icon: 'more', label: `More for ${project.name}`, arg: project.id, menu: true })}
-  </li>`;
+  const { id, name, summary, locked, gone } = project;
+  const count = summary?.problems;
+  const go = locked
+    ? goButton('unlock', id, name, 'Allow access to', { icon: 'lock', off: true })
+    : goButton('run-project', id, name, 'Run', { icon: gone ? 'x' : 'play', off: gone, dead: gone });
+  const kept = PLACE[project.place]?.(project) || '';
+  return html`<tr data-key="${id}">
+    ${named(go, nameButton(locked ? 'unlock' : 'open-project', id, name, gone))}${holds(summary)}
+    <td>
+      ${
+        gone
+          ? 'Not found'
+          : locked
+            ? 'Needs access'
+            : count
+              ? html`<span class="pair bad">${icon('problem')}${plural(count, 'problem')}</span>`
+              : summary
+                ? html`<span class="soft">No problems</span>`
+                : ''
+      }
+    </td>
+    <td class="soft" title="${kept}">${kept}</td>
+    <td class="soft">${project.updatedAt ? ago(project.updatedAt) : ''}</td>
+    <td class="tight">
+      ${btn('project-menu', '', { cls: 'icon', icon: 'more', label: `More for ${name}`, arg: id, menu: true })}
+    </td>
+  </tr>`;
 }
+const projectList = () =>
+  list(
+    'Your projects',
+    html`<th scope="col">Problems</th>
+      <th scope="col">Kept in</th>
+      <th scope="col">Edited</th>
+      <th scope="col"><span class="sr">More</span></th>`,
+    studio.projectRows.map(row)
+  );
 const oldRows = () =>
   !studio.oldProjects.length
     ? ''
@@ -123,36 +154,31 @@ const oldRows = () =>
             >Kept in this browser by an older Studio. Move one to keep using it.</small
           >
         </h2>
-        <ul class="proj">
-          ${studio.oldProjects.map(
-            (project) =>
-              html`<li>
-                <button
-                  type="button"
-                  class="go off"
-                  data-act="bring-old"
-                  data-arg="${project.id}"
-                  aria-label="Move ${project.name}"
-                >
-                  ${icon('import')}
-                </button>
-                <div class="nm">
-                  <button type="button" class="cut" data-act="bring-old" data-arg="${project.id}">
-                    ${project.name || 'Untitled project'}
-                  </button>
-                  <p>${project.updatedAt ? `Edited ${ago(project.updatedAt)}` : 'Older format'}</p>
-                </div>
-                <span></span>
-                <div class="st"></div>
-                ${btn('drop-old', '', {
-                  cls: 'icon',
-                  icon: 'trash',
-                  label: `Delete ${project.name || 'project'}`,
-                  arg: project.id
-                })}
-              </li>`
-          )}
-        </ul>`;
+        <table class="table proj">
+          <caption class="sr">
+            Projects from an earlier version
+          </caption>
+          <colgroup>
+            <col />
+            <col class="c-ago" />
+            <col class="c-more" />
+          </colgroup>
+          <tbody>
+            ${studio.oldProjects.map(({ id, name, updatedAt }) => {
+              const called = name || 'Untitled project';
+              return html`<tr data-key="${id}">
+                ${named(
+                  goButton('bring-old', id, called, 'Move', { icon: 'import', off: true }),
+                  nameButton('bring-old', id, called)
+                )}
+                <td class="soft">${updatedAt ? ago(updatedAt) : ''}</td>
+                <td class="tight">
+                  ${btn('drop-old', '', { cls: 'icon', icon: 'trash', label: `Delete ${called}`, arg: id })}
+                </td>
+              </tr>`;
+            })}
+          </tbody>
+        </table>`;
 
 export function projects(width) {
   const first = !studio.projectRows.length && !studio.oldProjects.length;
@@ -170,9 +196,7 @@ export function projects(width) {
           Samples run in this browser and need no account or folder. Change one and Studio keeps your copy.
         </p>
         <h2>More samples</h2>
-        <ul class="proj">
-          ${more.map(sampleRow)}
-        </ul>
+        ${sampleList(more)}
         <h2>Start your own</h2>
         ${starts(false)}
       </div>
@@ -183,17 +207,9 @@ export function projects(width) {
         <h1>Projects</h1>
         ${starts(true)}
       </div>
-      ${
-        studio.projectRows.length
-          ? html`<ul class="proj">
-              ${studio.projectRows.map(row)}
-            </ul>`
-          : ''
-      }${oldRows()}
+      ${studio.projectRows.length ? projectList() : ''}${oldRows()}
       <h2>Samples</h2>
-      <ul class="proj">
-        ${more.map(sampleRow)}
-      </ul>
+      ${sampleList(more)}
     </div>
   </div>`;
 }
@@ -378,7 +394,11 @@ export function saved() {
   if (project.place === 'memory') return html`${text('problem', 'In this tab only')}${keep}`;
   const words = state === 'saving' ? 'Saving' : 'Saved';
   return project.place === 'browser'
-    ? kept('browser', state === 'saving' ? words : 'Saved in this browser', `${words} in this browser`)
+    ? kept(
+        'browser',
+        state === 'saving' ? words : 'Saved in this browser only',
+        `${words} in this browser only. Clearing the site’s data deletes the project.`
+      )
     : kept('folder', words, `${words} in the folder “${project.dir.name}”`);
 }
 /* What the place means, and the ways to somewhere safer. */
@@ -399,19 +419,6 @@ function placeMenu(_, el) {
     ],
     { label: 'Where this project is kept' }
   );
-}
-/* Said once, the first time Studio keeps a project in the browser. The header says it from then on. */
-export function sayWhereItIsKept() {
-  if (studio.project?.place !== 'browser' || studio.noticed || studio.lesson || studio.screen === 'projects')
-    return;
-  if (store.status.state !== 'saved' || layerOpen()) return;
-  studio.noticed = true;
-  savePrefs();
-  toast('Saved in this browser. Clearing the site’s data deletes it.', {
-    text: 'Save to a folder',
-    run: save,
-    long: true
-  });
 }
 export function banners() {
   const { state, error } = store.status;

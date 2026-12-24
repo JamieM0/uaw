@@ -18,7 +18,7 @@ import {
 import { html } from '../html.js';
 import { btn, icon, field, input, select, check } from '../ui.js';
 import * as edits from '../edit.js';
-import { head, idField } from './panel-parts.js';
+import { head, idField, pair, props, section } from './panel-parts.js';
 import { plural, humanise } from '../format.js';
 import { performerMark } from '../parts.js';
 import { label } from '../model.js';
@@ -43,32 +43,32 @@ export const joined = (model, id) => {
 };
 const links = (model, id, kind) => {
   const all = joined(model, id);
-  return html`<div class="sec">
-    <h3>Connections${btn('connect-to', 'Connect', { cls: 'link', arg: kind, menu: true })}</h3>
-    ${
-      all.length
-        ? html`<ul class="list">
-            ${all.map((connection) => {
-              const other = connection.out ? connection.to : connection.from;
-              return html`<li>
-                <button type="button" class="entry" data-act="select-connection" data-arg="${connection.id}">
-                  ${icon('connect')}<span
-                    >${connection.out ? 'To' : 'From'}
-                    ${nameById(model, other)}${
-                      connection.inner !== id
-                        ? html`<small
-                            >${connection.out ? 'From' : 'To'} ${nameById(model, connection.inner)}</small
-                          >`
-                        : ''
-                    }</span
-                  ><span class="t">${wordFor(LINKS, connection.type)}</span>
-                </button>
-              </li>`;
-            })}
-          </ul>`
-        : html`<p class="soft">Not connected to anything.</p>`
-    }
-  </div>`;
+  return section(
+    'digital-links',
+    'Connections',
+    all.length
+      ? html`<ul class="list">
+          ${all.map((connection) => {
+            const other = connection.out ? connection.to : connection.from;
+            return html`<li>
+              <button type="button" class="entry" data-act="select-connection" data-arg="${connection.id}">
+                ${icon('connect')}<span
+                  >${connection.out ? 'To' : 'From'}
+                  ${nameById(model, other)}${
+                    connection.inner !== id
+                      ? html`<small
+                          >${connection.out ? 'From' : 'To'} ${nameById(model, connection.inner)}</small
+                        >`
+                      : ''
+                  }</span
+                ><span class="t">${wordFor(LINKS, connection.type)}</span>
+              </button>
+            </li>`;
+          })}
+        </ul>`
+      : html`<p class="soft">Not connected to anything.</p>`,
+    btn('connect-to', 'Connect', { cls: 'link', arg: kind, menu: true })
+  );
 };
 export function location(model, s) {
   const location = model.digital.locations.find((location) => location.id === s.id);
@@ -80,13 +80,17 @@ export function location(model, s) {
       /equipment|service/.test(edits.baseType(model.sim, object.type)) ||
       object.id === location.physical_object_id
   );
-  const num = (key, text) => field(text, input('box', String(units[key]), { arg: key, number: true }));
+  const num = (key, text, pre) =>
+    input('box', String(units[key]), { arg: key, number: true, label: text, pre });
   return html`${head(nameOf(location), `${wordFor(STORES, storeType(location))}, ${plural(holds.length, 'item')}`)}
     <div class="side-body">
-      <div class="sec form">
-        ${field('Name', input('name', location.name || '', { max: 200 }))}
-        <div class="two">
-          ${field(
+      ${section(
+        'store-about',
+        'Properties',
+        props(
+          field('Name', input('name', location.name || '', { max: 200 })),
+          idField(location.id),
+          html` ${field(
             'Type',
             select('storage', withOwn(STORES, storeType(location)), storeType(location))
           )}${field(
@@ -97,50 +101,44 @@ export function location(model, s) {
               unit: 'GB'
             })
           )}
-        </div>
-        ${field(
-          'Runs on',
-          select(
-            'plain-field',
-            [['', 'Nothing in particular'], ...machines.map((o) => [o.id, o.name || humanise(o.id)])],
-            location.physical_object_id || '',
-            { arg: 'physical_object_id' }
-          ),
-          { hint: 'The equipment that holds this data.' }
-        )}
-      </div>
-      <div class="sec">
-        <h3>Kept here${btn('add-item', 'Add', { cls: 'link' })}</h3>
-        ${
-          holds.length
-            ? html`<ul class="list">
-                ${holds.map(
-                  (item) =>
-                    html`<li>
-                      <button
-                        type="button"
-                        class="entry"
-                        data-act="select-digital-object"
-                        data-arg="${item.id}"
-                      >
-                        <span class="glyph">${icon(itemIcon(item))}</span><span>${nameOf(item)}</span
-                        ><span class="t"
-                          >${item.properties?.size_mb ? size(item.properties.size_mb) : ''}</span
-                        >
-                      </button>
-                    </li>`
-                )}
-              </ul>`
-            : html`<p class="soft">Nothing is kept here yet.</p>`
-        }
-      </div>
+          ${field(
+            'Runs on',
+            select(
+              'plain-field',
+              [['', 'Nothing in particular'], ...machines.map((o) => [o.id, o.name || humanise(o.id)])],
+              location.physical_object_id || '',
+              { arg: 'physical_object_id' }
+            ),
+            { tip: 'The equipment that holds this data.' }
+          )}`,
+          pair('Position', num('x', 'From the left', 'X'), num('y', 'From the top', 'Y')),
+          pair('Size', num('width', 'Width', 'W'), num('height', 'Height', 'H'))
+        )
+      )}
+      ${section(
+        'store-holds',
+        'Kept here',
+        holds.length
+          ? html`<ul class="list">
+              ${holds.map(
+                (item) =>
+                  html`<li>
+                    <button
+                      type="button"
+                      class="entry"
+                      data-act="select-digital-object"
+                      data-arg="${item.id}"
+                    >
+                      <span class="glyph">${icon(itemIcon(item))}</span><span>${nameOf(item)}</span
+                      ><span class="t">${item.properties?.size_mb ? size(item.properties.size_mb) : ''}</span>
+                    </button>
+                  </li>`
+              )}
+            </ul>`
+          : html`<p class="soft">Nothing is kept here yet.</p>`,
+        btn('add-item', 'Add', { cls: 'link', label: 'Add an item here' })
+      )}
       ${links(model, location.id, 'digital-location')}
-      <div class="sec form">
-        <div class="four">
-          ${num('x', 'Left')}${num('y', 'Top')}${num('width', 'Width')}${num('height', 'Height')}
-        </div>
-        ${idField(location.id)}
-      </div>
     </div>`;
 }
 export function object(model, s) {
@@ -152,10 +150,13 @@ export function object(model, s) {
   const extra = Object.entries(properties).filter(([key]) => !known.has(key));
   return html`${head(nameOf(object), `${wordFor(ITEMS, object.type)}${at ? ` in ${nameById(model, at)}` : ''}`)}
     <div class="side-body">
-      <div class="sec form">
-        ${field('Name', input('name', object.name || '', { max: 200 }))}
-        <div class="two">
-          ${field(
+      ${section(
+        'item-about',
+        'Properties',
+        props(
+          field('Name', input('name', object.name || '', { max: 200 })),
+          idField(object.id),
+          html` ${field(
             'Type',
             select('plain-field', withOwn(ITEMS, object.type), object.type, { arg: 'type' })
           )}${field(
@@ -166,42 +167,36 @@ export function object(model, s) {
               unit: 'MB'
             })
           )}
-        </div>
-        ${field(
-          'Kept in',
-          select(
-            'plain-field',
-            [
-              ['', 'Nowhere yet'],
-              ...model.digital.locations.map((location) => [location.id, nameOf(location)])
-            ],
-            at || '',
-            { arg: 'properties.location_id' }
+          ${field(
+            'Kept in',
+            select(
+              'plain-field',
+              [
+                ['', 'Nowhere yet'],
+                ...model.digital.locations.map((location) => [location.id, nameOf(location)])
+              ],
+              at || '',
+              { arg: 'properties.location_id' }
+            )
+          )}${field(
+            'Permission',
+            select('plain-field', withOwn(RIGHTS, properties.permissions), properties.permissions || '', {
+              arg: 'properties.permissions'
+            })
+          )}`,
+          check('encrypted', 'Encrypted', properties.encrypted === true),
+          extra.map(([key, value]) =>
+            field(
+              humanise(key),
+              input(
+                'any-field',
+                value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value),
+                { arg: `properties.${key}` }
+              )
+            )
           )
-        )}${field(
-          'Permission',
-          select('plain-field', withOwn(RIGHTS, properties.permissions), properties.permissions || '', {
-            arg: 'properties.permissions'
-          })
-        )}${check('encrypted', 'Encrypted', properties.encrypted === true)}
-      </div>
-      ${
-        extra.length
-          ? html`<div class="sec form">
-              ${extra.map(([key, value]) =>
-                field(
-                  humanise(key),
-                  input(
-                    'any-field',
-                    value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value),
-                    { arg: `properties.${key}` }
-                  )
-                )
-              )}
-            </div>`
-          : ''
-      }${links(model, object.id, 'digital-object')}
-      <div class="sec form">${idField(object.id)}</div>
+        )
+      )}${links(model, object.id, 'digital-object')}
     </div>`;
 }
 export function connection(model, s) {
@@ -217,13 +212,14 @@ export function connection(model, s) {
   );
   return html`${head('Connection', `${nameById(model, connection.from)} to ${nameById(model, connection.to)}`)}
     <div class="side-body">
-      <div class="sec form">
-        ${field('From', select('plain-field', ends, connection.from, { arg: 'from' }))}${field(
-          'To',
-          select('plain-field', ends, connection.to, { arg: 'to' })
-        )}
-        <div class="acts">${btn('turn-round', 'Swap direction', { icon: 'refresh', cls: 'line' })}</div>
-        <div class="two">
+      ${section(
+        'link-about',
+        'Properties',
+        props(
+          html`${field('From', select('plain-field', ends, connection.from, { arg: 'from' }))}${field(
+            'To',
+            select('plain-field', ends, connection.to, { arg: 'to' })
+          )}
           ${field(
             'Type',
             select('plain-field', withOwn(LINKS, connection.type), connection.type, { arg: 'type' })
@@ -234,8 +230,6 @@ export function connection(model, s) {
               placeholder: 'For example HTTPS'
             })
           )}
-        </div>
-        <div class="two">
           ${field(
             'Bandwidth',
             input('number-field', properties.bandwidth_mbps ?? '', {
@@ -250,39 +244,40 @@ export function connection(model, s) {
               number: true,
               unit: 'ms'
             })
-          )}
-        </div>
-      </div>
-      <div class="sec">
-        <h3>Used by tasks${model.tasks.length ? btn('add-flow', 'Add', { cls: 'link', menu: true }) : ''}</h3>
-        ${
-          flows.length
-            ? html`<ul class="list">
-                ${flows.map((flow) => {
-                  const task = model.taskById.get(flow.task_id);
-                  return html`<li class="with-end">
-                    <button
-                      type="button"
-                      class="entry"
-                      data-act="select-task"
-                      data-arg="${flow.task_id}"
-                      ${task ? '' : html`disabled`}
-                    >
-                      ${performerMark(task?.performer)}<span
-                        >${task?.name || humanise(flow.task_id || flow.id)}</span
-                      ><span class="t">${task?.scheduled ? label(model, task.start) : ''}</span></button
-                    >${btn('drop-flow', '', {
-                      icon: 'x',
-                      cls: 'icon',
-                      label: `Stop showing data for ${task?.name || flow.id}`,
-                      arg: flow.id
-                    })}
-                  </li>`;
-                })}
-              </ul>`
-            : html`<p class="soft">Add a task, and data moves along this line while it runs.</p>`
-        }
-      </div>
-      <div class="sec form">${idField(connection.id)}</div>
+          )}`,
+          idField(connection.id)
+        ),
+        btn('turn-round', 'Swap ends', { cls: 'link' })
+      )}
+      ${section(
+        'link-tasks',
+        'Used by tasks',
+        flows.length
+          ? html`<ul class="list">
+              ${flows.map((flow) => {
+                const task = model.taskById.get(flow.task_id);
+                return html`<li class="with-end">
+                  <button
+                    type="button"
+                    class="entry"
+                    data-act="select-task"
+                    data-arg="${flow.task_id}"
+                    ${task ? '' : html`disabled`}
+                  >
+                    ${performerMark(task?.performer)}<span
+                      >${task?.name || humanise(flow.task_id || flow.id)}</span
+                    ><span class="t">${task?.scheduled ? label(model, task.start) : ''}</span></button
+                  >${btn('drop-flow', '', {
+                    icon: 'x',
+                    cls: 'icon',
+                    label: `Stop showing data for ${task?.name || flow.id}`,
+                    arg: flow.id
+                  })}
+                </li>`;
+              })}
+            </ul>`
+          : html`<p class="soft">Add a task, and data moves along this line while it runs.</p>`,
+        model.tasks.length ? btn('add-flow', 'Add', { cls: 'link', menu: true }) : ''
+      )}
     </div>`;
 }

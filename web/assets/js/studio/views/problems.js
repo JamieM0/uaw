@@ -3,12 +3,13 @@ import { btn, icon, select, empty } from '../ui.js';
 import { studio, change, problems as all, recompute, render, select as choose } from '../session.js';
 import { pause, setTime } from '../clock.js';
 import { SEPARATOR, label } from '../model.js';
-import { ring, ticksOf, tickText, track, token } from '../parts.js';
+import { remPixels, ring, ticksOf, tickText, track, token } from '../parts.js';
 import { openProblem } from '../source.js';
 import { readRules } from '../custom-rules.js';
 import { humanise, prop, sentence, show, showAs } from '../format.js';
 import { html } from '../html.js';
 import { axis, domain } from '../time-axis.js';
+import { plotted, tracksOf } from '../tracks.js';
 import { correct, suggestedStart } from '../corrections.js';
 import { performersOf, performerOptions } from './performers.js';
 import { ruleStarts, workStarts } from './starting-points.js';
@@ -404,22 +405,26 @@ function detail(model, problem, width) {
     }
     ${reports(problem)}`;
 }
-/* The values the rule read, on the same clock as everything else. */
+/* The values the rule read, on the same clock as everything else. In rem: the list beside them, the air
+   on both sides, the widest they get, and the names in front of them. */
+const LIST = 22;
+const PAD = 1;
+const WIDEST = 72;
+const NAMES = 20;
 function evidence(model, problem, tracks, width) {
   const [from, to] = domain(model);
-  const trackWidth = Math.max(240, Math.min(width, 1328) - 368 - 64 - 224 - token('--gutter') - 2);
+  const px = remPixels();
+  const across = Math.min(width - LIST * px - 2 * PAD * px, WIDEST * px);
+  const trackWidth = Math.max(240, across - NAMES * px - token('--gutter') - 2);
   const timeAxis = axis(from, to, trackWidth);
   return html`<h3>What it read</h3>
     <div class="evidence" data-axis="${from},${to}">
       ${tracks.map(
         (series) =>
-          html`<div
-            class="tl-row state ${series.points.length > 6 && typeof series.points.at(-1).value === 'number' ? 'num' : ''}"
-          >
+          html`<div class="tl-row state ${plotted(series) ? 'num' : ''}">
             <button type="button" class="tl-label" data-act="open-object" data-arg="${series.object}">
-              <span class="name"
-                ><span class="cut">${model.nameOf(series.object)}</span
-                ><small class="cut">${prop(series.property).name}</small></span
+              <span class="name cut"
+                >${model.nameOf(series.object)} <small>${prop(series.property).name}</small></span
               >
             </button>
             <div class="tl-track" data-scrub="view" data-axis="${from},${to}">
@@ -491,8 +496,8 @@ export const acts = {
         : null;
     studio.inspect = 'now';
     const track = objectId && `${objectId}${SEPARATOR}${problem.violation?.property}`;
-    if (track && studio.model.series.has(track) && !studio.tracks.includes(track))
-      studio.tracks = [track, ...studio.tracks];
+    if (track && studio.model.series.has(track) && !tracksOf(studio.model).includes(track))
+      studio.tracks = [track, ...tracksOf(studio.model)];
     pause();
     setTime(moment(studio.model, problem), { force: true });
   },

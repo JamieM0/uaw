@@ -6,6 +6,7 @@ import { glyph, performerMark } from '../parts.js';
 import * as edits from '../edit.js';
 import { humanise, ID_PATTERN, plural, prop } from '../format.js';
 import { panels } from './panels.js';
+import { moment } from './moment.js';
 import { html } from '../html.js';
 import { menu, toast } from '../layers.js';
 import { taskPanel } from './task-panel.js';
@@ -27,15 +28,19 @@ const modes = () =>
     )}${btn('side-close', '', { icon: 'x', cls: 'icon', label: 'Close the panel' })}
   </div>`;
 
-export function side(model) {
+/* pair: there is room for the moment beside what is selected. */
+export function side(model, pair) {
   const body =
     studio.sidePanel === 'source'
       ? panels.source()
       : studio.sidePanel === 'agent'
         ? panels.agent()
-        : model
-          ? inspector(model)
-          : '';
+        : !model
+          ? ''
+          : pair
+            ? html`<div class="half">${inspector(model)}</div>
+                <div class="half">${moment(model)}</div>`
+            : inspector(model);
   return html`<i
       class="split"
       role="separator"
@@ -63,106 +68,6 @@ function inspector(model) {
         )
     }[selection.kind] || (() => panels[selection.kind]?.(model, selection));
   return task() || moment(model);
-}
-/* Why the clock cannot run, and the way out. */
-function blocked(problem) {
-  const start = correct(problem) && suggestedStart(problem);
-  return html`<div class="sec halt">
-    <h3>Playback is blocked</h3>
-    <p>${problem.message}. Fix this and the run can be played again.</p>
-    <div class="acts">
-      ${start ? btn('apply-fix', `Start it at ${start}`, { cls: 'main', arg: problem.key }) : ''}${btn(
-        'problem',
-        'Show the problem',
-        { cls: 'line', arg: problem.key }
-      )}
-    </div>
-  </div>`;
-}
-function moment(model) {
-  const time = studio.time;
-  const on = model.timed.filter((task) => status(task, time) === 'active');
-  const next = model.timed.filter((task) => task.start > time).slice(0, on.length ? 2 : 3);
-  const plain =
-    model.events.findLast((event) => event.time <= time && typeof event.to !== 'number') ||
-    model.events.findLast((event) => event.time <= time);
-  const at = plain?.time;
-  const last = model.events.filter((event) => event.time === at);
-  const broke = openProblems().filter(
-    (problem) => problem.time != null && Math.abs(problem.time - time) < 0.5
-  );
-  return html`<header class="side-head">
-      <h2>At <span data-moment>${label(model, time)}</span></h2>
-    </header>
-    <div class="side-body">
-      ${model.blocked ? blocked(model.blocked) : ''}${broke.map(
-        (problem) =>
-          html`<div class="sec">
-            <button type="button" class="entry bad" data-act="problem" data-arg="${problem.key}">
-              ${icon('problem')}<b>A problem starts here</b><span></span
-              ><span class="d">${problem.message}</span>
-            </button>
-          </div>`
-      )}
-      <div class="sec">
-        <h3>Happening now</h3>
-        ${
-          on.length
-            ? on.map((x) => running(model, x))
-            : html`<p class="soft">
-                ${
-                  !model.timed.length
-                    ? 'There are no tasks yet.'
-                    : model.blocked
-                      ? 'No task is active.'
-                      : time >= model.end
-                        ? 'The run has finished.'
-                        : 'No task is active.'
-                }
-              </p>`
-        }
-      </div>
-      ${
-        last.length
-          ? html`<div class="sec">
-              <h3>Last change<span>${label(model, at)}</span></h3>
-              <ul class="list">
-                ${last.slice(0, 8).map(
-                  (series) =>
-                    html`<li>
-                      <button
-                        type="button"
-                        class="entry"
-                        data-act="select-object"
-                        data-arg="${series.object}"
-                      >
-                        ${glyph(model.byId.get(series.object))}<span>${model.nameOf(series.object)}</span
-                        ><span></span
-                        ><span class="d">${prop(series.property).name}: ${moved(model, series)}</span>
-                      </button>
-                    </li>`
-                )}
-              </ul>
-              ${last.length > 8 ? html`<p class="soft">and ${last.length - 8} more</p>` : ''}
-            </div>`
-          : ''
-      }
-      ${
-        next.length
-          ? html`<div class="sec">
-              <h3>Next</h3>
-              ${next.map(
-                (task) =>
-                  html`<button type="button" class="entry" data-act="go-time" data-arg="${task.start}">
-                    ${performerMark(task.performer)}<span>${task.name}</span
-                    ><span class="t">${label(model, task.start)}</span
-                    ><span class="d">${task.performerName}</span>
-                  </button>`
-              )}
-            </div>`
-          : ''
-      }
-    </div>`;
 }
 function renameId(next) {
   const { kind, id } = studio.selection;

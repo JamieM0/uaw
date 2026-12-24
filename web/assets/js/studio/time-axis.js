@@ -49,8 +49,9 @@ export function pack(tasks) {
   });
   return { rows, count: ends.length || 1 };
 }
-/* The most telling values to show first: the ones that change, names before numbers. */
-export function defaultTracks(model, max = 6) {
+/* The most telling values to show first: the ones that change, names before numbers. `most` is how many,
+   given the best ones in order. */
+export function defaultTracks(model, most) {
   const who = new Set(model.performers.map((performer) => performer.id));
   const number = (series) => typeof series.points.at(-1).value === 'number';
   const live = [...model.series.values()].filter(
@@ -64,11 +65,12 @@ export function defaultTracks(model, max = 6) {
     Math.min(series.points.length, 12) +
     (series.property === 'state' ? 14 : 0) -
     (/pressure/.test(series.property) ? 50 : 0);
-  const top = live.sort((a, b) => score(b) - score(a)).slice(0, max);
+  const ranked = live.sort((a, b) => score(b) - score(a));
+  const top = ranked.slice(0, most(ranked));
   const order = [...new Set(top.map((s) => s.object))];
   return top
     .sort((a, b) => order.indexOf(a.object) - order.indexOf(b.object) || number(a) - number(b))
-    .map((event) => event.key);
+    .map((series) => series.key);
 }
 export const isNumber = (series) =>
   series.points.some((point) => typeof point.value === 'number') &&

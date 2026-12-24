@@ -2,7 +2,8 @@
 import { btn, icon, select, empty, field, group, input } from '../ui.js';
 import { studio, edit, select as choose } from '../session.js';
 import { label, value, whereIs } from '../model.js';
-import { glyph, picked, performerMark } from '../parts.js';
+import { glyph, objectRun, picked, performerMark, spanHead } from '../parts.js';
+import { domain } from '../time-axis.js';
 import { TYPE_GROUP, TYPES, addObject, defineType, typesOf } from '../edit.js';
 import { humanise, plural, show } from '../format.js';
 import { findBox } from './process.js';
@@ -69,26 +70,32 @@ export function objects(model) {
   const order = Object.keys(TYPE_GROUP);
   const rank = (type) => (order.indexOf(type) + 99) % 99;
   const groups = [...new Set(list.map((o) => o.type))].sort((a, b) => rank(a) - rank(b));
+  const changes = new Map();
+  for (const event of model.events) changes.set(event.object, (changes.get(event.object) || 0) + 1);
   const slot = new Map(model.performers.map((performer) => [performer.id, performer]));
   return html`<div class="work">
-    <table class="table">
+    <table class="table" data-axis="${domain(model).join()}">
       <caption class="sr">
         Objects, with their state at ${label(model, time)}
       </caption>
       <colgroup>
-        <col />
-        <col class="c-mid" />
-        <col class="c-mid" />
-        <col class="c-when opt fold" />
-        <col class="c-short opt" />
+        <col class="c-lead" />
+        <col class="c-perf" />
+        <col class="c-num" />
+        <col class="c-wide" />
+        <col class="d3" />
+        <col class="c-short d2" />
+        <col class="c-short" />
       </colgroup>
       <thead>
         <tr>
           <th scope="col">Object</th>
-          <th scope="col">Location</th>
           <th scope="col">State at ${label(model, time)}</th>
-          <th scope="col" class="opt fold">Quantity</th>
-          <th scope="col" class="opt">Used by</th>
+          <th scope="col">Quantity</th>
+          <th scope="col">${spanHead(model, 'Over the run')}</th>
+          <th scope="col" class="d3">Location</th>
+          <th scope="col" class="d2">Changes</th>
+          <th scope="col">Used by</th>
         </tr>
       </thead>
       ${groups.map((group) => {
@@ -96,10 +103,7 @@ export function objects(model) {
         return html`<tbody data-key="${group}">
           <tr class="group">
             <th scope="rowgroup">${groupName(model, group)} <span>${mine.length}</span></th>
-            <td></td>
-            <td></td>
-            <td class="opt fold"></td>
-            <td class="opt"></td>
+            <td colspan="6"></td>
           </tr>
           ${mine.map((object) => {
             const quantity = value(model, object.id, 'quantity', time) ?? object.properties?.quantity;
@@ -118,16 +122,16 @@ export function objects(model) {
                   >
                 </button>
               </td>
-              <td class="soft">${at ? model.place(at) : html`<span class="faint">None</span>`}</td>
               <td class="${model.run && state !== first ? 'changed' : ''}">
-                ${state === undefined ? html`<span class="faint">No state</span>` : show(state)}
+                ${state === undefined ? '' : show(state)}
               </td>
-              <td class="opt fold">
+              <td>
                 ${typeof quantity === 'number' ? `${show(quantity)} ${object.properties?.unit || ''}` : ''}
               </td>
-              <td class="opt soft">
-                ${jobs ? plural(jobs, 'task') : html`<span class="faint">Nothing</span>`}
-              </td>
+              <td class="tight">${objectRun(model, object, performer)}</td>
+              <td class="d3 soft">${at ? model.place(at) : ''}</td>
+              <td class="d2 soft">${changes.get(object.id) || ''}</td>
+              <td class="soft">${jobs ? plural(jobs, 'task') : ''}</td>
             </tr>`;
           })}
         </tbody>`;
@@ -167,10 +171,7 @@ function newObject(type, at) {
     on: { define: () => newType(handle) },
     submit: (data, handle) => {
       const name = String(data.get('name')).trim();
-      if (!name) {
-        handle.error('Give the object a name.');
-        return false;
-      }
+      if (!name) return handle.wrong('name', 'Give the object a name.');
       const id = edit(
         (sim) =>
           addObject(
@@ -239,10 +240,7 @@ function newType(parent) {
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Define type', { cls: 'main', type: 'submit' })}`,
     submit: (data, handle) => {
       const name = String(data.get('name')).trim();
-      if (!name) {
-        handle.error('Give the type a name.');
-        return false;
-      }
+      if (!name) return handle.wrong('name', 'Give the type a name.');
       const id = edit(
         (sim) =>
           defineType(sim, {

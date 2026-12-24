@@ -1,6 +1,7 @@
 /* Buttons, tabs, fields and empty states: every control in Studio is one of these. */
 import { icon } from './icons.js';
 import { html, attr } from './html.js';
+import { errorIn } from './field-errors.js';
 
 /* ---------- Controls ---------- */
 export const btn = (act, text, options = {}) =>
@@ -48,28 +49,35 @@ export const pick = (name, items, on, act, cls = '') =>
     )}
   </div>`;
 export const count = (n, bad) => (n ? html`<span class="count${bad ? ' bad' : ''}">${n}</span>` : '');
+/* tip: what the field is for, shown when the pointer rests on it. A hint is always in sight. */
 export const field = (label, control, options = {}) =>
-  html`<label class="field"
-    ><span>${label}</span>${control}${options.hint ? html`<span class="hint">${options.hint}</span>` : ''}${
+  html`<label class="field" ${attr('title', options.tip)}
+    ><span title="${options.tip || label}">${label}</span
+    >${control}${options.hint ? html`<span class="hint">${options.hint}</span>` : ''}${
       options.error ? html`<span class="error" role="alert">${options.error}</span>` : ''
     }</label
   >`;
 export const group = (label, control, options = {}) =>
-  html`<fieldset class="field">
-    <legend>${label}</legend>
-    ${control}${options.hint ? html`<span class="hint">${options.hint}</span>` : ''}
-  </fieldset>`;
-/* set: the name of the setter that receives the value on change. */
+  html`<div class="field" role="group" aria-label="${label}" ${attr('title', options.tip)}>
+    <span aria-hidden="true" title="${options.tip || label}">${label}</span
+    >${control}${options.hint ? html`<span class="hint">${options.hint}</span>` : ''}
+  </div>`;
+/* set: the name of the setter that receives the value on change. pre: a letter in front of the value. */
 export const input = (set, value, options = {}) => {
+  const error = set && errorIn(set, options.arg);
+  const id = error && `error-${set}-${options.arg ?? ''}`.replace(/[^\w-]/g, '-');
   const box = html`<input
     class="input${options.mono ? ' mono' : ''}"
     ${attr('type', options.type)}
     ${attr('data-set', set)}
     ${attr('data-arg', options.arg)}
     ${attr('name', options.name)}
-    value="${value ?? ''}"
+    value="${error ? error.value : (value ?? '')}"
+    ${attr('aria-invalid', error && 'true')}
+    ${attr('aria-describedby', id)}
     ${attr('placeholder', options.placeholder)}
     ${attr('aria-label', options.label)}
+    ${attr('title', options.pre && options.label)}
     ${attr('inputmode', options.number ? 'decimal' : null)}
     ${attr('list', options.list)}
     ${attr('maxlength', options.max)}
@@ -79,7 +87,15 @@ export const input = (set, value, options = {}) => {
     autocomplete="off"
     spellcheck="false"
   />`;
-  return options.unit ? html`<span class="unit">${box}<i>${options.unit}</i></span>` : box;
+  return html`${
+    options.unit || options.pre
+      ? html`<span class="unit"
+          >${options.pre ? html`<i class="pre" aria-hidden="true">${options.pre}</i>` : ''}${box}${
+            options.unit ? html`<i>${options.unit}</i>` : ''
+          }</span
+        >`
+      : box
+  }${error ? html`<span class="error" id="${id}" role="alert">${error.text}</span>` : ''}`;
 };
 export const area = (set, value, options = {}) =>
   html`<textarea
@@ -111,7 +127,7 @@ export const select = (set, options, on, extra = {}) =>
     )}
   </select>`;
 export const check = (set, text, on, options = {}) =>
-  html`<label class="check"
+  html`<label class="check" ${attr('title', options.tip)}
     ><input
       type="checkbox"
       ${attr('data-set', set)}

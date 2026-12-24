@@ -42,6 +42,8 @@ import { html, patch, $, $$ } from './html.js';
 import { listen, rowKeys, tabKeys, tips } from './events.js';
 import { layerKeys, layerOpen, menu } from './layers.js';
 import { wide, resizeBy, dragSplit } from './split.js';
+import { putBack } from './field-errors.js';
+import * as panelParts from './views/panel-parts.js';
 import { el, root, head, dock, banners, fault, bar, VIEW, face, dark, system } from './shell.js';
 import * as sourcePane from './views/source-pane.js';
 import * as monaco from './monaco.js';
@@ -57,12 +59,15 @@ import * as performers from './views/performers.js';
 import * as startingPoints from './views/starting-points.js';
 import * as projectDialogs from './views/project-dialogs.js';
 
+/* On a large screen the moment stays in sight, beside the inspector when something is selected. */
+const roomy = () => innerWidth >= 1800;
 function sideShown() {
   if (studio.screen === 'projects' || !studio.project) return false;
   if (studio.sidePanel === 'agent') return true;
   if (!wide() || (studio.fault && !studio.model)) return false;
   if (studio.sidePanel === 'source') return true;
-  return studio.screen === 'simulate' ? studio.view.simulate === 'timeline' : Boolean(studio.selection);
+  if (studio.screen === 'simulate') return studio.view.simulate === 'timeline';
+  return Boolean(studio.selection) || roomy();
 }
 
 /* ---------- Render ---------- */
@@ -90,12 +95,15 @@ function draw() {
   ]
     .filter(Boolean)
     .join(' ');
+  const both = side && roomy() && studio.sidePanel === 'inspector' && Boolean(studio.selection && model);
+  const wanted = studio.sideWidth[below ? 'low' : studio.sidePanel] || 320;
   root.style.setProperty(
     below ? '--low' : '--side',
-    `${Math.min(studio.sideWidth[below ? 'low' : studio.sidePanel] || 320, below ? innerHeight * 0.6 : innerWidth * 0.6)}px`
+    `${Math.min(both ? wanted * 2 : wanted, (below ? innerHeight : innerWidth) * 0.6)}px`
   );
   patch(el.head, head());
-  el.side.className = studio.sidePanel === 'inspector' ? (studio.selection ? '' : 'moment') : 'code-side';
+  el.side.className =
+    studio.sidePanel !== 'inspector' ? 'code-side' : both ? 'both' : studio.selection ? '' : 'moment';
   el.main.classList.toggle('home-ground', home);
   if (dockOn) patch(el.dock, dock());
   const width = el.main.clientWidth;
@@ -115,8 +123,7 @@ function draw() {
                 : html`${bar(model)}${VIEW[on][0](model, width, height)}`
         }`
   );
-  if (side) patch(el.side, inspector.side(model));
-  projects.sayWhereItIsKept();
+  if (side) patch(el.side, inspector.side(model, both));
   followSelection();
   $$('.bar').forEach(fitBar);
   if (measured()) return draw();
@@ -199,8 +206,13 @@ function place() {
     if (task) n.style.setProperty('--done', (progress(task, time) * 100).toFixed(1));
   }
   for (const n of $$('[data-band]')) {
-    const [from, until] = n.dataset.band.split(',').map(Number);
-    n.style.setProperty('--done', (clamp((time - from) / (until - from), 0, 1) * 100).toFixed(1));
+    const [from, until, width, words] = n.dataset.band.split(',').map(Number);
+    const done = clamp((time - from) / (until - from), 0, 1);
+    n.style.setProperty('--done', (done * 100).toFixed(1));
+    /* The value steps in front of the playhead while the line would run through it. */
+    const line = done * width;
+    const steps = line > 4 && line < words && line + words <= width;
+    n.style.setProperty('--step', `${steps ? line.toFixed(1) : 0}px`);
   }
   for (const n of $$('[data-clock]')) {
     const f = face(model).s;
@@ -315,6 +327,7 @@ const acts = Object.assign(
   objects.acts,
   timeline.acts,
   inspector.acts,
+  panelParts.acts,
   taskPanel.acts,
   performers.acts,
   startingPoints.acts,
@@ -468,7 +481,10 @@ document.addEventListener('keydown', (event) => {
   )
     return;
   if (event.key === 'Escape' && !event.target.closest?.('.monaco-editor')) {
-    if (event.target.matches?.('input, textarea')) return event.target.blur();
+    if (event.target.matches?.('input, textarea')) {
+      if (event.target.matches('#side [data-set]')) putBack(event.target, render);
+      return event.target.blur();
+    }
     if (studio.selection && studio.screen !== 'projects') return select(null);
     return undefined;
   }

@@ -11,19 +11,13 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
-/* A large, distant screen gets larger type, rows and controls. Everything is in rem, so all of it follows. */
-@media (min-width: 2200px) and (min-height: 1100px) {
-  html {
-    font-size: 112.5%;
-  }
-}
 body {
   margin: 0;
   height: 100dvh;
   overflow: hidden;
   background: var(--paper);
   color: var(--ink);
-  font: var(--regular) var(--t-14)/1.4 var(--sans);
+  font: var(--regular) var(--t-13)/1.385 var(--sans);
   letter-spacing: 0.005em;
   -webkit-font-smoothing: antialiased;
 }

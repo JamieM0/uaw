@@ -307,8 +307,7 @@ const address = () =>
         url = new URL(String(data.get('url')).trim());
         if (!/^https?:$/.test(url.protocol)) throw 0;
       } catch {
-        handle.error('Enter an address such as http://127.0.0.1:4317.');
-        return false;
+        return handle.wrong('url', 'Enter an address such as http://127.0.0.1:4317.');
       }
       keep({ agentEndpoint: url.href.replace(/\/$/, '') });
       connect();

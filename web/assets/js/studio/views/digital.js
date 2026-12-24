@@ -8,7 +8,7 @@ import * as edits from '../edit.js';
 import { plural, unique } from '../format.js';
 import { html } from '../html.js';
 import { menu, toast, dialog } from '../layers.js';
-import { setField } from './panel-parts.js';
+import { refuse, setField } from './panel-parts.js';
 import { typed } from './object-panel.js';
 import { STARTS, still } from './digital-starts.js';
 import {
@@ -269,10 +269,7 @@ function newItem() {
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add item', { cls: 'main', type: 'submit' })}`,
     submit: (data, handle) => {
       const name = String(data.get('name')).trim();
-      if (!name) {
-        handle.error('Give the item a name.');
-        return false;
-      }
+      if (!name) return handle.wrong('name', 'Give the item a name.');
       const id = edit(
         (sim) =>
           edits.addDigitalObject(sim, { name, type: data.get('type'), location: data.get('location') }),
@@ -378,10 +375,6 @@ export const acts = {
       },
       { flash: true }
     )
-};
-const refuse = (text) => {
-  toast(text);
-  render();
 };
 export const sets = {
   storage: (value) =>

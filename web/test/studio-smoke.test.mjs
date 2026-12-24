@@ -173,18 +173,109 @@ visit('a first task can name its performer, and one undo removes both', async (p
   await page.keyboard.press('ControlOrMeta+z');
   assert.deepEqual(await files(page), before);
 
-  /* Without a performer it is one problem in plain words, put right where it is shown. */
+  /* Left empty, the field asks for the performer, and nothing is added. */
   await page.locator('[data-act=add-task]').first().click();
   await page.locator('.dialog [name=name]').fill('Boil water');
+  await page.keyboard.press('Enter');
+  const who = page.locator('.dialog [name=person]');
+  assert.equal(await who.getAttribute('aria-invalid'), 'true');
+  assert.match(await page.locator('.dialog .error').innerText(), /who or what/);
+  assert.deepEqual(await files(page), before);
+  await page.keyboard.type('Ann');
+  assert.equal(await who.getAttribute('aria-invalid'), null);
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.table .rowlink');
+
+  /* Nobody is a choice. It is one problem in plain words, put right where it is shown. */
+  await page.locator('[data-act=add-task]').first().click();
+  await page.locator('.dialog [name=name]').fill('Pour the tea');
+  await page.locator('.dialog [name=performer]').selectOption({ label: 'Nobody yet' });
   await page.locator('.dialog [type=submit]').click();
   await page.locator('.health').getByText('1 problem').click();
   assert.match(await page.locator('.pdet h2').innerText(), /has no performer/);
   assert.match(await page.locator('.reports').innerText(), /task\.actor\.type/);
   await page.locator('.fix [data-act=new-performer]').click();
-  await page.locator('.dialog input').fill('Ann');
+  await page.locator('.dialog input').fill('Ben');
   await page.locator('.dialog [type=submit]').click();
   await page.waitForFunction(() => /No problems/.test(document.querySelector('.health').textContent));
 });
+
+visit('what a field cannot use stays in it, with the reason, until it is put right', async (page) => {
+  await page.locator('[data-act=open-demo]').click();
+  const before = await files(page);
+  await page.locator('.tl .task[data-bar="run_pre_vacuum_cycle"]').click();
+  const duration = page.locator('#side [data-set=duration]');
+  const was = await duration.inputValue();
+  for (const typed of ['banana', '0']) {
+    await duration.fill(typed);
+    await duration.press('Tab');
+    assert.equal(await duration.inputValue(), typed);
+    assert.equal(await duration.getAttribute('aria-invalid'), 'true');
+    const reason = page.locator(`#${await duration.getAttribute('aria-describedby')}`);
+    assert.match(await reason.innerText(), /30 or 1h 15m/);
+    assert.equal(await page.locator('#toast').innerText(), '');
+  }
+  await duration.press('Escape');
+  assert.equal(await duration.inputValue(), was);
+  assert.equal(await duration.getAttribute('aria-invalid'), null);
+  assert.deepEqual(await files(page), before);
+  await duration.fill('banana');
+  await duration.press('Tab');
+  await duration.fill('16m');
+  await duration.press('Tab');
+  await page.waitForFunction(() => /"duration": "16m"/.test(WorkSpecStudio.studio.project.files.start));
+  assert.equal(await duration.getAttribute('aria-invalid'), null);
+});
+
+visit('a section of a panel stays folded after a reload', async (page) => {
+  await page.locator('[data-act=open-demo]').click();
+  await page.locator('.tl .task[data-bar="run_pre_vacuum_cycle"]').click();
+  const heading = page.locator('#side [data-act=fold]').first();
+  assert.equal(await heading.getAttribute('aria-expanded'), 'true');
+  await heading.click();
+  /* Studio opens the last project again. */
+  await load(page);
+  await page.locator('.tl .task[data-bar="run_pre_vacuum_cycle"]').click();
+  assert.equal(await heading.getAttribute('aria-expanded'), 'false');
+});
+
+visit(
+  'a full day of work fits on a laptop, and a larger screen shows more of it, not larger',
+  async (page) => {
+    const inside = (selector) =>
+      page.evaluate(
+        (query) =>
+          [...document.querySelectorAll(query)].filter((node) => {
+            const frame = node.closest('.tl, .work, .side-body').getBoundingClientRect();
+            const box = node.getBoundingClientRect();
+            return box.height && box.top >= frame.top && box.bottom <= frame.bottom + 1;
+          }).length,
+        selector
+      );
+    const sizes = () =>
+      page.evaluate(() => [
+        getComputedStyle(document.documentElement).fontSize,
+        getComputedStyle(document.querySelector('.table td')).fontSize,
+        document.querySelector('.table tbody tr').getBoundingClientRect().height
+      ]);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator('[data-act=open-sample][data-arg=restaurant_kitchen]').first().click();
+    await page.waitForSelector('.table tbody tr');
+    assert.equal(await inside('.table tbody tr'), 18);
+    const small = await sizes();
+    assert.ok(small[2] <= 32, `A row is ${small[2]}px high`);
+    await go(page, 'Simulate');
+    await page.waitForSelector('.tl .state');
+    assert.equal(await inside('.tl .lane'), 9);
+    assert.ok((await inside('.tl .state')) >= 6);
+    const tracks = await inside('.tl .state');
+    await page.setViewportSize({ width: 2560, height: 1440 });
+    await page.waitForTimeout(300);
+    assert.ok((await inside('.tl .state')) >= tracks);
+    await go(page, 'Model');
+    assert.deepEqual(await sizes(), small);
+  }
+);
 
 visit(
   'every choice in a list of performers is a performer, and naming a new one is a button',

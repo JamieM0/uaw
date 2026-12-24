@@ -72,8 +72,6 @@
   --on8: #12162d;
   --on0: light-dark(#ffffff, #12162d);
 
-  /* How much of a performer's colour outlines work that has not started */
-
   /* A project's own display, which keeps its look in both themes */
   --screen: #ffffff;
   --screen-ink: #1b2036;
@@ -90,16 +88,16 @@
   --code-added: light-dark(#d9f2e8, #12382f);
   --code-removed: light-dark(#fbe0d9, #45211f);
 
-  /* Type: one family, six sizes, three weights. Strong is for the title, the current
-     item and the live value, and nothing else. */
+  /* Type: one family, five sizes, three weights. 13 is for reading and editing, 12 for labels,
+     units and everything secondary, 15 names a panel, 20 a page, 28 the Projects screen. Strong is for
+     the title, the current item and the live value, and nothing else. No size depends on the window. */
   --sans: 'Clash Grotesk', 'Avenir Next', 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --t-12: 0.75rem;
   --t-13: 0.8125rem;
-  --t-14: 0.875rem;
-  --t-17: 1.0625rem;
-  --t-24: 1.5rem;
-  --t-40: 2.5rem;
+  --t-15: 0.9375rem;
+  --t-20: 1.25rem;
+  --t-28: 1.75rem;
   --regular: 420;
   --medium: 500;
   --strong: 600;
@@ -122,14 +120,22 @@
 
   /* Frame. The lane column is shared by the dock, the timeline and the plan outline,
      so one playhead can run through all of them. */
-  --head: 3rem;
-  --bar: 2.75rem;
-  --dock: 4.5rem;
+  --head: 2.5rem;
+  --bar: 2.25rem;
+  --dock: 2.75rem;
   --low: 18rem;
-  --lane: 17.5rem;
+  --lane: 16rem;
   --side: 20rem;
-  --gutter: 1.5rem;
-  --control-h: 2rem;
+  --gutter: 1.25rem;
+
+  /* One height for a row and for a control, and one distance from any edge to the first word. */
+  --row: 1.75rem;
+  --control-h: 1.75rem;
+  --edge: var(--s3);
+
+  /* What is drawn against time: a row of state, and one that plots a number. */
+  --track: 1.75rem;
+  --chart: 2.75rem;
 
   --ease: cubic-bezier(0.3, 0, 0.1, 1);
   --quick: 120ms;

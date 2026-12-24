@@ -11,6 +11,7 @@ import { humanise, prop, show, slug, unique, sentence } from '../format.js';
 import { html, $ } from '../html.js';
 import { dialog, confirm, menu, toast } from '../layers.js';
 import { isNumber } from '../time-axis.js';
+import { tracksOf } from '../tracks.js';
 import { FILE } from '../project-files.js';
 import { ruleStarts, workStarts } from './starting-points.js';
 
@@ -50,8 +51,8 @@ export function rules(model) {
           ${sentence(note) || humanise(id)}
         </button>
       </td>
-      <td class="opt soft"><code>${id}</code></td>
-      <td class="opt fold soft">${file}</td>
+      <td class="d2 soft"><code>${id}</code></td>
+      <td class="d3 soft">${file}</td>
       <td>${res}</td>
       <td class="tight">
         ${btn(more, '', { icon: 'more', cls: 'icon', label: `More for ${note || id}`, arg: id, menu: true })}
@@ -72,16 +73,16 @@ export function rules(model) {
       </caption>
       <colgroup>
         <col />
-        <col class="c-rule opt" />
-        <col class="c-result opt fold" />
+        <col class="c-rule d2" />
+        <col class="c-result d3" />
         <col class="c-result" />
         <col class="c-more" />
       </colgroup>
       <thead>
         <tr>
           <th scope="col">Rule</th>
-          <th scope="col" class="opt">ID</th>
-          <th scope="col" class="opt fold">Kept in</th>
+          <th scope="col" class="d2">ID</th>
+          <th scope="col" class="d3">Kept in</th>
           <th scope="col">Result</th>
           <th scope="col"><span class="sr">More</span></th>
         </tr>
@@ -193,7 +194,7 @@ function newRule(wanted) {
   const kind = KINDS.some(([id]) => id === wanted) ? wanted : 'limit';
   const first =
     model.byId.get(
-      studio.selection?.kind === 'object' ? studio.selection.id : studio.tracks[0]?.split(SEPARATOR)[0]
+      studio.selection?.kind === 'object' ? studio.selection.id : tracksOf(model)[0]?.split(SEPARATOR)[0]
     ) ||
     (kind === 'limit' && model.objects.find((object) => propertiesOf(object.id, true).length)) ||
     model.objects[0];
@@ -356,27 +357,20 @@ function newRule(wanted) {
       const tests = draft.group === 'run' && draft.kind !== 'write';
       if (tests) {
         draft.value = cast(data.get('value') ?? '');
-        if (!draft.property) {
-          handle.error('Choose an object that has something to test.');
-          return false;
-        }
-        if (draft.kind === 'limit' && typeof draft.value !== 'number') {
-          handle.error('A limit needs a number.');
-          return false;
-        }
-        if (draft.value === '') {
-          handle.error(`Say what the value must ${draft.kind === 'never' ? 'never ' : ''}be.`);
-          return false;
-        }
+        if (!draft.property) return handle.wrong('object', 'Choose an object that has something to test.');
+        if (draft.kind === 'limit' && typeof draft.value !== 'number')
+          return handle.wrong('value', 'A limit needs a number.');
+        if (draft.value === '')
+          return handle.wrong(
+            'value',
+            `Say what the value must ${draft.kind === 'never' ? 'never ' : ''}be.`
+          );
       }
       const message =
         String(data.get('message') || '')
           .trim()
           .replace(/\.$/, '') || (tests ? words(draft) : '');
-      if (!message) {
-        handle.error('Give the rule a name, so people know what broke.');
-        return false;
-      }
+      if (!message) return handle.wrong('message', 'Give the rule a name, so people know what broke.');
       if (draft.group === 'model') {
         addCustom(message, data.get('severity'), data.get('template'));
         return true;
@@ -497,14 +491,11 @@ function editCustom(id) {
         params = JSON.parse(data.get('params') || '{}');
         if (!params || typeof params !== 'object' || Array.isArray(params)) throw 0;
       } catch {
-        handle.error('The settings must be a JSON object, such as {"minimum": 5}.');
-        return false;
+        return handle.wrong('params', 'The settings must be a JSON object, such as {"minimum": 5}.');
       }
       const text = String(data.get('code')).trim();
-      if (text && !findFunction(text, rule.function)) {
-        handle.error(`Keep the function name ${rule.function}, so Studio can find it.`);
-        return false;
-      }
+      if (text && !findFunction(text, rule.function))
+        return handle.wrong('code', `Keep the function name ${rule.function}, so Studio can find it.`);
       const next = {
         ...rule,
         name: String(data.get('name')).trim() || rule.name,

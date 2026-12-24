@@ -27,7 +27,7 @@ export const performerFields = (people, chosen) =>
   people.length
     ? html`${field(
         'Performer',
-        select(null, [['', 'Nobody yet'], ...performerOptions(people), [NEW, 'New performer…']], chosen, {
+        select(null, [...performerOptions(people), [NEW, 'New performer…'], ['', 'Nobody yet']], chosen, {
           name: 'performer'
         })
       )}`
@@ -47,13 +47,15 @@ export function watchPerformer(form) {
     if (isNew && pointed) $('[name=person]', form).focus();
   });
 }
-/* What the form says about the performer: { id }, { name } for someone new, or { error }. */
+/* What the form says about the performer: { id }, { name } for someone new, or { error }. Nobody is an
+   answer only when it was chosen, because a task that nobody does is a Problem. */
 export function performerFrom(data) {
   const chosen = data.get('performer');
   const name = String(data.get('person') || '').trim();
   if (chosen && chosen !== NEW) return { id: chosen };
   if (chosen === NEW && !name) return { error: 'Name the new performer, or choose someone else.' };
-  return name ? { name } : { id: '' };
+  if (chosen === '') return { id: '' };
+  return name ? { name } : { error: 'Say who or what does it.' };
 }
 export const performerId = (sim, who) => (who.name ? hire(sim, who.name) : who.id);
 

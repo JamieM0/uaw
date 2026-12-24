@@ -4,7 +4,7 @@
 import { html, $ } from './html.js';
 import { smallest } from './source-tools.js';
 
-const LINE = 21;
+const LINE = 20;
 const TOP = 6;
 /* The line, from 1, that holds a position in the text. */
 export const lineOf = (text, at) => text.slice(0, at).split('\n').length;

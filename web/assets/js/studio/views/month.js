@@ -3,10 +3,13 @@ import { DAY } from '../model.js';
 import { studio, openProblems } from '../session.js';
 import { dayRange } from '../time-axis.js';
 import { html } from '../html.js';
-import { dayName } from '../calendar.js';
+import { clockAt, dayName } from '../calendar.js';
 import { plural, minutes } from '../format.js';
 import { icon } from '../ui.js';
 import { performerClass } from '../parts.js';
+
+/* The most tasks a cell could ever have room to name. */
+const MOST = 24;
 
 /* A long run as a calendar. Each day is drawn over the same hours, so days can be compared at a glance. */
 export function month(model) {
@@ -45,7 +48,7 @@ export function month(model) {
               100
             ).toFixed(
               2
-            )}%);top:calc(min(${barHeight.toFixed(2)}%, 3rem) * ${order.get(task.performerId) ?? 0});height:calc(min(${barHeight.toFixed(2)}%, 3rem) - 2px);--done:${
+            )}%);top:calc(${barHeight.toFixed(2)}% * ${order.get(task.performerId) ?? 0});height:calc(${barHeight.toFixed(2)}% - 1px);--done:${
               studio.time >= task.end
                 ? 100
                 : studio.time <= task.start
@@ -54,6 +57,12 @@ export function month(model) {
             }"
           ></i>`;
         })}${on ? html`<i class="day-line" data-dayline></i>` : ''}</span
+      ><span class="agenda" aria-hidden="true"
+        >${tasks
+          .slice(0, MOST)
+          .map(
+            (task) => html`<span class="cut"><i>${clockAt(model.frame, task.start)}</i> ${task.name}</span>`
+          )}</span
       ><small
         >${
           tasks.length

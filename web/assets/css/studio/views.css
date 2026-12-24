@@ -1,14 +1,14 @@
 /* ---------- Projects ---------- */
 .home {
-  max-width: 74rem;
+  max-width: 84rem;
   margin: 0 auto;
-  padding: clamp(2rem, 6vh, 4.5rem) var(--s6) var(--s7);
+  padding: var(--s5) var(--s5) var(--s6);
 }
 .home.plain {
-  padding-top: var(--s7);
+  padding-top: var(--s4);
 }
 .home h1 {
-  font-size: var(--t-40);
+  font-size: var(--t-28);
   font-weight: var(--strong);
   letter-spacing: -0.02em;
   line-height: 1;
@@ -16,9 +16,9 @@
 }
 .home .lead {
   max-width: 37rem;
-  margin-top: var(--s3);
-  font-size: var(--t-17);
-  line-height: 1.45;
+  margin-top: var(--s2);
+  font-size: var(--t-15);
+  line-height: 1.4;
   color: var(--soft);
   text-wrap: pretty;
 }
@@ -27,103 +27,102 @@
   flex-wrap: wrap;
   align-items: end;
   justify-content: space-between;
-  gap: var(--s5);
+  gap: var(--s4);
 }
 .home h2 {
-  margin: var(--s7) 0 var(--s2);
-  font-size: var(--t-17);
+  margin: var(--s5) 0 var(--s2);
+  font-size: var(--t-15);
   font-weight: var(--strong);
 }
 .home h2 small {
   margin-left: 0.5rem;
-  font-size: var(--t-14);
+  font-size: var(--t-13);
   font-weight: var(--regular);
   color: var(--soft);
 }
 .home .note {
-  margin-top: var(--s3);
+  margin-top: var(--s2);
   color: var(--soft);
 }
-.proj {
-  border-top: 1px solid var(--line);
-}
 .home .top + .proj {
-  margin-top: var(--s5);
+  margin-top: var(--s3);
 }
-.proj > li {
-  position: relative;
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 17rem) minmax(0, 1fr) 9.5rem 2rem;
+.proj {
+  --row: 2rem;
+}
+/* The page scrolls past several lists, so none of their headings stays behind. */
+.proj th {
+  position: static;
+  height: 1.5rem;
+  background: none;
+}
+.proj .c-lead {
+  width: 24%;
+}
+.proj .c-count {
+  width: 4rem;
+}
+.proj .c-people {
+  width: 5.5rem;
+}
+.proj .c-long {
+  width: 6.5rem;
+}
+.proj .c-state {
+  width: 7.5rem;
+}
+.proj .c-kept {
+  width: 9rem;
+}
+.proj .c-ago {
+  width: 7.5rem;
+}
+.proj .called {
+  display: flex;
   align-items: center;
-  gap: var(--s4);
-  min-height: 4.75rem;
-  padding: var(--s2);
-  border-bottom: 1px solid var(--line);
-}
-.proj > li:hover {
-  background: var(--surface);
+  gap: 0.5rem;
 }
 .proj .go {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1.5px solid var(--ink);
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--control);
   border-radius: 50%;
 }
-.proj .go:hover {
+.proj .go .i {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.proj .go:hover:not(:disabled) {
+  border-color: var(--ink);
   background: var(--ink);
   color: var(--on-ink);
 }
 .proj .go.off {
-  border-color: var(--control);
   color: var(--soft);
 }
-.proj .nm {
-  min-width: 0;
-}
-.proj .nm button {
-  display: block;
-  max-width: 100%;
+.proj .name {
   min-height: 1.5rem;
-  font-size: var(--t-17);
   font-weight: var(--medium);
-  line-height: 1.25;
-  letter-spacing: -0.005em;
 }
-.proj .nm button:hover {
+.proj .name:hover:not(:disabled) {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
 }
-.proj .nm p {
-  font-size: var(--t-13);
-  color: var(--soft);
-}
-.proj .st {
-  font-size: var(--t-13);
-  color: var(--soft);
-}
-.proj .st strong {
-  display: flex;
+.proj .bad {
   align-items: center;
-  gap: 0.35rem;
-  font-weight: var(--regular);
-  color: var(--ink);
-}
-.proj .st .bad {
   color: var(--bad);
 }
 .print {
   position: relative;
-  height: 2.75rem;
-}
-.print.none {
-  height: 1px;
-  background: var(--line);
+  height: 1.375rem;
+  margin: 0 var(--s2);
 }
 .hero {
-  margin-top: var(--s6);
+  margin-top: var(--s4);
   border-radius: var(--r2);
   background: var(--surface);
   box-shadow: var(--e2);
@@ -132,14 +131,14 @@
 .hero .stage {
   position: relative;
   margin: 0 var(--gutter);
-  padding: var(--s4) 0 var(--s2);
+  padding: var(--s3) 0 var(--s1);
 }
 .hero .trace {
   position: relative;
-  height: 5.5rem;
+  height: 4.5rem;
 }
 .hero .trace .plot {
-  inset: 2rem 0 0.25rem;
+  inset: 1.75rem 0 0.25rem;
 }
 .hero .trace .lim {
   display: none;
@@ -174,8 +173,8 @@
 .hero footer {
   display: flex;
   align-items: center;
-  gap: var(--s4);
-  padding: var(--s3) var(--s4);
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
   border-top: 1px solid var(--fine);
 }
 .hero footer p {
@@ -201,7 +200,7 @@
 .task {
   position: absolute;
   display: block;
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   line-height: 1.2;
   white-space: nowrap;
   touch-action: none;
@@ -219,7 +218,7 @@
   inset: 0;
   display: flex;
   align-items: center;
-  padding: 0 0.5rem;
+  padding: 0 0.375rem;
   overflow: hidden;
 }
 .task .paint b {
@@ -268,7 +267,7 @@
   z-index: 5;
   bottom: 100%;
   left: 0;
-  height: calc((var(--row) + 1) * 1.25rem - 1px);
+  height: calc((var(--line) + 1) * 1rem);
   pointer-events: none;
 }
 .flagged i {
@@ -281,7 +280,29 @@
   position: absolute;
   top: 0;
   left: calc(2px - var(--slide));
-  padding: 0.08rem 0.3rem 0.08rem 0.28rem;
+  padding: 0 0.25rem;
+  background: var(--surface);
+  font-weight: var(--medium);
+  line-height: 1rem;
+}
+/* The name next to its bar, on the same line. */
+.beside {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 100%;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-left: 2px;
+  pointer-events: none;
+}
+.beside.left {
+  right: 100%;
+  left: auto;
+}
+.beside b {
+  padding: 0 0.25rem;
   background: var(--surface);
   font-weight: var(--medium);
 }
@@ -289,7 +310,7 @@
   left: auto;
   right: 100%;
 }
-.done > .flagged b {
+.done > :is(.flagged, .beside) b {
   color: var(--soft);
 }
 .grab {
@@ -334,11 +355,11 @@
   position: relative;
   z-index: 6;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0 0.6rem;
+  gap: 0 0.5rem;
   min-width: 0;
-  padding: 0 var(--s3) 0 var(--s4);
+  padding: 0 var(--s2) 0 var(--edge);
   border-right: 1px solid var(--line);
   background: var(--surface);
 }
@@ -353,13 +374,6 @@ button.tl-label:hover {
 }
 .tl-label:focus-visible {
   outline-offset: -2px;
-}
-.tl-label .name {
-  min-width: 0;
-  line-height: 1.25;
-}
-.tl-label .name > * {
-  display: block;
 }
 .tl-label small {
   font-size: var(--t-12);
@@ -379,13 +393,13 @@ button.tl-label:hover {
   position: sticky;
   z-index: 8;
   top: 0;
-  height: 2.25rem;
+  height: var(--row);
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
 .tl-ruler .tl-label {
-  grid-template-columns: 1fr;
-  font-size: var(--t-13);
+  grid-template-columns: minmax(0, 1fr) auto;
+  font-size: var(--t-12);
   color: var(--soft);
 }
 .tl-ruler .tl-track {
@@ -394,7 +408,7 @@ button.tl-label:hover {
 }
 .tl-ruler .tick {
   position: absolute;
-  bottom: 0.4rem;
+  bottom: 0.3125rem;
   translate: -50% 0;
   font-size: var(--t-12);
   color: var(--faint);
@@ -409,17 +423,17 @@ button.tl-label:hover {
 .now {
   position: absolute;
   z-index: 6;
-  bottom: 0.3rem;
+  bottom: 0.25rem;
   left: calc(var(--now) * 1%);
   translate: -50% 0;
   padding: 0 0.4rem;
   border-radius: 2px;
   background: var(--ink);
   color: var(--on-ink);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   font-weight: var(--strong);
-  line-height: 1.4rem;
-  box-shadow: 0 0 0 5px var(--surface);
+  line-height: 1.25rem;
+  box-shadow: 0 0 0 4px var(--surface);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -432,7 +446,7 @@ button.tl-label:hover {
 .tl-over .g,
 .tl-over .broke {
   position: absolute;
-  top: 2.25rem;
+  top: var(--row);
   bottom: 0;
 }
 .tl-over .g {
@@ -450,18 +464,18 @@ button.tl-label:hover {
   height: 100%;
 }
 .hero.wait {
-  height: 24rem;
+  height: 19rem;
 }
 .hero .head-line {
-  top: 1.6rem;
-  bottom: 1.9rem;
+  top: 1.5rem;
+  bottom: 1.5rem;
 }
 .tl .acts.lost {
   align-items: center;
   padding: 0.5rem;
 }
 .tl-over .head-line {
-  top: 2.25rem;
+  top: var(--row);
 }
 .tl-under {
   z-index: auto;
@@ -483,17 +497,17 @@ button.tl-label:hover {
   align-items: end;
   white-space: nowrap;
   justify-content: space-between;
-  height: 2.75rem;
-  padding-bottom: 0.4rem;
+  height: 2rem;
+  padding-bottom: 0.25rem;
   font-weight: var(--strong);
 }
 .tl-head .btn {
-  height: 1.75rem;
-  padding: 0 0.4rem;
-  margin: 0 -0.2rem -0.15rem 0;
+  height: 1.5rem;
+  padding: 0 0.375rem;
+  margin: 0 -0.25rem -0.125rem 0;
   font-weight: var(--regular);
   color: var(--soft);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 .tl-rest {
   display: grid;
@@ -514,25 +528,28 @@ button.tl-label:hover {
 .state.num .tl-label {
   height: var(--chart);
 }
-.state.same .tl-label .name small {
-  font-size: var(--t-13);
+.state .name small {
   color: var(--soft);
 }
+/* The object is named once. Its other properties follow it, one step in. */
+.state.same .name {
+  padding-left: 0.75rem;
+}
 .state .val {
-  max-width: 8.4rem;
+  max-width: 7.5rem;
   text-align: right;
   font-weight: var(--strong);
 }
 .band {
   position: absolute;
-  top: 0.55rem;
-  bottom: 0.55rem;
+  top: 2px;
+  bottom: 2px;
   overflow: hidden;
-  padding: 0 0.4rem;
+  padding: 0 0.375rem;
   border-left: 1.5px solid var(--control);
   background: var(--hover);
   color: var(--faint);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   white-space: nowrap;
 }
 .band:hover {
@@ -551,13 +568,11 @@ button.tl-label:hover {
   color: var(--ink);
   font-weight: var(--medium);
 }
-/* Text stands in front of the playhead, with a clear edge around it, so the line never runs through a
-   word. What is done and what is to come have different grounds, so each has its own copy of the text. */
+/* Words stand in front of the playhead on a ground of their own, so the line never runs through one.
+   What is done and what is to come have different grounds, so each has its own copy of the words. */
 .task .paint > span,
 .band.on > span {
   z-index: 5;
-  --edge: 0 0 2px var(--ground), 0 0 2px var(--ground), 0 0 3px var(--ground), 0 0 3px var(--ground);
-  text-shadow: var(--edge);
 }
 .task .paint > span {
   --ground: var(--tint);
@@ -565,13 +580,25 @@ button.tl-label:hover {
 .task .paint > .fill {
   --ground: var(--c);
 }
+.task.active .paint b,
+.band.on b {
+  display: flex;
+  align-items: center;
+  height: calc(100% - 3px);
+  margin-inline: -0.1875rem;
+  padding-inline: 0.1875rem;
+  background: var(--ground);
+}
 .band.on > span {
   --ground: var(--hover);
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
-  padding: 0 0.4rem;
+  padding: 0 0.375rem 0 calc(0.375rem + var(--step, 0px));
+}
+.band.on b {
+  font-weight: inherit;
 }
 .band.on > .fill {
   --ground: var(--segment-on);
@@ -579,12 +606,11 @@ button.tl-label:hover {
 }
 .task .paint > .fill,
 .band.on > .fill {
-  /* Stops short of the playhead, which it would otherwise half cover. */
   clip-path: inset(0 calc(100% - var(--done) * 1% + 0.75px) 0 0);
 }
 .plot {
   position: absolute;
-  inset: 0.6rem 0;
+  inset: 0.5rem 0;
 }
 .plot svg {
   position: absolute;
@@ -607,8 +633,8 @@ button.tl-label:hover {
   position: absolute;
   left: calc(var(--now) * 1%);
   translate: -50% -50%;
-  width: 0.625rem;
-  height: 0.625rem;
+  width: 0.5rem;
+  height: 0.5rem;
   border-radius: 50%;
   background: var(--ink);
   box-shadow: 0 0 0 2px var(--surface);
@@ -623,17 +649,17 @@ button.tl-label:hover {
   line-height: 1;
 }
 .plot .hi {
-  top: -0.2rem;
+  top: -0.3125rem;
 }
 .plot .lo {
-  bottom: -0.2rem;
+  bottom: -0.3125rem;
 }
 
 /* Month */
 .month {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-auto-rows: minmax(9.5rem, 1fr);
+  grid-auto-rows: minmax(7rem, 1fr);
   gap: 1px;
   min-height: 100%;
   background: var(--paper);
@@ -641,9 +667,9 @@ button.tl-label:hover {
 .month .cell {
   position: relative;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 0.35rem;
-  padding: 0.6rem 0.75rem;
+  grid-template-rows: auto 1.75rem minmax(0, 1fr) auto;
+  gap: var(--s1);
+  padding: 0.375rem 0.5rem;
   background: var(--surface);
   box-shadow: 0 0 0 1px var(--line);
   text-align: left;
@@ -674,7 +700,21 @@ button.tl-label:hover {
   inset: auto;
 }
 .month .cell small {
-  font-size: var(--t-13);
+  font-size: var(--t-12);
+  color: var(--soft);
+}
+/* As many tasks as there are whole lines for. The count under them says how many there are. */
+.month .agenda {
+  height: round(down, 100%, 1.125rem);
+  overflow: hidden;
+  font-size: var(--t-12);
+  line-height: 1.125rem;
+}
+.month .agenda .cut {
+  display: block;
+}
+.month .agenda i {
+  font-style: normal;
   color: var(--soft);
 }
 .month .day-line {
@@ -689,7 +729,7 @@ button.tl-label:hover {
 .probs {
   display: grid;
   flex: 1;
-  grid-template-columns: 23rem minmax(0, 1fr);
+  grid-template-columns: 22rem minmax(0, 1fr);
   min-height: 0;
 }
 .plist {
@@ -700,24 +740,20 @@ button.tl-label:hover {
   position: sticky;
   z-index: 2;
   top: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--s1);
-  padding: var(--s2) var(--s3);
+  padding: var(--s1) var(--edge);
   border-bottom: 1px solid var(--fine);
   background: var(--surface);
 }
 .pitem {
   display: grid;
   grid-template-columns: 1rem minmax(0, 1fr) auto;
-  gap: 0.15rem 0.6rem;
+  gap: 0 0.5rem;
   width: 100%;
-  padding: var(--s3) var(--s4);
+  padding: 0.375rem var(--edge);
   border-bottom: 1px solid var(--fine);
 }
 .pitem.fold {
-  min-height: 2.75rem;
+  min-height: var(--row);
   align-items: center;
   color: var(--soft);
 }
@@ -736,7 +772,7 @@ button.tl-label:hover {
   outline-offset: -2px;
 }
 .pitem .i {
-  margin-top: 0.15rem;
+  margin-top: 0.0625rem;
   color: var(--bad);
 }
 .pitem .i.warn {
@@ -753,23 +789,23 @@ button.tl-label:hover {
 }
 .pitem small {
   grid-column: 2 / -1;
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   color: var(--soft);
 }
 .pitem time {
   color: var(--soft);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 .pdet {
   overflow: auto;
-  padding: var(--s5) var(--s6) var(--s7);
+  padding: var(--s3) var(--s4) var(--s5);
 }
 .pdet > * {
-  max-width: 60rem;
+  max-width: 72rem;
 }
 .pdet h2 {
   max-width: 40rem;
-  font-size: var(--t-24);
+  font-size: var(--t-20);
   font-weight: var(--strong);
   letter-spacing: -0.012em;
   line-height: 1.2;
@@ -777,7 +813,7 @@ button.tl-label:hover {
   text-wrap: balance;
 }
 .pdet .by {
-  margin-top: var(--s2);
+  margin-top: var(--s1);
   color: var(--soft);
   overflow-wrap: anywhere;
 }
@@ -786,10 +822,10 @@ button.tl-label:hover {
   color: var(--ink);
 }
 .pdet .acts {
-  margin: var(--s4) 0 var(--s5);
+  margin: var(--s3) 0;
 }
 .pdet h3 {
-  margin: var(--s5) 0 var(--s2);
+  margin: var(--s4) 0 var(--s1);
   font-weight: var(--strong);
 }
 .fix {
@@ -797,7 +833,7 @@ button.tl-label:hover {
   max-width: 28rem;
   justify-items: start;
   gap: var(--s2);
-  margin-top: var(--s4);
+  margin-top: var(--s3);
 }
 .pdet .fix h3 {
   margin: 0;
@@ -817,14 +853,14 @@ button.tl-label:hover {
   list-style: none;
 }
 .reports li {
-  padding: var(--s2) 0;
+  padding: var(--s1) 0;
   border-top: 1px solid var(--fine);
   overflow-wrap: anywhere;
 }
 .reports small {
   display: block;
   color: var(--soft);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 .pdet .advice {
   max-width: 44rem;
@@ -841,18 +877,18 @@ button.tl-label:hover {
 }
 .versus > div {
   min-width: 0;
-  padding: var(--s3) var(--s4);
+  padding: var(--s2) var(--s3);
 }
 .versus > div + div {
   border-left: 1px solid var(--line);
 }
 .versus h4 {
   margin-bottom: var(--s1);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   color: var(--soft);
 }
 .versus strong {
-  font-size: var(--t-17);
+  font-size: var(--t-15);
   overflow-wrap: anywhere;
 }
 .versus .got strong {
@@ -863,11 +899,11 @@ button.tl-label:hover {
 }
 .evidence {
   position: relative;
-  padding: 0.25rem 0 1.6rem;
+  padding: 0 0 1.25rem;
   border: 1px solid var(--line);
   border-radius: var(--r1);
   overflow: hidden;
-  --lane: 14rem;
+  --lane: 20rem;
 }
 .evidence .tl-row:last-of-type {
   border: 0;
@@ -878,7 +914,7 @@ button.tl-label:hover {
 .evidence .ticks {
   position: absolute;
   inset: auto var(--gutter) 0 var(--lane);
-  height: 1.5rem;
+  height: 1.25rem;
 }
 .evidence .ticks span {
   position: absolute;
@@ -889,7 +925,7 @@ button.tl-label:hover {
 .evidence .over {
   position: absolute;
   z-index: 4;
-  inset: 0 var(--gutter) 1.6rem var(--lane);
+  inset: 0 var(--gutter) 1.25rem var(--lane);
   pointer-events: none;
 }
 .evidence .over i:not(.head-line) {
@@ -899,7 +935,7 @@ button.tl-label:hover {
   border-left: 1.5px dashed var(--bad);
 }
 .result {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.4rem;
 }
@@ -910,35 +946,87 @@ button.tl-label:hover {
   color: var(--faint);
 }
 
-/* ---------- Model tables ---------- */
+/* ---------- Model tables ----------
+   Columns leave in the order d1, d2, d3 as the room gets narrower. */
+.table .c-lead {
+  width: 19%;
+}
 .table .c-perf {
-  width: 23%;
+  width: 17%;
 }
 .table .c-when {
-  width: 9.5rem;
+  width: 7.25rem;
 }
 .table .c-short {
-  width: 7rem;
+  width: 4.75rem;
 }
-.table .c-mid {
-  width: 23%;
+.table .c-num {
+  width: 6rem;
+}
+.table .c-run {
+  width: 14%;
 }
 .table .c-result {
-  width: 10rem;
+  width: 9rem;
 }
 .table .c-rule {
-  width: 20rem;
+  width: 18rem;
 }
 .table .c-more {
-  width: 3rem;
+  width: 2.25rem;
 }
 .table td.tight {
   padding: 0;
 }
+.table td.end,
+.table th.end {
+  text-align: right;
+}
 /* What the row is about is read in full, on as many lines as it needs. */
 .table td.whole {
-  padding-block: var(--s2);
+  padding-block: 0.25rem;
   white-space: normal;
+}
+.table .whole .rowlink {
+  min-height: 1.1875rem;
+}
+.table .c-wide {
+  width: 24%;
+}
+/* A column drawn against the time of the run, with the playhead through every row */
+.span-head {
+  display: flex;
+  justify-content: space-between;
+}
+.in-run {
+  position: relative;
+  height: calc(var(--row) - 1px);
+  margin: 0 var(--s2);
+}
+.in-run::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 calc(var(--now) * 1%);
+  width: 1px;
+  background: var(--control);
+}
+.in-run i {
+  position: absolute;
+  top: 0.5625rem;
+  height: 0.625rem;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--c) calc(var(--done) * 1%), var(--tint) 0);
+  box-shadow: inset 0 0 0 1px var(--c);
+}
+/* The same, for a state: a segment for each value, the current one in ink */
+.in-run .st {
+  border-radius: 0;
+  background: var(--press);
+  box-shadow: inset 1px 0 var(--control);
+}
+.in-run .st.on {
+  background: var(--segment-on);
+  box-shadow: inset 1px 0 var(--ink);
 }
 
 /* ---------- Canvas: Physical, Digital and Displays ---------- */
@@ -984,7 +1072,7 @@ button.tl-label:hover {
   line-height: 1;
 }
 .outline {
-  padding: var(--s2);
+  padding: var(--s1);
   border-right: 1px solid var(--line);
   overflow: auto;
 }
@@ -993,7 +1081,7 @@ button.tl-label:hover {
   align-items: center;
   gap: 0.5rem;
   width: 100%;
-  min-height: 1.875rem;
+  min-height: 1.625rem;
   padding: 0 0.5rem;
   border-radius: var(--r1);
 }
@@ -1013,7 +1101,7 @@ button.tl-label:hover {
 .outline .thing {
   padding-left: calc(1.75rem + var(--deep, 0) * 1rem);
   color: var(--soft);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 .outline .thing[aria-current='true'] {
   color: var(--ink);
@@ -1030,17 +1118,17 @@ button.tl-label:hover {
   padding-left: calc(0.5rem + var(--deep) * 1rem);
 }
 .outline .nest-head {
-  padding: var(--s3) 0.5rem 0.3rem;
+  padding: var(--s2) 0.5rem var(--s1);
   color: var(--soft);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 .outline .screens {
-  margin: 0.15rem 0 0.4rem 1.1rem;
-  padding-left: 0.4rem;
+  margin: 0.125rem 0 0.25rem 1rem;
+  padding-left: 0.375rem;
   border-left: 1px solid var(--line);
 }
 .outline .screens button {
-  min-height: 1.75rem;
+  min-height: 1.5rem;
   color: var(--soft);
 }
 .outline .screens [aria-current] {
@@ -1051,7 +1139,7 @@ button.tl-label:hover {
   font-weight: var(--medium);
 }
 .outline .link-row {
-  min-height: 2.75rem;
+  min-height: 2.25rem;
   line-height: 1.25;
 }
 .outline .link-row span {
@@ -1062,7 +1150,7 @@ button.tl-label:hover {
 }
 .outline .link-row small {
   color: var(--soft);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 .floor {
   position: relative;
@@ -1127,7 +1215,7 @@ button.tl-label:hover {
   position: absolute;
   bottom: calc(100% + 0.3rem);
   left: -1.5px;
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   font-weight: var(--medium);
   line-height: 1.2;
 }
@@ -1151,7 +1239,7 @@ button.tl-label:hover {
   gap: 0.4rem;
   min-width: 0;
   height: 1.25rem;
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   font-weight: var(--medium);
 }
 .thing-in {
@@ -1160,11 +1248,11 @@ button.tl-label:hover {
   left: 0;
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  height: 1.75rem;
-  padding: 0 0.3rem;
+  gap: 0.375rem;
+  height: 1.5rem;
+  padding: 0 0.25rem;
   border-radius: var(--r1);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   translate: var(--x) var(--y);
   transition:
     translate var(--move) var(--ease),
@@ -1237,7 +1325,7 @@ button.tl-label:hover {
 }
 .thing-in.big small {
   display: block;
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   color: var(--soft);
 }
 .rest {
@@ -1246,10 +1334,10 @@ button.tl-label:hover {
   left: 0;
   display: grid;
   align-items: center;
-  height: 1.75rem;
-  padding: 0 0.4rem;
+  height: 1.5rem;
+  padding: 0 0.375rem;
   color: var(--soft);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   translate: var(--x) var(--y);
   white-space: nowrap;
 }
@@ -1388,7 +1476,7 @@ button.tl-label:hover {
 .zoom output {
   width: 3rem;
   text-align: center;
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 .scale {
   position: absolute;
@@ -1419,7 +1507,7 @@ button.tl-label:hover {
   border-radius: var(--r1);
   background: var(--raised);
   box-shadow: var(--e2);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   white-space: nowrap;
 }
 
@@ -1444,8 +1532,8 @@ button.tl-label:hover {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  height: 2.25rem;
-  padding: 0 0.6rem;
+  height: 2rem;
+  padding: 0 0.5rem;
   border-bottom: 1px solid var(--fine);
 }
 .store.low .top {
@@ -1468,9 +1556,9 @@ button.tl-label:hover {
 }
 .store .cap {
   position: absolute;
-  right: 0.6rem;
-  bottom: 0.45rem;
-  left: 0.6rem;
+  right: 0.5rem;
+  bottom: 0.375rem;
+  left: 0.5rem;
   display: grid;
   gap: 0.25rem;
   color: var(--soft);
@@ -1513,14 +1601,14 @@ button.tl-label:hover {
   position: absolute;
   top: -1.75rem;
   left: 0;
-  font-size: var(--t-14);
+  font-size: var(--t-13);
   font-weight: var(--medium);
   line-height: 1.5rem;
   white-space: nowrap;
 }
 .screen-name small {
   margin-left: 0.4rem;
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   font-weight: var(--regular);
   color: var(--soft);
 }
@@ -1724,9 +1812,9 @@ button.tl-label:hover {
 }
 .starters {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(17.25rem, 100%), 1fr));
-  gap: var(--s5);
-  margin-top: var(--s5);
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: var(--s4);
+  margin-top: var(--s4);
 }
 /* Three across, or a list with each drawing beside its words. Never two and one alone. */
 .work:has(> .begin) {
@@ -1771,7 +1859,7 @@ button.tl-label:hover {
   position: relative;
   display: grid;
   place-items: center;
-  height: 10rem;
+  height: 8.5rem;
   border: 1px solid var(--line);
   border-radius: var(--r1);
   background: var(--paper);
@@ -1784,25 +1872,25 @@ button.tl-label:hover {
   font-weight: var(--medium);
 }
 .starters small {
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   color: var(--soft);
 }
 .begin {
   width: 100%;
   max-width: 60rem;
   margin: 0 auto;
-  padding: var(--s7) var(--s6);
+  padding: var(--s5) var(--s5) var(--s6);
 }
 .begin h3 {
-  margin-top: var(--s6);
+  margin-top: var(--s5);
   font-weight: var(--strong);
 }
 .begin > .acts {
-  margin-top: var(--s5);
+  margin-top: var(--s4);
 }
 .begin h2 {
   max-width: 38rem;
-  font-size: var(--t-24);
+  font-size: var(--t-20);
   font-weight: var(--strong);
   letter-spacing: -0.012em;
   line-height: 1.15;
@@ -1817,7 +1905,7 @@ button.tl-label:hover {
 }
 /* What was tested, when nothing is wrong. */
 .tested {
-  margin-top: var(--s5);
+  margin-top: var(--s4);
   border-top: 1px solid var(--line);
 }
 .tested button {
@@ -1825,8 +1913,8 @@ button.tl-label:hover {
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--s3);
   width: 100%;
-  padding: 0.7rem var(--s2);
-  border-bottom: 1px solid var(--line);
+  padding: 0.3125rem var(--s2);
+  border-bottom: 1px solid var(--fine);
   text-align: left;
 }
 .tested button:hover {
@@ -1837,7 +1925,7 @@ button.tl-label:hover {
 }
 .tested small {
   color: var(--soft);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 
 /* ---------- Small drawings in the starting points ----------
@@ -1847,7 +1935,7 @@ button.tl-label:hover {
   align-content: center;
   gap: var(--s2);
   width: calc(100% - var(--s5));
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   font-style: normal;
 }
 .mini i {
@@ -1993,11 +2081,11 @@ button.tl-label:hover {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 0.3rem;
-  height: 2.25rem;
-  padding: 0 var(--s3) 0 var(--s4);
+  gap: 0.25rem;
+  height: var(--row);
+  padding: 0 var(--s2) 0 var(--edge);
   color: var(--soft);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 .path .i {
   flex: none;
@@ -2012,9 +2100,9 @@ button.tl-label:hover {
   margin-left: auto;
 }
 .path-end .btn {
-  height: 1.6rem;
-  padding: 0 0.4rem;
-  font-size: var(--t-13);
+  height: 1.5rem;
+  padding: 0 0.375rem;
+  font-size: var(--t-12);
 }
 .path .seed {
   display: flex;
@@ -2023,10 +2111,10 @@ button.tl-label:hover {
 }
 .path .seed .input {
   width: 5rem;
-  height: 1.6rem;
+  height: 1.5rem;
 }
 #side .path {
-  height: 2.75rem;
+  height: var(--bar);
 }
 #side .path .input {
   flex: none;
@@ -2043,10 +2131,10 @@ button.tl-label:hover {
   inset: 0;
 }
 .plain-note {
-  padding: var(--s2) var(--s4);
+  padding: var(--s1) var(--edge);
   border-bottom: 1px solid var(--fine);
   color: var(--soft);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 .plain-code {
   display: flex;
@@ -2064,7 +2152,7 @@ button.tl-label:hover {
 }
 .plain-under pre,
 .code textarea {
-  font: 13px / 21px var(--mono);
+  font: 13px / 20px var(--mono);
 }
 .plain-under pre {
   position: relative;
@@ -2123,7 +2211,7 @@ button.tl-label:hover {
 .assets {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr) 24rem;
+  grid-template-columns: minmax(0, 1fr) 20rem;
   min-height: 0;
 }
 .assets.solo {
@@ -2138,21 +2226,21 @@ button.tl-label:hover {
 }
 .gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-  gap: var(--s4);
-  padding: var(--s4);
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--s3);
+  padding: var(--s3) var(--edge);
 }
 .asset {
   display: grid;
-  gap: 0.4rem;
+  gap: 0.25rem;
   text-align: left;
   min-width: 0;
 }
 .asset .pic {
   display: grid;
   place-items: center;
-  height: 8rem;
-  padding: var(--s3);
+  height: 6rem;
+  padding: var(--s2);
   border: 1px solid var(--line);
   border-radius: var(--r1);
   background: var(--paper);
@@ -2177,7 +2265,7 @@ button.tl-label:hover {
   display: flex;
   align-items: center;
   gap: var(--s3);
-  padding: 0 var(--s4) var(--s5);
+  padding: 0 var(--edge) var(--s4);
 }
 .pickable {
   padding: 0;
@@ -2189,12 +2277,12 @@ button.tl-label:hover {
   margin-top: var(--s4);
 }
 .asset .cut {
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 .bigpic {
   display: grid;
   place-items: center;
-  min-height: 10rem;
+  min-height: 9rem;
   padding: var(--s3);
   background: var(--paper);
 }
@@ -2208,8 +2296,8 @@ button.tl-label:hover {
   justify-items: center;
   gap: var(--s2);
   width: 100%;
-  margin-top: var(--s5);
-  padding: var(--s7) var(--s5);
+  margin-top: var(--s4);
+  padding: var(--s5) var(--s4);
   border: 1.5px dashed var(--control);
   border-radius: var(--r2);
   background: var(--paper);
@@ -2221,7 +2309,7 @@ button.tl-label:hover {
   color: var(--ink);
 }
 .dropzone small {
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 .dropzone b {
   font-weight: var(--medium);
@@ -2233,14 +2321,14 @@ button.tl-label:hover {
 }
 .ideas {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(25rem, 100%), 1fr));
-  gap: var(--s4);
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  gap: var(--s3);
   margin-top: var(--s3);
 }
 .ideas button {
   display: grid;
-  gap: var(--s3);
-  padding: var(--s4);
+  gap: var(--s2);
+  padding: var(--s3);
   border: 1px solid var(--line);
   border-radius: var(--r1);
   text-align: left;
@@ -2258,7 +2346,7 @@ button.tl-label:hover {
 }
 .ideas small {
   color: var(--soft);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 .ideas .states {
   display: grid;
@@ -2267,7 +2355,7 @@ button.tl-label:hover {
 }
 .asset small {
   color: var(--soft);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 .assets.over {
   box-shadow: inset 0 0 0 3px var(--ink);
@@ -2277,21 +2365,21 @@ button.tl-label:hover {
   border-spacing: 0;
 }
 .matrix th {
-  padding: 0 var(--s3) var(--s2) 0;
+  padding: 0 var(--s2) var(--s1) 0;
   text-align: left;
   font-weight: var(--regular);
   color: var(--soft);
   white-space: nowrap;
 }
 .matrix td {
-  padding: 0 var(--s3) var(--s3) 0;
+  padding: 0 var(--s2) var(--s2) 0;
 }
 .slot {
   display: grid;
   place-items: center;
-  width: 6.5rem;
-  height: 5.5rem;
-  padding: var(--s2);
+  width: 5.5rem;
+  height: 4rem;
+  padding: var(--s1);
   border: 1px dashed var(--control);
   border-radius: var(--r1);
   color: var(--faint);
@@ -2306,13 +2394,13 @@ button.tl-label:hover {
   gap: 0.3rem;
   width: auto;
   min-width: 0;
-  height: 4rem;
+  height: 3.5rem;
   color: var(--faint);
 }
 .slot.small .cut {
   max-width: 100%;
   color: var(--soft);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 .slot.lost {
   border-color: var(--bad);
@@ -2333,7 +2421,7 @@ tr.over .slot {
 }
 .matrix th small {
   display: block;
-  max-width: 6.5rem;
+  max-width: 5.5rem;
   font-size: var(--t-12);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2343,17 +2431,17 @@ tr.over .slot {
   color: var(--ink);
 }
 .library {
-  padding: var(--s5);
+  padding: var(--s3) var(--edge);
   border-bottom: 1px solid var(--line);
 }
 .library > header {
   display: flex;
   align-items: center;
-  gap: var(--s3);
-  margin-bottom: var(--s4);
+  gap: var(--s2);
+  margin-bottom: var(--s2);
 }
 .library h2 {
-  font-size: var(--t-17);
+  font-size: var(--t-15);
   font-weight: var(--strong);
 }
 .library header p {
@@ -2377,11 +2465,11 @@ tr.over .slot {
 .said {
   flex: 1;
   min-height: 0;
-  padding: var(--s4);
+  padding: var(--s3) var(--edge);
   overflow: auto;
 }
 .said li + li {
-  margin-top: var(--s4);
+  margin-top: var(--s3);
 }
 .talk > .sec {
   display: grid;
@@ -2414,7 +2502,7 @@ tr.over .slot {
 .said .work-log {
   margin-top: var(--s1);
   color: var(--soft);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
 }
 .said .work-log pre {
   overflow: auto;
@@ -2431,7 +2519,7 @@ tr.over .slot {
 }
 .ask-box {
   flex: none;
-  padding: var(--s3) var(--s4);
+  padding: var(--s2) var(--edge);
   border-top: 1px solid var(--line);
 }
 .ask-box .acts {
@@ -2443,8 +2531,8 @@ tr.over .slot {
   display: flex;
   flex: none;
   align-items: start;
-  gap: var(--s4);
-  padding: var(--s3) var(--s3) var(--s3) var(--s4);
+  gap: var(--s3);
+  padding: var(--s2) var(--s2) var(--s2) var(--edge);
   border-bottom: 1px solid var(--line);
   background: var(--picked);
 }
@@ -2466,7 +2554,7 @@ tr.over .slot {
   padding: var(--s2) var(--s3);
   background: var(--press);
   font-family: var(--mono);
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   overflow: auto;
 }
 .lesson pre code {
@@ -2494,7 +2582,7 @@ tr.over .slot {
   grid-template-columns: minmax(0, 1fr) 14rem;
   gap: var(--s4);
   align-items: center;
-  padding: var(--s3) 0;
+  padding: var(--s2) 0;
   border-bottom: 1px solid var(--fine);
 }
 .setting:last-child {
@@ -2505,7 +2593,7 @@ tr.over .slot {
 }
 .setting small {
   display: block;
-  font-size: var(--t-13);
+  font-size: var(--t-12);
   color: var(--soft);
 }
 .keys {
@@ -2514,7 +2602,7 @@ tr.over .slot {
 }
 .keys section {
   break-inside: avoid;
-  margin-bottom: var(--s4);
+  margin-bottom: var(--s3);
 }
 .keys h3 {
   margin-bottom: var(--s1);
@@ -2523,30 +2611,29 @@ tr.over .slot {
   display: flex;
   justify-content: space-between;
   gap: var(--s4);
-  padding: 0.2rem 0;
+  padding: 0.125rem 0;
   border-bottom: 1px solid var(--fine);
 }
 .keys kbd {
   color: var(--ink);
 }
 
-@container main (max-width: 1060px) {
-  .table .fold {
+@container main (max-width: 1300px) {
+  .table .d1 {
     display: none;
   }
-  .table .c-perf {
-    width: 30%;
+}
+@container main (max-width: 1060px) {
+  .table .d2 {
+    display: none;
   }
   .assets {
     grid-template-columns: minmax(0, 1fr) 19rem;
   }
 }
 @container main (max-width: 800px) {
-  .table .slim {
+  .table .d3 {
     display: none;
-  }
-  .table .c-mid {
-    width: 26%;
   }
   .canvas {
     grid-template-columns: minmax(0, 1fr);
@@ -2564,16 +2651,6 @@ tr.over .slot {
   }
   .home h1 {
     font-size: 2rem;
-  }
-  .proj > li {
-    grid-template-columns: 2.5rem minmax(0, 1fr) 2rem;
-  }
-  .proj .print {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-  .proj .st {
-    display: none;
   }
   .hero footer {
     flex-wrap: wrap;

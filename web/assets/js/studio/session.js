@@ -6,7 +6,7 @@ import { parseTree, valueOf, rewrite } from './source-tools.js';
 import { resolve, isValid } from './run.js';
 import { readRules, runRules } from './custom-rules.js';
 import { clamp } from './format.js';
-import { defaultTracks, domain, dayRange } from './time-axis.js';
+import { domain, dayRange } from './time-axis.js';
 import { toast } from './layers.js';
 
 /* Filled in by app.js and source.js, so this module needs neither. */
@@ -92,9 +92,7 @@ export function recompute() {
   studio.fault = null;
   studio.stale = false;
   studio.time = clamp(studio.time, studio.model.start, studio.model.end);
-  studio.tracks = studio.tracks
-    ? studio.tracks.filter((key) => studio.model.series.has(key))
-    : defaultTracks(studio.model, innerHeight > 1000 ? 9 : 6);
+  studio.tracks = studio.tracks?.filter((key) => studio.model.series.has(key)) ?? null;
   if (studio.model.blocked) studio.playing = false;
   checkOwnRules();
 }

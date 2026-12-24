@@ -2,7 +2,8 @@
 import { btn, icon, select, empty } from '../ui.js';
 import { studio } from '../session.js';
 import { label, status, STATUS_WORDS } from '../model.js';
-import { picked, ring, performerMark } from '../parts.js';
+import { inRun, picked, ring, performerMark, spanHead } from '../parts.js';
+import { domain } from '../time-axis.js';
 import { humanise, listed, lower, minutes, plural } from '../format.js';
 import { clockAt } from '../calendar.js';
 import { html } from '../html.js';
@@ -30,6 +31,14 @@ export const tools = (model) =>
         )
       : ''
   }${btn('add-task', 'Add task', { icon: 'plus', cls: 'line' })}`;
+const held = (model, task) =>
+  task.reservations
+    .map(
+      ({ resource, mode, amount }) =>
+        `${model.nameOf(resource)}${mode === 'capacity' ? ` (${amount ?? '?'})` : ''}`
+    )
+    .join(', ');
+const words = (cls, text) => html`<td class="${cls} soft" title="${text}">${text}</td>`;
 const starts = (model, task) => {
   const names = (ids) => ids.map((id) => lower(model.taskById.get(id)?.name || humanise(id)));
   if (task.all.length || task.any.length)
@@ -67,27 +76,36 @@ export function process(model) {
         btn('clear-find', 'Show all tasks', { cls: 'line', arg: 'process' })
       )}
     </div>`;
+  /* A column that would say nothing for any task is left out. */
+  const placed = model.tasks.some((task) => task.location);
+  const holding = model.tasks.some((task) => task.reservations.length);
   return html`<div class="work">
-    <table class="table">
+    <table class="table tasks" data-axis="${domain(model).join()}">
       <caption class="sr">
         Tasks in the order they start, with their status at ${label(model, studio.time)}
       </caption>
       <colgroup>
-        <col />
+        <col class="c-lead" />
         <col class="c-perf" />
         <col class="c-when" />
-        <col class="c-short opt fold" />
-        <col class="c-mid opt slim" />
-        <col class="c-short opt fold" />
+        <col class="c-short" />
+        <col class="c-run" />
+        ${placed ? html`<col class="c-mid d3" />` : ''}${holding ? html`<col class="c-mid d2" />` : ''}
+        <col class="c-mid d1" />
+        <col class="c-short d3" />
       </colgroup>
       <thead>
         <tr>
           <th scope="col">Task</th>
-          <th scope="col" class="brief"><span class="cut">Performer</span></th>
+          <th scope="col">Performer</th>
           <th scope="col">When</th>
-          <th scope="col" class="opt fold">Duration</th>
-          <th scope="col" class="opt slim">Starts</th>
-          <th scope="col" class="opt fold">Changes</th>
+          <th scope="col">Duration</th>
+          <th scope="col">${spanHead(model, 'In the run')}</th>
+          ${placed ? html`<th scope="col" class="d3">Location</th>` : ''}${
+            holding ? html`<th scope="col" class="d2">Reserves</th>` : ''
+          }
+          <th scope="col" class="d1">Starts</th>
+          <th scope="col" class="d3">Changes</th>
         </tr>
       </thead>
       <tbody>
@@ -101,7 +119,7 @@ export function process(model) {
                   >
                 </button>
               </td>
-              <td class="brief" title="${task.performerName}">
+              <td title="${task.performerName}">
                 <span class="pair"
                   >${performerMark(task.performer)}<span class="cut">${task.performerName}</span></span
                 >
@@ -115,15 +133,18 @@ export function process(model) {
                       : `${clockAt(model.frame, task.start)} to ${clockAt(model.frame, task.end)}`
                 }
               </td>
-              <td class="opt fold">${task.scheduled ? minutes(task.end - task.start) : ''}</td>
-              <td class="opt slim soft" title="${starts(model, task)}">${starts(model, task)}</td>
-              <td class="opt fold">
+              <td>${task.scheduled ? minutes(task.end - task.start) : ''}</td>
+              <td class="tight">${inRun(model, task)}</td>
+              ${placed ? words('d3', task.location ? model.place(task.location) : '') : ''}${
+                holding ? words('d2', held(model, task)) : ''
+              }${words('d1', starts(model, task))}
+              <td class="d3">
                 ${
                   task.source
                     ? html`<button type="button" class="link" data-act="edit-changes" data-arg="${task.id}">
                         ${task.effects ? plural(task.effects, 'effect') : 'Open'}
                       </button>`
-                    : html`<span class="faint">None</span>`
+                    : ''
                 }
               </td>
             </tr>`

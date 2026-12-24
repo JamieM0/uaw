@@ -29,14 +29,14 @@ export function arrange(model, list, space, slots, time, carried) {
   const fullHeight = space.h - pad * 2;
   const arty = sorted.filter((o) => look.get(o.id));
   const side = Math.min(76 * px, fullHeight - (list.length > 1 ? 30 * px : 0));
-  const text = Math.max(0, ...arty.map((o) => textWidth(model.nameOf(o.id), 13 * px))) + 20 * px;
+  const text = Math.max(0, ...arty.map((o) => textWidth(model.nameOf(o.id), 12 * px))) + 20 * px;
   const cell = innerWidth >= side + 84 * px ? Math.min(side + text, innerWidth) : side + 6;
   const big = side >= 40 * px ? arty.slice(0, Math.floor(innerWidth / Math.min(cell, innerWidth))) : [];
   const top = big.length ? side + 6 * px : 0;
   const innerHeight = fullHeight - top;
   const order = sorted.filter((o) => !big.includes(o));
   const tight = Math.ceil(order.length) * ROW * px > innerHeight;
-  const row = (tight ? 24 : ROW) * px;
+  const row = (tight ? 20 : ROW) * px;
   const words = (object) => {
     const quantity = value(model, object.id, 'quantity', time) ?? object.properties?.quantity;
     const state = value(model, object.id, 'state', time) ?? object.properties?.state;
@@ -46,7 +46,7 @@ export function arrange(model, list, space, slots, time, carried) {
         ? ''
         : show(state);
   };
-  const long = Math.max(0, ...order.map((o) => textWidth(model.nameOf(o.id), 13 * px))) + 44 * px;
+  const long = Math.max(0, ...order.map((o) => textWidth(model.nameOf(o.id), 12 * px))) + 44 * px;
   const cols = Math.max(1, Math.floor(innerWidth / Math.max(long, 118 * px)));
   const lines = Math.max(0, Math.floor(innerHeight / row));
   const named = innerWidth >= 96 * px && Math.ceil(order.length / cols) <= lines;
@@ -176,4 +176,4 @@ const r0 = () => {
     y: parseFloat(floor?.style.getPropertyValue('--oy')) || 0
   };
 };
-const ROW = 28;
+const ROW = 24;

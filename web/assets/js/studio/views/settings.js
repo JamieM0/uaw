@@ -118,10 +118,8 @@ function feedback() {
     },
     submit: async (data) => {
       const answer = read(data);
-      if (!data.get('subject').trim() || !data.get('body').trim()) {
-        handle.error('Write a subject and a message.');
-        return false;
-      }
+      if (!data.get('subject').trim()) return handle.wrong('subject', 'Write a subject.');
+      if (!data.get('body').trim()) return handle.wrong('body', 'Write a message.');
       const response = await fetch(FEEDBACK, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

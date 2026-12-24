@@ -5,10 +5,10 @@ import { studio, openProblems, edit } from '../session.js';
 import * as edits from '../edit.js';
 import { clockAt, readDuration } from '../calendar.js';
 import { html } from '../html.js';
-import { head, byName, nowhere, idField, refuse } from './panel-parts.js';
+import { head, byName, nowhere, idField, nameField, props, refuse, section } from './panel-parts.js';
 import { humanise, minutes, parseClock } from '../format.js';
 import { icon, field, input, group, select, pick, btn, area } from '../ui.js';
-import { performerMark, code } from '../parts.js';
+import { code } from '../parts.js';
 import { toast, dialog, menu } from '../layers.js';
 
 /* ---------- A task ---------- */
@@ -53,7 +53,125 @@ export function taskPanel(model, task) {
         ${icon('x')}
       </button></span
     >`;
-  return html`${head(html`${task.emoji ? `${task.emoji} ` : ''}${task.name}`, sub)}
+  const missing = known ? [] : [[task.performerId, `${task.performerId} (missing)`]];
+  const starts = task.scheduled ? clockAt(model.frame, task.start) : '';
+  const then = model.tasks.filter((other) => other.all.includes(task.id) || other.any.includes(task.id));
+  const about = props(
+    nameField(raw.emoji, task.name),
+    idField(task.id),
+    task.chosen
+      ? group('Performer', html`<p class="as-value">Chosen at run time, in the source</p>`)
+      : group(
+          'Performer',
+          html`<div class="with-end">
+            ${select(
+              'give-performer',
+              [['', 'Nobody yet'], ...missing, ...performerOptions(people)],
+              task.performerId,
+              { label: 'Performer', arg: task.id }
+            )}${btn('new-performer', '', {
+              icon: 'plus',
+              cls: 'icon',
+              label: 'New performer',
+              arg: task.id
+            })}
+          </div>`
+        ),
+    field('Location', select('location', [nowhere, ...model.locations.map(byName)], task.location || '')),
+    group('Reserves', reserved(model, task), {
+      tip: 'Equipment or a place that no other task can use meanwhile.'
+    }),
+    field('Description', area('description', raw.description || '', { rows: 2 }))
+  );
+  const timing = props(
+    group(
+      'Starts',
+      pick(
+        'Starts',
+        [
+          ['at', 'At a time'],
+          ['after', 'After others']
+        ],
+        waits ? 'after' : 'at',
+        'starts',
+        'wide'
+      )
+    ),
+    waits
+      ? group(
+          'Waits for',
+          html`<div class="tokens">
+            ${[...task.all, ...task.any].map((id) => token(id))}${
+              free.length
+                ? btn('link', '', { icon: 'plus', cls: 'icon', label: 'Wait for another task', menu: true })
+                : ''
+            }
+          </div>`
+        )
+      : '',
+    task.all.length + task.any.length > 1
+      ? field(
+          'Ready when',
+          select(
+            'join',
+            [
+              ['all', 'All of them finish'],
+              ['any', 'Any one finishes']
+            ],
+            task.any.length && !task.all.length ? 'any' : 'all'
+          )
+        )
+      : '',
+    !waits && model.frame.dated
+      ? field(
+          'Date',
+          input(
+            'date',
+            task.scheduled ? new Date(model.frame.date(day * DAY + 720)).toISOString().slice(0, 10) : '',
+            { type: 'date' }
+          )
+        )
+      : !waits && model.multi
+        ? field('Day', input('day', day + 1))
+        : '',
+    !waits
+      ? field('Start time', input('start', starts, { placeholder: '09:30' }))
+      : raw.start != null
+        ? group(
+            'Not before',
+            html`<div class="with-end">
+              ${input('start', starts, { label: 'Not before' })}${btn('start-asap', '', {
+                icon: 'x',
+                cls: 'icon',
+                label: 'Start as soon as it can'
+              })}
+            </div>`
+          )
+        : '',
+    field(
+      'Duration',
+      input('duration', task.scheduled ? minutes(task.end - task.start) : String(raw.duration ?? ''))
+    ),
+    field(
+      'Ends',
+      input('ends', task.scheduled ? clockAt(model.frame, task.end) : '', { disabled: !task.scheduled })
+    ),
+    then.length
+      ? group(
+          'Then',
+          html`<div class="tokens">
+            ${then.map(
+              (other) =>
+                html`<button type="button" class="token" data-act="select-task" data-arg="${other.id}">
+                  <span class="cut">${other.name}</span>
+                </button>`
+            )}
+          </div>`,
+          { tip: 'The tasks that wait for this one.' }
+        )
+      : ''
+  );
+  return html`${head(html`${task.emoji ? `${task.emoji} ` : ''}${task.name}`, sub)}
     <div class="side-body">
       ${problems.map(
         (problem) =>
@@ -62,165 +180,33 @@ export function taskPanel(model, task) {
               ${icon('problem')}<b>${problem.message}</b>
             </button>
           </div>`
+      )}${section('task-about', 'Properties', about)}${section('task-timing', 'Timing', timing)}${section(
+        'task-changes',
+        'Changes',
+        task.source
+          ? code(trim(task.source.text))
+          : html`<p class="soft">Nothing yet. Write what is different when it starts or finishes.</p>`,
+        btn('edit-changes', task.source ? 'Edit' : 'Write', { cls: 'link', arg: task.id })
       )}
-      <div class="sec form">
-        <div class="with-start">
-          ${field(
-            'Icon',
-            input('emoji', raw.emoji || '', { max: 8, label: 'Icon, one emoji' })
-          )}${field('Name', input('name', task.name, { max: 200 }))}
-        </div>
-        ${group(
-          'Performer',
-          html`<div class="with-start tagged">
-            ${performerMark(task.performer)}${
-              task.chosen
-                ? html`<span class="soft">Chosen at run time. Edit the rule in the source.</span>`
-                : html`${select(
-                    'give-performer',
-                    [
-                      ['', 'Nobody yet'],
-                      ...(known ? [] : [[task.performerId, `${task.performerId} (missing)`]]),
-                      ...performerOptions(people)
-                    ],
-                    task.performerId,
-                    { label: 'Performer', arg: task.id }
-                  )}${btn('new-performer', '', {
-                    icon: 'plus',
-                    cls: 'icon',
-                    label: 'New performer',
-                    arg: task.id
-                  })}`
-            }
-          </div>`
-        )}
-        <div class="two">
-          ${field(
-            'Duration',
-            input(
-              'duration',
-              task.scheduled ? minutes(task.end - task.start) : String(raw.duration ?? ''),
-              {}
-            )
-          )}${field(
-            'Ends',
-            input('ends', task.scheduled ? clockAt(model.frame, task.end) : '', { disabled: !task.scheduled })
-          )}
-        </div>
-        ${group(
-          'Starts',
-          html`<div class="form snug">
-            ${pick(
-              'Starts',
-              [
-                ['at', 'At a time'],
-                ['after', 'After other tasks']
-              ],
-              waits ? 'after' : 'at',
-              'starts',
-              'wide'
-            )}
-            ${
-              waits
-                ? html`<div class="tokens">
-                      ${task.all.map((id) => token(id))}${task.any.map((id) => token(id))}${
-                        free.length
-                          ? btn('link', '', {
-                              icon: 'plus',
-                              cls: 'icon',
-                              label: 'Wait for another task',
-                              menu: true
-                            })
-                          : ''
-                      }
-                    </div>
-                    ${
-                      task.all.length + task.any.length > 1
-                        ? select(
-                            'join',
-                            [
-                              ['all', 'When all of them finish'],
-                              ['any', 'When any one finishes']
-                            ],
-                            task.any.length && !task.all.length ? 'any' : 'all',
-                            { label: 'How many must finish' }
-                          )
-                        : ''
-                    }${
-                      raw.start != null
-                        ? html`<div class="with-end">
-                            ${input('start', task.scheduled ? clockAt(model.frame, task.start) : '', {
-                              label: 'Not before'
-                            })}${btn('start-asap', 'As soon as it can', { cls: 'line' })}
-                          </div>`
-                        : ''
-                    }`
-                : html`<div class="${model.multi || model.frame.dated ? 'two' : ''}">
-                    ${
-                      model.frame.dated
-                        ? input(
-                            'date',
-                            task.scheduled
-                              ? new Date(model.frame.date(day * DAY + 720)).toISOString().slice(0, 10)
-                              : '',
-                            { type: 'date', label: 'Date' }
-                          )
-                        : model.multi
-                          ? input('day', day + 1, { label: 'Day', unit: 'day' })
-                          : ''
-                    }${input('start', task.scheduled ? clockAt(model.frame, task.start) : '', {
-                      label: 'Start time',
-                      placeholder: '09:30'
-                    })}
-                  </div>`
-            }
-          </div>`
-        )}
-        ${field('Location', select('location', [nowhere, ...model.locations.map(byName)], task.location || ''))}
-        ${group(
-          'Reserves',
-          html`<div class="tokens">
-            ${task.reservations.map(
-              (reservation, index) =>
-                html`<span class="token"
-                  ><span class="cut"
-                    >${model.nameOf(reservation.resource)}${
-                      reservation.mode === 'capacity' ? `, ${reservation.amount ?? '?'}` : ''
-                    }</span
-                  ><button
-                    type="button"
-                    data-act="unreserve"
-                    data-arg="${index}"
-                    aria-label="Stop reserving ${model.nameOf(reservation.resource)}"
-                  >
-                    ${icon('x')}
-                  </button></span
-                >`
-            )}${btn('reserve', task.reservations.length ? '' : 'Reserve something', {
-              icon: 'plus',
-              cls: task.reservations.length ? 'icon' : 'line',
-              label: task.reservations.length ? 'Reserve something else' : null
-            })}
-          </div>`,
-          {
-            hint: task.reservations.length ? '' : 'Equipment or a place that no other task can use meanwhile.'
-          }
-        )}
-        ${field('Description', area('description', raw.description || '', { rows: 3 }))}
-      </div>
-      <div class="sec">
-        <h3>Changes${btn('edit-changes', task.source ? 'Edit' : 'Write', { cls: 'link', arg: task.id })}</h3>
-        ${
-          task.source
-            ? code(trim(task.source.text))
-            : html`<p class="soft">
-                This task changes nothing yet. Write what is different when it starts or finishes.
-              </p>`
-        }
-      </div>
-      <div class="sec form">${idField(task.id)}</div>
     </div>`;
 }
+const reserved = (model, task) =>
+  html`<div class="tokens">
+    ${task.reservations.map((reservation, index) => {
+      const name = model.nameOf(reservation.resource);
+      return html`<span class="token"
+        ><span class="cut"
+          >${name}${reservation.mode === 'capacity' ? `, ${reservation.amount ?? '?'}` : ''}</span
+        ><button type="button" data-act="unreserve" data-arg="${index}" aria-label="Stop reserving ${name}">
+          ${icon('x')}
+        </button></span
+      >`;
+    })}${btn('reserve', task.reservations.length ? '' : 'Reserve something', {
+      icon: 'plus',
+      cls: task.reservations.length ? 'icon' : 'quiet',
+      label: task.reservations.length ? 'Reserve something else' : null
+    })}
+  </div>`;
 /* The body of the handler, without its wrapper, at a readable indent. */
 const trim = (text) => {
   const lines = text.split('\n');

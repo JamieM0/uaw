@@ -6,7 +6,7 @@ import { humanise, plural } from '../format.js';
 import { TYPES, elementMenu } from './displays.js';
 import { html } from '../html.js';
 import { toast, menu, dialog } from '../layers.js';
-import { head, idField, setField } from './panel-parts.js';
+import { head, idField, pair, props, refuse, section, setField } from './panel-parts.js';
 import { typed } from './object-panel.js';
 import { aligner, chosenIds, onDisplay, place } from './display-arrange.js';
 import { current, screensOf, boundsOf, nameOf, title, textOf, viewOf } from './display-drawing.js';
@@ -27,59 +27,57 @@ export function display(model, s) {
   const viewport = viewOf(display);
   const all = screensOf(display);
   const size = `${viewport.width}x${viewport.height}`;
+  const side = (key, label, pre) =>
+    input('viewport', viewport[key], { arg: key, number: true, unit: 'px', label, pre });
   return html`${head(nameOf(display), `Display, ${plural(list(display.rectangles).length, 'element')}`)}
     <div class="side-body">
-      <div class="sec form">
-        ${field('Name', input('name', display.name || '', { max: 200 }))}${field(
-          'Size',
-          select(
-            'display-size',
-            [...SIZES, ...(SIZES.some((x) => x[0] === size) ? [] : [[size, 'Another size']])],
-            size
-          )
-        )}
-        <div class="two">
-          ${field(
-            'Width',
-            input('viewport', viewport.width, { arg: 'width', number: true, unit: 'px' })
-          )}${field(
-            'Height',
-            input('viewport', viewport.height, { arg: 'height', number: true, unit: 'px' })
-          )}
-        </div>
-      </div>
-      <div class="sec">
-        <h3>Screens${btn('add-screen', 'Add', { cls: 'link' })}</h3>
-        ${
-          all.length
-            ? html`<ul class="form">
-                  ${all.map(
-                    (x) =>
-                      html`<li class="with-end">
-                        ${input('screen-name', screenName(x), {
-                          arg: x.id,
-                          label: `Name of ${screenName(x)}`
-                        })}${btn('screen-menu', '', {
-                          icon: 'more',
-                          cls: 'icon',
-                          label: `More for ${screenName(x)}`,
-                          arg: x.id,
-                          menu: true
-                        })}
-                      </li>`
-                  )}
-                </ul>
-                <p class="soft">
-                  It opens on
-                  ${screenName(all.find((x) => x.id === display.navigation.initial_screen) || all[0])}.
-                </p>`
-            : html`<p class="soft">
-                A display with one layout needs no screens. Add them when pressing something shows a different
-                page.
+      ${section(
+        'display-about',
+        'Properties',
+        props(
+          field('Name', input('name', display.name || '', { max: 200 })),
+          idField(display.id),
+          field(
+            'Device',
+            select(
+              'display-size',
+              [...SIZES, ...(SIZES.some((x) => x[0] === size) ? [] : [[size, 'Another size']])],
+              size
+            )
+          ),
+          pair('Size', side('width', 'Width', 'W'), side('height', 'Height', 'H'))
+        )
+      )}${section(
+        'display-screens',
+        'Screens',
+        all.length
+          ? html`<ul class="props">
+                ${all.map(
+                  (x) =>
+                    html`<li class="with-end">
+                      ${input('screen-name', screenName(x), {
+                        arg: x.id,
+                        label: `Name of ${screenName(x)}`
+                      })}${btn('screen-menu', '', {
+                        icon: 'more',
+                        cls: 'icon',
+                        label: `More for ${screenName(x)}`,
+                        arg: x.id,
+                        menu: true
+                      })}
+                    </li>`
+                )}
+              </ul>
+              <p class="soft">
+                It opens on
+                ${screenName(all.find((x) => x.id === display.navigation.initial_screen) || all[0])}.
               </p>`
-        }
-      </div>
-      <div class="sec form">${idField(display.id)}</div>
+          : html`<p class="soft">
+              A display with one layout needs no screens. Add them when pressing something shows a different
+              page.
+            </p>`,
+        btn('add-screen', 'Add', { cls: 'link' })
+      )}
     </div>`;
 }
 const swatch = (key, text, element, none) => {
@@ -138,8 +136,8 @@ export function element(model, selection) {
         grew = true;
       }
   }
-  const sizeField = (key, text) =>
-    field(text, input('bounds', Math.round(box[key] * 100) / 100, { arg: key, number: true }));
+  const side = (key, label, pre) =>
+    input('bounds', Math.round(box[key] * 100) / 100, { arg: key, number: true, label, pre });
   const images = studio.assets.filter((asset) => asset.mimeType.startsWith('image/'));
   const at = textOf(element);
   const holders = display.rectangles.filter(
@@ -147,9 +145,11 @@ export function element(model, selection) {
   );
   return html`${head(title(element), `${humanise(element.type)} on ${nameOf(display)}`)}
     <div class="side-body">
-      <div class="sec form">
-        <div class="two">
-          ${field(
+      ${section(
+        'element-about',
+        'Properties',
+        props(
+          html`${field(
             'Element',
             select(
               'element-type',
@@ -172,10 +172,9 @@ export function element(model, selection) {
               { arg: 'content.type' }
             )
           )}
-        </div>
-        ${
-          kind === 'image'
-            ? html`${field(
+          ${
+            kind === 'image'
+              ? html`${field(
                   'Image',
                   select(
                     'element-put',
@@ -189,91 +188,118 @@ export function element(model, selection) {
                     at,
                     { arg: 'content.value' }
                   ),
-                  { hint: images.length ? '' : 'Upload images in Assets, or type a web address below.' }
+                  { hint: images.length ? '' : 'Upload images in Assets, or type a web address.' }
                 )}
-                <div class="two">
-                  ${field(
-                    'Web address',
-                    input('element-put', /^https?:/.test(at) ? at : '', {
-                      arg: 'content.value',
-                      placeholder: 'https://'
-                    })
-                  )}${field(
-                    'Fit',
-                    select(
-                      'element-put',
-                      [
-                        ['contain', 'Whole image'],
-                        ['cover', 'Fill the box'],
-                        ['stretch', 'Stretch'],
-                        ['none', 'Actual size'],
-                        ['center', 'Centred']
-                      ],
-                      properties.layout || 'contain',
-                      { arg: 'properties.layout' }
-                    )
-                  )}
-                </div>`
-            : kind === 'text'
-              ? html`${field(
-                  'Text',
-                  area('element-put', at, {
+                ${field(
+                  'Web address',
+                  input('element-put', /^https?:/.test(at) ? at : '', {
                     arg: 'content.value',
-                    rows: /list|menu|accordion|table|tabs/.test(element.type) ? 4 : 2
-                  }),
-                  {
-                    hint: {
-                      list: 'One line for each item.',
-                      menu: 'One line for each item.',
-                      accordion: 'One line for each heading.',
-                      tabs: 'Separate the tabs with commas.',
-                      table: 'Separate the column names with | signs.'
-                    }[element.type]
-                  }
-                )}${group(
-                  'Text position',
-                  html`<div class="pick wide" role="group" aria-label="Text position">
-                    ${[
-                      ['left', 'Left'],
-                      ['center', 'Centre'],
-                      ['right', 'Right']
-                    ].map(
-                      ([id, text]) =>
-                        html`<button
-                          type="button"
-                          data-act="text-align"
-                          data-arg="${id}"
-                          aria-pressed="${String((element.content?.alignment || 'left') === id)}"
-                        >
-                          ${text}
-                        </button>`
-                    )}
-                  </div>`
+                    placeholder: 'https://'
+                  })
+                )}${field(
+                  'Fit',
+                  select(
+                    'element-put',
+                    [
+                      ['contain', 'Whole image'],
+                      ['cover', 'Fill the box'],
+                      ['stretch', 'Stretch'],
+                      ['none', 'Actual size'],
+                      ['center', 'Centred']
+                    ],
+                    properties.layout || 'contain',
+                    { arg: 'properties.layout' }
+                  )
                 )}`
-              : ''
-        }
-      </div>
-      <div class="sec form">
-        <div class="four">
-          ${sizeField('x', 'Left')}${sizeField('y', 'Top')}${sizeField('width', 'Width')}${sizeField('height', 'Height')}
-        </div>
-        ${aligner()}
-      </div>
-      <div class="sec form">
-        ${swatch('background', 'Fill', element, 'transparent')}${swatch('border', 'Outline', element, 'none')}${swatch('text_color', 'Text colour', element)}
-      </div>
-      <div class="sec form">
-        ${check(
-          'element-shown',
-          'Shown when the run starts',
-          properties.visible !== false && state.visible !== false
-        )}${check('element-flag', 'Can be pressed', properties.clickable === true, {
-          arg: 'properties.clickable'
-        })}${check('element-flag', 'Turned on', state.enabled !== false, {
-          arg: 'state.enabled',
-          hint: 'When off, it is greyed out.'
-        })}${check('element-flag', 'Selected', state.selected === true, { arg: 'state.selected' })}
-        <div class="two">
+              : kind === 'text'
+                ? html`${field(
+                    'Text',
+                    area('element-put', at, {
+                      arg: 'content.value',
+                      rows: /list|menu|accordion|table|tabs/.test(element.type) ? 4 : 2
+                    }),
+                    {
+                      hint: {
+                        list: 'One line for each item.',
+                        menu: 'One line for each item.',
+                        accordion: 'One line for each heading.',
+                        tabs: 'Separate the tabs with commas.',
+                        table: 'Separate the column names with | signs.'
+                      }[element.type]
+                    }
+                  )}${group(
+                    'Text position',
+                    html`<div class="pick wide" role="group" aria-label="Text position">
+                      ${[
+                        ['left', 'Left'],
+                        ['center', 'Centre'],
+                        ['right', 'Right']
+                      ].map(
+                        ([id, text]) =>
+                          html`<button
+                            type="button"
+                            data-act="text-align"
+                            data-arg="${id}"
+                            aria-pressed="${String((element.content?.alignment || 'left') === id)}"
+                          >
+                            ${text}
+                          </button>`
+                      )}
+                    </div>`
+                  )}`
+                : ''
+          }`,
+          idField(element.id)
+        )
+      )}${section(
+        'element-box',
+        'Position and size',
+        props(
+          pair('Position', side('x', 'From the left', 'X'), side('y', 'From the top', 'Y')),
+          pair('Size', side('width', 'Width', 'W'), side('height', 'Height', 'H')),
+          group('Align', aligner()),
+          field(
+            'Inside',
+            select(
+              'element-put',
+              [['', 'The display itself'], ...holders.map((x) => [x.id, title(x)])],
+              element.parent_id || '',
+              { arg: 'parent_id' }
+            ),
+            { tip: 'It moves with what it is inside.' }
+          ),
+          group(
+            'Order',
+            html`<div class="two">
+              ${btn('stack', 'To front', { cls: 'line', arg: 'front' })}${btn('stack', 'To back', {
+                cls: 'line',
+                arg: 'back'
+              })}
+            </div>`
+          )
+        )
+      )}${section(
+        'element-colours',
+        'Colours',
+        props(
+          swatch('background', 'Fill', element, 'transparent'),
+          swatch('border', 'Outline', element, 'none'),
+          swatch('text_color', 'Text', element)
+        )
+      )}${section(
+        'element-state',
+        'State',
+        props(html`
+          ${check(
+            'element-shown',
+            'Shown when the run starts',
+            properties.visible !== false && state.visible !== false
+          )}${check('element-flag', 'Can be pressed', properties.clickable === true, {
+            arg: 'properties.clickable'
+          })}${check('element-flag', 'Turned on', state.enabled !== false, {
+            arg: 'state.enabled',
+            tip: 'When off, it is greyed out.'
+          })}${check('element-flag', 'Selected', state.selected === true, { arg: 'state.selected' })}
           ${field('Value', input('element-value', state.value ?? ''))}${field(
             'Entry is',
             select(
@@ -287,73 +313,61 @@ export function element(model, selection) {
               { arg: 'state.validation_state' }
             )
           )}
-        </div>
-      </div>
+        `)
+      )}
       ${
         screens.length
-          ? html`<div class="sec form">
-              ${group(
-                'Appears on',
-                html`${screens.map((x) => check('on-screen', screenName(x), on.includes(x), { arg: x.id }))}`
-              )}${on.map((screen) => {
-                const lead = leads.find((candidate) => candidate.from === screen.id);
-                return field(
-                  on.length > 1 ? `Pressing it on ${screenName(screen)} opens` : 'Pressing it opens',
-                  select(
-                    'leads-to',
-                    [
-                      ['', 'Nothing'],
-                      ...screens
-                        .filter((other) => other !== screen)
-                        .map((other) => [other.id, screenName(other)])
-                    ],
-                    lead?.to || '',
-                    { arg: screen.id }
-                  )
-                );
-              })}
-            </div>`
+          ? section(
+              'element-screens',
+              'Screens',
+              props(
+                group(
+                  'Appears on',
+                  html`<div class="checks">
+                    ${screens.map((x) => check('on-screen', screenName(x), on.includes(x), { arg: x.id }))}
+                  </div>`
+                ),
+                on.map((screen) => {
+                  const lead = leads.find((candidate) => candidate.from === screen.id);
+                  return field(
+                    on.length > 1 ? `${screenName(screen)}, opens` : 'Opens',
+                    select(
+                      'leads-to',
+                      [
+                        ['', 'Nothing'],
+                        ...screens
+                          .filter((other) => other !== screen)
+                          .map((other) => [other.id, screenName(other)])
+                      ],
+                      lead?.to || '',
+                      { arg: screen.id }
+                    ),
+                    { tip: 'The screen that pressing it opens.' }
+                  );
+                })
+              )
+            )
           : ''
-      }
-      <div class="sec">
-        <h3>Interactions${btn('add-interaction', 'Add', { cls: 'link' })}</h3>
-        ${
-          list(element.interactions).length
-            ? html`<ul class="list">
-                ${element.interactions.map(
-                  (x, index) =>
-                    html`<li class="with-end">
-                      <span>${describe(model, display, x)}</span>${btn('drop-interaction', '', {
-                        icon: 'x',
-                        cls: 'icon',
-                        label: 'Remove this interaction',
-                        arg: index
-                      })}
-                    </li>`
-                )}
-              </ul>`
-            : html`<p class="soft">Nothing else happens when someone uses it.</p>`
-        }
-      </div>
-      <div class="sec form">
-        ${field(
-          'Inside',
-          select(
-            'element-put',
-            [['', 'The display itself'], ...holders.map((x) => [x.id, title(x)])],
-            element.parent_id || '',
-            { arg: 'parent_id' }
-          ),
-          { hint: 'It moves with what it is inside.' }
-        )}
-        <div class="acts">
-          ${btn('stack', 'Bring to front', {
-            cls: 'line',
-            arg: 'front'
-          })}${btn('stack', 'Send to back', { cls: 'line', arg: 'back' })}
-        </div>
-        ${idField(element.id)}
-      </div>
+      }${section(
+        'element-acts',
+        'Interactions',
+        list(element.interactions).length
+          ? html`<ul class="list">
+              ${element.interactions.map(
+                (x, index) =>
+                  html`<li class="with-end">
+                    <span>${describe(model, display, x)}</span>${btn('drop-interaction', '', {
+                      icon: 'x',
+                      cls: 'icon',
+                      label: 'Remove this interaction',
+                      arg: index
+                    })}
+                  </li>`
+              )}
+            </ul>`
+          : html`<p class="soft">Nothing else happens when someone uses it.</p>`,
+        btn('add-interaction', 'Add', { cls: 'link' })
+      )}
     </div>`;
 }
 const WHEN = [
@@ -427,10 +441,6 @@ const onThis = (f) =>
     )
   );
 const put = (path, value) => onThis((element) => edits.setAt(element, path, value));
-const refuse = (text) => {
-  toast(text);
-  render();
-};
 const screenAct = (id, change) =>
   onDisplay((display) => {
     const nav = display.navigation;

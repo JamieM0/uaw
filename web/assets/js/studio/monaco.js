@@ -167,7 +167,7 @@ export const OPTIONS = {
   automaticLayout: true,
   minimap: { enabled: false },
   fontSize: 13,
-  lineHeight: 21,
+  lineHeight: 20,
   fontFamily: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
   scrollBeyondLastLine: false,
   padding: { top: 6, bottom: 24 },
