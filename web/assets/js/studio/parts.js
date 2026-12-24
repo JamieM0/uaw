@@ -44,15 +44,26 @@ export function ring(task, time) {
 export const picked = (kind, id) =>
   studio.selection?.kind === kind && (studio.selection.id === id || studio.selection.ids?.includes(id));
 
-/* ---------- Text width ---------- */
-let ctx;
+/* ---------- Text width ----------
+   The page measures the words itself, in its own face and letter spacing. A canvas measures them a little
+   differently from the page on some systems, and then a name that was given just enough room is cut. */
+let ruler;
 const widths = new Map();
 export function textWidth(text, size = 12, weight = 500) {
   const key = `${size}|${weight}|${text}`;
   if (widths.has(key)) return widths.get(key);
-  ctx ||= document.createElement('canvas').getContext('2d');
-  ctx.font = `${weight} ${size}px "Clash Grotesk", sans-serif`;
-  const width = ctx.measureText(text).width + text.length * 0.07;
+  if (!ruler?.isConnected) {
+    ruler = document.createElement('span');
+    ruler.className = 'ruler';
+    ruler.setAttribute('aria-hidden', 'true');
+    document.body.append(ruler);
+    /* A face that arrives late changes every width. */
+    document.fonts?.addEventListener?.('loadingdone', () => widths.clear());
+  }
+  ruler.style.fontSize = `${size}px`;
+  ruler.style.fontWeight = String(weight);
+  ruler.textContent = text;
+  const width = text ? ruler.getBoundingClientRect().width + 0.25 : 0;
   if (widths.size > 6000) widths.clear();
   widths.set(key, width);
   return width;

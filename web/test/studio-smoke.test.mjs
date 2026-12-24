@@ -928,7 +928,11 @@ visit('a larger window shows more, not the same things larger', async (page) => 
   const silent = await page.evaluate(() =>
     [...document.querySelectorAll('.thing-in')]
       .filter((thing) => /, ./.test(thing.ariaLabel) && !thing.querySelector('.st'))
-      .map((thing) => thing.ariaLabel)
+      .map((thing) => {
+        /* With the room it had, so a failure on another system says how far off it was. */
+        const name = thing.querySelector('.cut');
+        return `${thing.ariaLabel} (name ${name?.scrollWidth} in ${thing.style.width})`;
+      })
   );
   assert.deepEqual(silent, [], 'every thing in the plan shows its value');
 
@@ -1296,6 +1300,8 @@ visit('several tasks or objects are chosen, moved, given away, copied and delete
   /* On the timeline they are dragged together, and each keeps its distance from the others. */
   await page.evaluate(() => WorkSpecStudio.run('view-simulate', 'timeline'));
   assert.equal(await page.locator('.tl .task[aria-pressed=true]').count(), 3);
+  /* The timeline is drawn again once it knows its width. A press before that is on a bar that is replaced. */
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const bar = await page.locator('.tl [data-bar=knead_dough]').boundingBox();
   await page.mouse.move(bar.x + 6, bar.y + 8);
   await page.mouse.down();
