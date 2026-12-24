@@ -709,35 +709,49 @@ visit('project text is never markup, and a file asks for trust before it runs', 
 });
 
 /* Where each name in the timeline is, against the one rule: in its bar, or directly after it on its lead. */
+/* Every name against the rule: whole in its bar, whole beside it, and cut short only when neither fits. */
 const misplacedNames = () =>
   [...document.querySelectorAll('.tl-row.lane')].flatMap((lane) => {
-    const bars = [...lane.querySelectorAll('.task')].map((node) => [node, node.getBoundingClientRect()]);
-    return bars.flatMap(([node, bar]) => {
-      const inside = node.querySelector('.paint > span:not(.fill) b');
-      const after = node.querySelector('.after b');
+    const track = lane.querySelector('.tl-track').getBoundingClientRect();
+    const bars = [...lane.querySelectorAll('.task')].map((node) => {
+      const name = node.querySelector('.paint > span:not(.fill) b') || node.querySelector('.beside b');
+      return {
+        node,
+        name,
+        bar: node.getBoundingClientRect(),
+        box: name?.getBoundingClientRect(),
+        beside: name?.closest('.beside'),
+        cut: !name || name.scrollWidth > name.clientWidth + 1
+      };
+    });
+    return bars.flatMap(({ node, name, bar, box, beside, cut }) => {
       const said = node.getAttribute('aria-label').split(', ')[0];
-      const name = inside || after;
-      if (!name) return node.dataset.tip.includes(said) ? [] : [`${said}: lost`];
-      const box = name.getBoundingClientRect();
       const out = [];
-      if (inside && after) out.push(`${said}: named twice`);
-      if (inside && (box.left < bar.left - 1 || box.right > bar.right + 1))
+      if (node.querySelectorAll('.beside b, .paint > span:not(.fill) b').length > 1)
+        out.push(`${said}: named twice`);
+      if (name && !beside && (box.left < bar.left - 1 || box.right > bar.right + 1))
         out.push(`${said}: leaves its bar`);
-      if (after && Math.abs(box.left - bar.right - 6) > 2) out.push(`${said}: away from its bar`);
-      if (
-        after &&
-        bars.some(
-          ([other, r]) =>
-            other !== node && Math.abs(r.top - bar.top) < 4 && r.left < box.right && r.right > box.left
-        )
-      )
-        out.push(`${said}: runs into another bar`);
-      if (name.scrollWidth > name.clientWidth + 1 && !node.dataset.tip.includes(said))
-        out.push(`${said}: cut, and not in the tip`);
+      if (beside) {
+        const gap = beside.matches('.before') ? bar.left - box.right : box.left - bar.right;
+        if (Math.abs(gap - 6) > 2) out.push(`${said}: ${gap} from its bar`);
+      }
+      const row = bars.filter((other) => other.node !== node && Math.abs(other.bar.top - bar.top) < 4);
+      const taken = row.flatMap((other) => [other.bar, other.beside && other.box].filter(Boolean));
+      if (beside && taken.some((r) => r.left < box.right - 0.5 && r.right > box.left + 0.5))
+        out.push(`${said}: runs into another bar or name`);
+      if (cut) {
+        if (!node.dataset.tip.includes(said)) out.push(`${said}: cut, and not in the tip`);
+        const need = (name?.scrollWidth ?? Infinity) + 14;
+        const right = Math.min(track.right, ...taken.filter((r) => r.left >= bar.right).map((r) => r.left));
+        const left = Math.max(track.left, ...taken.filter((r) => r.right <= bar.left).map((r) => r.right));
+        if (right - bar.right > need || bar.left - left > need)
+          out.push(`${said}: cut, with room for all of it beside its bar`);
+        if (innerWidth >= 1280) out.push(`${said}: cut at ${innerWidth}`);
+      }
       return out;
     });
   });
-visit('a name in the timeline is in its bar or directly after it, whatever the width', async (page) => {
+visit('a name in the timeline is whole, in its bar or beside it, whatever the width', async (page) => {
   for (const sample of ['restaurant_kitchen', 'steam_sterilisation', 'ecommerce_order']) {
     await page.evaluate((id) => WorkSpecStudio.run('open-sample', id), sample);
     await go(page, 'Simulate');

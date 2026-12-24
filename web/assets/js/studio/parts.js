@@ -53,21 +53,18 @@ export const token = (name) => {
 };
 
 /* ---------- Naming bars ----------
-   One rule. A name is inside its bar, cut short with an ellipsis when it is longer than the bar. A bar too
-   narrow for a few letters has its name directly after it, on a short lead in the performer's colour, and
-   cut short where the next bar starts. A name is never before its bar and never above it. Where bars
-   follow each other too closely for that, the lane takes one more row of bars. The full name is always in
-   the tip, in the accessible name and in the panel. */
+   One rule, tried in this order. The whole name is inside its bar. If it does not fit there, the whole name
+   is after the bar, or before it, on a short lead in the performer's colour. If neither side has room, the
+   lane takes one more row of bars. Only when that does not help is a name cut short. The full name is
+   always in the tip, in the accessible name and in the panel. */
 const NAME = 0.75;
-/* In rem: the narrowest bar that holds a name, and the narrowest one that may when there is no room after
-   it; the least room for a name after a bar; the lead to such a name with the air behind it; the padding
-   inside a bar. */
-const HOLDS = 3.25;
-const HOLDS_LEAST = 2;
+/* In rem: the narrowest bar, and the least room after a bar, for a name that is cut short; the lead to a
+   name beside its bar with the air behind it; the padding inside a bar. */
+const HOLDS = 2;
 const AFTER = 2.75;
 const LEAD = 1;
 const INSET = 0.75;
-/* The bars of one row in pixels, each with the length of its name. */
+/* The bars of one row in pixels. inside: the whole name fits. need: the room for the whole name beside it. */
 const measure = (tasks, timeAxis, width) => {
   const px = remPixels();
   const xOf = (t) => (timeAxis.percentAt(t) / 100) * width;
@@ -76,84 +73,101 @@ const measure = (tasks, timeAxis, width) => {
     const end = Math.max(xOf(task.end), start + 3);
     const from = Math.max(0, start);
     const to = Math.min(width, end);
-    return { task, start, end, from, to, room: to - from, words: textWidth(task.name, px * NAME) };
+    const words = textWidth(task.name, px * NAME);
+    const room = to - from;
+    return {
+      ...{ task, start, end, from, to, room, words },
+      inside: words + INSET * px <= room,
+      need: words + LEAD * px
+    };
   });
 };
-/* Where the name of a bar goes when the next bar in its row starts at `next`. */
-function nameOf(bar, next, quiet) {
-  const px = remPixels();
-  const long = bar.words + INSET * px;
-  const need = bar.words + LEAD * px;
-  const inside = () => {
-    const picture = bar.task.emoji && long + px * 1.3 <= bar.room;
-    return {
-      at: 'in',
-      text: picture ? `${bar.task.emoji} ${bar.task.name}` : bar.task.name,
-      cut: long > bar.room,
-      before: bar.from - bar.start,
-      after: bar.end - bar.to
-    };
-  };
-  if (bar.room >= Math.min(long, HOLDS * px)) return inside();
-  const free = next - bar.end;
-  if (!quiet && bar.end > 0 && free >= Math.min(need, AFTER * px))
-    return { at: 'after', text: bar.task.name, cut: need > free, room: Math.min(free, need + 1) };
-  return bar.room >= HOLDS_LEAST * px ? { ...inside(), least: true } : { at: 'none', cut: true };
-}
-const loss = (name) => (name.at === 'none' ? 1 : name.least ? 0.5 : 0);
-const WAYS = 100;
-/* Shares the bars of one row between `count` rows so that the fewest names are lost, then the fewest are
-   cut short. What matters about the bars already placed is only which one is last in each row. */
-function share(bars, count, edge) {
-  const cost = (bar, next) => {
-    const name = nameOf(bar, next);
-    return loss(name) * 1e3 + (name.at === 'after' && name.cut ? 10 : 0);
-  };
-  let states = new Map([['', { cost: 0, last: Array(count).fill(null), row: [] }]]);
-  bars.forEach((bar, index) => {
+const WAYS = 120;
+/* Shares the bars of one lane between `count` rows, and says for each whether its name is in the bar, after
+   it, before it or cut, so that the fewest names are cut. What matters about the bars already placed is
+   only the last one in each row, and whether its name follows it. */
+function arrange(bars, count, edge) {
+  let states = new Map([['', { cost: 0, last: Array(count).fill(null), way: null }]]);
+  for (const bar of bars) {
     const next = new Map();
     for (const state of states.values())
       for (let row = 0; row < count; row++) {
         const before = state.last[row];
-        const last = state.last.map((old, i) => (i === row ? index : old));
-        const sum = state.cost + (before === null ? 0 : cost(bars[before], bar.start)) + row * 0.01;
-        const key = last.join();
-        if (!next.has(key) || next.get(key).cost > sum)
-          next.set(key, { cost: sum, last, row: [...state.row, row] });
-        if (before === null) break;
+        const taken = before ? before.end : 0;
+        if (before && taken > before.bar.end && taken > bar.start) continue;
+        const places = bar.inside
+          ? [['in', 0]]
+          : [
+              bar.end > 0 && bar.end + bar.need <= edge && ['after', 0],
+              bar.start - bar.need >= taken && ['before', 1],
+              ['cut', 1000 + 100 * Math.max(0, 1 - bar.room / bar.words)]
+            ];
+        for (const [at, price] of places.filter(Boolean)) {
+          const end = at === 'after' ? bar.end + bar.need : bar.end;
+          const last = state.last.map((old, i) => (i === row ? { bar, end } : old));
+          const cost = state.cost + price + row * 0.01;
+          const key = last.map((x) => (x ? `${x.bar.task.id}${x.end > x.bar.end ? '+' : ''}` : '')).join('|');
+          if (!next.has(key) || next.get(key).cost > cost)
+            next.set(key, { cost, last, way: { bar, row, at, then: state.way } });
+        }
+        if (!before) break;
       }
     /* A long lane has too many arrangements to follow them all: the most promising ones are enough. */
     states =
       next.size > WAYS ? new Map([...next].sort((a, b) => a[1].cost - b[1].cost).slice(0, WAYS)) : next;
-  });
-  let top;
-  for (const state of states.values()) {
-    const sum = state.last.reduce(
-      (all, index) => all + (index === null ? 0 : cost(bars[index], edge)),
-      state.cost
-    );
-    if (!top || sum < top.cost) top = { cost: sum, row: state.row };
   }
-  return Array.from({ length: count }, (_, row) => bars.filter((_, index) => top.row[index] === row)).filter(
-    (row) => row.length
-  );
+  const best = [...states.values()].reduce((least, state) => (state.cost < least.cost ? state : least));
+  const rows = Array.from({ length: count }, () => []);
+  for (let way = best.way; way; way = way.then) rows[way.row].unshift(way);
+  return rows.filter((row) => row.length);
 }
-const MOST_ROWS = 3;
+const cuts = (rows) => rows.flat().filter((way) => way.at === 'cut').length;
+/* What is drawn for a name in its place. A cut one goes where more of it can be read. */
+function nameOf({ bar, at }, next, edge, single) {
+  const px = remPixels();
+  const { task, words, room, need } = bar;
+  if (at === 'after' || at === 'before') return { at, text: task.name, room: need + 1 };
+  const picture = task.emoji && words + (INSET + 1.3) * px <= room;
+  const inside = {
+    at: 'in',
+    text: picture ? `${task.emoji} ${task.name}` : task.name,
+    cut: at === 'cut',
+    before: bar.from - bar.start,
+    after: bar.end - bar.to
+  };
+  if (at === 'in') return inside;
+  const limit = next ? next.bar.start - (next.at === 'before' ? next.bar.need : 0) : edge;
+  const free = bar.end > 0 ? limit - bar.end : 0;
+  if (!single && free >= AFTER * px && (room < HOLDS * px || free - LEAD * px > room - INSET * px))
+    return { at: 'after', text: task.name, cut: true, room: Math.min(free, need + 1) };
+  return room >= HOLDS * px ? inside : { at: 'none', cut: true };
+}
+const MOST_ROWS = 4;
 const MANY = 40;
-/* The rows for bars that do not overlap, each bar with its name. */
-function named(tasks, timeAxis, width, quiet) {
-  const bars = measure(tasks, timeAxis, width);
-  /* The name of the last bar may run into the margin at the end of the track. */
-  const edge = width + 0.875 * remPixels();
-  const name = (row) => row.map((bar, i) => [bar.task, nameOf(bar, row[i + 1]?.start ?? edge, quiet)]);
-  const lost = (rows) => rows.flat().reduce((sum, [, name]) => sum + loss(name), 0);
-  let best = [name(bars)];
-  if (quiet || bars.length > MANY) return best;
-  for (let count = 2; count <= MOST_ROWS && lost(best); count++) {
-    const rows = share(bars, count, edge).map(name);
-    if (lost(rows) < lost(best)) best = rows;
+/* The rows for bars that do not overlap, each bar with its name. Working this out is the slowest part of a
+   redraw, and playback asks again for the same bars, so the last answers are kept. */
+const kept = new Map();
+function named(tasks, timeAxis, width, single) {
+  const key = `${width}|${timeAxis.from}|${timeAxis.to}|${single}|${tasks
+    .map((task) => `${task.id},${task.start},${task.end},${task.name}`)
+    .join('|')}`;
+  let rows = kept.get(key);
+  if (!rows) {
+    const bars = measure(tasks, timeAxis, width);
+    /* The name of the last bar may run into the margin at the end of the track. */
+    const edge = width + 0.875 * remPixels();
+    let best = arrange(bars, 1, edge);
+    if (!single && bars.length <= MANY)
+      for (let count = 2; count <= MOST_ROWS && cuts(best); count++) {
+        const more = arrange(bars, count, edge);
+        if (cuts(more) < cuts(best)) best = more;
+      }
+    rows = best.map((row) => row.map((way, i) => [way.bar.task.id, nameOf(way, row[i + 1], edge, single)]));
+    if (kept.size > 400) kept.clear();
+    kept.set(key, rows);
   }
-  return best;
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  return rows.map((row) => row.map(([id, name]) => [byId.get(id), name]));
 }
 const when = (model, task) => between(model, task.start, task.end);
 export function taskBar(model, task, timeAxis, name, options = {}) {
@@ -181,8 +195,8 @@ export function taskBar(model, task, timeAxis, name, options = {}) {
   >
     <span class="paint" aria-hidden="true"><span>${text}</span><span class="fill">${text}</span></span
     >${
-      name?.at === 'after'
-        ? html`<span class="after" aria-hidden="true" style="width:${name.room.toFixed(1)}px"
+      name?.at === 'after' || name?.at === 'before'
+        ? html`<span class="beside ${name.at}" aria-hidden="true" style="width:${name.room.toFixed(1)}px"
             ><b>${name.text}</b></span
           >`
         : ''
@@ -195,10 +209,11 @@ const PAD = 0.25;
 const GAP = 0.125;
 /* One performer's work. Overlapping tasks take rows of their own, and so do bars whose names need room. */
 export function lane(model, tasks, timeAxis, width, options = {}) {
-  const quiet = timeAxis.step >= 360;
+  /* A week or a month has too many bars to give each lane more rows. */
+  const single = timeAxis.step >= 360;
   const { rows, count } = pack(tasks);
   const together = Array.from({ length: count }, (_, row) => tasks.filter((_, index) => rows[index] === row));
-  const lines = together.flatMap((mine) => named(mine, timeAxis, width, quiet));
+  const lines = together.flatMap((mine) => named(mine, timeAxis, width, single));
   const bars = [];
   const at = new Map();
   let top = PAD;

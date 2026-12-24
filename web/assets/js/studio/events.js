@@ -87,7 +87,7 @@ export function tabKeys(event) {
 }
 /* ---------- Tooltips ---------- */
 /* Words a tooltip must not cover: names on bars, state values, and the names beside the lanes. */
-const WORDS = '.task .paint b, .after b, .band, .tl-label .name, .plot .lim, .tl-ruler .tick, .now';
+const WORDS = '.task .paint b, .beside b, .band, .tl-label .name, .plot .lim, .tl-ruler .tick, .now';
 const GAP = 6;
 /* The nearest place above or below that covers neither the thing itself nor any words. */
 function clearOf(target, tip) {
