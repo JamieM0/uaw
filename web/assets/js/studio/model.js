@@ -4,6 +4,7 @@ import { baseType, isPerformer } from './edit.js';
 import { DAY, frame, dayName, clockAt } from './calendar.js';
 import { taskSource, constraints } from './code-scan.js';
 import { plainly } from './wording.js';
+import { clashKey, eachClash } from './clashes.js';
 
 export const SEPARATOR = '\u0000';
 const NONE = { points: [] };
@@ -188,7 +189,7 @@ export function read({ doc, run, result, text, limit = null }) {
   const edges = timed.flatMap((task) => [task.start, task.end]);
   const problems = joined(
     grouped(
-      (result?.problems || []).map((found) => ({
+      (result?.problems || []).flatMap(eachClash).map((found) => ({
         ...found,
         time: minute(found.violation?.time ?? found.context?.time, off),
         objects:
@@ -198,13 +199,16 @@ export function read({ doc, run, result, text, limit = null }) {
       }))
     )
   );
+  const multi = end - start > DAY || start >= DAY;
+  const span = (from, to) => between({ multi, frame: timeFrame }, from - off, to - off);
   /* The package names things by ID. People know them by name. */
   for (const problem of problems.flatMap((lead) => [lead, ...lead.also])) {
+    problem.tasks = tasksIn(problem).filter((id) => taskById.has(id));
     problem.original =
       (problem.metric_id === 'generator.execution.failed'
         ? `The Generator stopped: ${names(problem.detail)}`
         : names(problem.detail)) || sentence(problem.title);
-    problem.message = plainly(problem, { taskById, byId, nameOf }) || problem.original;
+    problem.message = plainly(problem, { taskById, byId, nameOf, span }) || problem.original;
   }
   return {
     doc,
@@ -235,7 +239,7 @@ export function read({ doc, run, result, text, limit = null }) {
         ...events.filter((event) => typeof event.to !== 'number').map((event) => event.time)
       ])
     ].sort((a, b) => a - b),
-    multi: end - start > DAY || start >= DAY,
+    multi,
     problems,
     nameOf,
     place,
@@ -282,7 +286,7 @@ function grouped(problems) {
       problem.metric_id,
       problem.severity,
       problem.detail,
-      problem.violation ? problem.instance : problem.time == null ? problem.instance : ''
+      clashKey(problem) || (problem.violation || problem.time == null ? problem.instance : '')
     ].join('|');
     const had = out.get(key);
     if (had) {
@@ -305,9 +309,20 @@ function grouped(problems) {
     )
     .map((problem, index) => ({
       ...problem,
-      key: `${problem.metric_id}|${problem.instance}|${problem.detail}`
+      key: [problem.metric_id, problem.instance, problem.detail, clashKey(problem)].join('|')
     }));
 }
+/* The tasks that a problem is about: the one that has it, those it clashes with, and those behind it. */
+const tasksIn = ({ context, violation }) => [
+  ...new Set(
+    [
+      context?.task_id,
+      ...(context?.conflicting_tasks || []),
+      ...(Array.isArray(violation?.tasks) ? violation.tasks : []),
+      ...(context?.causes || []).map((cause) => cause.task_id)
+    ].filter((id) => typeof id === 'string')
+  )
+];
 /* WorkSpec can report one missing value in several ways. Problems about the same field of the same task
    are one thing to fix, so the first leads and carries the others in `also`. None is dropped. */
 const FIELD = /^\/simulation\/.+\/\d+\/\w+$/;
@@ -318,7 +333,7 @@ function joined(problems) {
     const same =
       problem.time == null && FIELD.test(problem.instance)
         ? `${problem.severity}|${problem.instance}|${problem.context?.task_id || ''}`
-        : null;
+        : clashKey(problem);
     const lead = same && leads.get(same);
     if (lead) {
       lead.also.push(problem);
@@ -415,4 +430,7 @@ export const label = (model, time) =>
   model.multi
     ? `${dayName(model.frame, Math.floor((time + 1e-6) / DAY))}, ${clockAt(model.frame, time)}`
     : clockAt(model.frame, time);
+/* A stretch of time, with its day only where that is not clear. */
+export const between = (model, from, to) =>
+  `${label(model, from)} to ${model.multi && Math.floor(to / DAY) !== Math.floor(from / DAY) ? label(model, to) : clockAt(model.frame, to)}`;
 export { hhmm, DAY };

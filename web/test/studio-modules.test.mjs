@@ -474,6 +474,57 @@ test('changes: every call in the samples is a sentence that can be edited', asyn
 });
 
 /* ---------- Rules ---------- */
+test('clashes: each one is one problem, with its tasks, its time and a way out', async () => {
+  const { resolve } = await studio('run.js');
+  const { waysOut } = await studio('clashes.js');
+  const task = (id, start, duration, more = {}) => ({
+    id,
+    name: id[0].toUpperCase() + id.slice(1),
+    actor_id: 'worker',
+    start,
+    duration,
+    ...more
+  });
+  const clashes = (tasks) => {
+    const doc = document();
+    doc.simulation.process.tasks = tasks;
+    const { model } = resolve({ ...files(doc), changes: '', constraints: '' });
+    return model.problems
+      .filter((problem) => problem.context?.conflicting_tasks)
+      .map((problem) => {
+        const ways = waysOut(model, problem);
+        return [problem.message, problem.tasks.sort(), ways && [ways.later.id, ways.first.id, ways.shared]];
+      });
+  };
+  const name = document().simulation.world.objects.find((object) => object.id === 'worker').name || 'Worker';
+  const mix = task('mix', '08:00', '30m');
+  assert.deepEqual(clashes([mix, task('phone', '08:10', '30m')]), [
+    [`${name} is needed by “Mix” and “Phone” from 08:10 to 08:30`, ['mix', 'phone'], ['phone', 'mix', true]]
+  ]);
+  /* Two that start together clash once, not once each. */
+  assert.deepEqual(clashes([mix, task('phone', '08:00', '20m')]), [
+    [`${name} is needed by “Mix” and “Phone” from 08:00 to 08:20`, ['mix', 'phone'], ['phone', 'mix', true]]
+  ]);
+  /* The package makes one report of these. They are two things to put right. */
+  assert.deepEqual(
+    clashes([mix, task('phone', '08:10', '5m'), task('clean', '08:20', '5m')]).map((x) => x[1]),
+    [
+      ['mix', 'phone'],
+      ['clean', 'mix']
+    ]
+  );
+  /* Not a way out: the other task already waits for this one. */
+  const { waysOut: ways } = await studio('clashes.js');
+  const model = {
+    taskById: new Map([
+      ['a', { id: 'a', start: 0, end: 9, scheduled: true }],
+      ['b', { id: 'b', start: 5, end: 9, scheduled: true }]
+    ]),
+    sim: { process: { tasks: [{ id: 'a', depends_on: 'b' }, { id: 'b' }] } }
+  };
+  assert.equal(ways(model, { context: { task_id: 'b', conflicting_tasks: ['a'] } }), null);
+});
+
 test('rules: what the form writes, it can read, change and take away again', async () => {
   const { addRule, checkFor, dropRule, putRule, ruleFrom, placeOf } = await studio('rules-source.js');
   const { constraints } = await studio('code-scan.js');

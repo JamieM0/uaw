@@ -85,6 +85,13 @@ Custom rules are an older form of check. Studio stores them with the project set
 
 Some scheduling Problems include a corrected start time. Select **Start it at** and the time to apply it. The Starting State editor offers the same correction as a code action.
 
+## Put a clash right
+
+Two tasks clash when they need the same performer, or the same reserved equipment, at the same time. The Problem names the tasks and the time they share. The Inspector of each task shows it too.
+
+- Select **Start … after …** to make the later task wait for the other one.
+- Select **Give it to someone else** to choose another performer. The menu says who is free at that time.
+
 ## Give a task a performer
 
 A task without a performer is a Problem. Choose a performer beside **Who or what does it?**, or select **New performer** and enter a name. One undo removes a new performer and gives the task back.

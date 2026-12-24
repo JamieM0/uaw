@@ -1,6 +1,6 @@
 /* The inspector for a task. */
 import { performersOf, performerOptions } from './performers.js';
-import { STATUS_WORDS, status, DAY, label } from '../model.js';
+import { STATUS_WORDS, between, status, DAY, label } from '../model.js';
 import { editable, studio, openProblems, edit } from '../session.js';
 import * as edits from '../edit.js';
 import { clockAt, readDuration } from '../calendar.js';
@@ -25,11 +25,9 @@ export function taskPanel(model, task) {
       !blocked.has(other.id) && !task.all.includes(other.id) && !task.any.includes(other.id) && !other.made
   );
   const day = Math.floor((task.start ?? 0) / DAY);
-  const problems = openProblems().filter(
-    (problem) => problem.context?.task_id === task.id || problem.violation?.tasks?.includes?.(task.id)
-  );
+  const problems = openProblems().filter((problem) => problem.tasks?.includes(task.id));
   const sub = task.scheduled
-    ? `${label(model, task.start)} to ${model.multi && Math.floor(task.end / DAY) !== day ? label(model, task.end) : clockAt(model.frame, task.end)}, ${state.toLowerCase()}`
+    ? `${between(model, task.start, task.end)}, ${state.toLowerCase()}`
     : 'Not scheduled';
   if (task.made)
     return html`${head(task.name, sub, false)}

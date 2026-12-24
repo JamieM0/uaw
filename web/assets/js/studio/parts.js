@@ -2,7 +2,7 @@
 import { icon } from './ui.js';
 import { typeIcon } from './icons.js';
 import { studio } from './state.js';
-import { DAY, SEPARATOR, STATUS_WORDS, label, progress, status, valueAt } from './model.js';
+import { DAY, SEPARATOR, STATUS_WORDS, between, label, progress, status, valueAt } from './model.js';
 import { clockAt, dayName } from './calendar.js';
 import { show, showAs, symbol } from './format.js';
 import { html, attr } from './html.js';
@@ -155,8 +155,7 @@ function named(tasks, timeAxis, width, quiet) {
   }
   return best;
 }
-const when = (model, task) =>
-  `${label(model, task.start)} to ${model.multi && Math.floor(task.end / DAY) !== Math.floor(task.start / DAY) ? label(model, task.end) : clockAt(model.frame, task.end)}`;
+const when = (model, task) => between(model, task.start, task.end);
 export function taskBar(model, task, timeAxis, name, options = {}) {
   const left = timeAxis.percentAt(task.start);
   const length = timeAxis.percentAt(task.end) - left;

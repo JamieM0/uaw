@@ -814,6 +814,57 @@ visit('every change and every broken rule names the task, or the Generator, that
   await page.waitForFunction(() => WorkSpecStudio.studio.file === 'generator');
 });
 
+visit('a clash names its tasks and its time, in both of them, and offers two ways out', async (page) => {
+  await emptyProject(page, 'Clash');
+  await page.evaluate(() => {
+    const { studio, recompute, render } = WorkSpecStudio;
+    const doc = JSON.parse(studio.project.files.start);
+    const person = (id, name) => ({ id, type: 'actor', name, properties: { state: 'idle', role: 'baker' } });
+    doc.simulation.world.objects = [person('baker', 'Baker'), person('ann', 'Ann'), person('cy', 'Cy')];
+    const task = (id, name, actor_id, start, duration) => ({ id, name, actor_id, start, duration });
+    doc.simulation.process.tasks = [
+      task('mix', 'Mix', 'baker', '08:00', '30m'),
+      task('phone', 'Phone', 'baker', '08:10', '20m'),
+      task('sweep', 'Sweep', 'ann', '08:00', '1h')
+    ];
+    studio.project.files.start = JSON.stringify(doc, null, 2);
+    recompute();
+    render();
+  });
+  const clash = 'Baker is needed by “Mix” and “Phone” from 08:10 to 08:30';
+  const phone = () =>
+    page.evaluate(() =>
+      JSON.parse(WorkSpecStudio.studio.project.files.start).simulation.process.tasks.find(
+        (task) => task.id === 'phone'
+      )
+    );
+  await page.locator('#head .health').click();
+  const detail = page.locator('.pdet');
+  await detail.getByRole('heading', { name: clash }).waitFor();
+  await detail.getByText('Go to 08:10', { exact: true }).click();
+  assert.equal(await clock(page), 490);
+  for (const id of ['mix', 'phone']) {
+    await page.evaluate((x) => WorkSpecStudio.run('select-task', x), id);
+    await page.locator('#side .entry.bad').getByText(clash).waitFor();
+  }
+  await page.locator('#side .entry.bad').click();
+  await detail.getByText('Give it to someone else', { exact: true }).click();
+  assert.deepEqual(
+    (await page.locator('.menu button').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ')),
+    ['Cy Free then', 'Ann Busy then', 'New performer…']
+  );
+  await page.locator('.menu button').first().click();
+  assert.equal((await phone()).actor_id, 'cy');
+  await page.locator('#head .health.ok').waitFor();
+  await page.keyboard.press('ControlOrMeta+z');
+  await detail.getByText('Start Phone after Mix', { exact: true }).click();
+  await page.locator('#head .health.ok').waitFor();
+  assert.deepEqual([(await phone()).depends_on, (await phone()).start], [['mix'], undefined]);
+  await page.locator('#toast').getByText('starts at 08:30').waitFor();
+  await page.locator('#toast').getByText('Undo').click();
+  assert.equal((await phone()).start, '08:10');
+});
+
 visit('the values that hold now stand in one column beside the playhead', async (page) => {
   await page.evaluate(() => WorkSpecStudio.run('open-sample', 'restaurant_kitchen'));
   await go(page, 'Simulate');

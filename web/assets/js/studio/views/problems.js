@@ -1,6 +1,17 @@
 /* Problems: what is wrong, when it starts, the values that show it, and the way to its source. */
 import { btn, icon, select, empty } from '../ui.js';
-import { studio, change, problems as all, recompute, render, select as choose } from '../session.js';
+import {
+  studio,
+  change,
+  edit,
+  problems as all,
+  recompute,
+  render,
+  select as choose,
+  undo
+} from '../session.js';
+import { dependencies, item, setDependencies } from '../edit.js';
+import { toast } from '../layers.js';
 import { pause, setTime } from '../clock.js';
 import { SEPARATOR, label } from '../model.js';
 import { remPixels, ring, ticksOf, tickText, track, token } from '../parts.js';
@@ -11,7 +22,8 @@ import { html } from '../html.js';
 import { axis, domain } from '../time-axis.js';
 import { plotted, tracksOf } from '../tracks.js';
 import { correct, suggestedStart } from '../corrections.js';
-import { performersOf, performerOptions } from './performers.js';
+import { clashIds, waysOut } from '../clashes.js';
+import { giveMenu, performersOf, performerOptions } from './performers.js';
 import { ruleStarts, workStarts } from './starting-points.js';
 import { causeLinks, namedCauses } from './causes.js';
 
@@ -288,6 +300,7 @@ function detail(model, problem, width) {
   const fix = correct(problem);
   const objects = (problem.objects || []).filter((id) => model.byId.has(id));
   const task = model.taskById.get(problem.context?.task_id);
+  const clashing = clashIds(problem).length;
   const at = problem.times.length > 1 ? moments(model, problem) : [];
   const unit = violation?.property === 'quantity' ? model.byId.get(objects[0])?.properties?.unit : '';
   /* Its advice is repeated beside its own wording when Studio leads with something plainer. */
@@ -299,7 +312,8 @@ function detail(model, problem, width) {
     .slice(0, 6);
   const rule = model.constraints.find((constraint) => constraint.id === problem.metric_id);
   const nobody = task && !task.made && PERFORMER.test(problem.metric_id);
-  const hasFix = fix || nobody;
+  const ways = waysOut(model, problem);
+  const hasFix = fix || nobody || ways;
   return html`<h2>${problem.message}</h2>
     <p class="by">
       ${rule?.note && same(rule.note) !== same(problem.message) ? `${sentence(rule.note).replace(/\.$/, '')}. ` : ''}Found
@@ -316,6 +330,23 @@ function detail(model, problem, width) {
           ? btn('apply-fix', `Start it at ${suggestedStart(problem)}`, { cls: 'main', arg: problem.key })
           : ''
       }${
+        ways
+          ? html`${btn('start-after', `Start ${ways.later.name} after ${ways.first.name}`, {
+              cls: 'main',
+              arg: problem.key
+            })}${
+              ways.shared
+                ? btn('give-other', 'Give it to someone else', {
+                    cls: 'line',
+                    icon: 'actor',
+                    menu: true,
+                    arg: ways.later.id,
+                    title: `Choose who does ${ways.later.name}`
+                  })
+                : ''
+            }`
+          : ''
+      }${
         problem.time != null
           ? btn('go-problem', `Go to ${label(model, moment(model, problem))}`, {
               cls: hasFix ? 'line' : 'main',
@@ -327,15 +358,17 @@ function detail(model, problem, width) {
         cls: hasFix || problem.time != null ? 'line' : 'main',
         icon: 'code',
         arg: problem.key
-      })}${task ? btn('open-task', task.name, { cls: 'line', icon: 'task', arg: task.id }) : ''}${objects
-        .slice(0, 3)
-        .map((object) =>
-          btn('open-object', model.nameOf(object), {
-            cls: 'line',
-            icon: model.byId.get(object)?.type,
-            arg: object
-          })
-        )}
+      })}${(clashing ? problem.tasks : task ? [task.id] : [])
+        .slice(0, 4)
+        .map((id) =>
+          btn('open-task', model.taskById.get(id).name, { cls: 'line', icon: 'task', arg: id })
+        )}${objects.slice(0, 3).map((object) =>
+        btn('open-object', model.nameOf(object), {
+          cls: 'line',
+          icon: model.byId.get(object)?.type,
+          arg: object
+        })
+      )}
     </div>
     ${
       violation && (violation.observed !== undefined || violation.expected !== undefined)
@@ -514,6 +547,29 @@ export const acts = {
     pause();
     setTime(moment(studio.model, problem), { force: true });
   },
+  'start-after': (key) => {
+    const { model } = studio;
+    const ways = waysOut(model, find(key));
+    if (!ways) return;
+    const { first, later } = ways;
+    edit(
+      (sim) => {
+        const raw = item(sim, 'task', later.id);
+        const waits = dependencies(raw);
+        setDependencies(raw, { ...waits, all: [...waits.all, first.id] });
+        delete raw.start;
+      },
+      { flash: true }
+    );
+    const moved = studio.model.taskById.get(later.id);
+    toast(
+      moved?.scheduled
+        ? `“${later.name}” now waits for “${first.name}” and starts at ${label(studio.model, moved.start)}.`
+        : `“${later.name}” now waits for “${first.name}”.`,
+      { text: 'Undo', run: undo }
+    );
+  },
+  'give-other': (id, el) => giveMenu(el, id),
   'apply-fix': (key) => {
     const text = correct(find(key));
     if (text && change({ start: text }, { flash: true })) {

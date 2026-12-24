@@ -2,7 +2,7 @@
 import { editable, studio, edit, render } from '../session.js';
 import { html, $, patch } from '../html.js';
 import { field, input, select } from '../ui.js';
-import { ask, toast } from '../layers.js';
+import { ask, menu, toast } from '../layers.js';
 import { humanise } from '../format.js';
 import { addObject, isPerformer, item, setAt } from '../edit.js';
 
@@ -63,6 +63,34 @@ export const performerId = (sim, who) => (who.name ? hire(sim, who.name) : who.i
 /* A list changes the task at once, so naming someone new is a button beside it and never one of its options. */
 export const givePerformer = (taskId, id) =>
   edit((sim) => setAt(item(sim, 'task', taskId), 'actor_id', id), { flash: true });
+/* Someone else for a task, those with nothing else to do at that time first. */
+export function giveMenu(anchor, taskId) {
+  const model = studio.model;
+  const task = model.taskById.get(taskId);
+  const busy = (id) =>
+    model.timed.some(
+      (other) =>
+        other.id !== taskId && other.performerId === id && other.start < task.end && other.end > task.start
+    );
+  const others = performersOf(model)
+    .filter((person) => person.id !== task.performerId)
+    .map((person) => ({ person, busy: busy(person.id) }))
+    .sort((a, b) => a.busy - b.busy);
+  menu(
+    anchor,
+    [
+      ...others.map(({ person, busy: taken }) => ({
+        text: nameOf(person),
+        icon: person.type,
+        key: taken ? 'Busy then' : 'Free then',
+        run: () => givePerformer(taskId, person.id)
+      })),
+      others.length ? '-' : null,
+      { text: 'New performer…', icon: 'plus', run: () => newPerformer(taskId) }
+    ],
+    { label: `Give ${task.name} to` }
+  );
+}
 async function newPerformer(taskId) {
   if (!editable()) return render();
   const task = studio.model?.taskById.get(taskId);

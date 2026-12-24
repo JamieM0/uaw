@@ -459,7 +459,7 @@ function markers() {
         .filter((problem) => problem.instance?.startsWith('/simulation') && problem.severity !== 'info')
         .slice(0, 200)
         .map((problem) => {
-          let node = nodeOf(tree, problem.instance);
+          let node = nodeOf(tree, problem);
           if (node?.type === 'object') {
             const id = node.props.find((event) => event.key === 'id');
             if (id) node = { start: id.start, end: id.node.end };
@@ -519,8 +519,13 @@ function markers() {
   }
 }
 /* The value a problem points at, or its nearest parent that exists. */
-function nodeOf(tree, pointer) {
-  const path = String(pointer)
+/* Where the document has what a problem is about. A clash over a performer points nowhere, but names its task. */
+function nodeOf(tree, { instance, context }) {
+  if (/^\/\//.test(instance) && context?.task_id) {
+    const path = pathOf(valueOf(tree), { kind: 'task', id: context.task_id });
+    if (path) return nodeAt(tree, path);
+  }
+  const path = String(instance || '/simulation')
     .split('/')
     .slice(1)
     .map((key) => key.replace(/~1/g, '/').replace(/~0/g, '~'));
@@ -606,7 +611,7 @@ export function openProblem(problem) {
     return openAt('generator', 0, { editor: true });
   if (problem.scope === 'custom') return goTo('simulate', 'rules');
   try {
-    const n = nodeOf(parseTree(studio.project.files.start), problem.instance || '/simulation');
+    const n = nodeOf(parseTree(studio.project.files.start), problem);
     return openAt('start', n?.start ?? 0, { editor: true });
   } catch {
     return openAt('start', studio.fault?.offset ?? 0, { editor: true });
