@@ -472,3 +472,55 @@ test('changes: every call in the samples is a sentence that can be edited', asyn
     }
   }
 });
+
+/* ---------- Rules ---------- */
+test('rules: what the form writes, it can read, change and take away again', async () => {
+  const { addRule, checkFor, dropRule, putRule, ruleFrom, placeOf } = await studio('rules-source.js');
+  const { constraints } = await studio('code-scan.js');
+  const base = { object: "baker's", property: 'quantity', severity: 'error', message: 'Never "low"' };
+  const RULES = [
+    { ...base, kind: 'limit', limit: 'min', value: 0 },
+    { ...base, kind: 'limit', limit: 'max', value: -2.5, severity: 'warning' },
+    { ...base, kind: 'end', limit: 'max', value: 'done' },
+    { ...base, kind: 'end', limit: 'max', value: true },
+    { ...base, kind: 'never', limit: 'max', value: 'faulty', severity: 'info' }
+  ];
+  const own = `(ctx) => { const x = [1, 2]; return x.length ? null : { message: 'a, b }' }; }`;
+  for (const source of [
+    '',
+    `const close = (a, b) => a === b;\nmodule.exports = {\n    // Mine.\n    'mine.first': ${own},\n    'mine.second': ${own}\n};\n`,
+    `// About this file.\n\nWorkSpec.constraint('mine.first', ${own});\n`
+  ]) {
+    for (const rule of RULES) {
+      const added = addRule(source, 'new.rule', rule.message, checkFor(rule)).text;
+      const find = (text, id = 'new.rule') => constraints(text).find((x) => x.id === id);
+      const read = (text, id) => {
+        const place = placeOf(text, find(text, id).at);
+        return ruleFrom(text.slice(place.from, place.to));
+      };
+      assert.deepEqual(read(added), rule);
+      /* Formatting the file does not turn it into someone's own code. */
+      const place = placeOf(added, find(added).at);
+      const spread = added.slice(place.from, place.to).replace(/ \? /, '\n      ? ').replace(/ {4}/g, '\t');
+      assert.deepEqual(ruleFrom(spread), rule);
+      /* Code that someone changed does. */
+      assert.equal(ruleFrom(added.slice(place.from, place.to).replace('const value', 'let value')), null);
+      const next = { ...rule, value: rule.value === 0 ? 1 : rule.value, message: 'Another name' };
+      const edited = putRule(added, find(added).at, checkFor(next), next.message, rule.message);
+      assert.deepEqual(read(edited), next);
+      assert.equal(find(edited).note, 'Another name');
+      const dropped = dropRule(edited, find(edited).at);
+      assert.equal(dropped.trim(), source.trim());
+      new Function('WorkSpec', 'module', edited);
+      if (source.includes('mine.second')) {
+        assert.equal(read(edited, 'mine.first'), null);
+        const less = dropRule(source, find(source, 'mine.second').at);
+        assert.deepEqual(
+          constraints(less).map((x) => x.id),
+          ['mine.first']
+        );
+        new Function('module', less);
+      }
+    }
+  }
+});

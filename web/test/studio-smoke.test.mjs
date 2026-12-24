@@ -607,6 +607,51 @@ visit(
   }
 );
 
+visit('a rule opens again in the form that made it, and can be copied and deleted', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  const before = (await files(page)).constraints;
+  await page.evaluate(() => WorkSpecStudio.run('add-rule'));
+  const form = page.locator('.dialog');
+  await form.locator('[name=object]').selectOption('flour');
+  await form.locator('[type=submit]').click();
+  await form.waitFor({ state: 'detached' });
+  const row = page.locator('.table tbody tr').filter({ hasText: 'Flour quantity never drops below 0' });
+  assert.match(await row.innerText(), /Holds/);
+  await row.locator('.rowlink').click();
+  assert.equal(await form.locator('h2').innerText(), 'Edit rule');
+  await form.locator('[name=value]').fill('48');
+  await form.locator('[type=submit]').click();
+  await form.waitFor({ state: 'detached' });
+  const changed = page.locator('.table tbody tr').filter({ hasText: 'Flour quantity never drops below 48' });
+  assert.match(await changed.innerText(), /Breaks at 07:15/);
+  assert.match(await changed.innerText(), /flour\.min_quantity/);
+
+  /* A copy begins in the form, and is added only when it is wanted. */
+  await changed.locator('[data-act=rule-menu]').click();
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+  await form.locator('[name=value]').fill('10');
+  await form.locator('[type=submit]').click();
+  await form.waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.table tbody tr').filter({ hasText: 'Flour quantity' }).count(), 2);
+  for (let left = 2; left; left--) {
+    await page.locator('[data-act=rule-menu][data-arg^="flour"]').first().click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+  }
+  assert.equal((await files(page)).constraints, before);
+
+  /* A rule that someone wrote opens as code, and has the same menu. */
+  await page.locator('[data-act=rule-menu][data-arg="bread.recipe"]').click();
+  assert.deepEqual(await page.locator('[role=menuitem]').allInnerTexts(), [
+    'Edit code',
+    'Duplicate',
+    'Delete'
+  ]);
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  assert.equal(await page.locator('[data-arg="bread.recipe"]').count(), 0);
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  assert.equal((await files(page)).constraints, before);
+});
+
 visit('project text is never markup, and a file asks for trust before it runs', async (page) => {
   const hostile = '<img src=x onerror="window.__hit=1">';
   const doc = {

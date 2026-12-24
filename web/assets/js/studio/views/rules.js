@@ -2,7 +2,9 @@
    without knowing the language. A rule about the run becomes a Constraint. Older checks of the
    Starting State live in the project's settings and still run. */
 import { btn, icon, field, group, input, area, select, empty } from '../ui.js';
-import { studio, change, configure, recompute, render } from '../session.js';
+import { studio, change, configure, recompute, render, undo } from '../session.js';
+import { resolve } from '../run.js';
+import { addRule, checkFor, dropRule, placeOf, putRule, ruleFrom } from '../rules-source.js';
 import { SEPARATOR, label } from '../model.js';
 import { openAt } from '../source.js';
 import { open as showProblem } from './problems.js';
@@ -127,9 +129,6 @@ const LIMITS = [
   ['min', 'At least'],
   ['max', 'At most']
 ];
-const quoted = (value) =>
-  `'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, ' ')}'`;
-const literal = (value) => (typeof value === 'string' ? quoted(value) : JSON.stringify(value));
 const thing = (id) => studio.model.nameOf(id);
 function propertiesOf(id, numbers) {
   const object = studio.model.byId.get(id);
@@ -158,37 +157,21 @@ const words = (rule) => {
       ? `${what} is ${show(rule.value)} at the end`
       : `${what} is never ${show(rule.value)}`;
 };
-/* The Constraint as code, in the form its file already uses. */
-export function constraint(id, rule) {
-  const at = `${quoted(rule.object)}, ${quoted(rule.property)}`;
-  const tail = `objects: [${quoted(rule.object)}], property: ${quoted(rule.property)}, observed: value, expected: ${rule.kind === 'limit' ? `{ ${rule.limit}: ${literal(rule.value)} }` : rule.kind === 'end' ? literal(rule.value) : `{ not: ${literal(rule.value)} }`}, message: ${quoted(`${rule.message}.`)}${rule.severity === 'error' ? '' : `, severity: ${quoted(rule.severity)}`} }`;
-  if (rule.kind === 'write')
-    return `(ctx) => {\n    // Return null while the rule holds, or an object that says what broke.\n    // For example: ctx.getAt(time, 'object_id', 'quantity') for each time in ctx.times().\n    return null;\n  }`;
-  if (rule.kind === 'end')
-    return `(ctx) => {\n    const value = ctx.get(${at});\n    return value === ${literal(rule.value)} ? null : { ${tail};\n  }`;
-  const holds =
-    rule.kind === 'limit'
-      ? `typeof value !== 'number' || value ${rule.limit === 'min' ? '>=' : '<='} ${literal(rule.value)}`
-      : `value !== ${literal(rule.value)}`;
-  return `(ctx) => {\n    for (const time of ctx.times()) {\n      const value = ctx.getAt(time, ${at});\n      if (${holds}) continue;\n      return { time, ${tail};\n    }\n    return null;\n  }`;
+/* Puts a new version of the Constraints in place, once the package has loaded it. */
+function put(constraints) {
+  const files = studio.project.files;
+  const broken = ({ model } = {}) =>
+    model?.problems.some((problem) => problem.metric_id === 'constraint.compile.failed');
+  if (!broken(studio) && broken(resolve({ ...files, constraints }, { seed: studio.project.seed })))
+    throw new Error(
+      'Studio cannot change this rule without breaking the code around it. Edit it in Constraints.'
+    );
+  change({ constraints }, { flash: true });
+  recompute();
+  render();
 }
-function insertConstraint(source, id, note, body) {
-  const comment = `// ${String(note).replace(/\s*\n\s*/g, ' ')}`;
-  const opening = /module\.exports\s*=\s*\{/.exec(source);
-  if (opening) {
-    const at = opening.index + opening[0].length;
-    const lead = source.slice(at).match(/^\s*?\n([ \t]+)/)?.[1] || '  ';
-    const text = `\n${lead}${comment}\n${lead}${quoted(id)}: ${body.replace(/\n/g, `\n${lead.slice(2)}`)},`;
-    return {
-      text: source.slice(0, at) + text + source.slice(at).replace(/^(?!\s*\n)/, '\n'),
-      at: at + text.indexOf('(ctx)')
-    };
-  }
-  const was = source.replace(/\s*$/, '');
-  const text = `${was ? '\n\n' : ''}${comment}\nWorkSpec.constraint(${quoted(id)}, ${body.replace(/\n {2}/g, '\n')});\n`;
-  return { text: was + text, at: was.length + text.indexOf('(ctx)') };
-}
-function newRule(wanted) {
+/* wanted: the kind to begin with. was: a rule to edit, as { id, rule, at }, or to begin a copy from. */
+function ruleForm({ wanted, was, copy } = {}) {
   const model = studio.model;
   if (!model) return;
   const kind = KINDS.some(([id]) => id === wanted) ? wanted : 'limit';
@@ -207,8 +190,12 @@ function newRule(wanted) {
     value: '',
     severity: 'error',
     message: '',
-    template: 'timing'
+    template: 'timing',
+    ...(was || copy)?.rule
   };
+  /* A name that Studio wrote follows the rule. One that a person wrote stays. */
+  if (draft.message && draft.message === words(draft)) draft.message = '';
+  const kinds = was ? KINDS.filter(([id]) => id !== 'write') : KINDS;
   const settle = () => {
     if (!draft.object) return;
     const list = propertiesOf(draft.object, draft.kind === 'limit');
@@ -229,7 +216,7 @@ function newRule(wanted) {
     return html`${group(
       'What should hold',
       html`<div class="choice">
-        ${KINDS.map(
+        ${kinds.map(
           ([id, t, hint]) =>
             html`<label
               ><input
@@ -240,15 +227,19 @@ function newRule(wanted) {
                 ${id !== 'write' && !model.objects.length ? html`disabled` : ''}
               /><span>${t}</span><small>${hint}</small></label
             >`
-        )}<label
-          ><input
-            type="radio"
-            name="kind"
-            value="model"
-            ${draft.group === 'model' ? html`checked` : ''}
-          /><span>The Starting State is complete</span
-          ><small>A ready-made check of the project itself, before it runs.</small></label
-        >
+        )}${
+          was
+            ? ''
+            : html`<label
+                ><input
+                  type="radio"
+                  name="kind"
+                  value="model"
+                  ${draft.group === 'model' ? html`checked` : ''}
+                /><span>The Starting State is complete</span
+                ><small>A ready-made check of the project itself, before it runs.</small></label
+              >`
+        }
       </div>`
     )}
     ${
@@ -327,12 +318,18 @@ function newRule(wanted) {
       { hint: 'Shown when the rule breaks.' }
     )}${field('When it breaks', select(null, SEVERITY, draft.severity, { name: 'severity' }))}`;
   };
-  dialog({
-    title: 'New rule',
+  const handle = dialog({
+    title: was ? 'Edit rule' : 'New rule',
     body: body(),
-    foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add rule', { cls: 'main', type: 'submit' })}`,
-    ready: (handle) =>
-      handle.form.addEventListener('change', (event) => {
+    foot: html`${was ? btn('drop', 'Delete', { cls: 'line start' }) : ''}${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, was ? 'Save rule' : 'Add rule', { cls: 'main', type: 'submit' })}`,
+    on: {
+      drop: () => {
+        remove(was.id);
+        handle.close();
+      }
+    },
+    ready: (layer) =>
+      layer.form.addEventListener('change', (event) => {
         const { name, value } = event.target;
         if (name === 'kind') {
           draft.group = value === 'model' ? 'model' : 'run';
@@ -350,8 +347,8 @@ function newRule(wanted) {
         else draft[name] = value;
         const was = document.activeElement?.name;
         document.activeElement?.blur?.();
-        handle.update(body());
-        $(`[name="${was}"]${was === 'kind' ? ':checked' : ''}`, handle.form)?.focus();
+        layer.update(body());
+        $(`[name="${was}"]${was === 'kind' ? ':checked' : ''}`, layer.form)?.focus();
       }),
     submit: (data, handle) => {
       const tests = draft.group === 'run' && draft.kind !== 'write';
@@ -375,6 +372,13 @@ function newRule(wanted) {
         addCustom(message, data.get('severity'), data.get('template'));
         return true;
       }
+      if (was) {
+        const check = checkFor({ ...draft, message, severity: data.get('severity') });
+        put(putRule(studio.project.files.constraints, was.at, check, message, was.rule.message));
+        const found = at(was.id);
+        toast(found?.problem ? 'Saved. It breaks in this run.' : 'Saved. It holds for the whole run.');
+        return true;
+      }
       const id = unique(
         draft.kind === 'write'
           ? slug(message) || 'rule'
@@ -384,16 +388,15 @@ function newRule(wanted) {
             ),
         model.constraints.map((constraint) => constraint.id)
       );
-      const { text, at } = insertConstraint(
+      const { text, at: place } = addRule(
         studio.project.files.constraints,
         id,
         message,
-        constraint(id, { ...draft, message, severity: data.get('severity') })
+        checkFor({ ...draft, message, severity: data.get('severity') })
       );
-      change({ constraints: text }, { flash: true });
-      recompute();
+      put(text);
       if (draft.kind === 'write') {
-        openAt('constraints', at, { editor: true });
+        openAt('constraints', place, { editor: true });
         return true;
       }
       studio.screen = 'simulate';
@@ -407,7 +410,7 @@ function newRule(wanted) {
           : 'Added. It holds for the whole run.';
       toast(said, {
         text: 'See the code',
-        run: () => openAt('constraints', found?.at ?? at, { editor: true })
+        run: () => openAt('constraints', found?.at ?? place, { editor: true })
       });
       return true;
     }
@@ -515,11 +518,43 @@ function editCustom(id) {
     }
   });
 }
+function copyCustom(id) {
+  const { list, code, rules: have } = readRules(studio.project.settings);
+  const rule = list.find((other) => other?.id === id);
+  const name = `${rule.name} copy`;
+  const next = {
+    ...rule,
+    id: unique(
+      `custom.${slug(name)}`,
+      have.map((other) => other.id)
+    ),
+    name,
+    function: unique(
+      camel(name),
+      have.map((other) => other.function)
+    )
+  };
+  const text = findFunction(code, rule.function)?.text;
+  /* The function goes by its new name wherever it says its own. */
+  const renamed = text?.replaceAll(
+    new RegExp(`(?<![\\w$])${rule.function.replace(/\$/g, '\\$')}(?![\\w$])`, 'g'),
+    () => next.function
+  );
+  configure({
+    settings: writeRules(
+      studio.project.settings,
+      [...list, next],
+      renamed ? `${code.trim()}\n\n${renamed}\n` : code
+    )
+  });
+  editCustom(next.id);
+}
 function customMenu(id, el) {
   const { list, code, rules: all } = readRules(studio.project.settings);
   const rule = all.find((r) => r.id === id);
   menu(el, [
     { text: 'Edit', icon: 'code', run: () => editCustom(id) },
+    { text: 'Duplicate', icon: 'copy', run: () => copyCustom(id) },
     {
       text: rule.off ? 'Turn on' : 'Turn off',
       icon: rule.off ? 'check' : 'minus',
@@ -551,26 +586,77 @@ function customMenu(id, el) {
     }
   ]);
 }
-const at = (id) => studio.model.constraints.find((constraint) => constraint.id === id);
+/* ---------- One rule in Constraints ---------- */
+const at = (id) => studio.model?.constraints.find((constraint) => constraint.id === id);
+const openCode = (constraint) => openAt('constraints', constraint?.at ?? 0, { editor: true });
+/* The rule as the form knows it, or null when it is code of its own. */
+function known(id) {
+  const constraint = at(id);
+  const source = studio.project.files.constraints;
+  const place = constraint && placeOf(source, constraint.at);
+  const rule = place && ruleFrom(source.slice(place.from, place.to));
+  return rule && studio.model.byId.has(rule.object) ? { id, at: constraint.at, rule } : null;
+}
+function editRule(id) {
+  const was = known(id);
+  if (was) ruleForm({ was });
+  else openCode(at(id));
+}
+/* A rule from the form begins a new one there. Other code is copied, and opens for its author. */
+function duplicate(id) {
+  const copy = known(id);
+  if (copy) return ruleForm({ copy: { rule: { ...copy.rule, message: '' } } });
+  const source = studio.project.files.constraints;
+  const constraint = at(id);
+  const place = placeOf(source, constraint.at);
+  const taken = studio.model.constraints.map((other) => other.id);
+  const { text, at: from } = addRule(
+    source,
+    unique(id, taken),
+    `${constraint.note || humanise(id)} (copy)`,
+    source.slice(place.from, place.to)
+  );
+  put(text);
+  openAt('constraints', from, { editor: true });
+}
+function remove(id) {
+  const constraint = at(id);
+  put(dropRule(studio.project.files.constraints, constraint.at));
+  toast(`Deleted “${sentence(constraint.note) || humanise(id)}”.`, { text: 'Undo', run: undo });
+}
 export const acts = {
-  'add-rule': newRule,
-  'open-rule': (id) => openAt('constraints', at(id)?.at ?? 0, { editor: true }),
+  'add-rule': (wanted) => ruleForm({ wanted }),
+  'open-rule': editRule,
   'edit-rule': editCustom,
   'custom-menu': customMenu,
   'open-file': (file) => openAt(file, 0, { editor: true }),
   'rule-menu': (id, el) => {
     const constraint = at(id);
-    menu(el, [
-      {
-        text: `Open in ${FILE.constraints}`,
-        icon: 'code',
-        run: () => openAt('constraints', constraint.at, { editor: true })
-      },
-      constraint.problem && {
-        text: 'Show the problem',
-        icon: 'problem',
-        run: () => showProblem(constraint.problem.key)
-      }
-    ]);
+    const plain = known(id);
+    menu(
+      el,
+      [
+        plain
+          ? { text: 'Edit', icon: 'text', run: () => editRule(id) }
+          : { text: 'Edit code', icon: 'code', run: () => openCode(constraint) },
+        { text: 'Duplicate', icon: 'copy', run: attempt(() => duplicate(id)) },
+        plain && { text: `Open in ${FILE.constraints}`, icon: 'code', run: () => openCode(constraint) },
+        constraint.problem && {
+          text: 'Show the problem',
+          icon: 'problem',
+          run: () => showProblem(constraint.problem.key)
+        },
+        '-',
+        { text: 'Delete', icon: 'trash', run: attempt(() => remove(id)) }
+      ].filter(Boolean)
+    );
+  }
+};
+/* Outside a form, what went wrong is a message. */
+const attempt = (run) => () => {
+  try {
+    run();
+  } catch (error) {
+    toast(error.message);
   }
 };

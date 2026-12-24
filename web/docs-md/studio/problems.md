@@ -76,6 +76,8 @@ When one cause stops many tasks, Studio lists the first three and folds the othe
 
 The first four kinds add a Constraint to `constraints.workspec.js`, which you can then edit as text. The last kind adds a custom rule.
 
+Select a rule to edit it. A rule that you made in the form opens in the form again. If its code was changed by hand, or you wrote the check yourself, it opens in the editor. The menu at the end of each row has **Edit**, **Duplicate**, and **Delete**. You can undo each of these for a rule in Constraints.
+
 Custom rules are an older form of check. Studio stores them with the project settings and runs them apart from the page, without network access. Use Constraints for new checks, because the CLI also runs them.
 
 ## Apply an available correction
