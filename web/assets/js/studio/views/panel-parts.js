@@ -39,6 +39,8 @@ export const nameField = (emoji, name) =>
       })}
     </div>`
   );
+/* A plain space at the edge of a hidden word is dropped by some browsers, and the words run together. */
+const NBSP = '\u00a0';
 /* A part of a panel, which folds away and stays that way for every item of the same kind.
    end: a button or a fact on the right of its heading. */
 export const section = (id, title, body, end = '') => {
@@ -97,7 +99,7 @@ export const moved = (model, change) =>
       change.from === undefined
         ? ''
         : html`<span>${change.property === 'location' ? model.place(change.from) : show(change.from)}</span
-            >${icon('arrow')}<span class="sr"> to </span>`
+            >${icon('arrow')}<span class="sr">${NBSP}to${NBSP}</span>`
     }<b>${word(model, change)}</b>`;
 
 /* ---------- What the fields do ---------- */

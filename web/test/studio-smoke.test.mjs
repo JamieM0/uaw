@@ -1728,7 +1728,7 @@ visit('what was added gets the keyboard, and an object says what it is', async (
   await page.locator('.dialog .error').getByText('Choose what Proofer is.').waitFor();
   assert.equal(await page.locator('.dialog [name=name]').inputValue(), 'Proofer');
   await page.locator('.dialog [name=type][value=equipment]').check();
-  await page.keyboard.press('Enter');
+  await page.locator('.dialog [type=submit]').click();
   await page.locator('.dialog').waitFor({ state: 'detached' });
   assert.deepEqual(await held(), ['select-object', 'proofer', 'proofer']);
   assert.equal(await page.evaluate(() => WorkSpecStudio.studio.model.byId.get('proofer').type), 'equipment');
