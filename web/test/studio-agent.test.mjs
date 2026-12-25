@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const WEB = fileURLToPath(new URL('..', import.meta.url));
@@ -65,7 +65,9 @@ before(async () => {
   /* The site, and a copy of the bridge away from the repository. */
   await copyFile(BRIDGE, join(folder, 'studio-agent.mjs'));
   site = createServer(async (request, response) => {
-    const body = await readFile(join(WEB, request.url)).catch(() => null);
+    /* Only files of the site. */
+    const path = normalize(join(WEB, decodeURIComponent(new URL(request.url, 'http://x').pathname)));
+    const body = path.startsWith(WEB) ? await readFile(path).catch(() => null) : null;
     response.writeHead(body ? 200 : 404);
     response.end(body);
   });

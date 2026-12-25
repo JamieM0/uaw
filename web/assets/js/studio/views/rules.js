@@ -9,7 +9,15 @@ import { addRule, checkFor, dropRule, placeOf, putRule, ruleFrom } from '../rule
 import { SEPARATOR, label } from '../model.js';
 import { openAt } from '../source.js';
 import { open as showProblem } from './problems.js';
-import { TEMPLATES, fromTemplate, findFunction, readRules, setOff, writeRules } from '../custom-rules.js';
+import {
+  TEMPLATES,
+  fromTemplate,
+  findFunction,
+  literal,
+  readRules,
+  setOff,
+  writeRules
+} from '../custom-rules.js';
 import { humanise, prop, show, slug, unique, sentence } from '../format.js';
 import { html, $ } from '../html.js';
 import { dialog, confirm, menu, toast } from '../layers.js';
@@ -572,7 +580,7 @@ function copyCustom(id) {
   const text = findFunction(code, rule.function)?.text;
   /* The function goes by its new name wherever it says its own. */
   const renamed = text?.replaceAll(
-    new RegExp(`(?<![\\w$])${rule.function.replace(/\$/g, '\\$')}(?![\\w$])`, 'g'),
+    new RegExp(`(?<![\\w$])${literal(rule.function)}(?![\\w$])`, 'g'),
     () => next.function
   );
   configure({

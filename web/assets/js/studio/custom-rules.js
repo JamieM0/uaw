@@ -108,12 +108,14 @@ export function setOff(list, id, off) {
       ? [...list, { disabled_metrics: [...ids] }]
       : list;
 }
+/* Text as a pattern that matches only itself. */
+export const literal = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 /* Where one rule's function starts and ends in the shared code, or null. */
 export function findFunction(code, name) {
   const at = NAME.test(name || '')
     ? code.search(
         new RegExp(
-          `(?:/\\*\\*(?:(?!\\*/)[\\s\\S])*\\*/\\s*)?(?:async\\s+)?function\\s+${name.replace(/\$/g, '\\$')}\\s*\\(`
+          `(?:/\\*\\*(?:(?!\\*/)[\\s\\S])*\\*/\\s*)?(?:async\\s+)?function\\s+${literal(name)}\\s*\\(`
         )
       )
     : -1;

@@ -1798,7 +1798,17 @@ visit(
 
     await t.view('Physical');
     await page.locator('.bar [data-act=add-location]').click();
-    const bench = await page.locator('.floor .room[data-arg=bench]').boundingBox();
+    /* The plan fits itself to its room after it is drawn, so wait until the bench stays where it is. */
+    const benchRoom = page.locator('.floor .room[data-arg=bench]');
+    let bench = await benchRoom.boundingBox();
+    for (let same = 0; same < 3;) {
+      await page.evaluate(
+        () => new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)))
+      );
+      const now = await benchRoom.boundingBox();
+      same = now.x === bench.x && now.width === bench.width && now.y === bench.y ? same + 1 : 0;
+      bench = now;
+    }
     await page.mouse.move(bench.x + bench.width + 30, bench.y);
     await page.mouse.down();
     await page.mouse.move(bench.x + bench.width + 200, bench.y + bench.height, { steps: 6 });
