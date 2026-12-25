@@ -26,7 +26,7 @@
             <span class="search-placeholder">Search WorkSpec</span><kbd>⌘ K</kbd>
         </button>
         <div class="header-actions">
-            <a class="icon-button" href="/playground.html" aria-label="Open WorkSpec Studio" title="Open WorkSpec Studio">
+            <a class="icon-button" href="/studio" aria-label="Open WorkSpec Studio" title="Open WorkSpec Studio">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 18h7m-3-3 3 3-3 3"></path></svg>
             </a>
             <button class="icon-button theme-button" type="button" data-theme-toggle aria-label="Use dark theme" title="Use dark theme">
@@ -45,14 +45,14 @@
                     <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/studio/">WorkSpec Studio</a><span aria-hidden="true">/</span><span aria-current="page">Source editors</span></nav>
                     <header class="article-header"><h1>Source editors</h1><p class="lead">Use Studio text editors for Starting State, Changes, Generator, Constraints, and the Studio Constraint Library.</p></header>
                     
-                    <div class="article-body"><p>Studio provides text editors for every project source. It also provides a Studio-specific <strong>Constraint Library</strong> editor.</p>
-<h2 id="editor-tabs">Editor tabs</h2>
+                    <div class="article-body"><p>Studio provides a text editor for every project source. It also provides an editor for the Studio <strong>Constraint Library</strong>.</p>
+<h2 id="sources">Sources</h2>
 <div class="table-wrap"><table>
 <thead>
 <tr>
-<th>Tab</th>
+<th>Source</th>
 <th>Stored value</th>
-<th>Editor language</th>
+<th>Language</th>
 <th>Role</th>
 </tr>
 </thead>
@@ -89,73 +89,71 @@
 </tr>
 </tbody>
 </table></div>
-<p>The <strong>Constraint Library</strong> is not a fifth WorkSpec source file. Studio stores it as <code>.uaw</code> project metadata under its own setting.</p>
+<p>The <strong>Constraint Library</strong> is not a fifth WorkSpec source file. Studio stores it with the project settings.</p>
 <p>Use the <a href="/docs/workspec/starting-state/overview/">Starting State reference</a> and <a href="/docs/workspec/sources/authoring/">executable source reference</a> for language contracts.</p>
 <h2 id="edit-two-sources-together">Edit two sources together</h2>
 <ol>
 <li>Open <strong>Editor</strong>.</li>
-<li>Select a tab in the left pane.</li>
-<li>Select another tab in the right pane.</li>
-<li>Edit either source.</li>
+<li>Select a source above the left pane.</li>
+<li>Select another source above the right pane.</li>
 </ol>
-<p>New sessions default to <strong>Starting State</strong> on the left and <strong>Changes</strong> on the right. Studio remembers pane selections and scroll positions per project.</p>
-<p>Select <strong>Format</strong> to format the focused editor. Select <strong>Undo</strong> to undo its last edit.</p>
+<p>A project opens with <strong>Starting State</strong> and <strong>Changes</strong>. Drag the divider to change the widths, or focus it and use the arrow keys. Select the button at the end of the toolbar to show one file.</p>
+<p>Studio remembers the open sources and scroll positions for each project.</p>
+<p>Select <strong>Format</strong> to format a file. <strong>Undo</strong> and <strong>Redo</strong> in the header apply to the whole project, including edits you make in other views. Point at one to see which edit it takes back or repeats, such as <strong>Undo move Bake bread</strong>. The keys are <strong>Cmd+Z</strong> and <strong>Cmd+Shift+Z</strong>, or <strong>Ctrl</strong> in place of <strong>Cmd</strong> on Windows and Linux.</p>
+<h2 id="open-a-source-beside-a-view">Open a source beside a view</h2>
+<p>Press <strong>Cmd/Ctrl+E</strong>, or select <strong>Source</strong> in the toolbar. The source opens in the side panel of <strong>Model</strong> or <strong>Simulate</strong>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Source menu</td>
+<td>Selects the file to show.</td>
+</tr>
+<tr>
+<td><strong>Whole file</strong> or <strong>This part</strong></td>
+<td>Shows all of Starting State, or only the selected item.</td>
+</tr>
+<tr>
+<td>Position menu</td>
+<td>Places the source <strong>On the right</strong>, <strong>On the left</strong>, or <strong>At the bottom</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Drag the panel's edge to resize it. Press <strong>Cmd/Ctrl+J</strong> to find the selected item in its source.</p>
+<p><strong>This part</strong> applies to Starting State. The other sources always show the whole file.</p>
 <h2 id="use-source-assistance">Use source assistance</h2>
 <p>Studio configures JSON Schema assistance for WorkSpec 2.2 Starting State documents.</p>
-<p>The JavaScript editors load declarations for Changes, Constraints, and Generator sources. These declarations provide completion and type information for each source API.</p>
-<p>The Changes editor also reports unresolved task references and source diagnostics. Links from <strong>Model</strong> can reveal related task or object references in Changes.</p>
+<p>You do not need the editor for a plain change to a value or a location. The Inspector of a task has a form for it. See <a href="/docs/studio/timeline/#say-what-a-task-changes">Say what a task changes</a>.</p>
+<p>The JavaScript editors load type declarations for Changes, Generator, and Constraints. These declarations provide completion and type information for each source API.</p>
+<p>Changes also reports references to tasks that do not exist. Studio marks Problems on their lines, and offers a correction where the package supplies one.</p>
 <p>Studio does not make the source APIs interchangeable. Use these references for their separate authoring contracts:</p>
 <ul>
 <li><a href="/docs/workspec/changes/authoring/">Changes authoring</a></li>
 <li><a href="/docs/workspec/constraints/authoring/">Constraint authoring</a></li>
 <li><a href="/docs/workspec/generators/authoring/">Generator authoring</a></li>
 </ul>
-<h2 id="dock-a-source-beside-model">Dock a source beside Model</h2>
-<p>The source pane beside <strong>Model</strong> uses the same five tabs. Configure its position under <strong>Settings</strong> &gt; <strong>Editor docking</strong>.</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Setting</th>
-<th>Result</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Split left</strong></td>
-<td>Source pane before the Model canvas.</td>
-</tr>
-<tr>
-<td><strong>Split right</strong></td>
-<td>Model canvas before the source pane.</td>
-</tr>
-<tr>
-<td><strong>Split below</strong></td>
-<td>Source pane at the bottom of the Model workspace.</td>
-</tr>
-<tr>
-<td><strong>Dedicated pane</strong></td>
-<td>Source editor fills the stage.</td>
-</tr>
-<tr>
-<td><strong>Hidden in Model</strong></td>
-<td>Source pane stays hidden in <strong>Model</strong>.</td>
-</tr>
-</tbody>
-</table></div>
-<p>For <strong>Starting State</strong>, use <strong>Context</strong> to focus the JSON around the selected Model entity. Use <strong>Full JSON</strong> to return to the complete document.</p>
-<p>Context filtering applies only to <strong>Starting State</strong>. Other tabs remain complete and editable in the docked pane.</p>
-<h2 id="save-and-validate-edits">Save and validate edits</h2>
-<p>Studio schedules a folder save about 700 milliseconds after an edit. If you close or hide the tab before then, Studio saves straight away and the browser asks you to confirm leaving. While the tutorial is open, Studio does not save: the tutorial borrows the editors, and your project's own sources come back when you exit it. It runs project validation after you enable automatic validation.</p>
-<p>Select <strong>Validate WorkSpec</strong> or press <strong>Cmd/Ctrl+Enter</strong> for an immediate validation run. Review the result in <a href="/docs/studio/problems/">Validation and Problems</a>.</p>
+<h2 id="save-and-check-edits">Save and check edits</h2>
+<p>Studio saves each edit at once, and text that you type when you pause. If you close the tab in the middle of an edit, Studio keeps the edit and puts it into the project when you next open it. The browser asks you to confirm only when Studio cannot save.</p>
+<p>Edits in <strong>Model</strong> and on the timeline change only the affected lines. Studio keeps the rest of the file as you wrote it, including fields it does not know.</p>
+<p>Studio checks and runs the project after each edit. To stop this, turn off <strong>Run while I type</strong> in <strong>Settings</strong>. Then press <strong>Cmd/Ctrl+Enter</strong> or select <strong>Check now</strong>. Review the result in <a href="/docs/studio/problems/">Validation and Problems</a>.</p>
+<p>If a source has a syntax error, Studio shows its line and keeps the last good run on screen. While the Starting State has one, forms that add to it do not open, and an Inspector field keeps what you typed. Correct the line, then press <strong>Enter</strong> in that field.</p>
+<p>During the tutorial, Studio saves nothing. Your own project returns when you leave it.</p>
 <aside class="callout warning" role="note"><strong>Warning</strong>
-<p>Review project JavaScript before validation or simulation. These actions can execute project sources.</p>
+<p>Review project JavaScript before you trust a project. Studio executes it on every run.</p>
 </aside>
 <p>The <a href="/docs/workspec/sources/security/">trusted-code security contract</a> explains the execution boundary and hosting requirements.</p>
+<h2 id="if-the-code-editor-is-slow-or-does-not-load">If the code editor is slow or does not load</h2>
+<p>The code editor loads from the internet. Studio shows each file at once in a plain text editor, and you can type in it straight away. The code editor takes its place when it is ready, and keeps your text, cursor, and scroll position. Without a connection, the plain editor stays.</p>
 </div>
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#editor-tabs">Editor tabs</a></li><li class="toc-level-2"><a href="#edit-two-sources-together">Edit two sources together</a></li><li class="toc-level-2"><a href="#use-source-assistance">Use source assistance</a></li><li class="toc-level-2"><a href="#dock-a-source-beside-model">Dock a source beside Model</a></li><li class="toc-level-2"><a href="#save-and-validate-edits">Save and validate edits</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#sources">Sources</a></li><li class="toc-level-2"><a href="#edit-two-sources-together">Edit two sources together</a></li><li class="toc-level-2"><a href="#open-a-source-beside-a-view">Open a source beside a view</a></li><li class="toc-level-2"><a href="#use-source-assistance">Use source assistance</a></li><li class="toc-level-2"><a href="#save-and-check-edits">Save and check edits</a></li><li class="toc-level-2"><a href="#if-the-code-editor-is-slow-or-does-not-load">If the code editor is slow or does not load</a></li></ol></aside>
             </div>
         </main>
     </div>

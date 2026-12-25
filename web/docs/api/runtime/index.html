@@ -26,7 +26,7 @@
             <span class="search-placeholder">Search WorkSpec</span><kbd>⌘ K</kbd>
         </button>
         <div class="header-actions">
-            <a class="icon-button" href="/playground.html" aria-label="Open WorkSpec Studio" title="Open WorkSpec Studio">
+            <a class="icon-button" href="/studio" aria-label="Open WorkSpec Studio" title="Open WorkSpec Studio">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 18h7m-3-3 3 3-3 3"></path></svg>
             </a>
             <button class="icon-button theme-button" type="button" data-theme-toggle aria-label="Use dark theme" title="Use dark theme">
@@ -118,14 +118,68 @@
 <span class="p">});</span>
 
 <span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">run</span><span class="p">.</span><span class="nx">resolvedThrough</span><span class="p">);</span></code></pre></div>
-<p>The return value contains Problems, history, resolved boundaries, seed, budget accounting, and runtime state.</p>
+<p>The return value contains Problems, history, effects, resolved boundaries, seed, budget accounting, and runtime state.</p>
+<h2 id="what-caused-a-value">What caused a value</h2>
+<p><code>run.effects</code> lists every effect the run kept, in the order it happened. Each entry is a <a href="/docs/api/types/#workspeceffect"><code>WorkSpecEffect</code></a> that names the task, or the Generator, behind it. An effect that failed is not in the list.</p>
+<p><code>runtime.causesOf()</code> reads that list for one property at one time:</p>
+<div class="code-block"><div class="code-head"><span>TypeScript</span><button aria-label="Copy code" class="copy-button" type="button">Copy</button></div><pre><code class="highlight language-ts"><span class="nx">runtime</span><span class="p">.</span><span class="nx">causesOf</span><span class="p">(</span>
+<span class="w">  </span><span class="nx">run</span><span class="o">:</span><span class="w"> </span><span class="kt">WorkSpecRun</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">objectId</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">property?</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">time?</span><span class="o">:</span><span class="w"> </span><span class="kt">WorkSpecTime</span>
+<span class="p">)</span><span class="o">:</span><span class="w"> </span><span class="nx">WorkSpecEffect</span><span class="p">[]</span></code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Type</th>
+<th class="align-right">Required</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>run</code></td>
+<td><code>WorkSpecRun</code></td>
+<td class="align-right">Yes</td>
+<td>None</td>
+<td>A completed run</td>
+</tr>
+<tr>
+<td><code>objectId</code></td>
+<td><code>string</code></td>
+<td class="align-right">Yes</td>
+<td>None</td>
+<td>The object to ask about</td>
+</tr>
+<tr>
+<td><code>property</code></td>
+<td><code>string</code></td>
+<td class="align-right">No</td>
+<td>None</td>
+<td>The property to ask about, or <code>"location"</code></td>
+</tr>
+<tr>
+<td><code>time</code></td>
+<td><code>WorkSpecTime</code></td>
+<td class="align-right">No</td>
+<td>End of the run</td>
+<td>When to ask</td>
+</tr>
+</tbody>
+</table></div>
+<p>With a property, the result holds the effects that gave it the value it has at that time: the last effect that set it, and every amount added after that at the same moment. Without a property, the result holds everything that happened to the object at that exact time. The result is empty when the value comes from the Starting State.</p>
+<div class="code-block"><div class="code-head"><span>JavaScript</span><button aria-label="Copy code" class="copy-button" type="button">Copy</button></div><pre><code class="highlight language-js"><span class="nx">runtime</span><span class="p">.</span><span class="nx">causesOf</span><span class="p">(</span><span class="nx">run</span><span class="p">,</span><span class="w"> </span><span class="s2">"flour"</span><span class="p">,</span><span class="w"> </span><span class="s2">"quantity"</span><span class="p">,</span><span class="w"> </span><span class="mf">450</span><span class="p">);</span>
+<span class="c1">// [{ time: 450, source: "task", task_id: "mix_dough", phase: "completion",</span>
+<span class="c1">//    object_id: "flour", property: "quantity", operation: "delta", value: -3 }]</span></code></pre></div>
 <p>The call executes trusted source in-process. See <a href="/docs/workspec/sources/security/">trusted code and execution security</a>.</p>
 <p>The <a href="/docs/workspec/runtime/execution-model/">execution model</a> owns event ordering and language behavior. This page owns only the embedding contract.</p>
 </div>
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#signature">Signature</a></li><li class="toc-level-2"><a href="#parameters">Parameters</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#signature">Signature</a></li><li class="toc-level-2"><a href="#parameters">Parameters</a></li><li class="toc-level-2"><a href="#what-caused-a-value">What caused a value</a></li></ol></aside>
             </div>
         </main>
     </div>

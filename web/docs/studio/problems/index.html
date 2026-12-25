@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Validation and Problems | WorkSpec documentation</title>
-    <meta name="description" content="Run Studio project validation, filter Problems, inspect provenance, and follow runtime Constraint evidence.">
+    <meta name="description" content="Read Studio Problems, go to the moment and source of each one, and add rules.">
     <link rel="canonical" href="https://universalautomation.wiki/docs/studio/problems/">
     <link rel="icon" href="/assets/images/favicon.png">
     <link rel="stylesheet" href="/docs/assets/docs.css">
@@ -26,7 +26,7 @@
             <span class="search-placeholder">Search WorkSpec</span><kbd>⌘ K</kbd>
         </button>
         <div class="header-actions">
-            <a class="icon-button" href="/playground.html" aria-label="Open WorkSpec Studio" title="Open WorkSpec Studio">
+            <a class="icon-button" href="/studio" aria-label="Open WorkSpec Studio" title="Open WorkSpec Studio">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 18h7m-3-3 3 3-3 3"></path></svg>
             </a>
             <button class="icon-button theme-button" type="button" data-theme-toggle aria-label="Use dark theme" title="Use dark theme">
@@ -43,26 +43,64 @@
             <div class="article-layout">
                 <article class="article">
                     <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/studio/">WorkSpec Studio</a><span aria-hidden="true">/</span><span aria-current="page">Validation and Problems</span></nav>
-                    <header class="article-header"><h1>Validation and Problems</h1><p class="lead">Run Studio project validation, filter Problems, inspect provenance, and follow runtime Constraint evidence.</p></header>
+                    <header class="article-header"><h1>Validation and Problems</h1><p class="lead">Read Studio Problems, go to the moment and source of each one, and add rules.</p></header>
                     
-                    <div class="article-body"><p>Studio validates the current Starting State and executable sources as one project. It presents diagnostics in <strong>Simulate</strong> &gt; <strong>Problems</strong>.</p>
-<h2 id="run-validation">Run validation</h2>
-<p>Select <strong>Run validation</strong> in <strong>Problems</strong>. You can also select <strong>Validate WorkSpec</strong> in <strong>Editor</strong> or press <strong>Cmd/Ctrl+Enter</strong>.</p>
-<p>Automatic validation runs after source edits unless you disable it. The status indicator reports one of these results:</p>
+                    <div class="article-body"><p>Studio validates and runs all project sources together. The header shows the number of Problems in every workspace. Select it to open <strong>Simulate</strong> &gt; <strong>Problems</strong>.</p>
+<h2 id="run-the-checks">Run the checks</h2>
+<p>Studio checks the project after each edit. If you turned off <strong>Run while I type</strong> in <strong>Settings</strong>, select <strong>Check now</strong> or press <strong>Cmd/Ctrl+Enter</strong>.</p>
+<p>Studio shows every result from the WorkSpec package project validator and runtime. It does not add rules of its own, and does not hide any.</p>
+<h2 id="read-a-problem">Read a Problem</h2>
+<p>Select a Problem in the list. Studio shows:</p>
 <ul>
-<li><strong>✓ Valid WorkSpec</strong></li>
-<li><strong>⚠ WorkSpec warnings (N)</strong></li>
-<li><strong>✗ WorkSpec errors (N)</strong></li>
-<li><strong>✓ JSON syntax valid · WorkSpec checks off</strong></li>
-<li><strong>✗ Invalid JSON: MESSAGE</strong></li>
+<li>what is wrong, and the rule that found it;</li>
+<li>the time it starts, and every later time it happens;</li>
+<li>the task, or the Generator, that caused the value which broke a rule;</li>
+<li>what happened, and what the rule expects;</li>
+<li>the values that the rule read, drawn over the run;</li>
+<li>the objects and tasks involved.</li>
 </ul>
-<p>Studio uses the package project validator for WorkSpec 2.2. It does not substitute legacy flat-model checks when that validator is unavailable.</p>
-<h2 id="understand-diagnostic-layers">Understand diagnostic layers</h2>
+<p>If one broken task stops others, the list shows them folded under it: <strong>4 tasks cannot start because of this</strong>. Put the first Problem right, and the others go with it. The number in the header does not count them. A rule that was tested while tasks could not start says how many were missing.</p>
+<p>The <a href="/docs/workspec/problems/">Problems reference</a> defines Problem fields, scopes, provenance, and stable metric IDs. The <a href="/docs/workspec/constraints/violations/">Constraint violations reference</a> defines domain violation results.</p>
+<p>When a value breaks a rule, the Problem says what the value did: <strong>Flour quantity fell to -1 kg at 08:30</strong>. The rule is named below it.</p>
+<p>Studio says what is wrong in plain words. <strong>Technical details</strong>, at the end, lists every message from WorkSpec in its own words, with its metric ID.</p>
+<h2 id="fix-a-file-that-cannot-be-read">Fix a file that cannot be read</h2>
+<p>A mistake such as a missing bracket or comma stops a whole file from loading. A message at the top of every view names the file, the line, and what is wrong. Select <strong>Open line</strong> to go there.</p>
+<ul>
+<li><strong>Starting State</strong>: Studio keeps showing the last version that worked.</li>
+<li><strong>Changes</strong> or <strong>Generator</strong>: the run goes on without that file.</li>
+<li><strong>Constraints</strong>: the run is complete, but its rules cannot be tested.</li>
+</ul>
+<p>While one of the last three cannot load, rules show <strong>Not checked</strong> instead of a result.</p>
+<h2 id="go-to-the-moment-or-the-source">Go to the moment or the source</h2>
+<p>Select <strong>Go to</strong> and the time to move the clock and open the timeline at that moment. Use the button beside it to open the source at the related line.</p>
+<p>A Problem in the document has no time, so it offers only its source.</p>
+<h2 id="filter-problems">Filter Problems</h2>
+<p>Two menus filter the list.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Menu</th>
+<th>Choices</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Which results</td>
+<td><strong>All problems</strong>, <strong>Errors</strong>, <strong>Warnings</strong>, <strong>Suggestions</strong>, and what passed.</td>
+</tr>
+<tr>
+<td>Where they come from</td>
+<td><strong>Starting State</strong>, <strong>Changes</strong>, <strong>Generator</strong>, <strong>Constraints</strong>, <strong>The run</strong>, and <strong>Custom rules</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>When one cause stops many tasks, Studio lists the first three and folds the others.</p>
+<h2 id="understand-the-layers">Understand the layers</h2>
 <div class="table-wrap"><table>
 <thead>
 <tr>
 <th>Evidence</th>
-<th>Typical Studio source</th>
+<th>Source</th>
 <th>What to inspect</th>
 </tr>
 </thead>
@@ -89,67 +127,69 @@
 </tr>
 </tbody>
 </table></div>
-<p>Each displayed Problem can include its producing layer and source. Runtime Constraint results can also show time, observed values, and expected values.</p>
-<p>The <a href="/docs/workspec/problems/">Problems reference</a> defines Problem fields, scopes, provenance, and stable metric IDs. The <a href="/docs/workspec/constraints/violations/">Constraint violations reference</a> defines domain violation results.</p>
-<h2 id="filter-problems">Filter Problems</h2>
-<p>Use the <strong>Show:</strong> menu or the count buttons.</p>
+<h2 id="add-a-rule">Add a rule</h2>
+<ol>
+<li>Open <strong>Simulate</strong> &gt; <strong>Rules</strong>.</li>
+<li>Select <strong>New rule</strong>.</li>
+<li>Choose a kind of rule, and complete its fields.</li>
+<li>Select <strong>Add rule</strong>.</li>
+</ol>
 <div class="table-wrap"><table>
 <thead>
 <tr>
-<th>Filter</th>
-<th>Displayed results</th>
+<th>Kind</th>
+<th>Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>All Metrics</strong></td>
-<td>All reported results.</td>
+<td><strong>A value stays within a limit</strong></td>
+<td>Flour never drops below 5 kg.</td>
 </tr>
 <tr>
-<td><strong>Errors Only</strong></td>
-<td>Errors.</td>
+<td><strong>Something is true at the end</strong></td>
+<td>The oven is clean when the run finishes.</td>
 </tr>
 <tr>
-<td><strong>Warnings Only</strong></td>
-<td>Warnings.</td>
+<td><strong>Something never happens</strong></td>
+<td>The steriliser is never faulty.</td>
 </tr>
 <tr>
-<td><strong>Suggestions Only</strong></td>
-<td>Informational suggestions.</td>
+<td><strong>Write the check yourself</strong></td>
+<td>Studio adds an empty Constraint and opens it.</td>
 </tr>
 <tr>
-<td><strong>Passed Only</strong></td>
-<td>Passed checks.</td>
-</tr>
-<tr>
-<td><strong>Custom Only</strong></td>
-<td>Custom rule results.</td>
-</tr>
-<tr>
-<td><strong>Built-in Only</strong></td>
-<td>Built-in results.</td>
+<td><strong>The Starting State is complete</strong></td>
+<td>A ready-made check of the project before it runs.</td>
 </tr>
 </tbody>
 </table></div>
-<p>The summary counts show <strong>Total</strong>, <strong>Errors</strong>, <strong>Warnings</strong>, <strong>Suggestions</strong>, and <strong>Passed</strong>.</p>
-<h2 id="follow-a-runtime-constraint-violation">Follow a runtime Constraint violation</h2>
-<p>Select a runtime Constraint Problem with time and object evidence. Studio moves the application clock to the violation time and highlights the affected object.</p>
-<p>Studio opens <strong>Timeline</strong> when the affected object is not visible in <strong>Problems</strong>. The temporary highlight remains for three seconds.</p>
-<p>This workflow reports evidence only. Studio does not provide automatic remediation or a Constraint query language.</p>
+<p>The first four kinds add a Constraint to <code>constraints.workspec.js</code>, which you can then edit as text. The last kind adds a custom rule.</p>
+<p>Select a rule to edit it. A rule that you made in the form opens in the form again. If its code was changed by hand, or you wrote the check yourself, it opens in the editor. The menu at the end of each row has <strong>Edit</strong>, <strong>Duplicate</strong>, and <strong>Delete</strong>. You can undo each of these for a rule in Constraints.</p>
+<p>Custom rules are an older form of check. Studio stores them with the project settings and runs them apart from the page, without network access. Use Constraints for new checks, because the CLI also runs them.</p>
 <h2 id="apply-an-available-correction">Apply an available correction</h2>
-<p>Some dependency-scheduling Problems contain a structured correction. Select the <strong>Apply VALUE</strong> action to update the explicit task start.</p>
-<p>The Starting State editor also exposes the same timing correction as a code action. Run validation again after applying it.</p>
-<h2 id="playback-blocking">Playback blocking</h2>
-<p>A <code>temporal.scheduling.dependency_violation</code> error disables playback controls. Studio stops playback and resets the clock while that Problem remains.</p>
-<p>Other Problem types remain visible but do not use this specific playback block. Fix the dependency schedule, then run validation again.</p>
+<p>Some scheduling Problems include a corrected start time. Select <strong>Start it at</strong> and the time to apply it. The Starting State editor offers the same correction as a code action.</p>
+<h2 id="see-what-a-rule-expected">See what a rule expected</h2>
+<p>When a rule reads a number, the Problem shows that value over the run. A red line marks the limit that the rule reports, and a red label marks the time when the Problem was found.</p>
+<h2 id="put-a-clash-right">Put a clash right</h2>
+<p>Two tasks clash when they need the same performer, or the same reserved equipment, at the same time. The Problem names the tasks and the time they share. The Inspector of each task shows it too.</p>
+<ul>
+<li>Select <strong>Start … after …</strong> to make the later task wait for the other one.</li>
+<li>Select <strong>Give it to someone else</strong> to choose another performer. The menu says who is free at that time.</li>
+</ul>
+<h2 id="give-a-task-a-performer">Give a task a performer</h2>
+<p>A task without a performer is a Problem. Choose a performer beside <strong>Who or what does it?</strong>, or select <strong>New performer</strong> and enter a name. One undo removes a new performer and gives the task back.</p>
+<h2 id="when-playback-stops">When playback stops</h2>
+<p>A <code>temporal.scheduling.dependency_violation</code> error blocks playback. The transport and the Inspector explain why, and link to the Problem. The clock stays inside the part of the run that WorkSpec could resolve. Playback returns when the schedule is correct.</p>
+<p>Other Problems do not block playback.</p>
 <h2 id="security-boundary">Security boundary</h2>
-<p>Project validation can compile or execute project JavaScript. Do not validate an untrusted project in Studio.</p>
+<p>Checking a project can execute its JavaScript. Do not trust or open a project whose author you do not know.</p>
 <p>Use the <a href="/docs/workspec/sources/security/">trusted-code security contract</a> for the complete execution and isolation model.</p>
 </div>
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#run-validation">Run validation</a></li><li class="toc-level-2"><a href="#understand-diagnostic-layers">Understand diagnostic layers</a></li><li class="toc-level-2"><a href="#filter-problems">Filter Problems</a></li><li class="toc-level-2"><a href="#follow-a-runtime-constraint-violation">Follow a runtime Constraint violation</a></li><li class="toc-level-2"><a href="#apply-an-available-correction">Apply an available correction</a></li><li class="toc-level-2"><a href="#playback-blocking">Playback blocking</a></li><li class="toc-level-2"><a href="#security-boundary">Security boundary</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#run-the-checks">Run the checks</a></li><li class="toc-level-2"><a href="#read-a-problem">Read a Problem</a></li><li class="toc-level-2"><a href="#fix-a-file-that-cannot-be-read">Fix a file that cannot be read</a></li><li class="toc-level-2"><a href="#go-to-the-moment-or-the-source">Go to the moment or the source</a></li><li class="toc-level-2"><a href="#filter-problems">Filter Problems</a></li><li class="toc-level-2"><a href="#understand-the-layers">Understand the layers</a></li><li class="toc-level-2"><a href="#add-a-rule">Add a rule</a></li><li class="toc-level-2"><a href="#apply-an-available-correction">Apply an available correction</a></li><li class="toc-level-2"><a href="#see-what-a-rule-expected">See what a rule expected</a></li><li class="toc-level-2"><a href="#put-a-clash-right">Put a clash right</a></li><li class="toc-level-2"><a href="#give-a-task-a-performer">Give a task a performer</a></li><li class="toc-level-2"><a href="#when-playback-stops">When playback stops</a></li><li class="toc-level-2"><a href="#security-boundary">Security boundary</a></li></ol></aside>
             </div>
         </main>
     </div>

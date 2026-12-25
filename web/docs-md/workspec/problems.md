@@ -63,6 +63,22 @@ A `document` Problem concerns `start.workspec.json`. A `runtime` Problem concern
 
 A `source` Problem concerns executable source compilation or analysis. A `constraint` Problem is a reported Constraint violation, converted to a Problem by project validation. Its `violation` field holds the original violation. Failures to compile or run Constraints are `runtime` Problems with metric IDs such as `constraint.compile.failed`.
 
+## Causes in the context
+
+Some Problems name what caused them in `context`, so that a tool does not have to infer it from timing.
+
+A violated Constraint has `causes` when an effect gave the value it names. Each cause is a [`WorkSpecEffect`](/docs/api/types/#workspeceffect).
+
+These Problems name the tasks that clash: `reservation.exclusive.conflict`, `reservation.capacity.exceeded`, and `timing.not_overlap.violation`.
+
+| Context field | Type | Meaning |
+|---|---|---|
+| `task_id` | string | The task the Problem is about |
+| `conflicting_tasks` | string array | The other tasks in the clash |
+| `time` | number | When the clash starts, in minutes |
+| `overlap` | object | The `start` and `end` of the time they share, from planned ends where a task could not start |
+| `clashes` | array | Every clash, with the four fields above, when one Problem stands for several |
+
 ## Metric ID stability
 
 Use `metric_id` for automation. Treat titles, details, context fields, and suggestions as explanatory data that can evolve.

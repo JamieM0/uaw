@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>World visualiser | WorkSpec documentation</title>
-    <meta name="description" content="Use Studio Model views to author environments and inspect resolved physical state without redefining renderer behavior.">
+    <meta name="description" content="Use Studio Model views to edit places, storage, and displays, and to watch the run on a plan.">
     <link rel="canonical" href="https://universalautomation.wiki/docs/studio/visualiser/">
     <link rel="icon" href="/assets/images/favicon.png">
     <link rel="stylesheet" href="/docs/assets/docs.css">
@@ -26,7 +26,7 @@
             <span class="search-placeholder">Search WorkSpec</span><kbd>⌘ K</kbd>
         </button>
         <div class="header-actions">
-            <a class="icon-button" href="/playground.html" aria-label="Open WorkSpec Studio" title="Open WorkSpec Studio">
+            <a class="icon-button" href="/studio" aria-label="Open WorkSpec Studio" title="Open WorkSpec Studio">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 18h7m-3-3 3 3-3 3"></path></svg>
             </a>
             <button class="icon-button theme-button" type="button" data-theme-toggle aria-label="Use dark theme" title="Use dark theme">
@@ -43,81 +43,108 @@
             <div class="article-layout">
                 <article class="article">
                     <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/studio/">WorkSpec Studio</a><span aria-hidden="true">/</span><span aria-current="page">World visualiser</span></nav>
-                    <header class="article-header"><h1>World visualiser</h1><p class="lead">Use Studio Model views to author environments and inspect resolved physical state without redefining renderer behavior.</p></header>
+                    <header class="article-header"><h1>World visualiser</h1><p class="lead">Use Studio Model views to edit places, storage, and displays, and to watch the run on a plan.</p></header>
                     
-                    <div class="article-body"><p>Studio's <strong>Model</strong> workspace provides visual views for process structure and world environments.</p>
+                    <div class="article-body"><p>Studio's <strong>Model</strong> workspace provides visual views of the process and the places where it happens. Each view shows the project at the current time.</p>
 <h2 id="model-views">Model views</h2>
 <div class="table-wrap"><table>
 <thead>
 <tr>
 <th>View</th>
 <th>Purpose</th>
-<th>Main creation action</th>
+<th>Main action</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><strong>Process</strong></td>
-<td>Review authored tasks, assignments, dependencies, and linked Changes handlers.</td>
-<td><strong>New task</strong></td>
+<td>Tasks, performers, start conditions, and linked Changes.</td>
+<td><strong>Add task</strong></td>
 </tr>
 <tr>
 <td><strong>Objects</strong></td>
-<td>Review and edit authored objects.</td>
+<td>Every object, with its type and current state.</td>
 <td><strong>Add object</strong></td>
 </tr>
 <tr>
 <td><strong>Physical</strong></td>
-<td>Draw and edit physical locations.</td>
-<td><strong>New location</strong></td>
+<td>A plan of rooms, benches, and stations.</td>
+<td><strong>Draw location</strong></td>
 </tr>
 <tr>
 <td><strong>Digital</strong></td>
-<td>Edit digital locations, objects, and connections.</td>
-<td><strong>New location</strong>, <strong>New object</strong></td>
+<td>Digital storage, items, and connections.</td>
+<td><strong>Add storage</strong></td>
 </tr>
 <tr>
 <td><strong>Displays</strong></td>
-<td>Edit displays and interface elements.</td>
-<td><strong>New display</strong>, <strong>New element</strong></td>
+<td>Screens and the elements on them.</td>
+<td><strong>Add display</strong></td>
 </tr>
 </tbody>
 </table></div>
 <p>These views update Starting State. Use <a href="/docs/workspec/starting-state/overview/">Starting State reference pages</a> for the canonical field meanings.</p>
+<p>Select any item to edit it in the Inspector. In <strong>Process</strong> and <strong>Objects</strong>, select anywhere on a row, or use the up and down arrows and <strong>Enter</strong>. An object has three tabs: its state at the current time, its <strong>Starting State</strong>, and its <strong>History</strong> during the run. You can edit only the Starting State, because the run calculates the rest.</p>
+<p><strong>Process</strong> also shows where each task sits in the run, its location, and what it reserves. <strong>Objects</strong> shows each object's state over the whole run. A narrow window leaves out some columns.</p>
+<p>An empty view offers starting points. <strong>Process</strong> has short patterns of work, <strong>Objects</strong> has the common types, and <strong>Physical</strong> has simple floor plans. <strong>Rules</strong> in Simulate has examples of what a project can be tested for. In a project with no objects, an example adds the object that it tests.</p>
 <h2 id="edit-the-physical-layout">Edit the physical layout</h2>
 <ol>
-<li>Open <strong>Model</strong>.</li>
-<li>Select <strong>Physical</strong>.</li>
-<li>Select <strong>New location</strong>.</li>
-<li>Draw the location on the canvas.</li>
-<li>Edit it in <strong>Physical properties</strong>.</li>
+<li>Open <strong>Model</strong> &gt; <strong>Physical</strong>.</li>
+<li>Select <strong>Draw location</strong>.</li>
+<li>Drag on the plan.</li>
+<li>Enter the name and other fields in the Inspector.</li>
 </ol>
-<p>Use the canvas controls <strong>Zoom In</strong>, <strong>Zoom Out</strong>, and <strong>Zoom to Fit</strong>. The <strong>Options</strong> section controls snapping, tolerance, scrolling, and object visibility.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Edit</th>
+<th>Pointer</th>
+<th>Keyboard</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Move a location</td>
+<td>Drag it</td>
+<td>Arrow keys</td>
+</tr>
+<tr>
+<td>Resize a location</td>
+<td>Drag a corner or edge</td>
+<td><strong>Shift</strong> with an arrow key</td>
+</tr>
+<tr>
+<td>Move the plan</td>
+<td>Drag an empty part, or scroll</td>
+<td>Arrow keys, with nothing selected</td>
+</tr>
+<tr>
+<td>Zoom</td>
+<td><strong>Ctrl</strong> and scroll</td>
+<td><code>+</code>, <code>-</code>, or <code>0</code> to fit</td>
+</tr>
+</tbody>
+</table></div>
+<p>Drag an object from one location to another to change where it starts. Turn off <strong>Snap</strong> to place locations freely.</p>
 <p>Studio writes the physical layout to <code>simulation.world.layout</code>. The <a href="/docs/workspec/rendering/layout/">layout rendering reference</a> owns coordinate and shape behavior.</p>
-<h2 id="inspect-resolved-physical-state">Inspect resolved physical state</h2>
-<ol>
-<li>Open <strong>Physical</strong>.</li>
-<li>Use <strong>Play</strong> or the <strong>Time scrubber</strong>.</li>
-<li>Watch authored object artwork move between authored locations.</li>
-<li>Inspect object state through its image, emoji fallback, and current clock state.</li>
-</ol>
-<p>For WorkSpec 2.2, the Physical view prefers the player's runtime snapshot. Authored <code>move()</code> and <code>set()</code> effects therefore update visible authored objects.</p>
-<aside class="callout note" role="note"><strong>Note</strong>
-<p>Objects created at runtime can appear in timeline live-state panels. They do not automatically gain artwork in <strong>Physical</strong>.</p>
-</aside>
-<p>Studio does not provide a separate physical simulation engine. It projects resolved runtime state into the existing physical editor.</p>
-<h2 id="use-object-artwork">Use object artwork</h2>
-<p>An authored object can resolve artwork from its State Library, appearance, and current semantic state. Studio uses an emoji when no asset resolves.</p>
-<p>Configure mappings in <strong>Assets</strong>. See <a href="/docs/studio/assets/">Assets and State Libraries</a> for the UI workflow.</p>
+<h2 id="watch-the-run-on-the-plan">Watch the run on the plan</h2>
+<p>Press <strong>Space</strong> in <strong>Physical</strong>. Objects move between locations as the run moves them. A location fills with the colour of the performer who is working in it.</p>
+<p>Studio reads positions and states from the runtime snapshot, so <code>move()</code> and <code>set()</code> effects show at the correct time. It does not provide a separate physical simulation engine.</p>
+<p>If your system asks for reduced motion, objects change place without animation.</p>
+<h2 id="use-pictures">Use pictures</h2>
+<p>An object can show a picture for each of its states. Studio uses the object's emoji or a type icon when there is no picture.</p>
+<p>Configure pictures in <strong>Assets</strong>. See <a href="/docs/studio/assets/">Assets and State Libraries</a>.</p>
 <p>The <a href="/docs/workspec/rendering/state-visuals/">state visuals reference</a> owns lookup behavior. The <a href="/docs/workspec/rendering/svg/">SVG renderer reference</a> owns standalone renderer output.</p>
-<h2 id="inspect-other-environments">Inspect other environments</h2>
-<p>Use <strong>Digital</strong> for digital locations and objects. Use <strong>Displays</strong> for authored interface layouts.</p>
-<p>Each environment keeps its own canvas selection and property panel. The application clock still marks visible entities by temporal state.</p>
+<h2 id="edit-digital-storage">Edit digital storage</h2>
+<p><strong>Digital</strong> shows storage locations, the items inside them, and the connections between them. Select <strong>Connect</strong>, and then select two things to join them.</p>
+<h2 id="edit-displays">Edit displays</h2>
+<p><strong>Displays</strong> shows each screen at its own resolution. Add elements from the toolbar, drag them into place, and edit their content, layout, and colours in the Inspector.</p>
+<p>You can select several elements to align, duplicate, or delete them together.</p>
 </div>
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#model-views">Model views</a></li><li class="toc-level-2"><a href="#edit-the-physical-layout">Edit the physical layout</a></li><li class="toc-level-2"><a href="#inspect-resolved-physical-state">Inspect resolved physical state</a></li><li class="toc-level-2"><a href="#use-object-artwork">Use object artwork</a></li><li class="toc-level-2"><a href="#inspect-other-environments">Inspect other environments</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#model-views">Model views</a></li><li class="toc-level-2"><a href="#edit-the-physical-layout">Edit the physical layout</a></li><li class="toc-level-2"><a href="#watch-the-run-on-the-plan">Watch the run on the plan</a></li><li class="toc-level-2"><a href="#use-pictures">Use pictures</a></li><li class="toc-level-2"><a href="#edit-digital-storage">Edit digital storage</a></li><li class="toc-level-2"><a href="#edit-displays">Edit displays</a></li></ol></aside>
             </div>
         </main>
     </div>

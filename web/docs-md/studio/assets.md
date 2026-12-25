@@ -11,7 +11,7 @@ order: 70
 
 # Assets and State Libraries
 
-Studio stores image bytes in the project folder. WorkSpec stores asset IDs and State Library mappings in Starting State.
+Studio stores image files with the project. WorkSpec stores asset IDs and State Library mappings in Starting State.
 
 ## Asset storage model
 
@@ -21,65 +21,56 @@ Do not treat these values as interchangeable:
 |---|---|---|
 | Asset ID | Starting State mapping and `.uaw/assets.json` | Stable reference such as `operator_working`. |
 | Asset metadata | `.uaw/assets.json` | Filename, media type, and update time. |
-| Asset bytes | `assets/ASSET_ID.EXTENSION` | PNG, JPEG, SVG, WebP, or another stored file. |
+| Asset bytes | `assets/ASSET_ID.EXTENSION` | PNG, JPEG, SVG, WebP, or GIF file. |
 | State Library | `simulation.state_libraries` | States and named appearances. |
 
 WorkSpec does not embed the asset bytes in `start.workspec.json`. The [state visuals reference](/docs/workspec/rendering/state-visuals/) defines the canonical ID lookup.
 
-## Upload project images
+## Upload images
 
 1. Open **Assets**.
-2. Select **Upload images**.
-3. Choose one or more image files.
+2. Select **Upload images**, or drop image files on the page.
 
-Studio derives an asset ID from the filename when possible. It removes the final extension and converts the name to a lowercase underscore form.
+Each image can be up to 25 MB. Studio makes the asset ID from the filename. It uses lowercase letters and underscores, and adds a number if the ID exists.
 
-Studio uses a generated ID if filename conversion produces no usable ID. The asset card displays the stored filename and ID.
+Select an image to see its ID, its size, and every place that uses it.
 
 ## Create a State Library
 
-1. In **State visuals**, select **New library**.
-2. Enter a unique snake-case **Library ID**.
-3. Select **Create**.
-4. Enter a comma-separated list in **States**.
+1. Open **Assets** > **State Libraries**.
+2. Under **From the states in this project**, select an object. Studio creates a library with the states that the object has during the run.
 
-A new library starts with the state `available`. Studio blocks removal of a state that an authored object still uses.
+To start without an object, select **New State Library** and enter its name.
+
+Use **Add state** to add a state. The menu on a state renames or removes it. Use **Objects** to choose which objects use the library.
 
 State Library meaning belongs to the [State Libraries reference](/docs/workspec/starting-state/state-libraries/). This page documents the Studio editor only.
 
-## Create an appearance mapping
+## Choose pictures for states
 
-1. Select a library under **Libraries**.
-2. Select **+ Appearance**.
-3. Enter a unique snake-case appearance ID.
-4. Select **Create**.
-5. Select **Choose** beside a state.
-6. Select an uploaded image.
+An appearance is one set of pictures, such as *Red oven* or *Small oven*. The table has one row for each appearance and one column for each state.
 
-Studio writes the selected asset ID into that appearance's state mapping. Select **Change** to choose another image or **Clear** to remove the mapping.
+1. Select a space in the table.
+2. Select an uploaded image, or select **Upload another**.
 
-The picker shows at most 80 results. Use **Search uploaded images** to narrow a larger asset collection.
+You can also drop files on a row. Studio matches them to states by filename, so `oven_running.png` goes to the state `running`.
 
-## Handle a missing asset
+In a project with many images, enter part of a name to find one.
 
-Studio shows **Missing · ASSET_ID** when a mapping names an asset that is absent from project metadata.
+## Handle a missing image
 
-Upload the missing file with the expected ID, choose another image, or clear the mapping. Renderers use a fallback glyph when asset data does not resolve.
+Studio marks a picture as missing when a mapping names an asset that the project does not have. Upload a file with that name, or choose another image. Renderers use a fallback glyph until then.
 
-Removing an asset deletes its stored bytes and metadata. It does not remove WorkSpec mappings that still name the asset ID.
+## Delete an image
 
-## Remove a project asset
+1. Open **Assets** > **Images**.
+2. Select the image.
+3. Select **Delete**, and confirm.
 
-1. Open **Assets**.
-2. Find the asset under **Project assets**.
-3. Select **Remove**.
+Studio states how many places use the image before you confirm.
 
-> **Caution:** Before removal, inspect State Library mappings that use the asset ID. The removal can leave missing mappings.
+> **Caution:** You cannot undo the deletion. Mappings that name the image stay in the project, and show it as missing.
 
 ## Keep assets portable
 
-Copy the project folder with its `assets/` directory and `.uaw/assets.json` when moving a working folder manually.
-
-For sharing, use **Export WorkSpec**. The `.workspec.zip` export includes asset bytes and an ID-to-file manifest.
-
-See [Export and sharing](/docs/studio/export-share/) for archive contents and import limits.
+When you move a project folder, copy `assets/` and `.uaw/assets.json` with it. To share a project, export it as a zip file. See [Export and sharing](/docs/studio/export-share/).

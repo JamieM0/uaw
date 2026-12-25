@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>WorkSpec Studio overview | WorkSpec documentation</title>
-    <meta name="description" content="Understand Studio workspaces, project storage, and the boundary between Studio and WorkSpec.">
+    <meta name="description" content="Understand Studio workspaces, the edit and run loop, and the boundary between Studio and WorkSpec.">
     <link rel="canonical" href="https://universalautomation.wiki/docs/studio/overview/">
     <link rel="icon" href="/assets/images/favicon.png">
     <link rel="stylesheet" href="/docs/assets/docs.css">
@@ -26,7 +26,7 @@
             <span class="search-placeholder">Search WorkSpec</span><kbd>⌘ K</kbd>
         </button>
         <div class="header-actions">
-            <a class="icon-button" href="/playground.html" aria-label="Open WorkSpec Studio" title="Open WorkSpec Studio">
+            <a class="icon-button" href="/studio" aria-label="Open WorkSpec Studio" title="Open WorkSpec Studio">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 18h7m-3-3 3 3-3 3"></path></svg>
             </a>
             <button class="icon-button theme-button" type="button" data-theme-toggle aria-label="Use dark theme" title="Use dark theme">
@@ -43,10 +43,21 @@
             <div class="article-layout">
                 <article class="article">
                     <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/studio/">WorkSpec Studio</a><span aria-hidden="true">/</span><span aria-current="page">WorkSpec Studio overview</span></nav>
-                    <header class="article-header"><h1>WorkSpec Studio overview</h1><p class="lead">Understand Studio workspaces, project storage, and the boundary between Studio and WorkSpec.</p></header>
+                    <header class="article-header"><h1>WorkSpec Studio overview</h1><p class="lead">Understand Studio workspaces, the edit and run loop, and the boundary between Studio and WorkSpec.</p></header>
                     
-                    <div class="article-body"><p>WorkSpec Studio is a browser application for authoring and inspecting local WorkSpec projects.</p>
-<p>Studio adds visual editors, project management, Problems, playback, and asset management. WorkSpec remains usable without Studio through the CLI or JavaScript package.</p>
+                    <div class="article-body"><p>WorkSpec Studio is an application for building, running, and inspecting WorkSpec projects. It runs in a desktop browser.</p>
+<p>Studio runs a project each time you change it. You then move through the run, see what is true at any moment, and find the moment a rule breaks. WorkSpec remains usable without Studio through the CLI or JavaScript package.</p>
+<h2 id="take-the-tutorial">Take the tutorial</h2>
+<p>The tutorial builds one small project in 16 short steps: a packer who makes first-aid kits from empty boxes. You say what exists, draw a place, add a task, say what it changes, run it, and add a rule. You then break the rule and find the cause. Last, you use the Generator to heat a machine.</p>
+<p>To start it, select <strong>Take the tutorial</strong> on the first screen. It is also in the help menu, at the top right of the window. You do each step with the same controls as in your own project. A marker shows the control to use next. When a step is done, the next one starts by itself. <strong>Do it for me</strong> does a step for you. At the end, select <strong>Start your own project</strong>.</p>
+<h2 id="try-a-sample-first">Try a sample first</h2>
+<ol>
+<li>Open Studio. The first screen shows a sample project.</li>
+<li>Select <strong>Play</strong>, or open the sample to see every part of it.</li>
+<li>Change anything. Studio then keeps your own copy in this browser.</li>
+</ol>
+<p>To start from nothing, select <strong>New project</strong>. Each empty view then offers starting points, such as a short process or a row of rooms. Everything they add is ordinary project content that you can change or undo.</p>
+<p>A sample needs no account and no folder. See <a href="/docs/studio/projects/">Projects and source files</a> to choose where a project is kept.</p>
 <h2 id="studio-workspaces">Studio workspaces</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -58,53 +69,80 @@
 <tbody>
 <tr>
 <td><strong>Projects</strong></td>
-<td>Create, reconnect, duplicate, import, and remove local projects.</td>
+<td>Open samples. Create, open, import, and manage projects.</td>
 </tr>
 <tr>
 <td><strong>Model</strong></td>
-<td>Edit the process, objects, physical locations, digital locations, and displays.</td>
+<td>Edit the process, objects, physical locations, digital storage, and displays.</td>
 </tr>
 <tr>
 <td><strong>Editor</strong></td>
-<td>Edit all project sources in two text-editor panes.</td>
+<td>Edit the source files, one or two at a time.</td>
 </tr>
 <tr>
 <td><strong>Simulate</strong></td>
-<td>Inspect the resolved timeline, Problems, and validation rules.</td>
+<td>Play the run on the timeline. Read Problems and rules.</td>
 </tr>
 <tr>
 <td><strong>Assets</strong></td>
-<td>Store project images and map object states to asset IDs.</td>
-</tr>
-<tr>
-<td><strong>Settings</strong></td>
-<td>Configure editor docking, the Generator seed, and optional integrations.</td>
+<td>Store images, and give each state of an object its own picture.</td>
 </tr>
 </tbody>
 </table></div>
-<p>Use the numbered shortcuts <code>1</code> through <code>5</code> to open the main workspaces. Use <strong>Cmd/Ctrl+K</strong> to search Studio commands.</p>
+<p>The header shows the project name, where the project is saved, and the number of Problems. These stay visible in every workspace.</p>
+<p>Press <strong>Alt</strong> with <code>1</code> to <code>5</code> to open a workspace. Press <strong>Cmd/Ctrl+K</strong> to search commands, tasks, objects, locations, and times. Press <code>?</code> to see every shortcut.</p>
 <h2 id="one-project-four-sources">One project, four sources</h2>
 <p>A Studio project has four WorkSpec source files:</p>
 <div class="code-block"><div class="code-head"><span>Text</span><button aria-label="Copy code" class="copy-button" type="button">Copy</button></div><pre><code class="highlight language-text">start.workspec.json
 changes.workspec.js
 generator.workspec.js
 constraints.workspec.js</code></pre></div>
-<p>The Generator source is optional in the WorkSpec model. Studio still creates its file so every project has a stable folder shape.</p>
-<p>The <a href="/docs/studio/projects/">project files guide</a> explains source files, <code>.uaw</code> files, browser registry data, and asset files.</p>
-<h2 id="authoring-and-inspection-flow">Authoring and inspection flow</h2>
+<p>The Generator source is optional in the WorkSpec model. Studio still creates its file, so every project has the same shape.</p>
+<p>The <a href="/docs/studio/projects/">project files guide</a> explains source files, <code>.uaw</code> files, browser storage, and image files.</p>
+<h2 id="the-main-loop">The main loop</h2>
 <ol>
-<li>Create or open a project in <strong>Projects</strong>.</li>
-<li>Define objects, tasks, and environments in <strong>Model</strong>.</li>
-<li>Edit <strong>Starting State</strong>, <strong>Changes</strong>, <strong>Generator</strong>, or <strong>Constraints</strong> in <strong>Editor</strong>.</li>
-<li>Review <strong>Problems</strong> in <strong>Simulate</strong>.</li>
-<li>Play or scrub the <strong>Timeline</strong> to inspect resolved state.</li>
-<li>Add project images and state mappings in <strong>Assets</strong>.</li>
+<li>Edit the project in <strong>Model</strong>, on the timeline, or in <strong>Editor</strong>.</li>
+<li>Studio runs the project again. The header shows the result.</li>
+<li>Select the Problems count to see what broke.</li>
+<li>Select <strong>Go to</strong> and the time to move the clock to that moment.</li>
+<li>Correct the project, and check that the Problem is gone.</li>
 </ol>
-<p>Studio saves source changes to the selected project folder. The title bar reports <strong>Saving…</strong>, <strong>Saved to folder</strong>, or <strong>Save failed</strong>.</p>
+<h2 id="use-a-desktop-browser">Use a desktop browser</h2>
+<p>Studio needs a desktop browser, a mouse, and a keyboard. Its window must be at least 1024 pixels wide. A narrower window shows a notice instead. Make the window wider, zoom out, or select <strong>Continue anyway</strong> to open Studio at that width and scroll sideways.</p>
+<p>A larger window shows more, not larger. The timeline gains state rows, tables gain columns, and from 1800 pixels the current moment stays open beside the Inspector unless you close it.</p>
+<h2 id="side-panel">Side panel</h2>
+<p>Three panels share the space beside a view:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Panel</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Inspector</strong></td>
+<td>The selected item: its fields, and its values at the current time.</td>
+</tr>
+<tr>
+<td><strong>Source</strong></td>
+<td>One source file, open beside the view you work in.</td>
+</tr>
+<tr>
+<td><strong>Agent</strong></td>
+<td>An optional assistant that proposes edits. It uses your own Codex, through a small program that runs on your computer. The panel shows the command that starts it.</td>
+</tr>
+</tbody>
+</table></div>
+<p>When nothing is selected in the timeline, the panel describes the current moment. Select <strong>Now</strong> to open or close it. It lists what each performer does now, how busy they are, the last change and the task that made it, the next tasks, and facts about the whole run.</p>
+<p>Select the heading of a section to fold it. Studio remembers which sections are folded.</p>
+<p>When a field cannot use a value, it keeps what you typed and says why. Correct the value, or press <strong>Escape</strong> to put the old one back.</p>
+<h2 id="settings">Settings</h2>
+<p>Open <strong>Settings</strong> from the search box, or press <strong>Cmd/Ctrl+,</strong> (comma). Settings contains the theme, the look (Standard or Quiet), automatic runs, playback speed, and grid snapping. For the open project, it also contains the Generator seed and the Agent address.</p>
 <h2 id="product-boundaries">Product boundaries</h2>
 <p>Studio presents WorkSpec but does not define its language rules. Use the <a href="/docs/workspec/overview/">WorkSpec language overview</a> for the canonical language model.</p>
 <p>Studio's visual views are authoring and inspection tools. The <a href="/docs/workspec/rendering/overview/">rendering overview</a> owns rendering semantics and standalone renderer contracts.</p>
-<p>Studio can execute project JavaScript during validation and simulation. It asks you to trust each project once, in a dialog, before it loads the project for the first time. Review the <a href="/docs/workspec/sources/security/">trusted-code security contract</a> before trusting a project you did not write.</p>
+<p>Studio executes project JavaScript when it runs a project. It asks you to trust a project from outside this browser before it loads any part of it. Review the <a href="/docs/workspec/sources/security/">trusted-code security contract</a> before trusting a project you did not write.</p>
 <h2 id="related-pages">Related pages</h2>
 <ul>
 <li><a href="/docs/studio/projects/">Projects and source files</a></li>
@@ -116,7 +154,7 @@ constraints.workspec.js</code></pre></div>
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#studio-workspaces">Studio workspaces</a></li><li class="toc-level-2"><a href="#one-project-four-sources">One project, four sources</a></li><li class="toc-level-2"><a href="#authoring-and-inspection-flow">Authoring and inspection flow</a></li><li class="toc-level-2"><a href="#product-boundaries">Product boundaries</a></li><li class="toc-level-2"><a href="#related-pages">Related pages</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#take-the-tutorial">Take the tutorial</a></li><li class="toc-level-2"><a href="#try-a-sample-first">Try a sample first</a></li><li class="toc-level-2"><a href="#studio-workspaces">Studio workspaces</a></li><li class="toc-level-2"><a href="#one-project-four-sources">One project, four sources</a></li><li class="toc-level-2"><a href="#the-main-loop">The main loop</a></li><li class="toc-level-2"><a href="#use-a-desktop-browser">Use a desktop browser</a></li><li class="toc-level-2"><a href="#side-panel">Side panel</a></li><li class="toc-level-2"><a href="#settings">Settings</a></li><li class="toc-level-2"><a href="#product-boundaries">Product boundaries</a></li><li class="toc-level-2"><a href="#related-pages">Related pages</a></li></ol></aside>
             </div>
         </main>
     </div>

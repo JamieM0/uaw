@@ -26,7 +26,7 @@
             <span class="search-placeholder">Search WorkSpec</span><kbd>⌘ K</kbd>
         </button>
         <div class="header-actions">
-            <a class="icon-button" href="/playground.html" aria-label="Open WorkSpec Studio" title="Open WorkSpec Studio">
+            <a class="icon-button" href="/studio" aria-label="Open WorkSpec Studio" title="Open WorkSpec Studio">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 18h7m-3-3 3 3-3 3"></path></svg>
             </a>
             <button class="icon-button theme-button" type="button" data-theme-toggle aria-label="Use dark theme" title="Use dark theme">
@@ -45,46 +45,151 @@
                     <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/studio/">WorkSpec Studio</a><span aria-hidden="true">/</span><span aria-current="page">Timeline and playback</span></nav>
                     <header class="article-header"><h1>Timeline and playback</h1><p class="lead">Inspect resolved WorkSpec execution with the Studio timeline, clock, scrubber, and live object state.</p></header>
                     
-                    <div class="article-body"><p>Studio's <strong>Timeline</strong> displays the resolved project execution and updates visible state through one application clock.</p>
-<h2 id="open-the-timeline">Open the timeline</h2>
-<ol>
-<li>Open <strong>Simulate</strong>.</li>
-<li>Select <strong>Timeline</strong>.</li>
-<li>Review the task lanes and live object panels.</li>
-</ol>
-<p>Studio resolves WorkSpec 2.2 dependency schedules with the shared runtime. The clock range includes the configured end time and resolved task end times.</p>
-<p>The timeline is an inspection view. The <a href="/docs/workspec/runtime/execution-model/">runtime execution model</a> owns the normative execution contract.</p>
+                    <div class="article-body"><p><strong>Simulate</strong> &gt; <strong>Timeline</strong> shows the resolved run: who does what, and how each value changes. One clock controls every view in Studio.</p>
+<h2 id="read-the-timeline">Read the timeline</h2>
+<p>Each performer has a lane, and each task is a bar in that lane. The colour identifies the performer, and stays with them when you edit the project. A task fills with colour as the clock passes through it, so the page shows what is done, active, and still to come.</p>
+<p>A task's name is inside its bar. When a bar is too short for the name, the name is after the bar, or before it, joined to it by a short line in the performer's colour. When bars follow each other too closely for their names, the lane takes another row. A name ends with an ellipsis only when none of these has room for it. Point to a bar to read a shortened name in full.</p>
+<p>Select <strong>Now</strong> to open or close the panel that describes the current moment. In a window narrower than 1360 pixels, it starts closed so that the timeline has the room. The last change names each object once, with a line for each property: its old value, then its new one.</p>
+<p><strong>Busy</strong> shows the part of the run in which a performer works.</p>
+<p>Below the lanes, <strong>State over time</strong> shows how object values change. Studio shows as many values as fit. Select <strong>Choose</strong> to choose your own. The value at the current time is dark up to the playhead and lighter to its end. Its name ends at the playhead, or follows it while the dark part is too short for the name. Where neither has room, the value is at the start of the row. A red mark shows the moment a Problem starts.</p>
+<p>The timeline is a view of the resolved run. The <a href="/docs/workspec/runtime/execution-model/">runtime execution model</a> owns the normative execution contract.</p>
 <h2 id="play-the-run">Play the run</h2>
-<p>Select <strong>Play</strong> to advance the application clock. Select <strong>Pause</strong> to stop it.</p>
-<p>Use the playback speed menu to choose <code>0.5x</code>, <code>1x</code>, <code>2x</code>, <code>5x</code>, or <code>10x</code>. Playback restarts at the run start after it reaches the end.</p>
-<p>Studio marks tasks as upcoming, active, or completed. It applies the same clock to Model rows, live objects, locations, and other visible entities.</p>
-<h2 id="scrub-to-a-time">Scrub to a time</h2>
+<p>Press <strong>Space</strong>, or select <strong>Play</strong> in the transport at the bottom of the window. The transport is present in every workspace where time matters.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Control</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Play or pause</td>
+<td><strong>Space</strong></td>
+</tr>
+<tr>
+<td>Next or previous change</td>
+<td><strong>Shift</strong> with the right or left arrow</td>
+</tr>
+<tr>
+<td>One minute forward or back</td>
+<td>Right or left arrow</td>
+</tr>
+<tr>
+<td>Start or end of the run</td>
+<td><strong>Home</strong> or <strong>End</strong></td>
+</tr>
+<tr>
+<td>Playback speed</td>
+<td>The speed menu: <code>0.5×</code>, <code>1×</code>, <code>2×</code>, <code>5×</code>, or <code>10×</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>At <code>1×</code>, five minutes of the project pass in one second. Projects that cover several days play faster, and pass quickly through nights and closed days.</p>
+<h2 id="move-to-a-time">Move to a time</h2>
+<p>Drag along the ruler, or drag the playhead in the transport. You can also press <strong>Cmd/Ctrl+K</strong> and type a time, such as <code>10:15</code> or <code>day 3 09:00</code>.</p>
+<p>Projects without a calendar date show clock times only. Studio does not invent a date for them.</p>
+<h2 id="zoom">Zoom</h2>
+<p>Hold <strong>Ctrl</strong> and scroll, or use the zoom buttons. Press <code>0</code> to show the whole run. When you are zoomed in, a bracket in the transport shows which part of the run is visible. Drag it to move along the run.</p>
+<h2 id="add-a-task">Add a task</h2>
 <ol>
-<li>Select the date and time in the title bar.</li>
-<li>Drag <strong>Current WorkSpec time</strong> in the <strong>Time scrubber</strong>.</li>
-<li>Close the scrubber when you finish.</li>
+<li>Select <strong>Add task</strong>, or press <strong>N</strong>.</li>
+<li>Enter what gets done.</li>
+<li>Choose a performer. To add one, choose <strong>New performer…</strong> and enter a name. The first task in a project asks for the name directly. <strong>Nobody yet</strong> adds the task without a performer, which is a Problem until you choose one.</li>
+<li>Enter the duration.</li>
+<li>Choose when the task starts. <strong>After another task</strong> opens a list that you can search by name, performer, day, or time. <strong>At a time</strong> asks for the day and the time. You can write a time as <code>09:30</code>, <code>930</code>, <code>9.30</code>, or <code>9:30 am</code>, and a duration as <code>45</code>, <code>1h 15m</code>, <code>1h 15</code>, or <code>1:15</code>.</li>
+<li>Select <strong>Add task</strong>.</li>
 </ol>
-<p>The scrubber shows the resolved start and end. Its scale buttons are <strong>Day</strong>, <strong>Week</strong>, and <strong>Month</strong>.</p>
-<p>The scale changes the scrubber step size. It does not change WorkSpec time semantics.</p>
-<h2 id="inspect-resolved-object-state">Inspect resolved object state</h2>
-<p>Live object panels show each object's resolved state and quantity when available. An object's tooltip lists its current location and scalar resolved properties.</p>
-<p>Studio obtains WorkSpec 2.2 object state from runtime snapshots. This includes authored Changes and Generator effects at the selected time.</p>
-<p>Runtime-created objects can appear in live object panels. Deleted objects leave the resolved live collection after their removal time.</p>
-<p>The <a href="/docs/workspec/runtime/snapshots/">snapshot reference</a> defines resolved-state behavior. Studio only documents how to inspect that state.</p>
-<h2 id="use-multi-period-views">Use multi-period views</h2>
-<p>For a multi-period project, <strong>Timeline</strong> adds <strong>Day</strong>, <strong>Week</strong>, and <strong>Month</strong> view buttons.</p>
-<p>These buttons change the timeline presentation. They are separate from the time scrubber's scale buttons.</p>
+<p>Studio adds a new performer to <strong>Objects</strong> as an actor, in the same step as the task. You can change the performer of an existing task in the Inspector.</p>
+<h2 id="say-what-a-task-changes">Say what a task changes</h2>
+<p>A task can change the project's objects: use up flour, start a machine, or move a tray. You do not need to write code for this.</p>
+<ol>
+<li>Select the task. The Inspector lists its <strong>Changes</strong> as sentences.</li>
+<li>Select <strong>Add change</strong>.</li>
+<li>Choose when it happens: <strong>When it starts</strong>, <strong>Only while it runs</strong>, or <strong>When it finishes</strong>. A change that lasts only while the task runs is put back when the task ends.</li>
+<li>Choose the object, the property, and how it changes. A number can become a value, or go up or down by an amount. <strong>Location</strong> moves the object.</li>
+<li>Read the sentence at the end of the form, then select <strong>Add change</strong>.</li>
+</ol>
+<p>Select a sentence to edit it, or the cross beside it to delete it. Each step can be undone.</p>
+<p>Studio writes these as ordinary code in <code>changes.workspec.js</code>, and leaves the rest of that file as it is. A change that the form cannot show, such as a loop or a calculated amount, appears as <strong>Custom code</strong>. Select <strong>Edit code</strong> to open it. The <a href="/docs/workspec/changes/authoring/">Changes reference</a> covers everything the source can do.</p>
+<h2 id="edit-tasks-on-the-timeline">Edit tasks on the timeline</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Edit</th>
+<th>Pointer</th>
+<th>Keyboard</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Move a task in time</td>
+<td>Drag the bar</td>
+<td><strong>Alt</strong> with left or right</td>
+</tr>
+<tr>
+<td>Change its duration</td>
+<td>Drag the end of the bar</td>
+<td><strong>Shift+Alt</strong> with left or right</td>
+</tr>
+<tr>
+<td>Give it to another performer</td>
+<td>Drag it to another lane</td>
+<td><strong>Alt</strong> with up or down</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every actor has a lane, even one without tasks. Equipment and services without tasks appear along the bottom of the timeline while you drag a task. Drop the task on one to give it the task.</p>
+<p>Press <strong>Escape</strong> during a drag to cancel it. A task that starts after other tasks moves with them, so change its start in the Inspector.</p>
+<h2 id="change-several-tasks-at-once">Change several tasks at once</h2>
+<p>You can select more than one task or object, and change them together. This works in <strong>Process</strong>, <strong>Objects</strong>, and <strong>Timeline</strong>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Selection</th>
+<th>Pointer</th>
+<th>Keyboard</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Add one, or take it away</td>
+<td><strong>Cmd</strong> and select. On Windows or Linux, <strong>Ctrl</strong> and select</td>
+<td><strong>Shift+Enter</strong></td>
+</tr>
+<tr>
+<td>Take every row up to this one, in a table</td>
+<td><strong>Shift</strong> and select</td>
+<td><strong>Shift</strong> with up or down</td>
+</tr>
+<tr>
+<td>Select everything in the list</td>
+<td>None</td>
+<td><strong>Cmd+A</strong> or <strong>Ctrl+A</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>The Inspector then shows the fields that the selected items share. <strong>Different</strong> means that their values differ. For tasks, you can change the performer, the location, and the duration. To move them in time, enter a length of time and select <strong>Earlier</strong> or <strong>Later</strong>. You can also drag one of them on the timeline, and the others move with it. For objects, you can change the location.</p>
+<p>A task that waits for another selected task moves with it. A task cannot start before a task that it waits for has finished. If that stops a task, Studio says so.</p>
+<p><strong>Duplicate</strong> copies the selected tasks as one block of work. The copies wait for each other as the originals do, and the block starts when the last original ends. In a project of several days, the copies go to the same hours of a later day. <strong>Delete</strong> removes all of the selected items.</p>
+<p>Each of these is one step to undo.</p>
+<p>A copied task keeps its <strong>Changes</strong>. If you duplicate one task, the copy starts as soon as its performer is free. Some handlers depend on other code around them, such as a loop, and Studio cannot copy those. It then says so and offers <strong>Open Changes</strong>.</p>
+<h2 id="inspect-state-at-a-time">Inspect state at a time</h2>
+<p>Select a task or object to open it in the Inspector. The Inspector shows an object's values at the current time, when each one last changed, and the task that changed it. <strong>History</strong> lists every change with its cause. Select the name of the task to open it. A change that no task makes names the Generator.</p>
+<p>Studio reads these values from runtime snapshots, which include Changes and Generator effects. Objects that the run creates appear after they are created. Deleted objects disappear after their removal time.</p>
+<p>The <a href="/docs/workspec/runtime/snapshots/">snapshot reference</a> defines resolved-state behavior.</p>
+<h2 id="work-with-several-days">Work with several days</h2>
+<p><strong>Process</strong> lists the tasks of each day under a heading. Enter <code>day 8</code> in <strong>Find a task</strong> to see one day, or add a word, such as <code>day 8 bob</code>. The search box in the header finds tasks by day, time, and performer as well.</p>
+<p>A new task goes on the day that you see in the form. Studio suggests the day of the selected task, or else the day on the clock. The Inspector shows the day of each task that this one waits for.</p>
+<h2 id="use-day-week-and-month-views">Use day, week, and month views</h2>
+<p>A project that covers several days adds <strong>Day</strong>, <strong>Week</strong>, and <strong>Month</strong>. Use the arrows to turn to the next or previous day or week. <strong>Month</strong> lists the tasks of each day. Select a day to open it.</p>
 <h2 id="follow-a-problem-to-the-timeline">Follow a Problem to the timeline</h2>
-<p>Select a runtime Constraint Problem that contains a time. Studio moves the clock to that time.</p>
-<p>If the affected object is hidden, Studio opens <strong>Timeline</strong> and highlights it. See <a href="/docs/studio/problems/">Validation and Problems</a> for the diagnostic workflow.</p>
-<h2 id="playback-limits">Playback limits</h2>
-<p>Studio disables playback for an unresolved dependency-scheduling error. Review <strong>Problems</strong> and fix the reported task schedule.</p>
-<p>The Gantt header can include presentation padding outside the canonical scrubber range. Use the title-bar clock and scrubber for the selected runtime time.</p>
+<p>Select <strong>Go to</strong> and the time in a Problem. Studio opens the timeline at that moment and selects what is involved. See <a href="/docs/studio/problems/">Validation and Problems</a>.</p>
 </div>
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#open-the-timeline">Open the timeline</a></li><li class="toc-level-2"><a href="#play-the-run">Play the run</a></li><li class="toc-level-2"><a href="#scrub-to-a-time">Scrub to a time</a></li><li class="toc-level-2"><a href="#inspect-resolved-object-state">Inspect resolved object state</a></li><li class="toc-level-2"><a href="#use-multi-period-views">Use multi-period views</a></li><li class="toc-level-2"><a href="#follow-a-problem-to-the-timeline">Follow a Problem to the timeline</a></li><li class="toc-level-2"><a href="#playback-limits">Playback limits</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#read-the-timeline">Read the timeline</a></li><li class="toc-level-2"><a href="#play-the-run">Play the run</a></li><li class="toc-level-2"><a href="#move-to-a-time">Move to a time</a></li><li class="toc-level-2"><a href="#zoom">Zoom</a></li><li class="toc-level-2"><a href="#add-a-task">Add a task</a></li><li class="toc-level-2"><a href="#say-what-a-task-changes">Say what a task changes</a></li><li class="toc-level-2"><a href="#edit-tasks-on-the-timeline">Edit tasks on the timeline</a></li><li class="toc-level-2"><a href="#change-several-tasks-at-once">Change several tasks at once</a></li><li class="toc-level-2"><a href="#inspect-state-at-a-time">Inspect state at a time</a></li><li class="toc-level-2"><a href="#work-with-several-days">Work with several days</a></li><li class="toc-level-2"><a href="#use-day-week-and-month-views">Use day, week, and month views</a></li><li class="toc-level-2"><a href="#follow-a-problem-to-the-timeline">Follow a Problem to the timeline</a></li></ol></aside>
             </div>
         </main>
     </div>

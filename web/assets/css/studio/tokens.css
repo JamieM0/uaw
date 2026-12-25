@@ -1,0 +1,225 @@
+/* WorkSpec Studio tokens. The only Studio file that may contain a raw colour.
+
+   One rule for colour: a hue says who. Performers own the hues, red says something
+   broke, and everything else (selection, focus, the playhead, live values) is ink. */
+
+@font-face {
+  font-family: 'Clash Grotesk';
+  src: url('/assets/ClashGrotesk/WEB/fonts/ClashGrotesk-Variable.woff2') format('woff2');
+  font-weight: 200 700;
+  font-display: swap;
+  /* The face sits high in its line box. These centre it against icons. */
+  ascent-override: 95%;
+  descent-override: 21%;
+  line-gap-override: 0%;
+}
+/* Its figures have different widths, so numbers under each other do not line up. These are Inter's
+   tabular figures at the same height, with the signs that stand beside a number: % + . : ° × and minus.
+   scripts/make-figures.py makes the file. */
+@font-face {
+  font-family: 'Clash Grotesk';
+  src: url('/assets/InterFigures/InterFigures-Variable.woff2') format('woff2');
+  font-weight: 200 700;
+  font-display: swap;
+  ascent-override: 95%;
+  descent-override: 21%;
+  line-gap-override: 0%;
+  unicode-range: U+25, U+2B, U+2E, U+30-3A, U+B0, U+D7, U+2212;
+}
+
+/* Two looks, each in light and dark. Standard is here, and Quiet is after it. Both can also be set on one
+   part of the page, which is how the choice between them shows a true example of each. */
+:root,
+[data-look='standard'] {
+  /* Two grounds: tools and tables sit on surface, open space is paper */
+  --surface: light-dark(#ffffff, #14182c);
+  --paper: light-dark(#eceff6, #0a0d1a);
+  --raised: light-dark(#ffffff, #1b2039);
+  --hover: light-dark(#f3f5fa, #1c213a);
+  --press: light-dark(#e3e7f1, #282f50);
+  --picked: light-dark(#e6eaf5, #2a3155);
+  --segment: light-dark(#ffffff, #4a5480);
+  --segment-on: light-dark(#ccd4e7, #3a4470);
+  --scrim: light-dark(rgb(18 22 45 / 0.4), rgb(3 5 12 / 0.66));
+
+  /* Text */
+  --ink: light-dark(#12162d, #f1f3fc);
+  --soft: light-dark(#394060, #c3cae2);
+  --faint: light-dark(#4d5674, #a6aecb);
+  --on-ink: light-dark(#ffffff, #0e1122);
+  --ink-hover: light-dark(#343b5e, #cfd5ec);
+
+  /* Rules */
+  --fine: light-dark(#e6eaf3, #232947);
+  --line: light-dark(#cbd2e1, #38406a);
+  --control: light-dark(#7d86a4, #707aa0);
+  --grid: light-dark(#dde2ed, #141930);
+
+  /* Broken, and nearly broken */
+  --bad: light-dark(#c22f0c, #ff8f6e);
+  --bad-solid: light-dark(#c22f0c, #cf3f18);
+  --bad-wash: light-dark(#fdeee9, #3a1d1f);
+  --warn: light-dark(#7d5300, #f3c054);
+  --on-solid: #ffffff;
+
+  /* Performers, in fixed order: solid, and the text that sits on it. Every pair is
+     separable with full colour vision and with each colour deficiency. After eight,
+     the hues repeat with a diagonal weave. */
+  --p1: light-dark(#8836e1, #a86bfd);
+  --p2: light-dark(#149483, #00a17d);
+  --p3: light-dark(#045797, #0871c1);
+  --p4: light-dark(#f44bc9, #fb6fb6);
+  --p5: light-dark(#4e5d04, #66740c);
+  --p6: light-dark(#0795fd, #15b6ee);
+  --p7: light-dark(#980563, #be0098);
+  --p8: light-dark(#b27f02, #c8900f);
+  --p0: light-dark(#5a6485, #8f98b8);
+  --on1: light-dark(#ffffff, #12162d);
+  --on2: #12162d;
+  --on3: #ffffff;
+  --on4: #12162d;
+  --on5: #ffffff;
+  --on6: #12162d;
+  --on7: #ffffff;
+  --on8: #12162d;
+  --on0: light-dark(#ffffff, #12162d);
+
+  /* A project's own display, which keeps its look in both themes */
+  --screen: #ffffff;
+  --screen-ink: #1b2036;
+  --screen-line: #aeb6c9;
+  --screen-fill: #eef1f7;
+
+  /* Code */
+  --code-hit: light-dark(#eef1f9, #20274a);
+  --code-key: light-dark(#12162d, #f1f3fc);
+  --code-word: light-dark(#7a2ad0, #c39bff);
+  --code-string: light-dark(#00707e, #5fd9c9);
+  --code-number: light-dark(#1d4fe0, #8fb0ff);
+  --code-comment: light-dark(#4d5674, #a6aecb);
+  --code-added: light-dark(#d9f2e8, #12382f);
+  --code-removed: light-dark(#fbe0d9, #45211f);
+
+  /* Depth: a control on its ground, what floats, and a dialog */
+  --e1: 0 1px 2px light-dark(rgb(18 22 45 / 0.16), rgb(0 0 0 / 0.5));
+  --e2: 0 0 0 1px var(--line), 0 12px 32px -8px light-dark(rgb(18 22 45 / 0.28), rgb(0 0 0 / 0.7));
+  --e3: 0 0 0 1px var(--line), 0 32px 80px -16px light-dark(rgb(18 22 45 / 0.45), rgb(0 0 0 / 0.85));
+}
+
+/* The same Studio with the blue-violet turned down and nothing that glows. Performers keep their hues and
+   what is broken keeps its red, because those have a meaning. */
+[data-look='quiet'] {
+  --surface: light-dark(#ffffff, #17191f);
+  --paper: light-dark(#f0f0f2, #0f1115);
+  --raised: light-dark(#ffffff, #1e2128);
+  --hover: light-dark(#f5f5f7, #20232a);
+  --press: light-dark(#e6e7ea, #2b2f38);
+  --picked: light-dark(#e8e9ed, #2e323d);
+  --segment: light-dark(#ffffff, #4a4f5d);
+  --segment-on: light-dark(#d1d3da, #3c414e);
+  --scrim: light-dark(rgb(24 25 29 / 0.4), rgb(6 6 8 / 0.66));
+
+  --ink: light-dark(#1a1b20, #ebecf0);
+  --soft: light-dark(#3f4149, #c2c5ce);
+  --faint: light-dark(#54565f, #a6aab6);
+  --on-ink: light-dark(#ffffff, #141518);
+  --ink-hover: light-dark(#3d3f47, #cdced4);
+
+  --fine: light-dark(#e9e9ed, #282b34);
+  --line: light-dark(#cfd0d6, #3e424e);
+  --control: light-dark(#81838d, #787d8b);
+  --grid: light-dark(#e2e2e7, #17191f);
+
+  --bad-wash: light-dark(#fbeeea, #362020);
+  --p0: light-dark(#5f616b, #9698a2);
+
+  --code-hit: light-dark(#f0f0f3, #292d36);
+  --code-key: light-dark(#1a1b20, #ebecf0);
+  --code-word: light-dark(#6b3fa3, #bda9dc);
+  --code-string: light-dark(#1b6b74, #86c9c0);
+  --code-number: light-dark(#35559f, #a3b7de);
+  --code-comment: light-dark(#54565f, #a6aab6);
+  --code-added: light-dark(#dff0e8, #1d352e);
+  --code-removed: light-dark(#f8e2dc, #402423);
+
+  /* An edge, and no shadow that spreads */
+  --e1: none;
+  --e2: 0 0 0 1px var(--line);
+  --e3: 0 0 0 1px var(--line);
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Type: one family, five sizes, three weights. 13 is for whatever has to be read: values, labels,
+     headings of columns, hints and sentences. 12 is for what stands beside them: counts, units, times on
+     an axis, and names on a bar. 15 names a panel, 20 a page, 28 the Projects screen. Strong is for the
+     title, the current item and the live value, and nothing else. No size depends on the window. */
+  --sans: 'Clash Grotesk', 'Avenir Next', 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --emoji: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', var(--sans);
+  --t-12: 0.75rem;
+  --t-13: 0.8125rem;
+  --t-15: 0.9375rem;
+  --t-20: 1.25rem;
+  --t-28: 1.75rem;
+  --regular: 460;
+  --medium: 510;
+  --strong: 620;
+  /* Clash Grotesk is a face for titles. At 13px its letters are small, its strokes thin, and its spaces a
+     third narrower than those of a face for text, so words run together. The weights above and this space
+     put that right. A sentence of two lines or more also has more room between them. */
+  --track-text: 0.008em;
+  --word-text: 0.055em;
+  /* Names in a drawing are heavier already, and there the room is worth more. */
+  --track-name: 0.005em;
+  --word-name: 0.02em;
+  --lines: 1.5;
+
+  /* Space: 4px steps */
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s5: 1.5rem;
+  --s6: 2rem;
+
+  /* Shape */
+  --r1: 3px;
+  --r2: 6px;
+
+  /* Frame. The lane column is shared by the dock, the timeline and the plan outline,
+     so one playhead can run through all of them. */
+  --head: 2.5rem;
+  --bar: 2.25rem;
+  --dock: 3rem;
+  --low: 18rem;
+  --lane: 16rem;
+  --side: 20rem;
+  --gutter: 1.25rem;
+
+  /* One height for a row and for a control, and one distance from any edge to the first word. */
+  --row: 1.75rem;
+  --control-h: 1.75rem;
+  --edge: var(--s3);
+
+  /* What is drawn against time: a row of state, and one that plots a number. */
+  --track: 1.75rem;
+  --chart: 2.75rem;
+
+  --ease: cubic-bezier(0.3, 0, 0.1, 1);
+  --quick: 120ms;
+  --move: 420ms;
+}
+[data-theme='light'] {
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --quick: 0ms;
+    --move: 0ms;
+  }
+}

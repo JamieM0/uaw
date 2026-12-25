@@ -1,6 +1,6 @@
 {
   "package": "workspec",
-  "package_version": "1.3.1",
+  "package_version": "1.3.2",
   "language_version": "2.2",
   "classifications": ["stable/public", "experimental", "compatibility", "internal"],
   "evidence": {
@@ -37,6 +37,7 @@
   ],
   "runtime_exports": [
     {"name":"runtime.runProject","status":"stable/public","owner":"/docs/api/runtime/","evidence":["declarations","readme"]},
+    {"name":"runtime.causesOf","status":"stable/public","owner":"/docs/api/runtime/","evidence":["declarations"]},
     {"name":"runtime.snapshotRunAt","status":"stable/public","owner":"/docs/api/snapshots/","evidence":["declarations","readme"]},
     {"name":"runtime.snapshotProjectAt","status":"stable/public","owner":"/docs/api/snapshots/","evidence":["declarations"]},
     {"name":"runtime.serialiseState","status":"stable/public","owner":"/docs/api/types/","evidence":["declarations"]},

@@ -1632,6 +1632,7 @@
           "tasks": [
             {
               "id": "pcb_setup",
+              "name": "PCB setup",
               "emoji": "⚙️",
               "actor_id": "technician_a",
               "start": "08:00",
@@ -1640,6 +1641,7 @@
             },
             {
               "id": "pcb_assembly_batch_1",
+              "name": "PCB assembly batch 1",
               "emoji": "🔌",
               "actor_id": "technician_a",
               "duration": "45m",
@@ -1718,6 +1720,7 @@
             },
             {
               "id": "pcb_assembly_batch_2",
+              "name": "PCB assembly batch 2",
               "emoji": "🔌",
               "actor_id": "technician_a",
               "duration": "45m",
@@ -2382,6 +2385,7 @@
             },
             {
               "id": "crude_api_purification",
+              "name": "Crude API purification",
               "emoji": "🔬",
               "actor_id": "chemist_junior",
               "duration": "120m",
@@ -2392,6 +2396,7 @@
             },
             {
               "id": "api_identity_testing",
+              "name": "API identity testing",
               "emoji": "📊",
               "actor_id": "qa_analyst_1",
               "duration": "60m",
@@ -2402,6 +2407,7 @@
             },
             {
               "id": "api_purity_assay",
+              "name": "API purity assay",
               "emoji": "✨",
               "actor_id": "qa_analyst_2",
               "duration": "45m",
@@ -3111,6 +3117,7 @@
             },
             {
               "id": "saute_first_dishes",
+              "name": "Sauté first dishes",
               "emoji": "🍳",
               "actor_id": "saute_cook",
               "duration": "35m",
@@ -3154,6 +3161,7 @@
             },
             {
               "id": "second_saute_service",
+              "name": "Second sauté service",
               "emoji": "🍳",
               "actor_id": "saute_cook",
               "duration": "45m",
@@ -4632,6 +4640,7 @@
             },
             {
               "id": "run_pre_vacuum_cycle",
+              "name": "Run pre-vacuum cycle",
               "actor_id": "steriliser_operator",
               "duration": "20m",
               "location": "steriliser_area",

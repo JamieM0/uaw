@@ -1,0 +1,218 @@
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+/* Whatever is scrolled into sight keeps room for its focus ring. */
+* {
+  scroll-padding: 0.5rem;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font: var(--regular) var(--t-13)/1.385 var(--sans);
+  letter-spacing: var(--track-text);
+  word-spacing: var(--word-text);
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+h4,
+p,
+dl,
+dd,
+ul,
+ol,
+figure,
+pre {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+}
+ul,
+ol {
+  list-style: none;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  letter-spacing: inherit;
+  word-spacing: inherit;
+  color: inherit;
+}
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:disabled {
+  cursor: default;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+code,
+pre {
+  font-family: var(--mono);
+  font-size: var(--t-12);
+  letter-spacing: 0;
+  word-spacing: 0;
+}
+b,
+strong {
+  font-weight: var(--strong);
+}
+i,
+em {
+  font-style: normal;
+}
+small {
+  font-size: var(--t-12);
+}
+/* Code stands in columns, so nothing may move its letters. */
+.input.mono,
+.code textarea,
+.monaco-editor {
+  letter-spacing: 0;
+  word-spacing: 0;
+}
+/* Sentences that can take more than one line. */
+.hint,
+.menu-note,
+.setting small,
+.banner p,
+.dialog .body > p,
+.begin > p,
+.lesson p,
+.pdet .by,
+.pdet .advice {
+  line-height: var(--lines);
+}
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+[hidden] {
+  display: none;
+}
+/* Measures words for parts.js. Never seen, and outside the layout of everything else. */
+.ruler {
+  position: fixed;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: pre;
+  contain: layout style;
+}
+/* What it measures, so that both have the same spacing. */
+.ruler,
+.task,
+.thing-in,
+.band,
+.evidence .chart b {
+  letter-spacing: var(--track-name);
+  word-spacing: var(--word-name);
+}
+/* A press or ⌘A works on the project, so only words worth copying can be selected. */
+#app {
+  user-select: none;
+  -webkit-user-select: none;
+}
+#side .side-body p,
+#side .side-body dd,
+.banner p,
+.begin,
+.pdet,
+.lesson,
+.talk,
+.home h1,
+.home p,
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+/* Things that fill their container to its edge have their ring inside. */
+:is(
+  .mark,
+  .skip,
+  .addrow,
+  .band,
+  .month .cell,
+  .outline button,
+  .tested button,
+  .table td.tight .btn,
+  .library th .btn,
+  .library .state-head .btn
+):focus-visible {
+  outline-offset: -2px;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+::selection {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.i {
+  display: block;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.cut {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.soft {
+  color: var(--soft);
+}
+.faint {
+  color: var(--faint);
+}
+.sr,
+.skip:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip:focus {
+  position: absolute;
+  z-index: 99;
+  padding: var(--s3);
+  background: var(--raised);
+}

@@ -348,19 +348,19 @@
     "title": "Export and sharing"
   },
   {
-    "description": "Understand Studio workspaces, project storage, and the boundary between Studio and WorkSpec.",
+    "description": "Understand Studio workspaces, the edit and run loop, and the boundary between Studio and WorkSpec.",
     "href": "/docs/studio/overview/",
     "section": "WorkSpec Studio",
     "title": "WorkSpec Studio overview"
   },
   {
-    "description": "Run Studio project validation, filter Problems, inspect provenance, and follow runtime Constraint evidence.",
+    "description": "Read Studio Problems, go to the moment and source of each one, and add rules.",
     "href": "/docs/studio/problems/",
     "section": "WorkSpec Studio",
     "title": "Validation and Problems"
   },
   {
-    "description": "Create, open, duplicate, and manage Studio projects without confusing source files, metadata, and browser records.",
+    "description": "Create, open, save, and manage Studio projects in a folder or in the browser.",
     "href": "/docs/studio/projects/",
     "section": "WorkSpec Studio",
     "title": "Projects and source files"
@@ -372,7 +372,7 @@
     "title": "Timeline and playback"
   },
   {
-    "description": "Use Studio Model views to author environments and inspect resolved physical state without redefining renderer behavior.",
+    "description": "Use Studio Model views to edit places, storage, and displays, and to watch the run on a plan.",
     "href": "/docs/studio/visualiser/",
     "section": "WorkSpec Studio",
     "title": "World visualiser"

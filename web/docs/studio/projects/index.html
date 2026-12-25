@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Projects and source files | WorkSpec documentation</title>
-    <meta name="description" content="Create, open, duplicate, and manage Studio projects without confusing source files, metadata, and browser records.">
+    <meta name="description" content="Create, open, save, and manage Studio projects in a folder or in the browser.">
     <link rel="canonical" href="https://universalautomation.wiki/docs/studio/projects/">
     <link rel="icon" href="/assets/images/favicon.png">
     <link rel="stylesheet" href="/docs/assets/docs.css">
@@ -26,7 +26,7 @@
             <span class="search-placeholder">Search WorkSpec</span><kbd>⌘ K</kbd>
         </button>
         <div class="header-actions">
-            <a class="icon-button" href="/playground.html" aria-label="Open WorkSpec Studio" title="Open WorkSpec Studio">
+            <a class="icon-button" href="/studio" aria-label="Open WorkSpec Studio" title="Open WorkSpec Studio">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 18h7m-3-3 3 3-3 3"></path></svg>
             </a>
             <button class="icon-button theme-button" type="button" data-theme-toggle aria-label="Use dark theme" title="Use dark theme">
@@ -43,48 +43,46 @@
             <div class="article-layout">
                 <article class="article">
                     <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/studio/">WorkSpec Studio</a><span aria-hidden="true">/</span><span aria-current="page">Projects and source files</span></nav>
-                    <header class="article-header"><h1>Projects and source files</h1><p class="lead">Create, open, duplicate, and manage Studio projects without confusing source files, metadata, and browser records.</p></header>
+                    <header class="article-header"><h1>Projects and source files</h1><p class="lead">Create, open, save, and manage Studio projects in a folder or in the browser.</p></header>
                     
-                    <div class="article-body"><p>Studio projects use folders that you choose. Studio writes project content to those folders and remembers folder handles in the browser.</p>
-<h2 id="project-storage-map">Project storage map</h2>
-<p>The following stores have different roles:</p>
+                    <div class="article-body"><p>Studio keeps a project in a folder on your computer, or in this browser. The files are the same in both places.</p>
+<h2 id="where-a-project-is-kept">Where a project is kept</h2>
+<p>The header always states whether the project is saved, beside its name:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
-<th>Store</th>
-<th>Contents</th>
-<th class="align-right">Portable project content?</th>
+<th>Text</th>
+<th>Meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Project folder root</td>
-<td>Four WorkSpec source files</td>
-<td class="align-right">Yes</td>
+<td><strong>Sample, not saved</strong></td>
+<td>An unchanged sample. Nothing is saved until you change it.</td>
 </tr>
 <tr>
-<td>Project folder <code>assets/</code></td>
-<td>Asset bytes</td>
-<td class="align-right">Yes</td>
+<td><strong>Saved in this browser only</strong></td>
+<td>The project is in this browser's private storage.</td>
 </tr>
 <tr>
-<td>Project folder <code>.uaw/</code></td>
-<td>Studio metadata, asset metadata, recovery data, and checkpoints</td>
-<td class="align-right">Studio-specific</td>
+<td><strong>Saved</strong></td>
+<td>The project is in a folder that you chose.</td>
 </tr>
 <tr>
-<td>Browser project registry</td>
-<td>Project ID, display name, and folder handle</td>
-<td class="align-right">No</td>
+<td><strong>In this tab only</strong></td>
+<td>The browser gave Studio no storage. Closing the tab deletes the project.</td>
 </tr>
 <tr>
-<td>Browser preferences</td>
-<td>Onboarding and time-scale preferences</td>
-<td class="align-right">No</td>
+<td><strong>Not saved</strong></td>
+<td>The last save failed, or the project changed somewhere else. The message under the header says which, and what you can do.</td>
 </tr>
 </tbody>
 </table></div>
-<p>The browser registry does not contain the four project sources. Forgetting a project in Studio leaves its folder unchanged.</p>
+<p>Select <strong>Saved</strong> or <strong>Saved in this browser only</strong> to see where the project is, with the folder's name. The same menu saves to a folder, exports, and saves a checkpoint.</p>
+<aside class="callout warning" role="note"><strong>Warning</strong>
+<p>Clearing this site's data deletes every project that is kept in the browser. Save important work to a folder, or export it.</p>
+</aside>
+<p>Folders need a browser with the File System Access API, such as Chrome or Edge. In other browsers, keep projects in the browser and export them.</p>
 <h2 id="project-folder-structure">Project folder structure</h2>
 <p>A complete working folder can contain these entries:</p>
 <div class="code-block"><div class="code-head"><span>Text</span><button aria-label="Copy code" class="copy-button" type="button">Copy</button></div><pre><code class="highlight language-text">PROJECT_FOLDER/
@@ -131,7 +129,7 @@
 <tr>
 <td><code>assets/</code></td>
 <td>Studio host</td>
-<td>Binary files addressed by asset ID.</td>
+<td>Image files addressed by asset ID.</td>
 </tr>
 <tr>
 <td><code>.uaw/project.json</code></td>
@@ -156,75 +154,98 @@
 </tbody>
 </table></div>
 <p>The <a href="/docs/workspec/sources/authoring/">executable source reference</a> defines the four source roles. Studio does not change their WorkSpec semantics.</p>
-<h2 id="create-a-blank-project">Create a blank project</h2>
+<h2 id="work-in-two-tabs-or-in-another-editor">Work in two tabs, or in another editor</h2>
+<p>A project can be open in several tabs, and in your own editor, Git, or the <code>workspec</code> command line at the same time. Studio compares the stored files with its own when you return to its window, when another tab saves, and before each write.</p>
+<ul>
+<li>When you have no unsaved change, Studio loads the newer files and says so. Select <strong>Undo</strong> to return to what you had.</li>
+<li>When you have an unsaved change, Studio writes nothing. It shows both versions and asks you to choose.</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Load the newer version</strong></td>
+<td>The stored version opens. Your version is kept as a checkpoint.</td>
+</tr>
+<tr>
+<td><strong>Keep mine as a copy</strong></td>
+<td>Your version becomes a new project in this browser, with its images. The stored version stays as it is.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="create-a-project">Create a project</h2>
 <ol>
 <li>Open <strong>Projects</strong>.</li>
 <li>Select <strong>New project</strong>.</li>
-<li>Enter the <strong>Project name</strong>.</li>
-<li>Select <strong>Choose location…</strong>.</li>
-<li>Choose a parent folder in the browser picker.</li>
+<li>Enter a <strong>Name</strong>.</li>
+<li>Choose <strong>An empty project</strong> or a template.</li>
+<li>Under <strong>Keep it in</strong>, choose <strong>This browser</strong> or <strong>A folder on this computer</strong>.</li>
+<li>Select <strong>Create project</strong>.</li>
 </ol>
-<p>Studio creates a dedicated child folder. If that name exists, Studio adds a numeric suffix such as <code>Project (2)</code>.</p>
-<p>Folder-backed projects require a browser with the File System Access API. Studio reports a compatibility error when the browser lacks this API.</p>
-<h2 id="create-a-project-from-a-template">Create a project from a template</h2>
+<p>For a folder, the browser asks for a parent folder. Studio creates a child folder with the project's name. If that name exists, Studio adds a number, such as <code>Project (2)</code>.</p>
+<h2 id="save-a-project-to-a-folder">Save a project to a folder</h2>
 <ol>
-<li>Open <strong>Projects</strong>.</li>
-<li>Select <strong>From template</strong>.</li>
-<li>Choose a template in <strong>Simulation Library</strong>.</li>
-<li>Enter the project name.</li>
-<li>Select a parent folder.</li>
+<li>Select the project name in the header.</li>
+<li>Select <strong>Save to a folder</strong>.</li>
+<li>Choose a parent folder.</li>
 </ol>
-<p>Studio writes the template's Starting State, Changes, Generator, and Constraints sources into the new folder.</p>
+<p>Studio moves the sources, images, checkpoints, seed, and settings into the folder. It then saves there as you work.</p>
 <h2 id="open-an-existing-project-folder">Open an existing project folder</h2>
 <ol>
 <li>Open <strong>Projects</strong>.</li>
-<li>Select <strong>Open project folder</strong>.</li>
+<li>Select <strong>Open folder</strong>.</li>
 <li>Choose the folder that contains <code>start.workspec.json</code>.</li>
 <li>Grant read and write access when the browser asks.</li>
-<li>If Studio asks <strong>Trust this project?</strong>, select <strong>Trust and open</strong> only if you made the project or trust its author.</li>
+<li>If Studio asks whether you trust the project, select <strong>Trust and open</strong> only if you know who wrote it.</li>
 </ol>
-<p>Studio runs a project's Changes, Generator and Constraints as JavaScript, and shows its names and labels inside its pages. It therefore asks once, before it loads anything from a project it has not opened before in this browser. Projects you create from a blank project, a built-in template, or a duplicate of a trusted project are trusted automatically. An imported project is not: Studio asks before it opens.</p>
-<p>If you choose <strong>Don't open</strong>, Studio keeps the current project open and loads nothing from the folder. Removing a project from <strong>Projects</strong> also forgets its trust.</p>
-<p>If you open a copy of a project folder that Studio already knows (it has the same id in <code>.uaw/project.json</code>), Studio gives the copy its own id, so it never edits the original.</p>
-<p>Studio requires <code>start.workspec.json</code>. Missing executable source files receive blank source templates when Studio opens the project.</p>
-<p>The browser can require renewed folder access after a restart. Select the project card to restore access.</p>
+<p>Studio runs a project's Changes, Generator, and Constraints as JavaScript. It therefore asks once, before it runs or shows anything from a project that is new to this browser. Projects that you create, and duplicates of a trusted project, are trusted automatically.</p>
+<p>If you select <strong>Keep it closed</strong>, Studio keeps the current project open and loads nothing from the folder. Removing a project from <strong>Projects</strong> also forgets its trust.</p>
+<p>If you open a copy of a folder that Studio already knows, it has the same id in <code>.uaw/project.json</code>. Studio gives the copy its own id, so the two projects cannot overwrite each other.</p>
+<p>Studio requires <code>start.workspec.json</code>. A missing JavaScript source opens as an empty template.</p>
+<p>The browser can ask for access again after a restart. The project then shows <strong>Needs access</strong>. Select it, and then select <strong>Allow access</strong>.</p>
+<h2 id="return-to-your-last-project">Return to your last project</h2>
+<p>Studio opens the last project you used, at the same view and time. Select <strong>Projects</strong> in the header to see the full list.</p>
+<p>Each row shows the shape of the project's run, its size and length, its number of Problems, where it is kept, and when you last changed it. Select the play button on a row to open the project and run it.</p>
 <h2 id="duplicate-a-project">Duplicate a project</h2>
 <ol>
-<li>Open <strong>Projects</strong>.</li>
-<li>Select <strong>Duplicate</strong> on the project card.</li>
-<li>Choose a parent folder.</li>
+<li>Open the project's menu, from its name in the header or its row in <strong>Projects</strong>.</li>
+<li>Select <strong>Duplicate</strong>.</li>
 </ol>
-<p>Studio saves the open project first, then creates a project named with the suffix <code>copy</code>. It copies the four current sources, including Constraints, and the Generator seed.</p>
-<p>Duplicate does not copy project assets, checkpoints, or other <code>.uaw</code> settings. Use <a href="/docs/studio/export-share/">Export WorkSpec</a> for a portable copy with assets.</p>
+<p>Studio saves the open project first. It then copies the sources, images, checkpoints, seed, and settings into a new project in this browser. The name ends with <code>copy</code>.</p>
 <h2 id="save-a-checkpoint">Save a checkpoint</h2>
-<p>Press <strong>Cmd/Ctrl+S</strong> or run <strong>Save local checkpoint</strong> from the command palette. Studio first saves current sources, then stores the checkpoint under <code>.uaw/checkpoints/</code>.</p>
-<p>Studio indexes the newest 20 checkpoints.</p>
+<p>Press <strong>Cmd/Ctrl+S</strong>, or select <strong>Save a checkpoint</strong> in the project menu. Studio stores all four sources under <code>.uaw/checkpoints/</code>.</p>
+<p>Studio keeps the newest 20 checkpoints. You do not need a checkpoint to save your work, because Studio saves each change at once.</p>
 <h2 id="restore-a-checkpoint">Restore a checkpoint</h2>
 <ol>
-<li>Select the project name in the title bar.</li>
-<li>Select <strong>Restore a checkpoint</strong>.</li>
-<li>Select <strong>Restore</strong> next to the checkpoint.</li>
+<li>Select the project name in the header.</li>
+<li>Select <strong>Checkpoints</strong>.</li>
+<li>Select <strong>Restore</strong> beside the checkpoint.</li>
 </ol>
-<p>Studio first saves your current sources as a checkpoint named <code>Before checkpoint restore</code>. It then replaces Starting State, Changes, Generator, and Constraints. Assets and settings do not change.</p>
-<h2 id="forget-a-remembered-project">Forget a remembered project</h2>
+<p>Studio first saves the current sources as a new checkpoint, so you can return to them. It then replaces all four sources. Images and settings do not change.</p>
+<h2 id="remove-a-project">Remove a project</h2>
 <ol>
 <li>Open <strong>Projects</strong>.</li>
-<li>Select <strong>Remove Project</strong> on the project card.</li>
+<li>Open the menu on the project's row.</li>
+<li>Select <strong>Remove from Projects</strong> or <strong>Delete</strong>.</li>
 <li>Confirm the action.</li>
 </ol>
-<p>Studio clears only the browser registry record. The folder, source files, assets, and <code>.uaw</code> data stay on disk.</p>
-<p>To reconnect the project, select <strong>Open project folder</strong> and choose its folder again.</p>
-<h2 id="migrate-a-legacy-browser-project">Migrate a legacy browser project</h2>
-<p>Studio shows <strong>Move browser projects into folders</strong> when it finds an older browser-stored project.</p>
-<p>Select the recovered project and choose a parent folder. Studio clears the browser copy only after the folder write succeeds.</p>
-<aside class="callout warning" role="note"><strong>Warning</strong>
-<p>Select <strong>Delete browser copy</strong> only if you no longer need the recovered data. Studio cannot restore that browser copy.</p>
-</aside>
+<p><strong>Remove from Projects</strong> applies to a project in a folder. The folder and its files stay on disk. Use <strong>Open folder</strong> to add it again.</p>
+<p><strong>Delete</strong> applies to a project that is kept in the browser. It deletes the project, its images, and its checkpoints.</p>
+<h2 id="move-a-project-from-an-earlier-version">Move a project from an earlier version</h2>
+<p>Studio lists projects from older versions under <strong>From an earlier version</strong>. Select one to move it to the current format. Studio removes the older copy only after the new one is written.</p>
+<h2 id="update-an-older-workspec-document">Update an older WorkSpec document</h2>
+<p>Studio offers <strong>Update to WorkSpec 2.2</strong> when a project uses an older language version. It shows the changes before it applies them.</p>
+<p>The WorkSpec package migrates the document. Task interactions become Changes, because WorkSpec 2.2 has no interactions in the Starting State. Select <strong>Undo</strong> to return to the earlier sources.</p>
 </div>
                     
                     
                 </article>
-                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#project-storage-map">Project storage map</a></li><li class="toc-level-2"><a href="#project-folder-structure">Project folder structure</a></li><li class="toc-level-2"><a href="#create-a-blank-project">Create a blank project</a></li><li class="toc-level-2"><a href="#create-a-project-from-a-template">Create a project from a template</a></li><li class="toc-level-2"><a href="#open-an-existing-project-folder">Open an existing project folder</a></li><li class="toc-level-2"><a href="#duplicate-a-project">Duplicate a project</a></li><li class="toc-level-2"><a href="#save-a-checkpoint">Save a checkpoint</a></li><li class="toc-level-2"><a href="#restore-a-checkpoint">Restore a checkpoint</a></li><li class="toc-level-2"><a href="#forget-a-remembered-project">Forget a remembered project</a></li><li class="toc-level-2"><a href="#migrate-a-legacy-browser-project">Migrate a legacy browser project</a></li></ol></aside>
+                <aside class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li class="toc-level-2"><a href="#where-a-project-is-kept">Where a project is kept</a></li><li class="toc-level-2"><a href="#project-folder-structure">Project folder structure</a></li><li class="toc-level-2"><a href="#work-in-two-tabs-or-in-another-editor">Work in two tabs, or in another editor</a></li><li class="toc-level-2"><a href="#create-a-project">Create a project</a></li><li class="toc-level-2"><a href="#save-a-project-to-a-folder">Save a project to a folder</a></li><li class="toc-level-2"><a href="#open-an-existing-project-folder">Open an existing project folder</a></li><li class="toc-level-2"><a href="#return-to-your-last-project">Return to your last project</a></li><li class="toc-level-2"><a href="#duplicate-a-project">Duplicate a project</a></li><li class="toc-level-2"><a href="#save-a-checkpoint">Save a checkpoint</a></li><li class="toc-level-2"><a href="#restore-a-checkpoint">Restore a checkpoint</a></li><li class="toc-level-2"><a href="#remove-a-project">Remove a project</a></li><li class="toc-level-2"><a href="#move-a-project-from-an-earlier-version">Move a project from an earlier version</a></li><li class="toc-level-2"><a href="#update-an-older-workspec-document">Update an older WorkSpec document</a></li></ol></aside>
             </div>
         </main>
     </div>

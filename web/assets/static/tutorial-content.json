@@ -1,91 +1,96 @@
 {
-  "title": "WorkSpec 2 Studio Tutorial",
-  "introduction": "Learn the WorkSpec 2 mental model with one small packing project.",
+  "title": "Pack a first-aid kit",
   "steps": [
     {
-      "id": "starting_state",
-      "title": "1. Starting State",
-      "instructions": "<p><strong>Starting State is what exists initially.</strong></p><p>This small world has one workbench, one packer, two parts, no finished kits, and one scheduled task. Nothing in this JSON says that a part is consumed or a kit is produced.</p><p>Open the <strong>Starting State</strong> tab and find <code>parts.properties.quantity</code>.</p><p><em>Changes describe what explicitly happens later. Simulation is the resolved history you can inspect.</em></p>",
-      "initial_json": {
-        "$schema": "https://universalautomation.wiki/workspec/v2.2.schema.json",
-        "simulation": {
-          "schema_version": "2.2",
-          "meta": { "title": "Pack one starter kit", "description": "A first WorkSpec project with one explicit change.", "domain": "Training" },
-          "config": { "time_unit": "minutes", "start_time": "09:00" },
-          "world": {
-            "layout": { "locations": [{ "id": "bench", "name": "Packing bench" }] },
-            "objects": [
-              { "id": "packer", "type": "actor", "name": "Packer", "location": "bench", "properties": { "state": "available" } },
-              { "id": "parts", "type": "resource", "name": "Parts", "location": "bench", "properties": { "quantity": 2, "unit": "items" } },
-              { "id": "kits", "type": "product", "name": "Starter kits", "location": "bench", "properties": { "quantity": 0, "unit": "kits" } }
-            ]
-          },
-          "process": { "tasks": [{ "id": "pack_kit", "actor_id": "packer", "start": "09:00", "duration": "10m", "location": "bench" }] }
-        }
-      },
-      "initial_changes": "// WorkSpec 2 Changes\n// Explicit effects for tasks belong here.\n",
-      "initial_generator": "// WorkSpec 2 Generator (optional)\n// You do not need a Generator for this project.\n",
-      "initial_constraints": "// WorkSpec 2 Constraints\n// Rules inspect the resolved simulation history.\n",
-      "validation": { "type": "none" },
-      "success_message": "You have identified the Starting State."
+      "id": "look",
+      "chapter": "The workshop",
+      "text": "A workshop makes first-aid kits. The packer fills one empty box to make each kit. Open **Objects** to see who and what is there.",
+      "files": {
+        "start": "{\n  \"$schema\": \"https://universalautomation.wiki/workspec/v2.2.schema.json\",\n  \"simulation\": {\n    \"schema_version\": \"2.2\",\n    \"meta\": {\n      \"title\": \"Pack a first-aid kit\",\n      \"description\": \"A packer turns empty boxes into first-aid kits.\",\n      \"domain\": \"Training\"\n    },\n    \"config\": {\n      \"time_unit\": \"minutes\",\n      \"start_time\": \"09:00\"\n    },\n    \"world\": {\n      \"layout\": {\n        \"meta\": {\n          \"units\": \"meters\",\n          \"pixels_per_unit\": 20\n        },\n        \"locations\": [\n          {\n            \"id\": \"bench\",\n            \"name\": \"Bench\",\n            \"shape\": {\n              \"type\": \"rect\",\n              \"x\": 40,\n              \"y\": 40,\n              \"width\": 160,\n              \"height\": 100\n            }\n          }\n        ]\n      },\n      \"objects\": [\n        {\n          \"id\": \"packer\",\n          \"type\": \"actor\",\n          \"name\": \"Packer\",\n          \"location\": \"bench\",\n          \"properties\": {\n            \"state\": \"available\"\n          }\n        },\n        {\n          \"id\": \"sealer\",\n          \"type\": \"equipment\",\n          \"name\": \"Sealer\",\n          \"location\": \"bench\",\n          \"properties\": {\n            \"state\": \"available\",\n            \"temperature_c\": 20\n          }\n        },\n        {\n          \"id\": \"boxes\",\n          \"type\": \"resource\",\n          \"name\": \"Boxes\",\n          \"location\": \"bench\",\n          \"properties\": {\n            \"quantity\": 2\n          }\n        }\n      ]\n    },\n    \"process\": {\n      \"tasks\": []\n    }\n  }\n}\n",
+        "changes": "// What each task changes.\n",
+        "generator": "// What changes by itself. This runs once for every minute of the run.\nWorkSpec.onUpdate(({ change }) => {\n  change('sealer', 'temperature_c', 0);\n});\n",
+        "constraints": "// What must stay true.\n"
+      }
     },
     {
-      "id": "edit_starting_state",
-      "title": "2. Edit a declarative value",
-      "instructions": "<p>Starting State is ordinary declarative JSON. Change the initial quantity of <code>parts</code> from <code>2</code> to <code>3</code>.</p><p>This changes what exists at 09:00; it does not describe an event.</p>",
-      "initial_json_from": "starting_state",
-      "validation": { "type": "custom_function", "function_name": "validatePartsQuantityThree" },
-      "success_message": "Starting State now begins with three parts."
+      "id": "boxes",
+      "chapter": "The workshop",
+      "text": "Today there are 3 empty boxes. Select **Boxes**, then **Starting State**, and set **Quantity** to 3."
     },
     {
-      "id": "validate_starting_state",
-      "title": "3. Validate the project",
-      "instructions": "<p>Select <strong>Validate WorkSpec</strong> from the command bar (or press <code>⌘ Enter</code>).</p><p>Open <strong>Problems</strong> to see errors, warnings, and informational checks. A green result means the Starting State is structurally valid; informational messages are not failures.</p><p><em>Validation identifies the project part involved. Starting State errors must be fixed before Studio runs Changes, Generator, or Constraints.</em></p>",
-      "preserve_sources": true,
-      "validation": { "type": "none" },
-      "success_message": "The project is ready for an explicit Change."
+      "id": "shelf",
+      "chapter": "The workshop",
+      "text": "Finished kits need a shelf. Open **Physical**, select **Draw location**, drag out a space beside the bench, and name it **Shelf**."
     },
     {
-      "id": "add_change",
-      "title": "4. Add an explicit Change",
-      "instructions": "<p><strong>Changes are explicit things that happen.</strong></p><p>Open the <strong>Changes</strong> tab and add this handler:</p><pre><code>WorkSpec.task(\"pack_kit\").onComplete(() =&gt; {\n    change(\"parts\", \"quantity\", -1);\n    change(\"kits\", \"quantity\", 1);\n});</code></pre><p>The handler is connected to the task by its ID. It runs when that task completes.</p>",
-      "preserve_sources": true,
-      "initial_changes": "// WorkSpec 2 Changes\n// Add the pack_kit completion handler below.\n",
-      "validation": { "type": "custom_function", "function_name": "validatePackKitChange" },
-      "success_message": "The explicit Change produces one kit and consumes one part."
+      "id": "kits",
+      "chapter": "The workshop",
+      "text": "Now add the finished kits. Select **Add object**, name it **Kits**, choose **Product**, and put it on the **Shelf**."
     },
     {
-      "id": "simulate",
-      "title": "5. Simulate and move through time",
-      "instructions": "<p><strong>Simulation is the resolved observable history.</strong></p><ol><li>Open <strong>Simulate</strong>.</li><li>Press Play, or drag the red playhead.</li><li>Compare 09:00 with 09:10.</li></ol><p>At 09:00 there are three parts and no kits. After <code>pack_kit</code> completes, there are two parts and one kit. You authored the Starting State and Change; Studio resolved what is true later.</p>",
-      "preserve_sources": true,
-      "validation": { "type": "none" },
-      "success_message": "You can now read the simulation through time."
+      "id": "task",
+      "chapter": "The work",
+      "text": "Open **Process** and select **Add task**. Call it **Pack kit**, give it to the **Packer**, and make it take 10 minutes from 09:00."
     },
     {
-      "id": "inspect_constraint",
-      "title": "6. Inspect a Constraint",
-      "instructions": "<p><strong>Constraints are things that must remain true.</strong></p><p>Open the <strong>Constraints</strong> tab. The rule checks every recorded time and reports evidence if parts become negative.</p><p>A Constraint observes the resolved simulation. It does not perform a Change and it does not repair the project.</p>",
-      "preserve_sources": true,
-      "initial_constraints": "// WorkSpec 2 Constraints\nmodule.exports = {\n    \"inventory.parts_non_negative\": ctx => {\n        for (const time of ctx.times()) {\n            const quantity = ctx.getAt(time, \"parts\", \"quantity\");\n            if (quantity < 0) return {\n                time,\n                objects: [\"parts\"],\n                property: \"quantity\",\n                observed: quantity,\n                expected: { min: 0 },\n                message: \"Parts must never become negative.\"\n            };\n        }\n        return null;\n    }\n};\n",
-      "validation": { "type": "none" },
-      "success_message": "The Constraint describes a rule about the result."
+      "id": "use",
+      "chapter": "The work",
+      "text": "The task doesn't do anything yet. Under **Changes** in the panel, select **Add change**: when it finishes, **Boxes** quantity goes down by 1."
     },
     {
-      "id": "violate_constraint",
-      "title": "7. Follow a runtime violation",
-      "instructions": "<p>Deliberately break the rule. In <strong>Starting State</strong>, change the initial quantity of <code>parts</code> from <code>3</code> to <code>0</code>. The Change will make it <code>-1</code> at 09:10.</p><ol><li>Open <strong>Problems</strong>.</li><li>Find <strong>Parts must never become negative</strong>.</li><li>Click it to jump to its time and affected object.</li><li>After inspecting the evidence, restore the initial quantity to <code>3</code>.</li></ol><p>The lesson completes after Studio has observed the violation and the healthy Starting State is restored.</p>",
-      "preserve_sources": true,
-      "validation": { "type": "custom_function", "function_name": "validatePartsConstraintViolation" },
-      "success_message": "You inspected a traceable runtime violation and restored the project."
+      "id": "make",
+      "chapter": "The work",
+      "text": "That uses up a box. Now add a change for the kit: when the task finishes, **Kits** quantity goes up by 1."
     },
     {
-      "id": "generator_optional",
-      "title": "8. Generator is optional",
-      "instructions": "<p><strong>You do not need a Generator for ordinary WorkSpec authoring.</strong></p><p>Use one only when the world needs computed or simulated behaviour, such as a seeded temperature update. This project is complete with Starting State, Changes, and Constraints.</p><p><strong>The model to remember:</strong></p><ul><li>Starting State — what exists initially</li><li>Changes — explicit things that happen</li><li>Constraints — things that must remain true</li><li>Generator — optional computational behaviour</li><li>Simulation — the resolved observable history</li></ul><p>Projects save these sources as <code>start.workspec.json</code>, <code>changes.workspec.js</code>, <code>constraints.workspec.js</code>, and <code>generator.workspec.js</code>.</p>",
-      "preserve_sources": true,
-      "validation": { "type": "none" },
-      "success_message": "Tutorial complete."
+      "id": "run",
+      "chapter": "The work",
+      "text": "Open **Simulate** and press **Play**. Watch **Boxes** and **Kits** under the timeline."
+    },
+    {
+      "id": "rule",
+      "chapter": "A rule",
+      "text": "The packer can't use a box that isn't there. Open **Rules**, select **New rule**, and say that **Boxes** quantity is **At least** 0."
+    },
+    {
+      "id": "break",
+      "chapter": "A rule",
+      "text": "What if you run out of boxes? Go back to **Boxes** in **Model** and set its starting **Quantity** to 0."
+    },
+    {
+      "id": "why",
+      "chapter": "A rule",
+      "text": "Select **{problems}** at the top of the window to see what went wrong."
+    },
+    {
+      "id": "fix",
+      "chapter": "A rule",
+      "text": "Give the packer a box to use. Go back to **Boxes** in **Model** and set its starting **Quantity** to 1 or more."
+    },
+    {
+      "id": "generator",
+      "chapter": "The sealer",
+      "text": "The sealer closes each box with heat. It warms up by itself, without a task, so it goes in the **Generator**. Open **Editor**, then **Generator**."
+    },
+    {
+      "id": "heat",
+      "chapter": "The sealer",
+      "text": "This code runs every minute. It adds 0 degrees to the sealer, so the sealer stays cold. Change the **0** to **8**."
+    },
+    {
+      "id": "warm",
+      "chapter": "The sealer",
+      "text": "Open **Simulate**, then **Timeline**, and press **Play**. Watch the temperature of the **Sealer**."
+    },
+    {
+      "id": "files",
+      "chapter": "The files",
+      "text": "Your rule is in a file too. Open **Editor**, then **Constraints**, to read it."
+    },
+    {
+      "id": "end",
+      "chapter": "Done",
+      "text": "That is a whole project, in four files. **Starting State** is what is there. **Changes** is what the tasks do. **Generator** is what changes by itself. **Constraints** is your rules."
     }
   ]
 }

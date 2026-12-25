@@ -5,6 +5,7 @@ const assert = require('assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { pathToFileURL } = require('url');
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
 
@@ -21,14 +22,9 @@ const webMigratorPath = path.join(repoRoot, 'web', 'packages', 'workspec', 'work
 const webStateVisualsPath = path.join(repoRoot, 'web', 'packages', 'workspec', 'state-visuals.js');
 const webPlaybackStatePath = path.join(repoRoot, 'web', 'packages', 'workspec', 'playback-state.js');
 const declarationNames = ['workspec-changes.d.ts', 'workspec-constraints.d.ts', 'workspec-generator.d.ts'];
-const playgroundHtmlPath = path.join(repoRoot, 'web', 'playground.html');
-const playgroundShellPath = path.join(repoRoot, 'web', 'assets', 'js', 'playground', 'playground-shell-v2.js');
-const playgroundProjectsPath = path.join(repoRoot, 'web', 'assets', 'js', 'playground', 'playground-projects-v2.js');
-const playgroundScriptEditorPath = path.join(repoRoot, 'web', 'assets', 'js', 'playground', 'playground-editor-workspace.js');
-const playgroundLegacyEditorPath = path.join(repoRoot, 'web', 'assets', 'js', 'playground', 'playground-editor.js');
-const playgroundMetricsEditorPath = path.join(repoRoot, 'web', 'assets', 'js', 'playground', 'playground-metrics-editor.js');
-const playgroundValidationPath = path.join(repoRoot, 'web', 'assets', 'js', 'playground', 'playground-validation.js');
-const playgroundObjectsPath = path.join(repoRoot, 'web', 'assets', 'js', 'playground', 'playground-objects.js');
+const playgroundHtmlPath = path.join(repoRoot, 'web', 'studio.html');
+const studioPath = path.join(repoRoot, 'web', 'assets', 'js', 'studio');
+const studioPagePath = path.join(repoRoot, 'web', 'scripts', 'studio-version.js');
 const tutorialContentPath = path.join(repoRoot, 'web', 'assets', 'static', 'tutorial-content.json');
 const migrateCliPath = path.join(repoRoot, 'web', 'scripts', 'workspec-migrate.js');
 
@@ -106,45 +102,124 @@ function normalizeResult(value) {
     return JSON.parse(JSON.stringify(value));
 }
 
-function assertPlaybackValidationObserverIsNonReentrant() {
-    const source = readText(playgroundLegacyEditorPath);
-    const start = source.indexOf('function updatePlaybackControlState');
-    const end = source.indexOf('// Run the WorkSpec checks on a parsed document', start);
-    assert.ok(start >= 0 && end > start, 'Playback validation functions are not present');
+const studioModule = (name) => import(pathToFileURL(path.join(studioPath, name)));
 
-    let observerCallback;
-    let playerUpdates = 0;
-    const sandbox = {
-        window: {
-            player: { update: () => { playerUpdates += 1; } },
-            dispatchEvent() {}
-        },
-        document: {
-            body: { classList: { toggle() {} } },
-            querySelectorAll: () => []
-        },
-        MutationObserver: class {
-            constructor(callback) { observerCallback = callback; }
-            observe() {}
-        },
-        cancelAnimationFrame() {},
-        CustomEvent: class {},
-        console
-    };
-
-    vm.createContext(sandbox);
-    vm.runInContext(source.slice(start, end), sandbox, { filename: playgroundLegacyEditorPath });
-    sandbox.setPlaybackValidationBlocked([{
-        metric_id: 'temporal.scheduling.dependency_violation',
-        severity: 'error'
-    }]);
-    assert.equal(playerUpdates, 1, 'initial validation should update playback once');
-
-    observerCallback();
-    assert.equal(playerUpdates, 1, 'observer callback must not re-enter player.update');
+// Studio runs the package through the globals its script tags leave behind.
+function loadPackageGlobals() {
+    globalThis.window = globalThis;
+    globalThis.WorkSpecRuntime = require(packageRuntimePath);
+    globalThis.WorkSpecValidator = require(packageValidatorPath);
+    globalThis.WorkSpecProjectValidator = require(packageProjectValidatorPath);
 }
 
-function run() {
+function projectFiles() {
+    return {
+        start: JSON.stringify({
+            simulation: {
+                schema_version: '2.2',
+                meta: { title: 'Studio run', description: 'Runs through the Studio model.', domain: 'qa' },
+                world: {
+                    objects: [
+                        { id: 'packer', type: 'actor', name: 'Packer', properties: { state: 'available' } },
+                        { id: 'parts', type: 'resource', name: 'Parts', properties: { quantity: 1, unit: 'items' } }
+                    ],
+                    layout: { locations: [] }
+                },
+                process: { tasks: [{ id: 'pack', actor_id: 'packer', start: '09:00', duration: '10m' }, { id: 'seal', actor_id: 'packer', duration: '5m', depends_on: ['pack'] }] }
+            }
+        }, null, 2),
+        changes: 'WorkSpec.task("pack").onComplete(() => { change("parts", "quantity", -2); });',
+        generator: '',
+        constraints: 'module.exports = { "parts.never_negative": (ctx) => { for (const time of ctx.times()) { const observed = ctx.getAt(time, "parts", "quantity"); if (observed < 0) return { time, objects: ["parts"], property: "quantity", observed, expected: { min: 0 }, message: "Parts ran out." }; } return null; } };'
+    };
+}
+
+async function assertStudioRunsThePackage() {
+    loadPackageGlobals();
+    const { resolve, BLOCKING } = await studioModule('run.js');
+    const { status, label } = await studioModule('model.js');
+
+    // One package run answers both the timeline and the problems.
+    const real = globalThis.WorkSpecRuntime.runProject;
+    const realCheck = globalThis.WorkSpecProjectValidator.validateProject;
+    let runs = 0;
+    let checks = 0;
+    globalThis.WorkSpecRuntime = { ...globalThis.WorkSpecRuntime, runProject: (...args) => { runs += 1; return real(...args); } };
+    globalThis.WorkSpecProjectValidator = { ...globalThis.WorkSpecProjectValidator, validateProject: (...args) => { checks += 1; return realCheck(...args); } };
+    const files = projectFiles();
+    const { model } = resolve(files);
+    assert.equal(checks, 1, 'Studio validation must call the project validator once for each edit');
+    assert.equal(runs, 1, 'Studio validation does not reuse the shared run');
+    loadPackageGlobals();
+
+    // Nothing the package reports is filtered out or renamed.
+    const direct = globalThis.WorkSpecProjectValidator.validateProject(JSON.parse(files.start), { changesSource: files.changes, generatorSource: '', constraintsSource: files.constraints, seed: 1 });
+    const everyReport = (found) => found.flatMap((p) => [p, ...p.also]).map((p) => p.metric_id).sort();
+    assert.deepEqual(everyReport(model.problems), direct.problems.map((p) => p.metric_id).sort(), 'Studio does not show every problem the package reports');
+
+    // Several reports about one missing value make one entry, which keeps every report behind it.
+    const nobody = JSON.parse(files.start);
+    delete nobody.simulation.process.tasks[0].actor_id;
+    const missing = resolve({ ...files, start: JSON.stringify(nobody) }).model;
+    const reported = globalThis.WorkSpecProjectValidator.validateProject(nobody, { changesSource: files.changes, generatorSource: '', constraintsSource: files.constraints, seed: 1 }).problems;
+    assert.deepEqual(everyReport(missing.problems), reported.map((p) => p.metric_id).sort(), 'Grouping problems lost one the package reports');
+    const entries = missing.problems.filter((p) => p.instance === '/simulation/process/tasks/0/actor_id');
+    assert.equal(entries.length, 1, 'One missing performer is shown as more than one problem');
+    assert.match(entries[0].message, /has no performer$/, 'A missing performer is not said in plain words');
+    for (const report of [entries[0], ...entries[0].also]) assert.ok(reported.some((p) => p.detail === report.detail), 'Studio changed the wording the package reports');
+
+    // A violation carries the moment and the objects that Studio jumps to.
+    const violation = model.problems.find((p) => p.metric_id === 'parts.never_negative');
+    assert.ok(violation, 'A failing Constraint does not reach Studio');
+    assert.equal(label(model, violation.time), '09:10', 'Runtime violations cannot move the Studio clock');
+    assert.deepEqual([...violation.violation.objects], ['parts'], 'Runtime violations cannot identify affected Studio objects');
+    assert.equal(status(model.taskById.get('seal'), 551), 'active', 'A dependent task is not scheduled by the package');
+
+    // A schedule the package rejects blocks playback, and says which problem did it.
+    const late = JSON.parse(files.start);
+    late.simulation.process.tasks[1].start = '09:05';
+    const blocked = resolve({ ...files, start: JSON.stringify(late) }).model;
+    assert.equal(blocked.blocked?.metric_id, BLOCKING, 'A dependency violation does not block playback');
+    assert.equal(BLOCKING, 'temporal.scheduling.dependency_violation');
+    assert.equal(model.blocked, null, 'Playback is blocked without a dependency violation');
+
+    // A file that cannot be read is a fault with a place, not a crash.
+    assert.deepEqual([resolve({ ...files, start: '{ "simulation": ' }).fault.kind, resolve({ ...files, start: '{}' }).fault.kind], ['syntax', 'shape']);
+}
+
+async function assertStudioEditsWorkSpec() {
+    const { parse, rewrite } = await studioModule('source-tools.js');
+    const { item, setDependencies } = await studioModule('edit.js');
+    const files = projectFiles();
+    const document = parse(files.start);
+    setDependencies(item(document.simulation, 'task', 'seal'), { all: [], any: ['pack'] });
+    const saved = JSON.parse(rewrite(files.start, document)).simulation.process.tasks[1];
+    assert.deepEqual(saved.depends_on, { any: ['pack'] }, 'Task dependencies are not persisted from Model');
+    setDependencies(item(document.simulation, 'task', 'seal'), { all: ['pack'], any: [] });
+    assert.equal(rewrite(files.start, document), files.start, 'Setting a dependency back does not give the same file');
+}
+
+// Check now, for people who turn automatic checking off, must find exactly what an edit would.
+async function assertManualCheckMatchesAutomatic() {
+    loadPackageGlobals();
+    const { studio } = await studioModule('state.js');
+    const { change } = await studioModule('session.js');
+    const { resolve, BLOCKING } = await studioModule('run.js');
+    const { checkNow } = await studioModule('source.js');
+    const files = projectFiles();
+    const late = JSON.parse(files.start);
+    late.simulation.process.tasks[1].start = '09:05';
+    const edited = { ...files, start: JSON.stringify(late) };
+    Object.assign(studio, { project: { id: 'check', place: 'sample', seed: 1, settings: {}, files }, model: resolve(files).model, tracks: [], autoCheck: false });
+    change({ start: edited.start });
+    assert.equal(studio.model.blocked, null, 'An edit was checked although automatic checking is off');
+    checkNow();
+    assert.equal(studio.model.blocked?.metric_id, BLOCKING, 'Manual validation does not use the automatic validation path');
+    assert.deepEqual(studio.model.problems.map((p) => p.key), resolve(edited).model.problems.map((p) => p.key), 'Manual validation does not use the automatic validation path');
+    Object.assign(studio, { project: null, model: null, tracks: null, autoCheck: true });
+}
+
+async function run() {
     const playgroundHtml = readText(playgroundHtmlPath);
     assert.match(
         playgroundHtml,
@@ -176,67 +251,63 @@ function run() {
         /<script src="\/packages\/workspec\/state-visuals\.js(?:\?v=[^"]+)?" defer><\/script>/,
         'Playground is not loading the shared state visual resolver'
     );
-    assert.match(
-        playgroundHtml,
-        /<script src="\/assets\/js\/playground\/playground-editor-workspace\.js\?v=[^"]+" defer><\/script>/,
-        'Playground is not loading the WorkSpec Editor'
-    );
+    assert.deepEqual(require(studioPagePath).check(), [], 'The Studio page does not list every module with one version');
+    assert.match(playgroundHtml, /<script type="module" src="\/assets\/js\/studio\/app\.js\?v=[^"]+"><\/script>/, 'Playground is not loading Studio');
 
-    const studioShell = readText(playgroundShellPath);
-    const projectStore = readText(playgroundProjectsPath);
-    const scriptEditor = readText(playgroundScriptEditorPath);
-    const legacyEditor = readText(playgroundLegacyEditorPath);
-    const metricsEditor = readText(playgroundMetricsEditorPath);
-    const validationPanel = readText(playgroundValidationPath);
-    const objectEditor = readText(playgroundObjectsPath);
-    for (const workspace of ['Projects', 'Model', 'Editor', 'Simulate', 'Assets']) {
-        assert.match(studioShell, new RegExp(`workspaceButton\\([^\\n]+['"]${workspace}['"]`), `Studio is missing the ${workspace} workspace`);
-    }
-    assert.match(studioShell, /aria-label="Model views"/, 'Visual views are not grouped under Model');
-    for (const [viewId, viewLabel] of [['process', 'Process'], ['objects', 'Objects'], ['physical', 'Physical'], ['digital', 'Digital'], ['displays', 'Displays']]) {
-        assert.match(studioShell, new RegExp(`\\['${viewId}',`), `Model is missing its ${viewLabel} view`);
-    }
-    for (const file of ['start.workspec.json', 'changes.workspec.js', 'constraints.workspec.js', 'generator.workspec.js']) assert.match(projectStore, new RegExp(file.replace(/\./g, '\\.')), `Project persistence is missing ${file}`);
-    for (const label of ['Starting State', 'Changes', 'Generator', 'Constraints', 'Constraint Library']) assert.match(scriptEditor, new RegExp(`'${label}'`), `Editor is missing ${label}`);
-    assert.match(scriptEditor, /workSpecChangesEditor/, 'Changes are not project-backed');
-    assert.match(scriptEditor, /workSpecGeneratorEditor/, 'Generator is not project-backed');
-    assert.match(scriptEditor, /constraintSource/, 'Runtime constraint source is not available to Studio');
+    const sources = Object.fromEntries(require(studioPagePath).modules().map((file) => [file.replace('/assets/js/studio/', ''), readText(path.join(repoRoot, 'web', file))]));
+    const everything = Object.values(sources).join('\n');
+    const { SCREENS, VIEWS, SOURCES } = await studioModule('state.js');
+    assert.deepEqual(SCREENS.map(([, name]) => name), ['Model', 'Editor', 'Simulate', 'Assets'], 'Studio is missing a workspace');
+    assert.match(sources['shell.js'], /btn\('screen', 'Projects'/, 'Studio is missing the Projects workspace');
+    assert.deepEqual(VIEWS.model, [['process', 'Process'], ['objects', 'Objects'], ['physical', 'Physical'], ['digital', 'Digital'], ['displays', 'Displays']], 'Model is missing a view');
+    assert.match(sources['shell.js'], /'Model views'/, 'Visual views are not grouped under Model');
+    const { FILE } = await studioModule('project-files.js');
+    assert.deepEqual(Object.values(FILE).sort(), ['changes.workspec.js', 'constraints.workspec.js', 'generator.workspec.js', 'start.workspec.json'], 'Project persistence is missing a file');
+    assert.deepEqual(SOURCES.map(([, name]) => name), ['Starting State', 'Changes', 'Generator', 'Constraints', 'Constraint Library'], 'Editor is missing a source');
     declarationNames.forEach((name) => {
-        assert.match(scriptEditor, new RegExp(name.replace(/\./g, '\\.')), `Studio is not loading ${name}`);
+        assert.ok(sources['monaco.js'].includes(name.replace(/\.d\.ts$/, '')), `Studio is not loading ${name}`);
         assertMirrored(
             path.join(repoRoot, 'packages', 'workspec', name),
             path.join(repoRoot, 'web', 'packages', 'workspec', name)
         );
     });
-    assert.doesNotMatch(scriptEditor, /const (?:CHANGES|GENERATOR|CONSTRAINTS)_TYPES/, 'Studio still embeds WorkSpec declarations');
-    assert.equal((legacyEditor.match(/WorkSpecProjectValidator\.validateProject\(/g) || []).length, 1, 'Studio validation must call the project validator from one place');
-    assert.match(legacyEditor, /function runManualValidation\(\) \{\s*return validateJSON\(\{ force: true \}\);\s*\}/, 'Manual validation does not use the automatic validation path');
-    assert.match(legacyEditor, /precomputedRun = \(\) => window\.WorkSpecStudioRun\.get\(/, 'Studio validation does not reuse the shared run');
-    assert.doesNotMatch(legacyEditor, /runtime\.problems\.filter\([^\n]+startsWith/, 'Studio still filters runtime problems by metric prefix');
-    assert.match(metricsEditor, /Legacy built-in Metrics Catalog checks are not authoritative for WorkSpec 2\.2/, 'Metrics Editor does not identify its legacy 2.2 limitation');
-    assert.match(metricsEditor, /metric\.source === 'custom'/, 'Metrics Editor still runs legacy built-in metrics for WorkSpec 2.2');
-    assert.match(validationPanel, /workSpecTimeController\?\.setTime/, 'Runtime violations cannot move the Studio playback clock');
-    assert.match(validationPanel, /violation\.objects/, 'Runtime violations cannot identify affected Studio objects');
-    assert.match(scriptEditor, /registerCodeActionProvider/, 'Starting State corrections are not exposed as code actions');
-    assert.match(studioShell, /data-open-changes-task/, 'Process view does not expose Changes handler references');
-    assert.match(studioShell, /data-open-changes-object/, 'Object view does not expose Changes helper references');
-    assert.match(studioShell, /help\.tutorial/, 'The current Studio shell does not expose the guided tutorial');
-    assert.doesNotMatch(scriptEditor, /new Function|\beval\s*\(/, 'Studio must not execute authored JavaScript directly');
-    assert.doesNotMatch(playgroundHtml, />Interactions</, 'Model must not expose legacy task interactions');
-    assert.doesNotMatch(playgroundHtml, /task-add-interaction-btn/, 'Task editor must not offer legacy interactions in Starting State');
-    assert.match(objectEditor, /const dependencyText = document\.getElementById\('task-depends-input'\)\.value\.trim\(\);/, 'Task dependencies are not read from the Model task form');
-    assert.match(objectEditor, /depends_on: dependsOn\b/, 'Task dependencies are not persisted from Model');
-    assertPlaybackValidationObserverIsNonReentrant();
+    assert.doesNotMatch(everything, /const (?:CHANGES|GENERATOR|CONSTRAINTS)_TYPES/, 'Studio still embeds WorkSpec declarations');
+    assert.equal((everything.match(/\.validateProject\(/g) || []).length, 1, 'Studio validation must call the project validator from one place');
+    // upgrade.js runs a project that is not open yet, to prove an update changes no outcome.
+    assert.deepEqual(Object.keys(sources).filter((name) => /\.runProject\(/.test(sources[name])).sort(), ['run.js', 'upgrade.js'], 'Studio must run the open project from one place');
+    assert.doesNotMatch(everything, /problems\.filter\([^\n]{0,40}metric_id\.startsWith/, 'Studio filters problems by metric prefix');
+    await assertStudioRunsThePackage();
+    await assertStudioEditsWorkSpec();
+    await assertManualCheckMatchesAutomatic();
+
+    // Rules kept in project settings still run. A built-in entry in an old catalogue does not.
+    const { readRules } = await studioModule('custom-rules.js');
+    assert.deepEqual(readRules({ customMetrics: { catalog: JSON.stringify([{ id: 'custom.mine', source: 'custom', function: 'mine' }, { id: 'resource.flow.negative_stock' }]) } }).rules.map((rule) => rule.id), ['custom.mine'], 'Studio runs legacy built-in metrics');
+
+    assert.match(sources['source.js'], /registerCodeActionProvider/, 'Starting State corrections are not exposed as code actions');
+    assert.match(sources['views/process.js'], /data-act="show-changes"/, 'Process view does not expose the Changes of a task');
+    assert.match(sources['views/task-panel.js'], /changesSection\(/, 'Inspector does not show the Changes of a task');
+    assert.match(sources['views/task-changes.js'], /edit-changes/, 'Inspector does not expose Changes references');
+    assert.match(sources['run.js'], /\.compileChanges\(/, 'Studio does not take the effects of Changes from the package');
+    assert.match(sources['app.js'], /run\('tutorial'\)/, 'Studio does not expose the guided tutorial');
+    // Authored JavaScript runs in the package runtime. The one exception is a custom rule, which
+    // runs in a worker that has lost the network and storage first.
+    for (const [name, text] of Object.entries(sources)) {
+        if (name !== 'custom-rules.js') assert.doesNotMatch(text, /new Function|\beval\s*\(/, `${name} executes authored JavaScript directly`);
+    }
+    const worker = sources['custom-rules.js'].match(/const WORKER = `([\s\S]*?)`;/)[1];
+    assert.doesNotMatch(sources['custom-rules.js'].replace(worker, ''), /new Function|\beval\s*\(/, 'Custom rules run outside their worker');
+    for (const name of ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'importScripts', 'indexedDB', 'caches']) assert.ok(worker.indexOf(`'${name}'`) >= 0 && worker.indexOf(`'${name}'`) < worker.indexOf('new Function'), `A custom rule can reach ${name}`);
+    for (const name of ['views/process.js', 'views/inspector.js', 'views/task-panel.js', 'views/object-panel.js', 'views/panel-parts.js']) assert.doesNotMatch(sources[name], /\binteractions?\b/, `${name} offers legacy task interactions`);
 
     const tutorial = JSON.parse(readText(tutorialContentPath));
-    assert.equal(tutorial.steps.length, 8, 'The first-run tutorial should remain a short progressive path');
     assert.deepEqual(tutorial.steps.map(step => step.id), [
-        'starting_state', 'edit_starting_state', 'validate_starting_state', 'add_change',
-        'simulate', 'inspect_constraint', 'violate_constraint', 'generator_optional'
+        'look', 'boxes', 'shelf', 'kits', 'task', 'use', 'make', 'run',
+        'rule', 'break', 'why', 'fix', 'generator', 'heat', 'warm', 'files', 'end'
     ]);
-    assert.equal(tutorial.steps[0].initial_json.simulation.schema_version, '2.2', 'Tutorial is not WorkSpec 2');
-    assert.doesNotMatch(JSON.stringify(tutorial), /\"interactions\"\s*:/, 'Tutorial teaches legacy task interactions');
-    assert.match(tutorial.steps.at(-1).instructions, /Generator[\s\S]*optional|optional[\s\S]*Generator/, 'Tutorial does not explain that Generator is optional');
+    assert.ok(tutorial.steps.every((step) => step.text.split(/\s+/).length <= 40), 'A tutorial step has too much to read');
+    assert.equal(JSON.parse(tutorial.steps[0].files.start).simulation.schema_version, '2.2', 'Tutorial is not WorkSpec 2');
+    assert.doesNotMatch(tutorial.steps.map((step) => Object.values(step.files || {}).join('\n')).join('\n'), /"interactions"\s*:/, 'Tutorial teaches legacy task interactions');
 
     const migrateCli = readText(migrateCliPath);
     assert.match(
@@ -304,4 +375,4 @@ function run() {
     process.stdout.write('✓ playground integration uses package-backed WorkSpec runtime\n');
 }
 
-run();
+run().catch((error) => { console.error(error); process.exitCode = 1; });
