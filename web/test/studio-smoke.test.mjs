@@ -59,10 +59,15 @@ let server;
 let url;
 before(async () => {
   server = createServer(async (q, r) => {
-    const path = normalize(join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname)));
+    let path = normalize(join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname)));
     try {
       if (!path.startsWith(ROOT)) throw 0;
-      const body = await readFile(path);
+      /* As the live site does: /studio is studio.html. */
+      const body = await readFile(path).catch((error) => {
+        if (extname(path)) throw error;
+        path += '.html';
+        return readFile(path);
+      });
       r.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' });
       r.end(body);
     } catch {
@@ -71,7 +76,7 @@ before(async () => {
     }
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
-  url = `http://localhost:${server.address().port}/playground.html`;
+  url = `http://localhost:${server.address().port}/studio`;
 });
 after(() => {
   server?.closeAllConnections();
@@ -135,6 +140,13 @@ visit('a first visit plays a sample in two clicks, with one playhead', async (pa
     ['.tl .head-line', '.strip .head-line'].map((q) => document.querySelector(q).getBoundingClientRect().left)
   );
   assert.ok(Math.abs(above - below) < 1, `The playheads are ${Math.abs(above - below)}px apart`);
+});
+
+visit('the old address arrives at /studio with everything that followed it', async (page) => {
+  await page.goto(url.replace(/studio$/, 'playground?from=old#here'));
+  await page.waitForFunction(() => document.body.dataset.ready);
+  const { pathname, search, hash } = new URL(page.url());
+  assert.deepEqual([pathname, search, hash], ['/studio', '?from=old', '#here']);
 });
 
 visit('an edit breaks a constraint; its moment, and the fix, are each one click away', async (page) => {

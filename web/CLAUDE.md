@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with th
 
 ## Frontend Overview
 
-The UAW web frontend is a static site built with vanilla JavaScript and CSS, with no framework and no build step. It serves WorkSpec Studio (`playground.html`), the documentation, category browsing, and article rendering.
+The UAW web frontend is a static site built with vanilla JavaScript and CSS, with no framework and no build step. It serves WorkSpec Studio (`studio.html`, at `/studio` on the live site), the documentation, category browsing, and article rendering.
 
 ## Local Development
 
@@ -16,12 +16,12 @@ python -m http.server 8000
 
 ### Access Points
 - **Main site**: http://localhost:8000/
-- **Playground**: http://localhost:8000/playground.html  
+- **WorkSpec Studio**: http://localhost:8000/studio.html (the live site serves it at `/studio`, and `/playground` sends old links there)
 - **Documentation**: http://localhost:8000/docs/
 - **Categories**: http://localhost:8000/technology/, /manufacturing/, etc.
 
 ### Testing Protocol
-1. **WorkSpec Studio**: Run `npm run test:studio`. Then open playground.html, open a sample, press Play, change a task, and check the Problems count
+1. **WorkSpec Studio**: Run `npm run test:studio`. Then open studio.html, open a sample, press Play, change a task, and check the Problems count
 2. **Navigation**: Test category navigation and article links
 3. **Responsive design**: Check mobile/desktop layouts
 4. **JavaScript console**: Verify no errors on page load
@@ -40,7 +40,8 @@ web/
 ├── docs/              # Documentation pages
 ├── [categories]/      # Technology, manufacturing, healthcare, etc.
 ├── index.html         # Main landing page
-└── playground.html    # WorkSpec Studio
+├── studio.html        # WorkSpec Studio, served at /studio
+└── playground.html    # Sends old links to /studio
 ```
 
 ### CSS Architecture
@@ -60,7 +61,7 @@ web/
 ## Key Features
 
 ### WorkSpec Studio
-`playground.html` holds the page frame. Everything else is drawn by the modules in `assets/js/studio/`.
+`studio.html` holds the page frame. Link to it as `/studio`, without `.html`. Everything else is drawn by the modules in `assets/js/studio/`.
 
 | Module | Job |
 |---|---|

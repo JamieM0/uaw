@@ -10,7 +10,7 @@ At its core is **WorkSpec**: a format for describing a world, defining how that 
 
 **WorkSpec Studio** is the visual authoring and inspection environment built on top of that core.
 
-[Try WorkSpec Studio](https://universalautomation.wiki/playground.html) · [Explore UAW](https://universalautomation.wiki) · [WorkSpec package](packages/workspec)
+[Try WorkSpec Studio](https://universalautomation.wiki/studio) · [Explore UAW](https://universalautomation.wiki) · [WorkSpec package](packages/workspec)
 
 ---
 
@@ -211,7 +211,7 @@ Studio currently brings together:
 
 Studio is intentionally not the definition of WorkSpec. The format, runtime, validator, and playback model are designed so they can also be used headlessly or embedded in other tools.
 
-[Open WorkSpec Studio](https://universalautomation.wiki/playground.html)
+[Open WorkSpec Studio](https://universalautomation.wiki/studio)
 
 ## CLI
 

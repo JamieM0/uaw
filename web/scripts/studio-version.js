@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Gives every Studio file a new cache tag, and lists every module in the page's import map.
 
-   node web/scripts/studio-version.js 20270115a   stamp playground.html with a new version
+   node web/scripts/studio-version.js 20270115a   stamp studio.html with a new version
    node web/scripts/studio-version.js --check     fail if a module is missing or versions differ
 
    The import map is what lets one tag reach every module: the modules import each other by plain
@@ -12,7 +12,7 @@ const fs = require('node:fs'),
   path = require('node:path');
 
 const web = path.resolve(__dirname, '..'),
-  page = path.join(web, 'playground.html');
+  page = path.join(web, 'studio.html');
 const walk = (dir) =>
   fs
     .readdirSync(dir, { withFileTypes: true })
@@ -26,7 +26,7 @@ function modules() {
 }
 function importMap(html) {
   const found = html.match(/<script type="importmap">([\s\S]*?)<\/script>/);
-  if (!found) throw new Error('playground.html has no import map.');
+  if (!found) throw new Error('studio.html has no import map.');
   return JSON.parse(found[1]).imports;
 }
 function check(html = fs.readFileSync(page, 'utf8')) {

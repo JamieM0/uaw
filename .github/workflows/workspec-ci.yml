@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "web/assets/**"
+      - "web/studio.html"
       - "web/playground.html"
       - "web/scripts/**"
       - "web/test/**"
@@ -18,6 +19,7 @@ on:
       - main
     paths:
       - "web/assets/**"
+      - "web/studio.html"
       - "web/playground.html"
       - "web/scripts/**"
       - "web/test/**"

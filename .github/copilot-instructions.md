@@ -22,7 +22,7 @@ Always reference these instructions first and fallback to search or bash command
 - **ALWAYS build content first** using the routines above
 - Serve locally: `cd web && python3 -m http.server 8000`
 - Access main site: http://localhost:8000/
-- Access playground: http://localhost:8000/playground.html
+- Access WorkSpec Studio: http://localhost:8000/studio.html (`/studio` on the live site)
 - The playground is WorkSpec Studio: samples, editing, validation, and playback
 
 ### Key File Locations:
@@ -37,7 +37,7 @@ Always reference these instructions first and fallback to search or bash command
 ## Validation
 
 ### Manual Testing Requirements:
-- **ALWAYS test the playground after making changes**: Load http://localhost:8000/playground.html, open a sample, press Play, and check that the header shows "No problems"
+- **ALWAYS test the playground after making changes**: Load http://localhost:8000/studio.html, open a sample, press Play, and check that the header shows "No problems"
 - **Test basic web functionality**: Navigate to main site, check that CSS/JS loads correctly
 - **Verify Python scripts**: Run `python3 -m py_compile` on any modified Python files
 - **Test article generation**: Create a simple flow using `flow-maker.py` with a basic topic
@@ -121,7 +121,8 @@ Always reference these instructions first and fallback to search or bash command
 │   └── flow/                         # Generated content (UUID directories)
 ├── web/                              # Static website files
 │   ├── assets/                       # CSS, JS, images, data files
-│   ├── playground.html               # WorkSpec Studio
+│   ├── studio.html                   # WorkSpec Studio, served at /studio
+│   ├── playground.html               # Sends old links to /studio
 │   └── index.html                    # Main site
 ├── templates/                        # Jinja2 HTML templates
 ├── metrics/                          # Validation rules and persona definitions

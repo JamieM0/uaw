@@ -20,7 +20,7 @@ const packageMigratorPath = path.join(repoRoot, 'packages', 'workspec', 'workspe
 const webValidatorPath = path.join(repoRoot, 'web', 'packages', 'workspec', 'workspec-validator.js');
 const webRuntimePath = path.join(repoRoot, 'web', 'packages', 'workspec', 'workspec-runtime.js');
 const webMigratorPath = path.join(repoRoot, 'web', 'packages', 'workspec', 'workspec-migrate-v1-to-v2.js');
-const playgroundHtmlPath = path.join(repoRoot, 'web', 'playground.html');
+const playgroundHtmlPath = path.join(repoRoot, 'web', 'studio.html');
 const migrateCliPath = path.join(repoRoot, 'web', 'scripts', 'workspec-migrate.js');
 const studioPath = path.join(repoRoot, 'web', 'assets', 'js', 'studio');
 const studioModule = (name) => import(pathToFileURL(path.join(studioPath, name)));
