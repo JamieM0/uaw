@@ -1,13 +1,15 @@
 /* The inspector for a location. */
 import { layers, nameOf, layerOf, plan, sized, setShape } from './physical.js';
 import { studio, edit } from '../session.js';
-import { exists, whereIs, label, value, ppu } from '../model.js';
+import { exists, whereIs, label, ppu } from '../model.js';
 import { field, input, select, group, icon, btn, check } from '../ui.js';
 import { html } from '../html.js';
 import { head, idField, nameField, pair, props, refuse, section } from './panel-parts.js';
-import { symbol, plural, showAs } from '../format.js';
+import { symbol, plural } from '../format.js';
 import { performerMark, glyph } from '../parts.js';
 import * as edits from '../edit.js';
+import { describe } from './emoji-picker.js';
+import { nowText } from './objects.js';
 import { menu } from '../layers.js';
 
 /* ---------- The panel for a location ---------- */
@@ -63,14 +65,14 @@ export function panel(model, location) {
   );
   return html`${head(
       html`${symbol(location.emoji) ? `${symbol(location.emoji)}\u2002` : ''}${nameOf(location)}`,
-      `Location, ${plural(here.length, 'object')} at ${label(model, time)}`
+      `Location, ${plural(here.length, 'object')}`
     )}
     <div class="side-body">
       ${section(
         'place-about',
         'Properties',
         html`${props(
-            nameField(location.emoji, location.name),
+            nameField(location.emoji, location.name, describe('location', location.id)),
             idField(location.id),
             pair('Position', size('x', 'From the left', 'X'), size('y', 'From the top', 'Y')),
             pair('Size', size('width', 'Width', 'W'), size('height', 'Depth', 'D')),
@@ -119,9 +121,7 @@ export function panel(model, location) {
                           ? performerMark(model.everyone.find((performer) => performer.id === object.id))
                           : glyph(object)
                       }<span class="cut">${model.nameOf(object.id)}</span
-                      ><span class="t"
-                        >${showAs('state', value(model, object.id, 'state', time) ?? object.properties?.state ?? '')}</span
-                      >
+                      ><span class="t">${nowText(model, object, time)}</span>
                     </button>
                   </li>`
               )}

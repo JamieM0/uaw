@@ -322,16 +322,36 @@ export function findPath(doc, kind, id, inner) {
   }
   return null;
 }
-/* What the cursor is inside, as { kind, id } or null. */
-export function thingAt(tree, offset) {
+/* The place the cursor is inside, as { kind, id, path, node } or null. */
+export function placeAt(tree, offset) {
   for (const [kind, places] of Object.entries(PLACES))
     for (const place of places) {
       const list = nodeAt(tree, ['simulation', ...place]);
       if (list?.type !== 'array') continue;
-      const item = list.items.find((n) => offset >= n.start && offset <= n.end);
-      const id = item?.type === 'object' && item.props.find((event) => event.key === 'id')?.node.value;
-      if (id) return { kind, id };
+      const index = list.items.findIndex((n) => offset >= n.start && offset <= n.end);
+      const node = list.items[index];
+      const id = node?.type === 'object' && node.props.find((event) => event.key === 'id')?.node.value;
+      if (id) return { kind, id, path: ['simulation', ...place, index], node };
     }
+  return null;
+}
+/* What the cursor is inside, as { kind, id } or null. */
+export function thingAt(tree, offset) {
+  const place = placeAt(tree, offset);
+  return place && { kind: place.kind, id: place.id };
+}
+/* The name of the field whose text the cursor is in, or null when it is in no text. */
+export function fieldAt(node, offset, name = '') {
+  if (offset <= node.start || offset >= node.end) return null;
+  if (node.type === 'string') return name;
+  const inside =
+    node.type === 'object'
+      ? node.props.map((member) => [member.node, member.key])
+      : (node.items || []).map((item) => [item, name]);
+  for (const [child, key] of inside) {
+    const found = fieldAt(child, offset, key);
+    if (found !== null) return found;
+  }
   return null;
 }
 /* Paths whose value differs, outermost first where one side is missing. */

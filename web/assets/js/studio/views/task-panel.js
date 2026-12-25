@@ -3,13 +3,15 @@ import { performersOf, performerOptions } from './performers.js';
 import { STATUS_WORDS, between, status, DAY, label } from '../model.js';
 import { editable, studio, openProblems, edit } from '../session.js';
 import * as edits from '../edit.js';
-import { clockAt, dayName, readDay, readDuration, writeDay } from '../calendar.js';
+import { clockAt, dayName, readDay, writeDay } from '../calendar.js';
 import { html } from '../html.js';
 import { head, byName, nowhere, idField, nameField, props, refuse, section } from './panel-parts.js';
-import { humanise, minutes, parseClock } from '../format.js';
+import { humanise, parseClock } from '../format.js';
 import { icon, field, input, group, select, pick, btn, area } from '../ui.js';
 import { changesSection } from './task-changes.js';
+import { lengthField, typedLength } from './length-field.js';
 import { pickTask } from './task-picker.js';
+import { describe } from './emoji-picker.js';
 import { toast, dialog } from '../layers.js';
 
 /* ---------- A task ---------- */
@@ -65,7 +67,7 @@ export function taskPanel(model, task) {
   const starts = task.scheduled ? clockAt(model.frame, task.start) : '';
   const then = model.tasks.filter((other) => other.all.includes(task.id) || other.any.includes(task.id));
   const about = props(
-    nameField(raw.emoji, task.name),
+    nameField(raw.emoji, task.name, describe('task', task.id)),
     idField(task.id),
     task.chosen
       ? group('Performer', html`<p class="as-value">Chosen at run time, in the source</p>`)
@@ -139,19 +141,22 @@ export function taskPanel(model, task) {
       ? field('Start time', input('start', starts, { placeholder: '09:30' }))
       : raw.start != null
         ? group(
-            'Not before',
+            'Start time',
             html`<div class="with-end">
-              ${input('start', starts, { label: 'Not before' })}${btn('start-asap', '', {
-                icon: 'x',
-                cls: 'icon',
-                label: 'Start as soon as it can'
+              ${input('start', starts, { label: 'Start time' })}${btn('start-asap', 'As soon as it can', {
+                cls: 'line',
+                title: 'Take away its own start time, so it starts when what it waits for has finished'
               })}
             </div>`
           )
         : '',
-    field(
+    group(
       'Duration',
-      input('duration', task.scheduled ? minutes(task.end - task.start) : String(raw.duration ?? ''))
+      lengthField({
+        set: 'duration',
+        minutes: task.scheduled ? task.end - task.start : task.duration || null,
+        text: String(raw.duration ?? '')
+      })
     ),
     field(
       'Ends',
@@ -312,10 +317,10 @@ export const acts = {
     })
 };
 export const sets = {
-  duration: (value) => {
-    const n = readDuration(value);
-    if (!(n > 0)) return refuse('Enter a length of time, such as 30 or 1h 15m.');
-    onTask((raw) => edits.setDuration(raw, n));
+  duration: (_, box) => {
+    const { minutes, unit } = typedLength(box);
+    if (!(minutes > 0)) return refuse('Enter a length of time, such as 30 or 1h 15m.');
+    onTask((raw, task, sim) => edits.setDuration(raw, minutes, sim, unit));
   },
   ends: (value) => {
     const clock = parseClock(value);
@@ -323,7 +328,7 @@ export const sets = {
     if (clock == null) return refuse('Enter a time, such as 14:30.');
     let end = Math.floor(task.start / DAY) * DAY + clock;
     while (end <= task.start) end += DAY;
-    onTask((raw) => edits.setDuration(raw, end - task.start));
+    onTask((raw, _, sim) => edits.setDuration(raw, end - task.start, sim));
   },
   start: (value) => {
     const clock = parseClock(value);

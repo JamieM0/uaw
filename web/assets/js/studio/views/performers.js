@@ -5,6 +5,7 @@ import { field, input, select } from '../ui.js';
 import { ask, menu, toast } from '../layers.js';
 import { humanise, plural } from '../format.js';
 import { addObject, isPerformer, item, setAt } from '../edit.js';
+import { idLine, watchLine } from './naming.js';
 
 /* The option that means "someone who is not in the list yet". It can never be an ID. */
 export const NEW = '+new';
@@ -22,9 +23,16 @@ function hire(sim, name) {
   return known?.id || addObject(sim, { name: name.trim(), type: 'actor' }, studio.project.settings);
 }
 
+/* The ID of the person that a name means: someone who is there already, or the one who would be added. */
+const idOfPerson = (name) => hire(structuredClone(studio.model.sim), name);
+
 /* ---------- In the New task dialog ---------- */
 const nameField = (label, hint) =>
-  field(label, input(null, '', { name: 'person', placeholder: 'For example, Baker', max: 120 }), { hint });
+  field(
+    label,
+    html`${input(null, '', { name: 'person', placeholder: 'For example, Baker', max: 120 })}${idLine('person')}`,
+    { hint }
+  );
 export const performerFields = (people, chosen) =>
   people.length
     ? html`${field(
@@ -38,6 +46,7 @@ export const performerFields = (people, chosen) =>
    pointer, because someone who moves through the list with the keyboard may only be passing. */
 export function watchPerformer(form) {
   let pointed = false;
+  watchLine(form, 'person', idOfPerson);
   form.addEventListener('pointerdown', () => (pointed = true));
   form.addEventListener('keydown', () => (pointed = false));
   $('[name=performer]', form)?.addEventListener('change', (event) => {
@@ -107,7 +116,8 @@ async function newPerformer(taskId) {
     label: 'Name',
     placeholder: 'For example, Baker',
     hint: `They are added to Objects as an actor, and given ${work}.`,
-    yes: 'Add performer'
+    yes: 'Add performer',
+    idOf: idOfPerson
   });
   if (!name) return render();
   edit((sim) => give(sim, taskId, hire(sim, name)), { flash: true });

@@ -201,6 +201,7 @@ const named = async (question, taken) =>
   editable() &&
   ask({
     ...question,
+    idOf: slug,
     check: (value) =>
       !slug(value)
         ? 'Use at least one letter or number.'

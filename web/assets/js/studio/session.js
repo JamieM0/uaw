@@ -128,10 +128,17 @@ const settle = (files, options) => {
   hooks.text(files, options);
   if (!options.stored) store.touch({ typed: options.typed });
 };
-/* next: the files that change. key: edits with the same key close together count as one. */
+/* next: the files that change. key: edits with the same key close together count as one. was: what was
+   selected before, for an edit that gives the selected thing another ID. */
 export function change(next, options = {}) {
   const files = studio.project.files;
-  const entry = { files: {}, selection: studio.selection, key: options.key, at: Date.now() };
+  const entry = {
+    files: {},
+    selection: options.was || studio.selection,
+    then: options.was && studio.selection,
+    key: options.key,
+    at: Date.now()
+  };
   for (const part in next)
     if (next[part] !== files[part]) {
       entry.files[part] = [files[part], next[part]];
@@ -207,7 +214,9 @@ function travel(from, to, side) {
   for (const key in entry.files) studio.project.files[key] = entry.files[key][side];
   settle(Object.keys(entry.files), { flash: true });
   recompute();
-  if (entry.selection && side === 0) studio.selection = entry.selection;
+  const chosenThen = side ? entry.then : entry.selection;
+  if (chosenThen) studio.selection = chosenThen;
+  if (chosenThen?.kind === 'display') studio.displayId = chosenThen.id;
   tidy();
   render();
   toast(`${side ? 'Redone' : 'Undone'}: ${named(entry)}.`);

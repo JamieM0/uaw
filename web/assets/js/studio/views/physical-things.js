@@ -1,5 +1,5 @@
 /* Where the things in a location are drawn. */
-import { remPixels, textWidth, picked, performerMark, glyph } from '../parts.js';
+import { remPixels, textWidth, token, picked, performerMark, glyph } from '../parts.js';
 import { artFor } from '../pictures.js';
 import { value } from '../model.js';
 import { clamp, show } from '../format.js';
@@ -24,7 +24,8 @@ export function arrange(model, list, space, slots, time, carried) {
             ? 3
             : 2;
   const sorted = [...list].sort((a, b) => rank(a) - rank(b));
-  const nameWidth = (object) => textWidth(model.nameOf(object.id), 12 * px, 420);
+  const regular = token('--regular');
+  const nameWidth = (object) => textWidth(model.nameOf(object.id), 12 * px, regular);
   const pad = 6;
   const innerWidth = space.w - pad * 2;
   const fullHeight = space.h - pad * 2;

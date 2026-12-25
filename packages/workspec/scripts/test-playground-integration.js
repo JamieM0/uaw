@@ -301,15 +301,13 @@ async function run() {
     for (const name of ['views/process.js', 'views/inspector.js', 'views/task-panel.js', 'views/object-panel.js', 'views/panel-parts.js']) assert.doesNotMatch(sources[name], /\binteractions?\b/, `${name} offers legacy task interactions`);
 
     const tutorial = JSON.parse(readText(tutorialContentPath));
-    assert.equal(tutorial.steps.length, 8, 'The first-run tutorial should remain a short progressive path');
     assert.deepEqual(tutorial.steps.map(step => step.id), [
-        'starting_state', 'draw_place', 'add_task', 'add_change',
-        'simulate', 'add_constraint', 'violate_constraint', 'ready'
+        'look', 'boxes', 'shelf', 'kits', 'task', 'use', 'make', 'run',
+        'rule', 'break', 'why', 'fix', 'generator', 'heat', 'warm', 'files', 'end'
     ]);
-    assert.ok(tutorial.steps.every((step) => step.open.screen !== 'editor'), 'A tutorial step needs the code editor');
+    assert.ok(tutorial.steps.every((step) => step.text.split(/\s+/).length <= 40), 'A tutorial step has too much to read');
     assert.equal(JSON.parse(tutorial.steps[0].files.start).simulation.schema_version, '2.2', 'Tutorial is not WorkSpec 2');
     assert.doesNotMatch(tutorial.steps.map((step) => Object.values(step.files || {}).join('\n')).join('\n'), /"interactions"\s*:/, 'Tutorial teaches legacy task interactions');
-    assert.match(tutorial.steps.at(-1).instructions, /Generator[\s\S]*Most projects never need it/, 'Tutorial does not explain that Generator is optional');
 
     const migrateCli = readText(migrateCliPath);
     assert.match(

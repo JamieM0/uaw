@@ -1,6 +1,6 @@
 /* Edits to the Starting State. Every function changes a copy of the simulation it is given and
    leaves fields it does not know about alone. source-tools.js then writes the smallest change to the text. */
-import { DAY, writeStart, writeDuration } from './calendar.js';
+import { DAY, timeUnit, writeStart, writeDuration } from './calendar.js';
 import { humanise, slug, unique } from './format.js';
 
 const list = (holder, key) => (Array.isArray(holder[key]) ? holder[key] : (holder[key] = []));
@@ -201,14 +201,17 @@ const ensureType = (sim, type, settings) => {
 };
 
 /* ---------- Adding ---------- */
+/* id: the ID that a person chose for the new thing. Without it, the ID comes from the name. */
 export function addTask(
   sim,
   fields,
-  { name, performer, start, duration = 30, after = [], location, emoji },
+  { id: wanted, name, performer, start, duration = 30, unit, after = [], location, emoji },
   afterId
 ) {
   const items = tasksOf(sim);
-  const id = newId(sim, name, 'task', items);
+  const id = wanted || newId(sim, name, 'task', items);
+  /* Written the way the tasks beside it are. */
+  const beside = item(sim, 'task', afterId)?.duration ?? items.find((task) => task?.duration)?.duration;
   const at = performer && objectsOf(sim).find((o) => o.id === performer)?.location;
   return insertAfter(items, afterId, {
     id,
@@ -216,14 +219,14 @@ export function addTask(
     ...(emoji ? { emoji } : {}),
     ...(performer ? { actor_id: performer } : {}),
     ...(after.length ? { depends_on: after } : { start: writeStart(fields, start ?? 480) }),
-    duration: writeDuration(duration),
+    duration: writeDuration(duration, beside, timeUnit(sim), unit),
     ...(location || at ? { location: location || at } : {})
   });
 }
-export function addObject(sim, { name, type, location, emoji }, settings) {
+export function addObject(sim, { id: wanted, name, type, location, emoji }, settings) {
   ensureType(sim, type, settings);
   const items = objectsOf(sim);
-  const id = newId(sim, name, 'object', items);
+  const id = wanted || newId(sim, name, 'object', items);
   items.push({
     id,
     type,
@@ -267,9 +270,9 @@ export function addDigitalLocation(sim, { name, storage = 'file_system', ...box 
   });
   return id;
 }
-export function addDigitalObject(sim, { name, type = 'file', location, ...properties }) {
+export function addDigitalObject(sim, { id: wanted, name, type = 'file', location, ...properties }) {
   const items = digitalOf(sim, 'digital_objects');
-  const id = newId(sim, name, 'item', items);
+  const id = wanted || newId(sim, name, 'item', items);
   items.push({
     id,
     name: name || humanise(id),
@@ -576,6 +579,8 @@ export function dependents(sim, id) {
   }
   return out;
 }
+/* The earliest time that a start can say: 00:00 on the first day, except in a project with real dates. */
+export const earliest = (frame) => (frame.dated ? -Infinity : 0);
 /* The earliest moment its dependencies allow, or null when it has none. */
 export function ready(model, task) {
   const end = (id) => model.taskById.get(id)?.end;
@@ -583,20 +588,22 @@ export function ready(model, task) {
   const any = task.any.map(end).filter(Number.isFinite);
   return all.length || any.length ? Math.max(...all, any.length ? Math.min(...any) : -Infinity) : null;
 }
-/* Dragged to the end of what it waits for, a task goes back to "as soon as possible". Later than that, it gets a time of its own. */
+/* A task goes where it is put, on any performer and at any time. What that breaks is a Problem, and never a
+   reason to put it somewhere else. Only at the very moment when what it waits for has finished does it lose
+   its own time: then it starts as soon as it can. */
 export function moveTask(sim, model, id, start, performer) {
   const raw = item(sim, 'task', id);
   const task = model.taskById.get(id);
   if (!raw || !task) return;
   if (Number.isFinite(start) && start !== task.start) {
-    const from = ready(model, task);
-    if (from != null && start <= from) delete raw.start;
-    else raw.start = writeStart(model.frame, Math.max(0, start), raw.start);
+    if (start === ready(model, task)) delete raw.start;
+    else raw.start = writeStart(model.frame, start, raw.start);
   }
   if (performer !== undefined && performer !== task.performerId) setAt(raw, 'actor_id', performer);
 }
-export const setDuration = (raw, model) => {
-  raw.duration = writeDuration(model, raw.duration);
+/* typed: the unit that a person used for it, if one did. */
+export const setDuration = (raw, minutes, sim, typed) => {
+  raw.duration = writeDuration(minutes, raw.duration, timeUnit(sim), typed);
 };
 export const setStart = (raw, f, time) => {
   if (time == null) delete raw.start;

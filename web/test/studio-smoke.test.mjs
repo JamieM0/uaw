@@ -84,10 +84,20 @@ after(() => {
 });
 
 /* A fresh visitor with a profile on disk (private windows keep nothing), and a test that fails on any error the page reports. */
-const visit = (name, run, blocked, held) =>
-  test(name, { timeout: 60000 }, async () => {
+const visit = (name, run, blocked, held, asked = true, timeout = 60000) =>
+  test(name, { timeout }, async () => {
     const profile = await mkdtemp(join(tmpdir(), 'studio-smoke-'));
     const context = await ENGINE.launchPersistentContext(profile, OPTIONS);
+    /* The first launch asks how Studio should look. Here that is answered already, but a look that the
+       test chose stays. */
+    if (asked)
+      await context.addInitScript(() => {
+        try {
+          localStorage['workspec-studio-look'] ??= 'standard';
+        } catch {
+          /* A sandboxed frame has no storage. */
+        }
+      });
     const errors = [];
     await context.route(/googletagmanager|google-analytics/, (r) =>
       r.fulfill({ status: 200, contentType: 'text/javascript', body: '' })
@@ -120,6 +130,8 @@ const visit = (name, run, blocked, held) =>
       await rm(profile, { recursive: true, force: true });
     }
   });
+/* A visitor whom Studio has not asked yet. */
+const firstLaunch = (name, run) => visit(name, run, undefined, undefined, false);
 const load = async (page) => {
   await page.goto(url);
   await page.waitForFunction(() => document.body.dataset.ready);
@@ -142,11 +154,100 @@ visit('a first visit plays a sample in two clicks, with one playhead', async (pa
   assert.ok(Math.abs(above - below) < 1, `The playheads are ${Math.abs(above - below)}px apart`);
 });
 
+const lookNow = (page) =>
+  page.evaluate(() => [
+    document.documentElement.dataset.look || 'standard',
+    localStorage['workspec-studio-look'],
+    getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()
+  ]);
+const question = (page) => page.locator('.dialog.looks');
+
+firstLaunch('the first launch asks for a look once, shows both, and Escape keeps Standard', async (page) => {
+  assert.equal(await question(page).count(), 1);
+  assert.match(await question(page).innerText(), /change this later in Settings/);
+  /* Each example is drawn with the tokens of its own look. */
+  const grounds = await page
+    .locator('.look-show .sheet')
+    .evaluateAll((all) => all.map((node) => getComputedStyle(node).boxShadow));
+  assert.equal(new Set(grounds).size, 2);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.dialog').count(), 0);
+  assert.deepEqual((await lookNow(page)).slice(0, 2), ['standard', 'standard']);
+  await load(page);
+  assert.equal(await page.locator('.dialog').count(), 0);
+});
+
+firstLaunch('leaving the question alone keeps Standard, and it does not come back', async (page) => {
+  assert.equal(await question(page).count(), 1);
+  await load(page);
+  assert.equal(await page.locator('.dialog').count(), 0);
+  assert.deepEqual((await lookNow(page)).slice(0, 2), ['standard', 'standard']);
+});
+
+firstLaunch('one click chooses Standard', async (page) => {
+  await question(page).locator('[data-arg=standard]').click();
+  assert.equal(await page.locator('.dialog').count(), 0);
+  assert.deepEqual((await lookNow(page)).slice(0, 2), ['standard', 'standard']);
+});
+
+firstLaunch('one click chooses Quiet, and a reload has it before anything is painted', async (page) => {
+  const [, , before] = await lookNow(page);
+  await question(page).locator('[data-arg=quiet]').click();
+  assert.equal(await page.locator('.dialog').count(), 0);
+  const [look, kept, after] = await lookNow(page);
+  assert.deepEqual([look, kept], ['quiet', 'quiet']);
+  assert.notEqual(after, before);
+  /* Studio's own code is held back, so only the script in the head of the page can have set the look. */
+  let go;
+  const held = new Promise((done) => {
+    go = done;
+  });
+  await page.route(/studio\/app\.js/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: 'commit' });
+  await page.waitForSelector('#app', { state: 'attached' });
+  assert.deepEqual(await lookNow(page), ['quiet', 'quiet', after]);
+  assert.equal(await page.evaluate(() => document.body.dataset.ready), undefined);
+  go();
+  await page.waitForFunction(() => document.body.dataset.ready);
+  assert.equal(await page.locator('.dialog').count(), 0);
+});
+
+visit('Settings and Search change the look', async (page) => {
+  assert.equal(await page.locator('.dialog').count(), 0);
+  await page.evaluate(() => WorkSpecStudio.run('settings'));
+  await page.locator('.dialog [data-act=pick-look][data-arg=quiet]').click();
+  assert.equal(
+    await page.locator('.dialog [data-act=pick-look][data-arg=quiet]').getAttribute('aria-pressed'),
+    'true'
+  );
+  assert.deepEqual((await lookNow(page)).slice(0, 2), ['quiet', 'quiet']);
+  await page.locator('.dialog footer [data-act=dismiss]').click();
+  await load(page);
+  assert.equal((await lookNow(page))[0], 'quiet');
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('quiet');
+  await page.locator('#found').getByText('Change look').click();
+  assert.deepEqual((await lookNow(page)).slice(0, 2), ['standard', 'standard']);
+});
+
 visit('the old address arrives at /studio with everything that followed it', async (page) => {
   await page.goto(url.replace(/studio$/, 'playground?from=old#here'));
   await page.waitForFunction(() => document.body.dataset.ready);
   const { pathname, search, hash } = new URL(page.url());
   assert.deepEqual([pathname, search, hash], ['/studio', '?from=old', '#here']);
+});
+
+visit('before the run starts, an object shows the values it was written with', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('tutorial'));
+  await page.waitForFunction(() => WorkSpecStudio.studio.lesson);
+  await page.locator('#main').getByText('Objects', { exact: true }).first().click();
+  await page.locator('#main .rowlink').filter({ hasText: 'Boxes' }).first().click();
+  await page.waitForFunction(() =>
+    /Quantity\s*2/.test(document.querySelector('[data-key=object-now]')?.textContent || '')
+  );
 });
 
 visit('an edit breaks a constraint; its moment, and the fix, are each one click away', async (page) => {
@@ -979,7 +1080,7 @@ visit('a larger window shows more, not the same things larger', async (page) => 
   await page.locator('#head .health').click();
   await page.locator('.evidence').waitFor();
   const [facts, chart] = await page.evaluate(() =>
-    ['.versus', '.evidence'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON())
+    ['.pdet h2', '.evidence'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON())
   );
   assert.ok(chart.left >= facts.right, 'the values stand beside the facts');
 });
@@ -1016,11 +1117,15 @@ visit('every change and every broken rule names the task, or the Generator, that
   });
   await page.locator('#head .health').click();
   /* The chart of the value shows the limit that the rule reports, and the moment it was passed. */
-  assert.equal(await page.locator('.evidence .bound').innerText(), '49 kg needed');
-  assert.equal(await page.locator('.evidence .ticks b').innerText(), 'Found 07:15');
+  assert.equal(await page.locator('.evidence .limit').last().innerText(), 'at least 49 kg');
+  assert.equal(await page.locator('.evidence .ticks b').innerText(), 'Broke at 07:15');
+  assert.equal(
+    (await page.locator('.account').innerText()).replace(/\s+/g, ' '),
+    'Flour quantity was 50 kg, then fell to 47 kg at 07:15. The rule allows at least 49 kg, so it was 2 kg too low. It stayed that way to the end of the run.'
+  );
   const [line, chart] = [
-    await page.locator('.evidence .bound').boundingBox(),
-    await page.locator('.evidence .tl-track').boundingBox()
+    await page.locator('.evidence b.limit').boundingBox(),
+    await page.locator('.evidence .chart').boundingBox()
   ];
   assert.ok(line.y > chart.y && line.y < chart.y + chart.height && chart.height >= 88);
   await page
@@ -1042,6 +1147,442 @@ visit('every change and every broken rule names the task, or the Generator, that
   });
   await side.locator('.event').getByText('The Generator').first().click();
   await page.waitForFunction(() => WorkSpecStudio.studio.file === 'generator');
+});
+
+/* A small project to break: Packer packs twice, Bo bakes after that, and a restock waits for the baking. */
+const PACKING = {
+  simulation: {
+    schema_version: '2.2',
+    meta: { title: 'Packing', description: 'Packs kits.', domain: 'Test' },
+    config: { currency: 'USD' },
+    world: {
+      layout: { locations: [{ id: 'bench', name: 'Packing bench' }] },
+      objects: [
+        {
+          id: 'packer',
+          type: 'actor',
+          name: 'Packer',
+          location: 'bench',
+          properties: { state: 'available' }
+        },
+        { id: 'bo', type: 'actor', name: 'Bo', location: 'bench', properties: { state: 'available' } },
+        { id: 'parts', type: 'resource', name: 'Parts', location: 'bench', properties: { quantity: 2 } },
+        {
+          id: 'flour',
+          type: 'resource',
+          name: 'Flour',
+          location: 'bench',
+          properties: { quantity: 50, unit: 'kg' }
+        },
+        {
+          id: 'oven',
+          type: 'equipment',
+          name: 'Oven',
+          location: 'bench',
+          properties: { state: 'clean', temperature_c: 20 }
+        }
+      ]
+    },
+    process: {
+      tasks: [
+        { id: 'pack_1', name: 'Pack kit 1', actor_id: 'packer', start: '09:00', duration: '10m' },
+        {
+          id: 'pack_2',
+          name: 'Pack kit 2',
+          actor_id: 'packer',
+          depends_on: ['pack_1'],
+          duration: '20m'
+        },
+        { id: 'bake', name: 'Bake', actor_id: 'bo', depends_on: ['pack_2'], duration: '90m' },
+        { id: 'restock', name: 'Restock', actor_id: 'bo', depends_on: ['bake'], duration: '15m' }
+      ]
+    }
+  }
+};
+const PACKING_CHANGES = `
+WorkSpec.task('pack_1').onComplete(() => { change('parts', 'quantity', -3); change('flour', 'quantity', -3); });
+WorkSpec.task('pack_2').onComplete(() => { set('oven', 'state', 'faulty'); change('oven', 'temperature_c', 160); });
+WorkSpec.task('bake').onComplete(() => { set('oven', 'state', 'dirty'); change('oven', 'temperature_c', -120); });
+WorkSpec.task('restock').onComplete(() => { change('parts', 'quantity', 10); });
+`;
+const packing = async (page, constraints = '') => {
+  if (!(await page.evaluate(() => Boolean(WorkSpecStudio.studio.project))))
+    await emptyProject(page, 'Packing');
+  await page.evaluate(
+    (files) => {
+      const { studio } = WorkSpecStudio;
+      Object.assign(studio.project.files, files);
+      Object.assign(studio, { selection: null, problemKey: null, time: 540 });
+      WorkSpecStudio.recompute();
+      WorkSpecStudio.render();
+    },
+    { start: JSON.stringify(PACKING, null, 2), changes: PACKING_CHANGES, generator: '', constraints }
+  );
+};
+const plainText = async (locator) => (await locator.innerText()).replace(/\s+/g, ' ').trim();
+const fileTask = async (page, id) =>
+  JSON.parse((await files(page)).start).simulation.process.tasks.find((task) => task.id === id);
+const problemsNow = (page) =>
+  page.evaluate(() => WorkSpecStudio.studio.model.problems.map((one) => one.metric_id));
+
+visit('what an object is now stands right beside its name, as strong as the name', async (page) => {
+  await packing(page);
+  await page.evaluate(() => WorkSpecStudio.run('view-model', 'objects'));
+  const row = (id) => page.locator(`.things tr[data-key=${id}]`);
+  assert.match(await plainText(page.locator('.things thead')), /^Object At 09:00/);
+  assert.equal(await plainText(row('flour').locator('.is-now')), '50 kg');
+  assert.equal(await plainText(row('parts').locator('.is-now')), '2');
+  assert.equal(await plainText(row('oven').locator('.is-now')), 'clean');
+  for (const width of [1024, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [gap, name, now] = await row('flour').evaluate((tr) => {
+      const [words, amount] = ['.rowlink .cut', '.is-now .amount'].map((s) => tr.querySelector(s));
+      const range = document.createRange();
+      range.selectNodeContents(words);
+      const look = (node) => [getComputedStyle(node).fontSize, getComputedStyle(node).color].join();
+      return [
+        amount.getBoundingClientRect().left - range.getBoundingClientRect().right,
+        look(words),
+        look(amount)
+      ];
+    });
+    assert.ok(gap > 0 && gap < 160, `${gap}px between the name and the amount at ${width}px`);
+    assert.equal(now, name, 'the amount is as large and as dark as the name');
+  }
+  await page.evaluate(() => WorkSpecStudio.run('go-time', '550'));
+  assert.equal(await plainText(row('flour').locator('.is-now')), '47 kg');
+  /* The list of a location says the same. */
+  await page.evaluate(() => WorkSpecStudio.run('select-location', 'bench'));
+  assert.equal(await plainText(page.locator('#side [data-arg=flour] .t')), '47 kg');
+});
+
+visit('no heading in a panel repeats the tab or the title above it', async (page) => {
+  await packing(page);
+  const side = page.locator('#side');
+  const headings = () =>
+    side.evaluate((node) => ({
+      above: [
+        ...node.querySelectorAll('h2, .side-tabs [aria-pressed=true], .side-tabs [aria-checked=true]')
+      ].map((one) => one.textContent.trim().toLowerCase()),
+      heads: [...node.querySelectorAll('h3')].map((one) => one.textContent.trim().toLowerCase())
+    }));
+  for (const [command, id] of [
+    ['select-object', 'parts'],
+    ['select-object', 'packer'],
+    ['select-task', 'bake'],
+    ['select-location', 'bench']
+  ])
+    for (const tab of ['now', 'start', 'log']) {
+      await page.evaluate(
+        ([c, i, t]) => {
+          WorkSpecStudio.run(c, i);
+          WorkSpecStudio.run('inspect', t);
+        },
+        [command, id, tab]
+      );
+      const { above, heads } = await headings();
+      for (const head of heads) {
+        assert.ok(!above.includes(head), `“${head}” is above itself for ${id}`);
+        assert.ok(!/when the run starts|^starting state/.test(head), `“${head}” for ${id}`);
+      }
+    }
+  await page.evaluate(() => {
+    WorkSpecStudio.run('select-object', 'parts');
+    WorkSpecStudio.run('inspect', 'start');
+  });
+  /* Add belongs to the list of properties, on its heading. */
+  const heading = side.locator('.sec').filter({ has: page.locator('h3', { hasText: 'Properties' }) });
+  await heading.getByRole('button', { name: 'Add' }).first().click();
+  await page.locator('.dialog').waitFor();
+});
+
+visit('an ID follows each letter of a new name, and one undo takes the whole rename back', async (page) => {
+  await packing(page);
+  await page.evaluate(() => WorkSpecStudio.run('add-object'));
+  const [name, id] = ['name', 'own-id'].map((one) => page.locator(`.dialog [name=${one}]`));
+  for (const [letters, wanted] of [
+    ['P', 'p'],
+    ['arts', 'parts_2'],
+    [' b', 'parts_b'],
+    ['ox', 'parts_box']
+  ]) {
+    await name.pressSequentially(letters);
+    assert.equal(await id.inputValue(), wanted);
+  }
+  await id.fill('crate');
+  await name.pressSequentially(' 2');
+  assert.equal(await id.inputValue(), 'crate', 'an ID that a person typed stays');
+  await id.fill('parts');
+  await page.locator('.dialog [name=type][value=product]').check({ force: true });
+  await page.locator('.dialog [type=submit]').click();
+  await page.locator('.dialog').getByText('already has the ID parts').waitFor();
+  await id.fill('crate');
+  await page.locator('.dialog [type=submit]').click();
+  await page.waitForFunction(() => WorkSpecStudio.studio.selection?.id === 'crate');
+
+  /* In the panel. The new thing got its name with its own ID, so that ID stays. */
+  const side = page.locator('#side');
+  const field = (set) => side.locator(`[data-set=${set}]`).first();
+  await field('name').fill('Carton');
+  assert.equal(await field('id').inputValue(), 'crate');
+  await field('name').press('Tab');
+  assert.equal((await objectNow(page, 'crate')).name, 'Carton');
+
+  /* While Changes names a task, its ID is in use. */
+  await page.evaluate(() => WorkSpecStudio.run('select-task', 'restock'));
+  await field('name').fill('Restock all');
+  assert.equal(await field('id').inputValue(), 'restock');
+  await field('name').fill('Restock');
+  await field('name').press('Tab');
+  await page.evaluate(() => {
+    WorkSpecStudio.studio.project.files.changes = '';
+    WorkSpecStudio.recompute();
+    WorkSpecStudio.render();
+  });
+  const before = (await files(page)).start;
+  await field('name').click();
+  await field('name').press('End');
+  for (const letter of ' all') {
+    await page.keyboard.type(letter);
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.set),
+      'name',
+      'the name keeps focus'
+    );
+  }
+  assert.equal(await field('id').inputValue(), 'restock_all');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type('x');
+  assert.equal(await field('name').inputValue(), 'Restock alxl', 'the caret stays where it was');
+  assert.equal(await field('id').inputValue(), 'restock_alxl');
+  assert.equal((await files(page)).start, before, 'typing alone changes no file');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => WorkSpecStudio.studio.selection?.id === 'restock_alxl');
+  await page.evaluate(() => WorkSpecStudio.run('undo'));
+  assert.equal((await files(page)).start, before, 'one undo takes back the name and the ID');
+  assert.equal(await page.evaluate(() => WorkSpecStudio.studio.selection?.id), 'restock');
+
+  /* Restock waits for Bake, so that ID is in use too. */
+  await page.evaluate(() => WorkSpecStudio.run('select-task', 'bake'));
+  await field('name').fill('Bake slowly');
+  assert.equal(await field('id').inputValue(), 'bake');
+  await field('name').press('Tab');
+  assert.equal((await fileTask(page, 'bake')).name, 'Bake slowly');
+});
+const objectNow = async (page, id) =>
+  JSON.parse((await files(page)).start).simulation.world.objects.find((object) => object.id === id);
+
+visit('a length can be read and typed in seconds, minutes or hours', async (page) => {
+  await packing(page);
+  const side = page.locator('#side');
+  const unit = side.locator('[data-arg=duration][data-set=length-unit]');
+  const box = side.locator('input[data-set=duration]');
+  const length = async (id) => (await fileTask(page, id)).duration;
+  await page.evaluate(() => WorkSpecStudio.run('select-task', 'bake'));
+  assert.deepEqual([await box.inputValue(), await unit.inputValue()], ['90', 'minutes']);
+  /* Another unit is the same length, so nothing is written. */
+  const before = (await files(page)).start;
+  await unit.selectOption('hours');
+  assert.equal(await box.inputValue(), '1.5');
+  await unit.selectOption('seconds');
+  assert.equal(await box.inputValue(), '5400');
+  assert.equal((await files(page)).start, before);
+  await unit.selectOption('hours');
+  await box.fill('2');
+  await box.press('Enter');
+  assert.equal(await length('bake'), '2h');
+  assert.deepEqual([await box.inputValue(), await unit.inputValue()], ['2', 'hours']);
+  /* The keyboard reaches it: the list is the next stop after the number. */
+  await box.focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.set), 'length-unit');
+  await unit.selectOption('seconds');
+  await box.fill('90');
+  await box.press('Enter');
+  assert.equal(await length('bake'), '90s');
+  assert.equal(await page.evaluate(() => WorkSpecStudio.studio.model.taskById.get('bake').end - 570), 1.5);
+
+  await page.evaluate(() => WorkSpecStudio.run('add-task'));
+  const dialog = page.locator('.dialog');
+  await dialog.locator('[name=name]').fill('Clean up');
+  await dialog.locator('.unit select').selectOption('hours');
+  await dialog.locator('[name=duration]').fill('3');
+  await dialog.locator('[type=submit]').click();
+  await page.waitForFunction(() => WorkSpecStudio.studio.model.taskById.has('clean_up'));
+  assert.equal(await length('clean_up'), '3h');
+  const problems = await problemsNow(page);
+  assert.ok(!problems.some((id) => /duration/.test(id)), problems.join());
+});
+
+const each = (object, property, holds, expected) => `WorkSpec.constraint('a rule', (ctx) => {
+  for (const time of ctx.times()) {
+    const value = ctx.getAt(time, '${object}', '${property}');
+    if (${holds}) continue;
+    return { time, objects: ['${object}'], property: '${property}', observed: value, expected: ${expected} };
+  }
+  return null;
+});`;
+const atEnd = (object, property, wanted) => `WorkSpec.constraint('a rule', (ctx) => {
+  const value = ctx.get('${object}', '${property}');
+  if (value === ${wanted}) return null;
+  return { objects: ['${object}'], property: '${property}', observed: value, expected: ${wanted} };
+});`;
+visit('each kind of broken rule says what happened, with its numbers, and draws it', async (page) => {
+  /* The rule, what the sentence says, the label of what the rule allows, and the label of the moment. */
+  const rules = [
+    [
+      each('parts', 'quantity', 'value >= 0', '{ min: 0 }'),
+      'Parts quantity was 2, then fell to -1 at 09:10. The rule allows at least 0, so it was 1 too low. It was at least 0 again at 11:15.',
+      'at least 0',
+      'Broke at 09:10'
+    ],
+    [
+      each('oven', 'temperature_c', 'value <= 100', '{ max: 100 }'),
+      'Oven temperature was 20 °C, then rose to 180 °C at 09:30. The rule allows at most 100 °C, so it was 80 °C too high. It was at most 100 °C again at 11:00.',
+      'at most 100 °C',
+      'Broke at 09:30'
+    ],
+    [
+      each('oven', 'temperature_c', 'value >= 10 && value <= 90', '{ min: 10, max: 90 }'),
+      'Oven temperature was 20 °C, then rose to 180 °C at 09:30. The rule allows 10 to 90 °C, so it was 90 °C too high. It was in that range again at 11:00.',
+      'at least 10 °C',
+      'Broke at 09:30'
+    ],
+    [
+      each('oven', 'state', "value !== 'faulty'", "{ not: 'faulty' }"),
+      'Oven was clean, then became faulty at 09:30. The rule never allows faulty. It stayed that way until 11:00.',
+      'never faulty',
+      'Broke at 09:30'
+    ],
+    [
+      atEnd('oven', 'state', "'clean'"),
+      'Oven was dirty when the run ended at 11:15. The rule needs clean.',
+      'must be clean',
+      'The run ended at 11:15'
+    ],
+    [
+      atEnd('parts', 'quantity', '12'),
+      'Parts quantity was 9 when the run ended at 11:15. The rule needs exactly 12, so it was 3 too low.',
+      'exactly 12',
+      'The run ended at 11:15'
+    ]
+  ];
+  for (const [rule, sentence, limit, moment] of rules) {
+    await packing(page, rule);
+    await go(page, 'Simulate');
+    await page.evaluate(() => WorkSpecStudio.run('view-simulate', 'problems'));
+    assert.equal(await plainText(page.locator('.account')), sentence);
+    assert.equal(await plainText(page.locator('.evidence .ticks b')), moment);
+    const labels = page.locator('.evidence .chart b.limit, .evidence small b');
+    assert.equal(await plainText(labels.first()), limit);
+    assert.ok(await page.locator('.evidence .bad').count(), `${limit}: what broke it is marked`);
+    /* The chart is about the rule, so the playhead has no place in it. */
+    assert.equal(await page.locator('.evidence .head-line').count(), 0);
+  }
+  /* A rule about a total has no single line to mark. The sentence still says what the rule found. */
+  await packing(
+    page,
+    `WorkSpec.constraint('stock', (ctx) => {
+      for (const time of ctx.times()) {
+        const value = ctx.getAt(time, 'parts', 'quantity') + ctx.getAt(time, 'flour', 'quantity');
+        if (value < 50) return { time, objects: ['parts', 'flour'], property: 'quantity', observed: value, expected: { min: 50 } };
+      }
+      return null;
+    });`
+  );
+  assert.match(
+    await plainText(page.locator('.account')),
+    /^The rule found 46 at 09:10\. It allows at least 50, so that is 4 too low\.$/
+  );
+  assert.equal(await page.locator('.evidence .value').count(), 2);
+});
+
+visit('a dragged task lands where it is dropped, and what that breaks is a Problem', async (page) => {
+  await packing(page);
+  await go(page, 'Simulate');
+  await page.evaluate(() => WorkSpecStudio.run('view-simulate', 'timeline'));
+  const bar = (id) => page.locator(`.tl [data-bar=${id}]`);
+  const at = (id) =>
+    page.evaluate((one) => {
+      const { start, performerId } = WorkSpecStudio.studio.model.taskById.get(one);
+      return [start, performerId];
+    }, id);
+  /* Takes a bar by its left end to a time in a lane. Returns the note under it before it is let go. */
+  const drag = async (id, time, lane) => {
+    /* The panel beside the timeline can open or close with the last edit, and the bars move a frame later. */
+    await page.evaluate(
+      () =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 50))))
+    );
+    const from = await bar(id).boundingBox();
+    const x = await page.evaluate(
+      ([one, wanted]) => {
+        const track = document.querySelector(`.tl [data-bar=${one}]`).closest('.tl-clip');
+        const [a, b] = track.dataset.axis.split(',').map(Number);
+        const gutter =
+          parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gutter')) *
+          parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const { start } = WorkSpecStudio.studio.model.taskById.get(one);
+        return ((wanted - start) / (b - a)) * (track.clientWidth - gutter);
+      },
+      [id, time]
+    );
+    const to = await page.locator(`.lane[data-lane=${lane}]`).boundingBox();
+    await page.mouse.move(from.x + 12, from.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 12 + x / 2, from.y + 10, { steps: 3 });
+    await page.mouse.move(from.x + 12 + x, to.y + to.height / 2, { steps: 4 });
+    const note = await plainText(bar(id).locator('.dim'));
+    await page.mouse.up();
+    return note;
+  };
+  assert.deepEqual(await problemsNow(page), []);
+
+  /* On another performer, who is busy then. */
+  assert.match(await drag('bake', 545, 'packer'), /^09:05, Packer, before “Pack kit 2” finishes$/);
+  assert.deepEqual(await at('bake'), [545, 'packer']);
+  assert.equal((await fileTask(page, 'bake')).start, '09:05');
+  let problems = await problemsNow(page);
+  assert.ok(problems.includes('temporal.scheduling.dependency_violation'), problems.join());
+  assert.match(await page.locator('#head .health').innerText(), /[1-9]/);
+
+  /* Back to the moment when what it waits for has finished: no time of its own. */
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.deepEqual(await at('bake'), [570, 'bo']);
+  await drag('bake', 600, 'bo');
+  assert.equal((await fileTask(page, 'bake')).start, '10:00');
+  assert.match(await drag('bake', 570, 'bo'), /^As soon as it can, 09:30/);
+  assert.equal('start' in (await fileTask(page, 'bake')), false);
+
+  /* Onto a busy time of the same person. */
+  await page.evaluate(() => {
+    const { files } = WorkSpecStudio.studio.project;
+    const doc = JSON.parse(files.start);
+    const task = doc.simulation.process.tasks.find((one) => one.id === 'restock');
+    delete task.depends_on;
+    task.start = '11:00';
+    files.start = JSON.stringify(doc, null, 2);
+    WorkSpecStudio.recompute();
+    WorkSpecStudio.render();
+  });
+  assert.deepEqual(await problemsNow(page), []);
+  assert.match(await drag('restock', 600, 'bo'), /^10:00, at the same time as “Bake”$/);
+  assert.equal((await fileTask(page, 'restock')).start, '10:00');
+  problems = await problemsNow(page);
+  assert.ok(problems.includes('reservation.exclusive.conflict'), problems.join());
+
+  /* The panel names the way back. */
+  await packing(page);
+  await drag('bake', 550, 'bo');
+  assert.deepEqual(await at('bake'), [550, 'bo']);
+  await page.locator('#side').getByRole('button', { name: 'As soon as it can' }).click();
+  assert.equal('start' in (await fileTask(page, 'bake')), false);
+
+  /* The keyboard goes just as far. */
+  await bar('bake').focus();
+  await page.keyboard.press('Alt+ArrowLeft');
+  assert.deepEqual(await at('bake'), [565, 'bo']);
+  assert.ok((await problemsNow(page)).includes('temporal.scheduling.dependency_violation'));
 });
 
 visit('every actor has a lane, and idle equipment can be given a dragged task', async (page) => {
@@ -1167,111 +1708,274 @@ visit('a project of several days: tasks are grouped, found and chosen by day', a
   await page.keyboard.press('Escape');
 });
 
-visit('the tutorial is done with the same controls as any project, and leads to one', async (page) => {
-  await page.locator('.home [data-act=tutorial]').click();
-  const lesson = page.locator('.lesson');
+/* The tutorial, as a person does it. Nothing here may use “Do it for me”, or anything else of the
+   tutorial's own, to finish a step. */
+const tutorial = (page) => {
+  const bar = page.locator('.lesson');
   const side = page.locator('#side');
-  const save = page.locator('.dialog [type=submit]');
-  const met = () => lesson.locator('.met').waitFor();
-  const next = () => lesson.locator('[data-act=lesson-next]').click();
-  const at = async (words) => assert.match(await lesson.locator('h2').textContent(), words);
+  const dialog = page.locator('.dialog');
+  const now = () =>
+    page.evaluate(() => {
+      const { studio } = WorkSpecStudio;
+      const { screen, view, selection, inspect, sidePanel, file, panes, time, project } = studio;
+      return JSON.parse(
+        JSON.stringify({
+          screen,
+          view,
+          selection,
+          inspect,
+          sidePanel,
+          file,
+          panes,
+          time,
+          files: project.files
+        })
+      );
+    });
+  return {
+    bar,
+    side,
+    dialog,
+    now,
+    screen: (name) => page.locator('#head nav').getByText(name, { exact: true }).click(),
+    view: (name) => page.locator('.bar .tab', { hasText: name }).click(),
+    save: () => dialog.locator('[type=submit]').click(),
+    async set(name, value) {
+      const field = side.locator(name);
+      await field.fill(value);
+      await field.press('Enter');
+    },
+    at: (number) =>
+      page.waitForFunction(
+        (wanted) =>
+          document.querySelector('.lesson .at')?.textContent.includes(wanted) &&
+          !document.querySelector('.lesson .met'),
+        number > 16 ? 'All steps done' : `Step ${number} of 16`,
+        { timeout: 15000 }
+      ),
+    /* The step says what was done, and the next one comes with no help and moves nothing. */
+    async done(number, words) {
+      await bar.locator('.told.met').waitFor();
+      assert.match(await bar.locator('.told').textContent(), words);
+      const before = await now();
+      await this.at(number + 1);
+      assert.deepEqual(await now(), before, `step ${number + 1} changed something when it began`);
+    },
+    async near(words) {
+      await bar.locator('.told.miss').waitFor();
+      assert.match(await bar.locator('.told').textContent(), words);
+      assert.equal(await bar.locator('.met').count(), 0);
+    },
+    /* The marker is around this control, and takes no clicks from it. */
+    async points(selector) {
+      await page.waitForFunction((wanted) => {
+        const mark = document.querySelector('#guide')?.getBoundingClientRect();
+        const control = document.querySelector(wanted)?.getBoundingClientRect();
+        if (!mark?.width || !control?.width) return false;
+        const off = (side) => Math.abs(mark[side] - control[side]);
+        return ['left', 'right', 'top', 'bottom'].every((side) => off(side) < 9);
+      }, selector);
+    }
+  };
+};
+const QUANTITY = '[data-set=prop][data-arg=quantity]';
 
-  await at(/exists at the start.*1 of 8/);
-  await page.locator('.table [data-arg=parts]').click();
-  await side.locator('[data-act=inspect][data-arg=start]').click();
-  const quantity = side.locator('.field', { hasText: 'Quantity' }).locator('input');
-  await quantity.fill('3');
-  await quantity.press('Enter');
-  await met();
-  await next();
+visit(
+  'a person can do the whole tutorial, and each step moves on by itself',
+  async (page) => {
+    await page.locator('.home [data-act=tutorial]').click();
+    const t = tutorial(page);
+    const { side, dialog } = t;
+    await t.at(1);
+    assert.equal(await t.bar.getByText('Next', { exact: true }).count(), 0);
+    await t.view('Objects');
+    await t.done(1, /./);
 
-  await at(/Draw where it happens/);
-  await page.locator('.bar [data-act=add-location]').click();
-  const floor = await page.locator('.floor').boundingBox();
-  await page.mouse.move(floor.x + floor.width * 0.9, floor.y + 20);
-  await page.mouse.down();
-  await page.mouse.move(floor.x + floor.width * 0.98, floor.y + 160, { steps: 5 });
-  await page.mouse.up();
-  await met();
-  await next();
+    await page.locator('.table [data-arg=boxes]').click();
+    await side.locator('[data-act=inspect][data-arg=start]').click();
+    await t.set(QUANTITY, '3');
+    await t.done(2, /3 empty boxes/);
 
-  await at(/Add a task/);
-  await page.locator('.bar [data-act=add-task], .begin [data-act=add-task]').first().click();
-  await page.locator('.dialog [name=name]').fill('Pack kit');
-  await page.locator('.dialog [name=duration]').fill('10');
-  await page.locator('.dialog [name=at]').fill('09:00');
-  await save.click();
-  await met();
-  await next();
+    await t.view('Physical');
+    await page.locator('.bar [data-act=add-location]').click();
+    const bench = await page.locator('.floor .room[data-arg=bench]').boundingBox();
+    await page.mouse.move(bench.x + bench.width + 30, bench.y);
+    await page.mouse.down();
+    await page.mouse.move(bench.x + bench.width + 200, bench.y + bench.height, { steps: 6 });
+    await page.mouse.up();
+    await side.locator('[data-set=name]:focus').waitFor();
+    await page.keyboard.type('Shelf');
+    await page.keyboard.press('Enter');
+    await t.done(3, /shelf/);
 
-  await at(/what the task changes/);
-  for (const [target, how] of [
-    ['parts', 'down'],
-    ['kits', 'up']
-  ]) {
-    await side.locator('[data-act=add-change]').click();
-    await page.locator('.dialog [name=target]').selectOption(target);
-    await page.locator('.dialog [name=how]').selectOption(how);
-    await page.locator('.dialog [name=amount], .dialog [name=value]').first().fill('1');
-    await save.click();
-  }
-  await met();
-  await lesson.locator('[data-act=lesson-source]').click();
-  await page.waitForFunction(() =>
-    /change\(.parts., .quantity., -1\)/.test(
-      document.querySelector('#side').innerText.replace(/\u00a0/g, ' ')
-    )
-  );
-  await lesson.locator('[data-act=lesson-source]').click();
-  await next();
+    await page.locator('.bar [data-act=add-object]').click();
+    await dialog.locator('[name=name]').fill('Kits');
+    await dialog.locator('label', { hasText: 'Product' }).click();
+    await t.save();
+    await t.done(4, /./);
 
-  await at(/Run it/);
-  await page.keyboard.press('End');
-  await met();
-  await next();
+    /* What a later step needs can be undone. The bar says so, and says what brings it back. */
+    await page.locator('#head [data-act=undo]').click();
+    await t.near(/Kits is gone\. Select Redo/);
+    await t.points('#head [data-act=redo]');
+    await page.locator('#head [data-act=redo]').click();
+    await t.bar.locator('.told').waitFor({ state: 'detached' });
 
-  await at(/must stay true/);
-  await page.locator('[data-act=add-rule]').first().click();
-  await page.locator('.dialog [name=object]').selectOption('parts');
-  await save.click();
-  await met();
-  await next();
+    await t.view('Process');
+    await page.locator('.bar [data-act=add-task]').click();
+    await dialog.locator('[name=name]').fill('Pack kit');
+    await dialog.locator('[name=at]').fill('09:00');
+    await dialog.locator('[name=duration]').fill('10');
+    await t.save();
+    await t.done(5, /./);
 
-  /* The button that helps goes through the three parts of this step. */
-  await at(/Break the rule/);
-  const help = lesson.locator('[data-act=lesson-help]');
-  await help.click();
-  assert.match(await page.locator('#head .health').textContent(), /1 problem/);
-  assert.match(await help.textContent(), /Open the problem/);
-  await help.click();
-  assert.match(await page.locator('.pdet').textContent(), /Pack kit/);
-  assert.match(await help.textContent(), /Put the parts back/);
-  await help.click();
-  await met();
-  await next();
+    for (const [number, target, how, words] of [
+      [6, 'Boxes', 'down', /3 become 2/],
+      [7, 'Kits', 'up', /one box into one kit/]
+    ]) {
+      await side.locator('[data-act=add-change]').click();
+      await dialog.locator('[name=target]').selectOption({ label: target });
+      await dialog.locator('[name=how]').selectOption(how);
+      await dialog.locator('[name=value]').fill('1');
+      await t.save();
+      await t.done(number, words);
+    }
 
-  await at(/You are ready/);
-  await lesson.locator('[data-act=lesson-own]').click();
-  await page.locator('.dialog [name=name]').fill('My own');
-  await save.click();
-  await page.waitForFunction(() => document.querySelector('.crumb.name')?.textContent.includes('My own'));
-  assert.equal(await lesson.count(), 0);
-  assert.equal(await page.evaluate(() => WorkSpecStudio.studio.model.tasks.length), 0);
-});
+    await t.screen('Simulate');
+    await page.locator('.playbtn').click();
+    await t.done(8, /Boxes went from 3 to 2 and Kits went from 0 to 1/);
 
-visit('skipping every step of the tutorial still leads to a finished project', async (page) => {
+    await t.view('Rules');
+    await page.locator('.bar [data-act=add-rule]').click();
+    await dialog.locator('[name=object]').selectOption({ label: 'Boxes' });
+    await t.save();
+    await t.done(9, /checks your rule/);
+
+    await t.screen('Model');
+    await t.view('Objects');
+    await page.locator('.table [data-arg=boxes]').click();
+    await t.set(QUANTITY, '0');
+    await t.done(10, /breaks the rule/);
+
+    assert.match(await t.bar.textContent(), /Select 1 problem/);
+    await page.locator('#head .health').click();
+    await t.done(11, /Pack kit used a box at 09:10/);
+
+    await t.screen('Model');
+    await t.set(QUANTITY, '2');
+    await t.done(12, /holds again/);
+
+    await t.screen('Editor');
+    await page.locator('[data-act=pane-0][data-arg=generator]').click();
+    await t.done(13, /Generator/);
+
+    const code = page.locator('[data-code=left] textarea');
+    await code.fill((await code.inputValue()).replace("'temperature_c', 0)", "'temperature_c', 8)"));
+    await t.done(14, /8 degrees warmer/);
+
+    await t.screen('Simulate');
+    await t.view('Timeline');
+    /* The clock is already at the end from the last run. The step is to play it. */
+    await t.points('#dock .playbtn');
+    await page.waitForTimeout(1000);
+    assert.equal(await t.bar.locator('.met').count(), 0);
+    await page.locator('.playbtn').click();
+    await t.done(15, /from 20 °C to 100 °C/);
+
+    await t.screen('Editor');
+    await page.locator('[data-act=pane-0][data-arg=constraints]').click();
+    await t.done(16, /rule you made/);
+
+    await t.bar.locator('[data-act=lesson-own]').click();
+    await dialog.locator('[name=name]').fill('My own');
+    await t.save();
+    await page.waitForFunction(() => document.querySelector('.crumb.name')?.textContent.includes('My own'));
+    assert.equal(await page.locator('.lesson, #guide').count(), 0);
+    assert.equal(await page.evaluate(() => WorkSpecStudio.studio.model.tasks.length), 0);
+  },
+  /unpkg/,
+  undefined,
+  true,
+  150000
+);
+
+visit('the tutorial says what is not right yet, and points at the control to use', async (page) => {
   await page.locator('.home [data-act=tutorial]').click();
-  const next = page.locator('.lesson [data-act=lesson-next]');
-  await next.waitFor();
-  while (await next.count()) await next.click();
-  const made = await page.evaluate(() => {
-    const { model } = WorkSpecStudio.studio;
-    return [model.locations.length, model.tasks.length, model.constraints.length, model.problems.length];
-  });
-  assert.deepEqual(made, [2, 1, 1, 0]);
-  await page.locator('.lesson [data-act=lesson-end]').click();
-  await page.locator('.home').waitFor();
+  const t = tutorial(page);
+  await t.at(1);
+  await t.points('.bar .tab[data-arg=objects]');
+  await t.view('Objects');
+  await t.at(2);
+  assert.equal(await t.bar.locator('.told').count(), 0, 'nothing is wrong before anything is done');
+  await t.points('.table [data-act=select-object][data-arg=boxes]');
+  await page.locator('.table [data-arg=boxes]').click();
+  await t.points('#side [data-act=inspect][data-arg=start]');
+  await t.side.locator('[data-act=inspect][data-arg=start]').click();
+  await t.points(`#side ${QUANTITY}`);
+  await t.set(QUANTITY, '5');
+  await t.near(/Boxes starts at 5\. Make it 3\./);
+  await t.points(`#side ${QUANTITY}`);
+  /* Not while someone is typing, and not for a value that Studio has not taken. */
+  await t.side.locator(QUANTITY).fill('3');
+  await page.waitForTimeout(400);
+  assert.equal(await t.bar.locator('.met').count(), 0);
+  await t.side.locator(QUANTITY).press('Enter');
+  await t.done(2, /3 empty boxes/);
+
+  /* A finished step can be read again, and stays finished. */
+  const files = (await t.now()).files;
+  await t.bar.locator('[data-act=lesson-back]').click();
+  await t.bar.getByText('Step 2 of 16').waitFor();
+  await t.bar.locator('[data-act=lesson-forward]').click();
+  await t.bar.getByText('Step 3 of 16').waitFor();
+  assert.deepEqual((await t.now()).files, files);
 });
+
+visit(
+  'leaving the tutorial asks first, and gives back the project that was open, unchanged',
+  async (page) => {
+    await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+    await page.evaluate(() => WorkSpecStudio.run('view-model', 'objects'));
+    await page.evaluate(() => WorkSpecStudio.run('select-object', 'flour'));
+    const t = tutorial(page);
+    const mine = () =>
+      page.evaluate(() => {
+        const { project, screen, view, time } = WorkSpecStudio.studio;
+        return {
+          id: project.id,
+          name: project.name,
+          files: { ...project.files },
+          screen,
+          view: { ...view },
+          time
+        };
+      });
+    const before = await mine();
+    await page.evaluate(() => WorkSpecStudio.run('tutorial'));
+    await t.at(1);
+    await t.view('Objects');
+    await t.at(2);
+    await page.locator('.table [data-arg=boxes]').click();
+    await t.side.locator('[data-act=inspect][data-arg=start]').click();
+    await t.set(QUANTITY, '3');
+    await t.at(3);
+
+    const leave = t.bar.locator('[data-act=lesson-leave]');
+    await leave.click();
+    assert.match(await t.dialog.textContent(), /You are on step 3 of 16/);
+    await t.dialog.getByText('Stay', { exact: true }).click();
+    await t.at(3);
+    await leave.click();
+    await t.dialog.getByText('Leave', { exact: true }).click();
+    await page.waitForFunction(() => !document.querySelector('.lesson, #guide'));
+    assert.deepEqual(await mine(), before);
+    /* And again after the page is loaded anew. */
+    await page.reload();
+    await page.waitForFunction(() => document.body.dataset.ready);
+    assert.equal(await page.locator('.lesson').count(), 0);
+    assert.ok(!(await page.locator('body').textContent()).includes('Tutorial, nothing here is saved'));
+  }
+);
 
 visit('several tasks or objects are chosen, moved, given away, copied and deleted together', async (page) => {
   await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
@@ -1795,4 +2499,312 @@ visit('a start that is too early can be changed, or taken away', async (page) =>
   await page.locator('.pdet').getByText('Start it when Mix dough finishes').click();
   assert.deepEqual(await start(), [435, false]);
   await page.locator('.health').getByText('No problems').waitFor();
+});
+
+visit(
+  'the Agent panel says the one thing to do next, whatever is missing',
+  async (page) => {
+    let health = null;
+    await page.route('http://127.0.0.1:4317/health', (route) =>
+      health
+        ? route.fulfill({ json: { ok: true, ...health }, headers: { 'Access-Control-Allow-Origin': '*' } })
+        : route.fallback()
+    );
+    await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+    await page.evaluate(() => WorkSpecStudio.run('agent'));
+    const panel = page.locator('.talk');
+    const command = panel.locator('.command code');
+    assert.equal(await command.innerText(), 'node web/agent-bridge/server.mjs');
+    await panel.getByRole('link', { name: 'Install it' }).waitFor();
+    assert.equal(await panel.locator('textarea').isDisabled(), true);
+    const connect = () => panel.getByRole('button', { name: 'Connect' }).click();
+    await connect();
+    await panel.getByText('Nothing answered at http://127.0.0.1:4317.').waitFor();
+    health = { codexAvailable: false, codexSignedIn: false };
+    await connect();
+    await panel.getByText('it cannot find Codex').waitFor();
+    assert.equal(await command.count(), 0);
+    health = { codexAvailable: true, codexSignedIn: false };
+    await connect();
+    await panel.getByText('Codex is not signed in').waitFor();
+    assert.equal(await command.innerText(), 'codex login');
+    health = { codexAvailable: true, codexSignedIn: true };
+    await connect();
+    await page.waitForFunction(() => !document.querySelector('.talk > .sec'));
+    assert.equal(await panel.locator('textarea').isDisabled(), false);
+  },
+  /127\.0\.0\.1:4317/
+);
+
+/* ---------- The emoji picker ---------- */
+const PICK = 'ControlOrMeta+.';
+const picker = (page) => page.locator('.emojis');
+const pickerOpen = async (page) => {
+  await page.keyboard.press(PICK);
+  await page.waitForSelector('.emojis [role=option]');
+};
+const startsWithIcon = (page, id, kind = 'object') =>
+  page.evaluate(
+    ([one, what]) => {
+      const { world, process } = JSON.parse(WorkSpecStudio.studio.project.files.start).simulation;
+      return (what === 'task' ? process.tasks : world.objects).find((x) => x.id === one).emoji;
+    },
+    [id, kind]
+  );
+/* Puts the cursor in the Starting State, a little way into the first place that holds the words. */
+const cursorAt = (page, words, into, after = '') =>
+  page.evaluate(
+    ([find, plus, from]) => {
+      const text = WorkSpecStudio.studio.project.files.start;
+      const at = text.indexOf(find, Math.max(0, text.indexOf(from))) + plus;
+      const editor = window.monaco?.editor.getEditors().find((one) => /start/.test(one.getModel()?.uri.path));
+      if (editor) {
+        editor.setPosition(editor.getModel().getPositionAt(at));
+        editor.revealPosition(editor.getPosition());
+        editor.focus();
+      } else {
+        const box = document.querySelector('.code[data-file=start] textarea');
+        box.focus();
+        box.setSelectionRange(at, at);
+      }
+    },
+    [words, into, after]
+  );
+
+visit('the emoji picker gives what is selected an icon, everywhere at once, as one undo', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  const before = await files(page);
+  await page.evaluate(() => WorkSpecStudio.run('select-task', 'bake_bread'));
+  await page.locator('.rowlink[data-arg=bake_bread]').focus();
+  await pickerOpen(page);
+  assert.equal(await page.evaluate(() => document.activeElement.type), 'search');
+  assert.equal(await picker(page).getAttribute('aria-label'), 'Icon for Bake bread');
+
+  /* A cook is three characters in a row, and has to stay one. */
+  await page.keyboard.insertText('🧑‍🍳');
+  await page.keyboard.press('Enter');
+  assert.equal(await picker(page).count(), 0);
+  assert.equal(await startsWithIcon(page, 'bake_bread', 'task'), '🧑‍🍳');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.arg), 'bake_bread');
+  assert.match(await page.locator('.rowlink[data-arg=bake_bread]').innerText(), /🧑‍🍳/);
+  assert.match(await page.locator('.side-head h2').innerText(), /^🧑‍🍳/);
+  assert.match(await page.locator('#side .face').innerText(), /🧑‍🍳/);
+  await go(page, 'Simulate');
+  assert.match(await page.locator('.tl .task[data-bar=bake_bread]').innerText(), /🧑‍🍳/);
+  await page.evaluate(() => WorkSpecStudio.run('undo'));
+  assert.match(await page.locator('#toast').innerText(), /change the icon of Bake bread/);
+  assert.deepEqual(await files(page), before);
+  assert.doesNotMatch(await page.locator('.tl .task[data-bar=bake_bread]').innerText(), /🧑‍🍳/);
+
+  /* It can be taken away, and the one that would fit is then offered, though not written. */
+  await page.locator('#side .face [data-act=icon-open]').click();
+  await picker(page).getByRole('button', { name: 'Remove the icon' }).click();
+  assert.equal(await startsWithIcon(page, 'bake_bread', 'task'), undefined);
+  const offer = page.locator('#side .face.offer [data-act=icon-take]');
+  const offered = (await offer.innerText()).trim();
+  assert.ok(offered);
+  await offer.click();
+  assert.equal(await startsWithIcon(page, 'bake_bread', 'task'), offered);
+
+  /* An icon that is not in the set is still an icon: it is shown, it is marked, and Escape keeps it. */
+  await page.evaluate(async () => {
+    const { edit } = await import('/assets/js/studio/session.js');
+    edit((sim) => (sim.process.tasks.find((task) => task.id === 'bake_bread').emoji = '👩🏽‍🍳'));
+  });
+  assert.equal(await page.locator('#side .face.offer').count(), 0);
+  assert.match(await page.locator('#side .face').innerText(), /👩🏽‍🍳/);
+  await page.locator('#side .face [data-act=icon-open]').click();
+  const now = picker(page).locator('[data-group=now] [aria-current=true]');
+  assert.equal(await now.getAttribute('data-emoji'), '👩🏽‍🍳');
+  await page.keyboard.press('Escape');
+  assert.equal(await startsWithIcon(page, 'bake_bread', 'task'), '👩🏽‍🍳');
+
+  /* The plan draws objects too. */
+  await page.evaluate(() => WorkSpecStudio.run('select-object', 'oven'));
+  await page.evaluate(() => WorkSpecStudio.run('screen', 'model'));
+  await page.evaluate(() => WorkSpecStudio.run('view-model', 'physical'));
+  await page.evaluate(() => WorkSpecStudio.run('select-object', 'oven'));
+  await pickerOpen(page);
+  await page.keyboard.insertText('🦄');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => /🦄/.test(document.querySelector('.canvas').textContent));
+});
+
+visit('a new thing is offered an icon that follows its name, and keeps only a chosen one', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  await page.evaluate(() => WorkSpecStudio.run('add-object'));
+  const name = page.locator('.dialog [name=name]');
+  const offer = page.locator('.dialog .face.offer [data-act=icon-take]');
+  await name.fill('Delivery truck');
+  await page.waitForFunction(() =>
+    /[🚚🚛]/u.test(document.querySelector('.dialog .face.offer')?.textContent)
+  );
+  await name.fill('Thermometer');
+  await page.waitForFunction(() => document.querySelector('.dialog .face.offer')?.textContent.includes('🌡'));
+  await pickerOpen(page);
+  assert.equal(await page.locator('.emojis section').first().getAttribute('data-group'), 'suggested');
+  assert.match(await page.locator('.emojis [aria-selected=true]').innerText(), /🌡/);
+  /* Escape closes the picker and leaves the dialog, with the cursor back in the name. */
+  await page.keyboard.press('Escape');
+  assert.equal(await picker(page).count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement.name), 'name');
+
+  /* A name that says nothing leaves it to the type. */
+  await page.locator('.dialog [name=type][value=actor]').check();
+  await name.fill('Alice');
+  await offer.waitFor();
+  await name.fill('Thermometer');
+
+  /* An offer that nobody takes is not written. */
+  await page.locator('.dialog [name=type][value=equipment]').check();
+  await page.locator('.dialog [type=submit]').click();
+  assert.equal(await startsWithIcon(page, 'thermometer'), undefined);
+
+  await page.evaluate(() => WorkSpecStudio.run('add-task'));
+  await page.locator('.dialog [name=name]').fill('Clean the kettle');
+  await offer.click();
+  assert.equal(await page.locator('.dialog .face.offer').count(), 0);
+  await page.locator('.dialog [type=submit]').click();
+  assert.ok(await startsWithIcon(page, 'clean_the_kettle', 'task'));
+});
+
+visit('the emoji picker works from the keyboard alone, and remembers what was chosen', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  await page.evaluate(() => WorkSpecStudio.run('select-object', 'oven'));
+  await page.evaluate(() => WorkSpecStudio.run('inspect', 'start'));
+  const at = () => page.locator('.emojis [aria-selected=true]').getAttribute('data-emoji');
+  const focused = () => page.evaluate(() => document.activeElement.className || document.activeElement.type);
+  await pickerOpen(page);
+  await page.keyboard.type('zzqq');
+  await page.locator('.emojis').getByText('No icon matches “zzqq”').waitFor();
+  await page.keyboard.press('Enter');
+  assert.equal(await picker(page).count(), 1);
+  await picker(page).getByRole('button', { name: 'Clear the search' }).click();
+  assert.equal(await page.locator('.emojis input').inputValue(), '');
+  assert.equal(await focused(), 'input');
+
+  /* Right and left along a row, down across the sections, and back to the same column. */
+  const first = await at();
+  await page.keyboard.press('ArrowRight');
+  assert.notEqual(await at(), first);
+  await page.keyboard.press('ArrowDown');
+  const group = () =>
+    page.evaluate(
+      () => document.querySelector('.emojis [aria-selected=true]').closest('section').dataset.group
+    );
+  assert.notEqual(await group(), 'suggested');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await at(), first);
+
+  /* Tab goes to the groups, then to the icons. Whatever is typed there goes to the search. */
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowRight');
+  const second = await page.evaluate(() => document.activeElement.dataset.jump);
+  assert.equal(await group(), second);
+  await page.keyboard.press('Tab');
+  assert.equal(await focused(), 'icons');
+  await page.keyboard.type('fire');
+  assert.equal(await page.locator('.emojis input').inputValue(), 'fire');
+  await page.keyboard.press('ArrowDown');
+  const chosen = await at();
+  await page.keyboard.press('Enter');
+  assert.equal(await startsWithIcon(page, 'oven'), chosen);
+
+  await load(page);
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  await page.evaluate(() => WorkSpecStudio.run('select-object', 'flour'));
+  await pickerOpen(page);
+  const kept = page.locator('.emojis [data-group=recent] [role=option]');
+  assert.equal(await kept.first().getAttribute('data-emoji'), chosen);
+
+  /* The same keys put it away. */
+  await page.keyboard.press(PICK);
+  assert.equal(await picker(page).count(), 0);
+
+  /* Any other text takes an emoji at the cursor. An ID does not. */
+  await page.evaluate(() => WorkSpecStudio.run('deselect'));
+  const find = page.locator('.bar input[type=search]');
+  await find.fill('ab');
+  await find.press('ArrowLeft');
+  await pickerOpen(page);
+  assert.equal(await page.locator('.emojis [data-group=suggested]').count(), 0);
+  await page.keyboard.insertText('🦄');
+  await page.keyboard.press('Enter');
+  assert.equal(await find.inputValue(), 'a🦄b');
+  assert.equal(await page.evaluate(() => WorkSpecStudio.studio.search.process), 'a🦄b');
+});
+
+/* The same steps in the plain editor and in the full one. */
+const inTheEditor = async (page) => {
+  await go(page, 'Editor');
+  const before = await files(page);
+  const old = await startsWithIcon(page, 'bake_bread', 'task');
+  await cursorAt(page, '"emoji": "', 11, '"id": "bake_bread"');
+  await pickerOpen(page);
+  assert.equal(await picker(page).getAttribute('aria-label'), 'Icon for Bake bread');
+  await page.keyboard.insertText('🧑‍🍳');
+  await page.keyboard.press('Enter');
+  const after = await files(page);
+  assert.equal(await startsWithIcon(page, 'bake_bread', 'task'), '🧑‍🍳');
+  const place = before.start.indexOf(`"${old}"`, before.start.indexOf('"id": "bake_bread"')) + 1;
+  assert.equal(
+    after.start,
+    before.start.slice(0, place) + '🧑‍🍳' + before.start.slice(place + old.length),
+    'only the value changes'
+  );
+  await page.waitForFunction(() => document.activeElement.closest('.code[data-file=start]'));
+  await page.evaluate(() => WorkSpecStudio.run('undo'));
+  assert.deepEqual(await files(page), before);
+
+  /* Inside other text it goes in at the cursor. */
+  await cursorAt(page, 'Bake', 4, '"id": "bake_bread"');
+  const named = before.start.indexOf('Bake', before.start.indexOf('"id": "bake_bread"'));
+  if (named >= 0) {
+    await pickerOpen(page);
+    await page.keyboard.insertText('🦄');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(
+      (text) => WorkSpecStudio.studio.project.files.start === text,
+      `${before.start.slice(0, named + 4)}🦄${before.start.slice(named + 4)}`
+    );
+    await page.evaluate(() => WorkSpecStudio.run('undo'));
+    assert.deepEqual(await files(page), before);
+  }
+
+  /* A task that has no icon gets the field, and nothing else in the file moves. */
+  await page.evaluate(async () => {
+    const { edit } = await import('/assets/js/studio/session.js');
+    edit((sim) => delete sim.process.tasks.find((task) => task.id === 'bake_bread').emoji);
+  });
+  const bare = await files(page);
+  await cursorAt(page, '"duration"', 3, '"id": "bake_bread"');
+  await pickerOpen(page);
+  assert.match(await page.locator('.emojis .modes').innerText(), /Add an icon to Bake bread/);
+  const first = await page.locator('.emojis [aria-selected=true]').getAttribute('data-emoji');
+  await page.keyboard.press('Enter');
+  assert.equal(await startsWithIcon(page, 'bake_bread', 'task'), first);
+  const lines = (await files(page)).start.split('\n');
+  const kept = bare.start.split('\n').filter((line) => !lines.includes(line));
+  assert.ok(kept.length <= 1, `These lines changed: ${kept.join('\n')}`);
+
+  /* Between things, an emoji would break the file. */
+  await cursorAt(page, '"simulation"', 14);
+  await page.keyboard.press(PICK);
+  await page.locator('#toast').getByText('An emoji here would break the file').waitFor();
+  assert.equal(await picker(page).count(), 0);
+};
+visit(
+  'the emoji picker opens at the cursor in the plain editor',
+  async (page) => {
+    await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+    await inTheEditor(page);
+  },
+  /unpkg\.com/
+);
+visit('the emoji picker opens at the cursor in the full editor, over its own Quick Fix', async (page) => {
+  await page.evaluate(() => WorkSpecStudio.run('open-sample', 'breadmaking'));
+  await go(page, 'Editor');
+  await page.waitForSelector('.monaco-editor .view-line', { timeout: 30000 });
+  await inTheEditor(page);
 });

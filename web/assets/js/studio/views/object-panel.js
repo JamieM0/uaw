@@ -22,8 +22,10 @@ import { pick, icon, select, input, field, group, btn } from '../ui.js';
 import { clockAt } from '../calendar.js';
 import { causeLinks, causesOf } from './causes.js';
 import { ring } from '../parts.js';
+import { describe } from './emoji-picker.js';
 import * as edits from '../edit.js';
 import { dialog } from '../layers.js';
+import { idLine, watchLine } from './naming.js';
 
 /* ---------- An object ---------- */
 export function objectPanel(model, object) {
@@ -71,7 +73,8 @@ function objectNow(model, object, person) {
       (task.performerId === object.id ||
         task.reservations.some((reservation) => reservation.resource === object.id))
   );
-  const still = model.run ? [] : Object.entries(object.properties || {});
+  /* Before the first moment of the run, nothing is recorded yet: the object is as it was written. */
+  const still = live.length || object.made ? [] : Object.entries(object.properties || {});
   return html`${on.length ? html`<div class="sec">${on.map((x) => running(model, x))}</div>` : ''}
   ${section(
     'object-now',
@@ -225,11 +228,18 @@ function objectForm(model, object) {
           );
   const extra = Object.entries(values).filter(([key]) => !used.has(key));
   const states = lib?.states || [];
+  /* Short names leave more room for the values. */
+  const rows = [...known.map((one) => one[1]), ...extra.map(([key]) => prop(key).name)].some(
+    (name) => name.length > 10
+  )
+    ? named
+    : props;
+  /* The tab says that this is the Starting State, so everything the object starts with is one list. */
   return html`${section(
     'object-about',
     'Properties',
-    props(
-      nameField(raw.emoji, raw.name),
+    rows(
+      nameField(raw.emoji, raw.name, describe('object', raw.id)),
       idField(raw.id),
       field(
         'Type',
@@ -242,12 +252,7 @@ function objectForm(model, object) {
           raw.type
         )
       ),
-      field('Location', select('location', [nowhere, ...model.locations.map(byName)], raw.location || ''))
-    )
-  )}${section(
-    'object-values',
-    'When the run starts',
-    named(
+      field('Location', select('location', [nowhere, ...model.locations.map(byName)], raw.location || '')),
       field(
         'State',
         lib
@@ -282,7 +287,7 @@ function objectForm(model, object) {
   )}${section(
     'object-looks',
     'Pictures',
-    props(
+    rows(
       field(
         'Library',
         select(
@@ -332,11 +337,13 @@ const addProperty = () =>
   dialog({
     title: 'Add a property',
     body: html`<div class="two">
-      ${field(
-        'Name',
-        input(null, '', { name: 'name', focus: true, placeholder: 'For example, Temperature' })
-      )}${field('Value', input(null, '', { name: 'value' }))}
-    </div>`,
+        ${field(
+          'Name',
+          input(null, '', { name: 'name', focus: true, placeholder: 'For example, Temperature' })
+        )}${field('Value', input(null, '', { name: 'value' }))}
+      </div>
+      ${idLine('name')}`,
+    ready: ({ form }) => watchLine(form, 'name', slug),
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add', { cls: 'main', type: 'submit' })}`,
     submit: (data, handle) => {
       const property = slug(data.get('name'));

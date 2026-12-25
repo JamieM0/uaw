@@ -6,7 +6,7 @@ import { copyChanges } from '../changes-source.js';
 import { followFor } from '../clashes.js';
 import { readingOf } from '../run.js';
 import { between, label } from '../model.js';
-import { clockAt, readDuration } from '../calendar.js';
+import { clockAt } from '../calendar.js';
 import { html, $$ } from '../html.js';
 import { btn, field, group, input, select } from '../ui.js';
 import { glyph, performerMark } from '../parts.js';
@@ -15,6 +15,7 @@ import { toast } from '../layers.js';
 import { byName, head, nowhere, props, refuse, section } from './panel-parts.js';
 import { ALL, MIXED, performerOptions, performersOf } from './performers.js';
 import { panels } from './panels.js';
+import { lengthField, typedLength } from './length-field.js';
 
 /* ---------- Choosing ---------- */
 /* A task that was made during the run has no place in the source, so it is never one of several. */
@@ -64,7 +65,7 @@ function shared(set, options, values, extra) {
   const same = new Set(values).size === 1;
   return select(set, same ? options : [[MIXED, 'Different'], ...options], same ? values[0] : MIXED, extra);
 }
-let amount = '15 min';
+let amount = 15;
 const row = (kind, id, mark, name, end) =>
   html`<button type="button" class="entry" data-act="select-${kind}" data-arg="${id}">
     ${mark}<span class="cut">${name}</span><span class="t">${end}</span>
@@ -110,7 +111,7 @@ function tasksPart(model, ids) {
         group(
           'Move by',
           html`<div class="with-end">
-            ${input('shift-by', amount, { label: 'Move by' })}<span class="btns"
+            ${lengthField({ set: 'shift-by', minutes: amount, label: 'Move by' })}<span class="btns"
               >${btn('shift', 'Earlier', { cls: 'line', arg: -1 })}${btn('shift', 'Later', {
                 cls: 'line',
                 arg: 1
@@ -118,9 +119,11 @@ function tasksPart(model, ids) {
             >
           </div>`
         ),
-        field(
+        group(
           'Duration',
-          input('all-duration', lengths.size === 1 ? minutes([...lengths][0]) : '', {
+          lengthField({
+            set: 'all-duration',
+            minutes: lengths.size === 1 ? [...lengths][0] : undefined,
             placeholder: 'Different'
           })
         )
@@ -173,7 +176,7 @@ const forEach = (kind, change) => {
       ids
         .map((id) => edits.item(sim, kind, id))
         .filter(Boolean)
-        .forEach(change),
+        .forEach((one) => change(one, sim)),
     {
       flash: true
     }
@@ -186,11 +189,12 @@ export function shiftChosen(by, { to, key } = {}) {
   const timed = ids.map((id) => model.taskById.get(id)).filter((task) => task.scheduled);
   const first = Math.min(...timed.map((task) => task.start));
   if (!timed.length) return refuse('None of these tasks has a time yet.');
-  if (first + by < 0)
+  /* A project without dates has no way to write a time before its first day. */
+  if (first + by < edits.earliest(model.frame))
     return refuse(
-      `The first of them starts at ${clockAt(model.frame, first)}, so there is no room before it.`
+      `The first of them starts at ${clockAt(model.frame, first)}, and this project has no time before 00:00 on day 1.`
     );
-  const held =
+  const early =
     edit(
       (sim) => {
         if (to !== undefined) for (const id of ids) edits.setAt(edits.item(sim, 'task', id), 'actor_id', to);
@@ -198,13 +202,16 @@ export function shiftChosen(by, { to, key } = {}) {
       },
       { flash: true, key }
     ) || [];
-  const moved = timed.length - held.length;
   const given = ids.filter((id) => model.taskById.get(id).performerId !== to).length;
   const said = [
-    by && moved && `Moved ${plural(moved, 'task')} ${minutes(Math.abs(by))} ${by < 0 ? 'earlier' : 'later'}.`,
-    held.length &&
-      `${plural(held.length, 'task')} could not move that far, because of what ${held.length > 1 ? 'they wait' : 'it waits'} for.`,
-    to !== undefined && given && `Gave ${plural(given, 'task')} to ${model.nameOf(to)}.`
+    by && `Moved ${plural(timed.length, 'task')} ${minutes(Math.abs(by))} ${by < 0 ? 'earlier' : 'later'}.`,
+    early.length &&
+      `${plural(early.length, 'task')} now ${early.length > 1 ? 'start before what they wait for finishes' : 'starts before what it waits for finishes'}.`,
+    to !== undefined &&
+      given &&
+      (to
+        ? `Gave ${plural(given, 'task')} to ${model.nameOf(to)}.`
+        : `${plural(given, 'task')} now without a performer.`)
   ].filter(Boolean);
   if (said.length) toast(said.join(' '));
   return undefined;
@@ -269,18 +276,19 @@ export function removeChosen(kind) {
 }
 export const acts = {
   'select-all': pickAll,
-  shift: (way) => shiftChosen(readDuration(amount) * Number(way))
+  shift: (way) => shiftChosen(amount * Number(way))
 };
 export const sets = {
-  'shift-by': (value) => {
-    if (!(readDuration(value) > 0)) return refuse('Enter a length of time, such as 15 or 1h.');
-    amount = minutes(readDuration(value));
+  'shift-by': (_, box) => {
+    const length = typedLength(box);
+    if (!(length.minutes > 0)) return refuse('Enter a length of time, such as 15 or 1h.');
+    amount = length.minutes;
     return choose('task', studio.selection.id, { ids: studio.selection.ids });
   },
-  'all-duration': (value) => {
-    const length = readDuration(value);
-    if (!(length > 0)) return refuse('Enter a length of time, such as 30 or 1h 15m.');
-    return forEach('task', (task) => edits.setDuration(task, length));
+  'all-duration': (_, box) => {
+    const length = typedLength(box);
+    if (!(length.minutes > 0)) return refuse('Enter a length of time, such as 30 or 1h 15m.');
+    return forEach('task', (task, sim) => edits.setDuration(task, length.minutes, sim, length.unit));
   },
   'all-location': (value) => {
     if (value !== MIXED) forEach(studio.selection.kind, (one) => edits.setAt(one, 'location', value));

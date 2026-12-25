@@ -5,6 +5,7 @@ import { SPEEDS, savePrefs } from '../state.js';
 import { html } from '../html.js';
 import { dialog, toast } from '../layers.js';
 import { download } from '../events.js';
+import { CHOICES, look, setLook } from './look.js';
 
 const FEEDBACK = 'https://4hmwnax7r1.execute-api.us-east-1.amazonaws.com/default/uaw-feedback-handler';
 let theme = () => {};
@@ -16,6 +17,9 @@ const row = (title, hint, control) =>
     <div><b>${title}</b>${hint ? html`<small>${hint}</small>` : ''}</div>
     ${control}
   </div>`;
+const press = (el) => {
+  for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el));
+};
 function settings() {
   const chosen = document.documentElement.dataset.theme || 'system';
   const project = studio.project && !studio.lesson && studio.screen !== 'projects' ? studio.project : null;
@@ -38,8 +42,11 @@ function settings() {
             'pick-theme',
             'wide'
           )
-        )}
-        ${row(
+        )}${row(
+          'Look',
+          'Quiet has neutral greys and plain edges.',
+          pick('Look', CHOICES, look(), 'pick-look', 'wide')
+        )}${row(
           'Run while I type',
           'Off, Studio waits until you select Check now.',
           check('auto-check', 'On', studio.autoCheck)
@@ -81,8 +88,12 @@ function settings() {
     foot: btn('dismiss', 'Done', { cls: 'main', focus: true }),
     on: {
       'pick-theme': (id, el) => {
-        for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el));
+        press(el);
         theme(id);
+      },
+      'pick-look': (id, el) => {
+        press(el);
+        setLook(id);
       }
     }
   });

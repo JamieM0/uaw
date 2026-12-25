@@ -8,7 +8,9 @@ import { reject } from '../field-errors.js';
 import * as edits from '../edit.js';
 import { toast } from '../layers.js';
 import { performerClass, performerMark } from '../parts.js';
+import { face } from './emoji-picker.js';
 import { clockAt } from '../calendar.js';
+import { idNow } from './naming.js';
 
 export const byName = (l) => [l.id, l.name || humanise(l.id)];
 export const nowhere = ['', 'Nowhere in particular'];
@@ -24,16 +26,16 @@ export const head = (title, sub, more = true) =>
     >${sub ? html`<p>${sub}</p>` : ''}
   </header>`;
 export const idField = (id, arg = '') =>
-  field('ID', input('id', id, { mono: true, arg }), {
+  field('ID', input('id', idNow(id), { mono: true, arg }), {
     tip: 'Used in the source files. Changing it updates every reference.'
   });
-export const nameField = (emoji, name) =>
+/* said: what the icon stands for, from describe() in emoji-picker.js. */
+export const nameField = (emoji, name, said) =>
   group(
     'Name',
     html`<div class="with-start">
-      <span class="face" title="Icon: one emoji"
-        >${input('emoji', emoji || '', { max: 8, label: 'Icon, one emoji', placeholder: ' ' })}${icon('face')}</span
-      >${input('name', name || '', {
+      ${face(emoji, said)}${input('name', name || '', {
+        live: 'naming',
         max: 200,
         label: 'Name'
       })}

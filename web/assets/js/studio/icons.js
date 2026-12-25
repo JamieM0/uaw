@@ -13,6 +13,7 @@ const PATHS = {
   minus: '<path d="M3 8h10"/>',
   down: '<path d="m4 6 4 4 4-4"/>',
   right: '<path d="m6 4 4 4-4 4"/>',
+  left: '<path d="m10 4-4 4 4 4"/>',
   arrow: '<path d="M2.5 8h11M10 4.5 13.5 8 10 11.5"/>',
   search: '<circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.3 3.3"/>',
   problem: '<path d="M8 2.2 14.3 13H1.7z" stroke-linejoin="round"/><path d="M8 6.3v3.2M8 11.2v.1"/>',

@@ -217,7 +217,7 @@ export function read({ doc, run, result, text, limit = null }) {
         ? `The Generator stopped: ${names(problem.detail)}`
         : names(problem.detail)) || sentence(problem.title);
     problem.message =
-      plainly(problem, { taskById, byId, nameOf, span, placeOf: place, valueOf: valueIn }) ||
+      plainly(problem, { taskById, byId, nameOf, span, placeOf: place, valueOf: valueIn, end }) ||
       problem.original;
   }
   followed(problems, taskById);

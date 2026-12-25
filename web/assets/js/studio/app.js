@@ -36,6 +36,7 @@ import * as assets from './views/assets.js';
 import * as agent from './views/agent.js';
 import * as tutorial from './views/tutorial.js';
 import * as settings from './views/settings.js';
+import * as look from './views/look.js';
 import * as version from './views/version.js';
 import * as twoVersions from './views/two-versions.js';
 import { panels } from './views/panels.js';
@@ -57,6 +58,7 @@ import * as samples from './views/samples.js';
 import * as libraries from './views/libraries.js';
 import * as taskPanel from './views/task-panel.js';
 import * as several from './views/several.js';
+import * as lengths from './views/length-field.js';
 import * as taskChanges from './views/task-changes.js';
 import * as objectPanel from './views/object-panel.js';
 import * as causes from './views/causes.js';
@@ -64,6 +66,7 @@ import * as momentPanel from './views/moment.js';
 import * as performers from './views/performers.js';
 import * as startingPoints from './views/starting-points.js';
 import * as projectDialogs from './views/project-dialogs.js';
+import * as emojiPicker from './views/emoji-picker.js';
 
 function sideShown() {
   if (studio.screen === 'projects' || !studio.project) return false;
@@ -370,6 +373,7 @@ const acts = Object.assign(
   timeline.acts,
   inspector.acts,
   panelParts.acts,
+  emojiPicker.acts,
   taskPanel.acts,
   several.acts,
   taskChanges.acts,
@@ -392,6 +396,7 @@ const acts = Object.assign(
   agent.acts,
   tutorial.acts,
   settings.acts,
+  look.acts,
   twoVersions.acts,
   version.acts,
   {
@@ -434,6 +439,7 @@ const sets = Object.assign(
   inspector.sets,
   taskPanel.sets,
   several.sets,
+  lengths.sets,
   performers.sets,
   objectPanel.sets,
   source.sets,
@@ -521,6 +527,7 @@ document.addEventListener('keydown', (event) => {
     return nextPart(event.shiftKey);
   }
   if (
+    commands.dialogShortcut(event, (c) => run(c.act, c.arg)) ||
     layerKeys(event) ||
     tabKeys(event) ||
     rowKeys(event) ||
@@ -659,6 +666,7 @@ async function start() {
     studio.screen = 'projects';
   }
   draw();
+  look.askOnce();
   document.body.dataset.ready = 'true';
   samples.drawSamples();
 }

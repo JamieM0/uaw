@@ -10,26 +10,27 @@ const freeAt = (task, ends) => {
   const any = known(task.any);
   return all.length || any.length ? Math.max(...all, any.length ? Math.min(...any) : -Infinity) : null;
 };
-/* Moves tasks by a number of minutes. A task that waits for one of the others moves with it and needs no
-   time of its own. Returns the IDs of the tasks that what they wait for kept from moving all the way. */
+/* Moves tasks by a number of minutes, all of them all the way. A task that waits for one of the others moves
+   with it and needs no time of its own. Returns the IDs of the tasks that now start before what they wait
+   for has finished. */
 export function shiftTasks(sim, model, ids, by) {
   const chosen = new Set(ids);
   const was = new Map(model.timed.map((task) => [task.id, task.end]));
   const ends = new Map(was);
-  const held = [];
+  const early = [];
   for (const task of [...model.timed].sort((a, b) => a.start - b.start || a.end - b.end)) {
     const raw = item(sim, 'task', task.id);
     const free = freeAt(task, ends);
     let start = task.start;
     if (raw && chosen.has(task.id)) {
-      start = Math.max(task.start + by, free ?? 0);
-      if (start > task.start + by) held.push(task.id);
-      if (free != null && start <= free) delete raw.start;
+      start = task.start + by;
+      if (free != null && start < free) early.push(task.id);
+      if (start === free) delete raw.start;
       else raw.start = writeStart(model.frame, start, raw.start);
     } else if (free != null) start = task.start > freeAt(task, was) ? Math.max(task.start, free) : free;
     ends.set(task.id, start + task.end - task.start);
   }
-  return held;
+  return early;
 }
 /* Copies of several tasks, as a block of work of its own. The copies wait for each other as the originals
    do, and the block follows the last original. In a run of several days it takes the same hours of the next

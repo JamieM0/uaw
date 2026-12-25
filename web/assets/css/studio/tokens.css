@@ -27,9 +27,10 @@
   unicode-range: U+25, U+2B, U+2E, U+30-3A, U+B0, U+D7, U+2212;
 }
 
-:root {
-  color-scheme: light dark;
-
+/* Two looks, each in light and dark. Standard is here, and Quiet is after it. Both can also be set on one
+   part of the page, which is how the choice between them shows a true example of each. */
+:root,
+[data-look='standard'] {
   /* Two grounds: tools and tables sit on surface, open space is paper */
   --surface: light-dark(#ffffff, #14182c);
   --paper: light-dark(#eceff6, #0a0d1a);
@@ -43,8 +44,8 @@
 
   /* Text */
   --ink: light-dark(#12162d, #f1f3fc);
-  --soft: light-dark(#474e69, #b6bed8);
-  --faint: light-dark(#636b88, #939cbc);
+  --soft: light-dark(#394060, #c3cae2);
+  --faint: light-dark(#4d5674, #a6aecb);
   --on-ink: light-dark(#ffffff, #0e1122);
   --ink-hover: light-dark(#343b5e, #cfd5ec);
 
@@ -95,23 +96,85 @@
   --code-word: light-dark(#7a2ad0, #c39bff);
   --code-string: light-dark(#00707e, #5fd9c9);
   --code-number: light-dark(#1d4fe0, #8fb0ff);
-  --code-comment: light-dark(#636b88, #939cbc);
+  --code-comment: light-dark(#4d5674, #a6aecb);
   --code-added: light-dark(#d9f2e8, #12382f);
   --code-removed: light-dark(#fbe0d9, #45211f);
 
-  /* Type: one family, five sizes, three weights. 13 is for reading and editing, 12 for labels,
-     units and everything secondary, 15 names a panel, 20 a page, 28 the Projects screen. Strong is for
-     the title, the current item and the live value, and nothing else. No size depends on the window. */
+  /* Depth: a control on its ground, what floats, and a dialog */
+  --e1: 0 1px 2px light-dark(rgb(18 22 45 / 0.16), rgb(0 0 0 / 0.5));
+  --e2: 0 0 0 1px var(--line), 0 12px 32px -8px light-dark(rgb(18 22 45 / 0.28), rgb(0 0 0 / 0.7));
+  --e3: 0 0 0 1px var(--line), 0 32px 80px -16px light-dark(rgb(18 22 45 / 0.45), rgb(0 0 0 / 0.85));
+}
+
+/* The same Studio with the blue-violet turned down and nothing that glows. Performers keep their hues and
+   what is broken keeps its red, because those have a meaning. */
+[data-look='quiet'] {
+  --surface: light-dark(#ffffff, #17191f);
+  --paper: light-dark(#f0f0f2, #0f1115);
+  --raised: light-dark(#ffffff, #1e2128);
+  --hover: light-dark(#f5f5f7, #20232a);
+  --press: light-dark(#e6e7ea, #2b2f38);
+  --picked: light-dark(#e8e9ed, #2e323d);
+  --segment: light-dark(#ffffff, #4a4f5d);
+  --segment-on: light-dark(#d1d3da, #3c414e);
+  --scrim: light-dark(rgb(24 25 29 / 0.4), rgb(6 6 8 / 0.66));
+
+  --ink: light-dark(#1a1b20, #ebecf0);
+  --soft: light-dark(#3f4149, #c2c5ce);
+  --faint: light-dark(#54565f, #a6aab6);
+  --on-ink: light-dark(#ffffff, #141518);
+  --ink-hover: light-dark(#3d3f47, #cdced4);
+
+  --fine: light-dark(#e9e9ed, #282b34);
+  --line: light-dark(#cfd0d6, #3e424e);
+  --control: light-dark(#81838d, #787d8b);
+  --grid: light-dark(#e2e2e7, #17191f);
+
+  --bad-wash: light-dark(#fbeeea, #362020);
+  --p0: light-dark(#5f616b, #9698a2);
+
+  --code-hit: light-dark(#f0f0f3, #292d36);
+  --code-key: light-dark(#1a1b20, #ebecf0);
+  --code-word: light-dark(#6b3fa3, #bda9dc);
+  --code-string: light-dark(#1b6b74, #86c9c0);
+  --code-number: light-dark(#35559f, #a3b7de);
+  --code-comment: light-dark(#54565f, #a6aab6);
+  --code-added: light-dark(#dff0e8, #1d352e);
+  --code-removed: light-dark(#f8e2dc, #402423);
+
+  /* An edge, and no shadow that spreads */
+  --e1: none;
+  --e2: 0 0 0 1px var(--line);
+  --e3: 0 0 0 1px var(--line);
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Type: one family, five sizes, three weights. 13 is for whatever has to be read: values, labels,
+     headings of columns, hints and sentences. 12 is for what stands beside them: counts, units, times on
+     an axis, and names on a bar. 15 names a panel, 20 a page, 28 the Projects screen. Strong is for the
+     title, the current item and the live value, and nothing else. No size depends on the window. */
   --sans: 'Clash Grotesk', 'Avenir Next', 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --emoji: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', var(--sans);
   --t-12: 0.75rem;
   --t-13: 0.8125rem;
   --t-15: 0.9375rem;
   --t-20: 1.25rem;
   --t-28: 1.75rem;
-  --regular: 420;
-  --medium: 500;
-  --strong: 600;
+  --regular: 460;
+  --medium: 510;
+  --strong: 620;
+  /* Clash Grotesk is a face for titles. At 13px its letters are small, its strokes thin, and its spaces a
+     third narrower than those of a face for text, so words run together. The weights above and this space
+     put that right. A sentence of two lines or more also has more room between them. */
+  --track-text: 0.008em;
+  --word-text: 0.055em;
+  /* Names in a drawing are heavier already, and there the room is worth more. */
+  --track-name: 0.005em;
+  --word-name: 0.02em;
+  --lines: 1.5;
 
   /* Space: 4px steps */
   --s1: 0.25rem;
@@ -121,12 +184,9 @@
   --s5: 1.5rem;
   --s6: 2rem;
 
-  /* Shape and depth */
+  /* Shape */
   --r1: 3px;
   --r2: 6px;
-  --e1: 0 1px 2px light-dark(rgb(18 22 45 / 0.16), rgb(0 0 0 / 0.5));
-  --e2: 0 0 0 1px var(--line), 0 12px 32px -8px light-dark(rgb(18 22 45 / 0.28), rgb(0 0 0 / 0.7));
-  --e3: 0 0 0 1px var(--line), 0 32px 80px -16px light-dark(rgb(18 22 45 / 0.45), rgb(0 0 0 / 0.85));
 
   /* Frame. The lane column is shared by the dock, the timeline and the plan outline,
      so one playhead can run through all of them. */

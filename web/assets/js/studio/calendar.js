@@ -108,8 +108,16 @@ export function writeStart(frame, time, previous) {
     return { ...previous, day: Math.floor(time / DAY) + 1, time: hhmm(time) };
   return time >= DAY ? { day: Math.floor(time / DAY) + 1, time: hhmm(time) } : hhmm(time);
 }
-/* Keep the form of the previous duration: "30m" stays shorthand, "PT30M" stays ISO, 30 stays a number. */
-export function writeDuration(minutes, previous, unit = 'minutes') {
+/* The unit of a duration that is a number alone, as the package reads it. */
+export const timeUnit = (simulation) => {
+  const unit = String(simulation?.config?.time_unit ?? '')
+    .trim()
+    .toLowerCase();
+  return /^(seconds|hours)$/.test(unit) ? unit : 'minutes';
+};
+/* Keep the form of the previous duration: "30m" stays shorthand, "PT30M" stays ISO, 30 stays a number.
+   unit: what a number alone counts. typed: the unit that a person used, which shorthand takes over. */
+export function writeDuration(minutes, previous, unit = 'minutes', typed = null) {
   if (typeof previous === 'number') {
     const n = unit === 'hours' ? minutes / 60 : unit === 'seconds' ? minutes * 60 : minutes;
     if (Number.isInteger(n)) return n;
@@ -119,6 +127,9 @@ export function writeDuration(minutes, previous, unit = 'minutes') {
     const r = minutes % 60;
     return `PT${height ? height + 'H' : ''}${r || !height ? (Number.isInteger(r) ? r + 'M' : `${Math.round(r * 60)}S`) : ''}`;
   }
+  const by = { seconds: 1 / 60, minutes: 1, hours: 60 }[typed];
+  const count = by && Math.round((minutes / by) * 1e6) / 1e6;
+  if (count && Number.isInteger(count)) return `${count}${typed[0]}`;
   const was = typeof previous === 'string' && previous.match(/^\d+(?:\.\d+)?([smhdwM])$/)?.[1];
   const size = { h: 60, d: DAY }[was];
   if (size && Number.isInteger(minutes / size)) return `${minutes / size}${was}`;

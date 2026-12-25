@@ -3,7 +3,7 @@ import { btn, empty, icon, starter } from '../ui.js';
 import { editable, studio, edit, render, select as choose } from '../session.js';
 import * as canvas from '../canvas.js';
 import * as edits from '../edit.js';
-import { humanise, unique } from '../format.js';
+import { humanise, slug, unique } from '../format.js';
 import { focusName } from './digital.js';
 import { html } from '../html.js';
 import { menu, toast, ask } from '../layers.js';
@@ -340,22 +340,28 @@ const beside = (anchor) =>
   anchor?.isConnected && anchor !== document.body && !anchor.closest?.('.palette')
     ? anchor
     : { x: innerWidth / 2 - 110, y: 90 };
+/* The ID of a new screen. The first one that is added puts what is there already on a screen called main. */
+const screenId = (name, display) => {
+  const all = display.navigation?.screens;
+  const used = Array.isArray(all) && all.length ? all.map((s) => s.id) : ['main'];
+  return unique(slug(name) || 'screen', used);
+};
 const newScreen = async () => {
   if (!editable()) return;
-  const name = await ask({ title: 'New screen', label: 'Name', value: '', yes: 'Add screen' });
+  const name = await ask({
+    title: 'New screen',
+    label: 'Name',
+    value: '',
+    yes: 'Add screen',
+    idOf: (name) => screenId(name, current())
+  });
   if (!name) return;
   const id = onDisplay((display) => {
     const nav = (display.navigation ||= {});
     const all = Array.isArray(nav.screens) ? nav.screens : (nav.screens = []);
     if (!all.length && display.rectangles.length)
       all.push({ id: 'main', name: 'Main', elements: display.rectangles.map((element) => element.id) });
-    const next = unique(
-      name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '_')
-        .replace(/^_|_$/g, '') || 'screen',
-      all.map((s) => s.id)
-    );
+    const next = screenId(name, display);
     all.push({ id: next, name, elements: [] });
     nav.initial_screen ||= all[0].id;
     if (!Array.isArray(nav.transitions)) nav.transitions = [];

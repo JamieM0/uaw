@@ -72,6 +72,27 @@ export function plainEditor(on) {
       const top = TOP + (line - 1) * LINE;
       if (top < box.scrollTop || top + LINE > box.scrollTop + box.clientHeight)
         box.scrollTop = Math.max(0, top - box.clientHeight / 3);
+    },
+    /* Where the cursor is on the screen. The words before it are measured in the box's own face. */
+    caret() {
+      const before = box.value.slice(0, box.selectionEnd);
+      const ruler = document.createElement('span');
+      ruler.className = 'ruler';
+      ruler.style.font = getComputedStyle(box).font;
+      ruler.textContent = before.slice(before.lastIndexOf('\n') + 1);
+      document.body.append(ruler);
+      const across = ruler.getBoundingClientRect().width;
+      ruler.remove();
+      const { left, top } = box.getBoundingClientRect();
+      const x = left + parseFloat(getComputedStyle(box).paddingLeft) + across - box.scrollLeft;
+      const y = top + TOP + (lineOf(before, before.length) - 1) * LINE - box.scrollTop;
+      return { x, y, bottom: y + LINE };
+    },
+    /* As typing does, so that the browser's own events follow. */
+    insert(from, to, text) {
+      box.focus({ preventScroll: true });
+      box.setSelectionRange(from, to);
+      document.execCommand('insertText', false, text);
     }
   };
   box.addEventListener('input', () => {

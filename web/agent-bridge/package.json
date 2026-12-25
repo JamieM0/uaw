@@ -1,17 +1,14 @@
 {
   "name": "@uaw/playground-agent-bridge",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
-  "description": "Optional localhost Codex bridge for the static UAW Playground",
+  "description": "Optional localhost bridge between WorkSpec Studio and the installed Codex",
   "engines": {
     "node": ">=18"
   },
   "scripts": {
     "start": "node server.mjs",
     "check": "node --check server.mjs"
-  },
-  "dependencies": {
-    "@openai/codex-sdk": "latest"
   }
 }

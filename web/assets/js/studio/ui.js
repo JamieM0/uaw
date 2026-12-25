@@ -63,7 +63,8 @@ export const group = (label, control, options = {}) =>
     <span aria-hidden="true" title="${options.tip || label}">${label}</span
     >${control}${options.hint ? html`<span class="hint">${options.hint}</span>` : ''}
   </div>`;
-/* set: the name of the setter that receives the value on change. pre: a letter in front of the value. */
+/* set: the name of the setter that receives the value on change. live: one that receives every letter. pre: a letter in front of the value.
+   unit: a word after it, or a list of units. */
 export const input = (set, value, options = {}) => {
   const error = set && errorIn(set, options.arg);
   const id = error && `error-${set}-${options.arg ?? ''}`.replace(/[^\w-]/g, '-');
@@ -71,8 +72,10 @@ export const input = (set, value, options = {}) => {
       class="input${options.mono ? ' mono' : ''}"
       ${attr('type', options.type)}
       ${attr('data-set', set)}
+      ${attr('data-live', options.live)}
       ${attr('data-arg', options.arg)}
       ${attr('name', options.name)}
+      ${attr('data-exact', options.exact)}
       value="${error ? error.value : (value ?? '')}"
       ${attr('aria-invalid', error && 'true')}
       ${attr('aria-describedby', id)}
@@ -100,7 +103,11 @@ export const input = (set, value, options = {}) => {
     options.unit || options.pre
       ? html`<span class="unit"
           >${options.pre ? html`<i class="pre" aria-hidden="true">${options.pre}</i>` : ''}${box}${
-            options.unit ? html`<i>${options.unit}</i>` : ''
+            options.unit
+              ? typeof options.unit === 'string'
+                ? html`<i>${options.unit}</i>`
+                : options.unit
+              : ''
           }</span
         >`
       : box

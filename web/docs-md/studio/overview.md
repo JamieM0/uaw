@@ -17,9 +17,9 @@ Studio runs a project each time you change it. You then move through the run, se
 
 ## Take the tutorial
 
-The tutorial builds one small project in eight steps: a packer who makes a kit from parts. You say what exists, draw a place, add a task, say what it changes, run it, and add a rule. You then break the rule and find the cause.
+The tutorial builds one small project in 16 short steps: a packer who makes first-aid kits from empty boxes. You say what exists, draw a place, add a task, say what it changes, run it, and add a rule. You then break the rule and find the cause. Last, you use the Generator to heat a machine.
 
-To start it, select **Take the tutorial** on the first screen. It is also in the help menu, at the top right of the window. You do each step with the same controls as in your own project, and **Change it for me** does a step for you. Select **Show the source** to see the code that Studio writes. At the end, select **Start your own project**.
+To start it, select **Take the tutorial** on the first screen. It is also in the help menu, at the top right of the window. You do each step with the same controls as in your own project. A marker shows the control to use next. When a step is done, the next one starts by itself. **Do it for me** does a step for you. At the end, select **Start your own project**.
 
 ## Try a sample first
 
@@ -82,7 +82,7 @@ Three panels share the space beside a view:
 |---|---|
 | **Inspector** | The selected item: its fields, and its values at the current time. |
 | **Source** | One source file, open beside the view you work in. |
-| **Agent** | An optional assistant that proposes edits. It needs a local bridge. |
+| **Agent** | An optional assistant that proposes edits. It uses your own Codex, through a small program that runs on your computer. The panel shows the command that starts it. |
 
 When nothing is selected in the timeline, the panel describes the current moment. Select **Now** to open or close it. It lists what each performer does now, how busy they are, the last change and the task that made it, the next tasks, and facts about the whole run.
 
@@ -92,7 +92,7 @@ When a field cannot use a value, it keeps what you typed and says why. Correct t
 
 ## Settings
 
-Open **Settings** from the search box, or press **Cmd/Ctrl+,** (comma). Settings contains the theme, automatic runs, playback speed, and grid snapping. For the open project, it also contains the Generator seed and the Agent address.
+Open **Settings** from the search box, or press **Cmd/Ctrl+,** (comma). Settings contains the theme, the look (Standard or Quiet), automatic runs, playback speed, and grid snapping. For the open project, it also contains the Generator seed and the Agent address.
 
 ## Product boundaries
 

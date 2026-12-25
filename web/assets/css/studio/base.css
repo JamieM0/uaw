@@ -18,7 +18,8 @@ body {
   background: var(--paper);
   color: var(--ink);
   font: var(--regular) var(--t-13)/1.385 var(--sans);
-  letter-spacing: 0.005em;
+  letter-spacing: var(--track-text);
+  word-spacing: var(--word-text);
   -webkit-font-smoothing: antialiased;
 }
 h1,
@@ -46,6 +47,7 @@ select,
 textarea {
   font: inherit;
   letter-spacing: inherit;
+  word-spacing: inherit;
   color: inherit;
 }
 button {
@@ -68,6 +70,7 @@ pre {
   font-family: var(--mono);
   font-size: var(--t-12);
   letter-spacing: 0;
+  word-spacing: 0;
 }
 b,
 strong {
@@ -79,6 +82,25 @@ em {
 }
 small {
   font-size: var(--t-12);
+}
+/* Code stands in columns, so nothing may move its letters. */
+.input.mono,
+.code textarea,
+.monaco-editor {
+  letter-spacing: 0;
+  word-spacing: 0;
+}
+/* Sentences that can take more than one line. */
+.hint,
+.menu-note,
+.setting small,
+.banner p,
+.dialog .body > p,
+.begin > p,
+.lesson p,
+.pdet .by,
+.pdet .advice {
+  line-height: var(--lines);
 }
 fieldset {
   min-width: 0;
@@ -98,6 +120,15 @@ fieldset {
   pointer-events: none;
   white-space: pre;
   contain: layout style;
+}
+/* What it measures, so that both have the same spacing. */
+.ruler,
+.task,
+.thing-in,
+.band,
+.evidence .chart b {
+  letter-spacing: var(--track-name);
+  word-spacing: var(--word-name);
 }
 /* A press or ⌘A works on the project, so only words worth copying can be selected. */
 #app {

@@ -88,7 +88,7 @@ export function location(model, s) {
         'store-about',
         'Properties',
         props(
-          field('Name', input('name', location.name || '', { max: 200 })),
+          field('Name', input('name', location.name || '', { live: 'naming', max: 200 })),
           idField(location.id),
           html` ${field(
             'Type',
@@ -154,7 +154,7 @@ export function object(model, s) {
         'item-about',
         'Properties',
         props(
-          field('Name', input('name', object.name || '', { max: 200 })),
+          field('Name', input('name', object.name || '', { live: 'naming', max: 200 })),
           idField(object.id),
           html` ${field(
             'Type',

@@ -16,6 +16,7 @@ import { objectPanel } from './object-panel.js';
 import { duplicateChosen, duplicateTask, removeChosen, severalPanel, shiftChosen } from './several.js';
 import { correct, suggestedStart } from '../corrections.js';
 import { running, refuse, setField, now } from './panel-parts.js';
+import { ID_RULE, renameWithId, sets as naming } from './naming.js';
 
 const modes = () =>
   html`<div class="side-modes">
@@ -78,8 +79,7 @@ function renameId(next) {
   const { kind, id } = studio.selection;
   const to = String(next).trim();
   if (to === id) return;
-  if (!ID_PATTERN.test(to))
-    return refuse('An ID uses small letters, numbers and underscores, and starts with a letter.');
+  if (!ID_PATTERN.test(to)) return refuse(ID_RULE);
   if (kind !== 'element' && edits.itemsOf(structuredClone(studio.model.sim), kind).some((x) => x?.id === to))
     return refuse(`Another ${edits.NOUN[kind]} already has the ID ${to}.`);
   let result;
@@ -101,7 +101,7 @@ function renameId(next) {
     (sim) => {
       result = edits.rename(sim, sources, kind, id, to);
     },
-    { flash: true, sources: () => result.sources }
+    { flash: true, was: { kind, id }, sources: () => result.sources }
   );
   toast(result.count ? `Renamed, and updated ${plural(result.count, 'reference')}.` : 'Renamed.');
 }
@@ -190,22 +190,16 @@ export const acts = {
   'duplicate-item': duplicateSelected,
   'edit-changes': (id) => panels.editChanges(id)
 };
-/* One emoji can be several characters in a row. Letters and digits are never one. */
-const oneSign = (text) =>
-  !/[\p{L}\p{N}]/u.test(text.replace(/\p{Regional_Indicator}|[0-9#*]\ufe0f?\u20e3/gu, '')) &&
-  [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].length === 1;
 export const sets = {
+  ...naming,
   id: renameId,
   name: (value) => {
     const trimmed = value.trim();
     if (!trimmed) return refuse('It needs a name.');
+    if (renameWithId(trimmed)) return;
     if (studio.selection.kind === 'task' && trimmed === humanise(studio.selection.id))
       return setField('name', undefined);
     setField('name', trimmed);
-  },
-  emoji: (value) => {
-    if (value.trim() && !oneSign(value.trim())) return refuse('Use one emoji, or leave it empty.');
-    setField('emoji', value.trim());
   },
   description: (value) => setField('description', value.trim()),
   location: (value) => setField('location', value)

@@ -1,18 +1,120 @@
 /* Objects: people, equipment, materials and everything else the work touches. */
 import { btn, icon, select, empty, field, group, input } from '../ui.js';
 import { editable, studio, edit, select as choose } from '../session.js';
-import { label, value, whereIs } from '../model.js';
-import { glyph, objectRun, picked, performerMark, shownAs, spanHead } from '../parts.js';
+import { label, SEPARATOR, value, whereIs } from '../model.js';
+import {
+  glyph,
+  objectRun,
+  picked,
+  performerMark,
+  remPixels,
+  shownAs,
+  spanHead,
+  textWidth,
+  token
+} from '../parts.js';
 import { domain } from '../time-axis.js';
 import { TYPE_GROUP, TYPES, addObject, defineType, typesOf } from '../edit.js';
-import { humanise, plural, show } from '../format.js';
+import { humanise, plural, prop, show, showAs } from '../format.js';
 import { findBox } from './process.js';
 import { html, patch, $ } from '../html.js';
 import { dialog } from '../layers.js';
 import { thingStarts } from './starting-points.js';
+import { idFrom, idLine, watchId, watchLine, withId } from './naming.js';
+import { aboutObject, faceField, faceIn } from './emoji-picker.js';
 
 const groupName = (model, type) =>
   TYPE_GROUP[type] || model.sim.type_definitions?.[type]?.name || humanise(type);
+/* ---------- What a thing is now ----------
+   One column, right beside the name: the amount with its unit, then the state. A thing with neither shows
+   the property that changes most, or else its first one, by name. */
+const plain = (value) => value !== undefined && value !== null && typeof value !== 'object' && value !== '';
+const main = (model, object) => {
+  const own = Object.keys(object.properties || {}).filter(
+    (key) => key !== 'unit' && plain(object.properties[key])
+  );
+  const moves = (key) => model.series.get(object.id + SEPARATOR + key)?.points.length || 0;
+  return own.sort((a, b) => moves(b) - moves(a))[0];
+};
+function present(model, object, time) {
+  const read = (key) => value(model, object.id, key, time) ?? object.properties?.[key];
+  const [amount, state, unit] = [read('quantity'), read('state'), read('unit')];
+  const now = {
+    amount: plain(amount) ? show(amount) : '',
+    unit: plain(amount) && plain(unit) ? show(unit) : '',
+    state: plain(state) ? show(state) : ''
+  };
+  const other = !now.amount && !now.state && main(model, object);
+  return other ? { ...now, name: prop(other).name, state: showAs(other, read(other)) } : now;
+}
+/* The widths of the columns, from everything they will hold during the run. So the values stand right beside
+   the names, and nothing moves during playback or when the list is filtered. */
+const sizes = new WeakMap();
+function sizesOf(model) {
+  let out = sizes.get(model);
+  if (out) return out;
+  const px = remPixels();
+  const strong = token('--strong');
+  const widest = (texts, weight) =>
+    Math.max(
+      0,
+      ...[...new Set(texts)]
+        .sort((a, b) => b.length - a.length)
+        .slice(0, 40)
+        .map((text) => textWidth(text, 0.8125 * px, weight))
+    );
+  const over = (object, key) => [
+    object.properties?.[key],
+    ...(model.series.get(object.id + SEPARATOR + key)?.points || []).map((point) => point.value)
+  ];
+  const amounts = {};
+  const units = {};
+  let now = 0;
+  for (const type of new Set(model.objects.map((object) => object.type))) {
+    const mine = model.objects.filter((object) => object.type === type);
+    const all = (key) => mine.flatMap((object) => over(object, key).filter(plain).map(show));
+    amounts[type] = Math.ceil(widest(all('quantity'), strong));
+    units[type] = amounts[type] && Math.ceil(widest(all('unit')));
+    const others = mine.map((object) => present(model, object, studio.time)).filter((one) => one.name);
+    now = Math.max(
+      now,
+      widest(all('state'), strong) +
+        (amounts[type] && amounts[type] + px * 0.75) +
+        (units[type] && units[type] + px * 0.25),
+      widest(others.map((one) => `${one.name} ${one.state}`)) + px * 0.5
+    );
+  }
+  const places = model.locations.map((location) => model.place(location.id));
+  const names = model.objects.map((object) => object.name || humanise(object.id));
+  out = {
+    amounts,
+    units,
+    /* The icon and the space around it come before the name. */
+    name: Math.ceil(widest(names, strong) + px * 3.5),
+    now: Math.ceil(Math.max(now, textWidth(`At ${label(model, model.end)}`, 0.8125 * px)) + px * 1.75),
+    place: Math.ceil(widest(places) + px * 1.75),
+    history: model.objects.some(
+      (object) =>
+        model.everyone.some((performer) => performer.id === object.id && performer.tasks.length) ||
+        ['state', 'quantity'].some((key) => over(object, key).length > 2)
+    )
+  };
+  /* A face that is still on its way has other widths. */
+  if (document.fonts?.status !== 'loading') sizes.set(model, out);
+  return out;
+}
+/* The same as text, for a list with less room. */
+export function nowText(model, object, time) {
+  const { amount, unit, state, name } = present(model, object, time);
+  return amount ? `${amount} ${unit}`.trim() : `${name || ''} ${state}`.trim();
+}
+const nowCell = ({ amount, unit, state, name }) =>
+  html`<div class="is-now" title="${[name, amount, unit, state].filter(Boolean).join(' ')}">
+    ${amount ? html`<b class="amount">${amount}</b><span class="of">${unit}</span>` : ''}${
+      name ? html`<span class="soft">${name}</span>` : ''
+    }${state ? (amount ? html`<span class="cut">${state}</span>` : html`<b class="cut">${state}</b>`) : ''}
+  </div>`;
+
 export const tools = (model) => {
   const types = [...new Set(model.objects.map((object) => object.type))];
   return html`${findBox('objects', 'an object')}${
@@ -73,26 +175,29 @@ export function objects(model) {
   const changes = new Map();
   for (const event of model.events) changes.set(event.object, (changes.get(event.object) || 0) + 1);
   const slot = new Map(model.everyone.map((performer) => [performer.id, performer]));
+  const size = sizesOf(model);
   return html`<div class="work">
-    <table class="table things" data-axis="${domain(model).join()}">
+    <table
+      class="table things"
+      data-axis="${domain(model).join()}"
+      style="--name:${size.name}px;--is:${size.now}px;--place:${size.place}px"
+    >
       <caption class="sr">
-        Objects, with their state at ${label(model, time)}
+        Objects, with what each one is at ${label(model, time)}
       </caption>
       <colgroup>
-        <col class="c-lead" />
-        <col class="c-perf" />
-        <col class="c-num" />
-        <col class="c-wide" />
-        <col class="c-mid d3" />
+        <col class="c-name" />
+        <col class="c-now" />
+        ${size.history ? html`<col />` : ''}
+        <col class="c-place d3" />
         <col class="c-short d2" />
-        <col class="c-short" />
+        <col ${size.history ? html`class="c-short"` : ''} />
       </colgroup>
       <thead>
         <tr>
           <th scope="col">Object</th>
-          <th scope="col">State at ${label(model, time)}</th>
-          <th scope="col">Quantity</th>
-          <th scope="col">${spanHead(model, 'Over the run')}</th>
+          <th scope="col">At ${label(model, time)}</th>
+          ${size.history ? html`<th scope="col">${spanHead(model, 'Over the run')}</th>` : ''}
           <th scope="col" class="d3">Location</th>
           <th scope="col" class="d2">Changes</th>
           <th scope="col">Used by</th>
@@ -100,17 +205,19 @@ export function objects(model) {
       </thead>
       ${groups.map((group) => {
         const mine = list.filter((o) => o.type === group);
-        return html`<tbody data-key="${group}">
+        return html`<tbody
+          data-key="${group}"
+          style="--amount:${size.amounts[group]}px;--of:${size.units[group]}px"
+        >
           <tr class="group">
-            <th scope="rowgroup" colspan="4">${groupName(model, group)} <span>${mine.length}</span></th>
+            <th scope="rowgroup" colspan="${size.history ? 3 : 2}">
+              ${groupName(model, group)} <span>${mine.length}</span>
+            </th>
             <td class="d3"></td>
             <td class="d2"></td>
             <td></td>
           </tr>
           ${mine.map((object) => {
-            const quantity = value(model, object.id, 'quantity', time) ?? object.properties?.quantity;
-            const state = value(model, object.id, 'state', time) ?? object.properties?.state;
-            const first = model.series.get(`${object.id}\u0000state`)?.points[0]?.value;
             const at = whereIs(model, object.id, time);
             const jobs = used(object);
             const performer = slot.get(object.id);
@@ -124,13 +231,8 @@ export function objects(model) {
                   >
                 </button>
               </td>
-              <td class="${model.run && state !== first ? 'changed' : ''}">
-                ${state === undefined ? '' : show(state)}
-              </td>
-              <td>
-                ${typeof quantity === 'number' ? `${show(quantity)} ${object.properties?.unit || ''}` : ''}
-              </td>
-              <td class="tight">${objectRun(model, object, performer)}</td>
+              <td>${nowCell(present(model, object, time))}</td>
+              ${size.history ? html`<td class="tight">${objectRun(model, object, performer)}</td>` : ''}
               <td class="d3 soft">${at ? model.place(at) : ''}</td>
               <td class="d2 soft">${changes.get(object.id) || ''}</td>
               <td class="soft">${jobs ? plural(jobs, 'task') : ''}</td>
@@ -148,15 +250,24 @@ function newObject(type, at) {
   const types = typesOf(model.sim, studio.project.settings);
   const handle = dialog({
     title: 'New object',
-    body: html`${field(
-      'Name',
-      input(null, '', {
-        name: 'name',
-        focus: true,
-        placeholder:
-          type === 'actor' ? 'For example, Baker' : type ? 'For example, Oven' : 'For example, Baker or Oven',
-        max: 120
-      })
+    body: html`${withId(
+      group(
+        'Name',
+        faceField(
+          input(null, '', {
+            name: 'name',
+            focus: true,
+            label: 'Name',
+            placeholder:
+              type === 'actor'
+                ? 'For example, Baker'
+                : type
+                  ? 'For example, Oven'
+                  : 'For example, Baker or Oven',
+            max: 120
+          })
+        )
+      )
     )}${group('Type', typeList(types, type))}${field(
       'Location',
       select(
@@ -172,15 +283,33 @@ function newObject(type, at) {
     foot: html`<span class="start">${btn('define', 'Define a type')}</span
       >${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add object', { cls: 'main', type: 'submit' })}`,
     on: { define: () => newType(handle) },
+    ready: (layer) => {
+      watchId(layer.form, 'object');
+      faceIn(layer, ({ elements }) =>
+        aboutObject(studio.model.sim, {
+          name: elements.name.value,
+          type: elements.type.value,
+          place: elements.location.value && elements.location.selectedOptions[0].text
+        })
+      );
+    },
     submit: (data, handle) => {
       const name = String(data.get('name')).trim();
       if (!name) return handle.wrong('name', 'Give the object a name.');
+      const { id: own, error } = idFrom(data, 'object');
+      if (error) return handle.wrong('own-id', error);
       if (!data.get('type')) return handle.wrong('type', `Choose what ${name} is.`);
       const id = edit(
         (sim) =>
           addObject(
             sim,
-            { name, type: data.get('type'), location: data.get('location') },
+            {
+              id: own,
+              name,
+              type: data.get('type'),
+              location: data.get('location'),
+              emoji: data.get('emoji')
+            },
             studio.project.settings
           ),
         { flash: true }
@@ -242,7 +371,10 @@ function newType(parent) {
           )
         )}
       </div>
+      ${idLine('name')}
       ${group('Properties, if it needs any', html`<div class="form">${[0, 1, 2].map(line)}</div>`)}`,
+    ready: ({ form }) =>
+      watchLine(form, 'name', (name) => defineType(structuredClone(studio.model.sim), { name: name.trim() })),
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Define type', { cls: 'main', type: 'submit' })}`,
     submit: (data, handle) => {
       const name = String(data.get('name')).trim();

@@ -192,7 +192,7 @@ test('A project that nobody edited is written back byte for byte', async () => {
 
 const RAW_ALLOWED = [
     'icons.js: `<svg class="i', "shell.js: $('#mark').innerHTML", 'html.js: name) : html`', "layers.js: '<hr>'",
-    'html.js: name)}=', 'tutorial.js: current.instructions)', 'digital-drawing.js: `<${tag} `)', 'digital-drawing.js: `</${tag}>`)'
+    'html.js: name)}=', 'digital-drawing.js: `<${tag} `)', 'digital-drawing.js: `</${tag}>`)'
 ];
 
 test('Studio escapes every value it puts in markup, and is safe inside attributes', async () => {
@@ -206,7 +206,7 @@ test('Studio escapes every value it puts in markup, and is safe inside attribute
     assert.equal(String(attr('title', name)).includes('<img'), false);
 
     // raw() is the only way past that, so each use must be one of these: the logo in the page, the
-    // icon set, names of attributes written in Studio, and the tutorial's own text.
+    // icon set, and names of attributes written in Studio.
     const files = require(path.join(repoRoot, 'web', 'scripts', 'studio-version.js')).modules();
     const uses = files.flatMap((file) => [...readText(path.join(repoRoot, 'web', file)).matchAll(/(?<![.\w])raw\(\s*([^;,]{0,40})/g)].map((match) => `${path.basename(file)}: ${match[1]}`));
     assert.deepEqual(uses.filter((use) => !RAW_ALLOWED.some((allowed) => use.startsWith(allowed))), []);

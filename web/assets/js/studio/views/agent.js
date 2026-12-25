@@ -11,6 +11,11 @@ import { dialog, toast } from '../layers.js';
 import { diff } from '../source-diff.js';
 
 const ENDPOINT = 'http://127.0.0.1:4317';
+const CODEX = 'https://github.com/openai/codex#installing-and-running-codex-cli';
+/* The bridge is one file. A copy of the source has it, and the site serves it to everyone else. */
+const START = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+  ? 'node web/agent-bridge/server.mjs'
+  : 'curl -fsSL https://universalautomation.wiki/agent-bridge/server.mjs -o studio-agent.mjs && node studio-agent.mjs';
 const PROMPTS = [
   [
     'Explain this project',
@@ -22,6 +27,7 @@ const PROMPTS = [
     'Inspect the schedule for conflicts, unnecessary waiting and resource bottlenecks.'
   ]
 ];
+/* unknown, checking, off (nothing answered), no-codex, signed-out, or on. */
 let link = 'unknown';
 let busy = null;
 let draft = '';
@@ -55,32 +61,7 @@ export function agent() {
   const on = link === 'on';
   if (link === 'unknown' && messages.length) connect();
   return html`<div class="talk">
-    ${
-      on
-        ? ''
-        : html`<div class="sec">
-            <p>
-              ${
-                link === 'checking'
-                  ? 'Looking for the Agent on this computer.'
-                  : link === 'unknown'
-                    ? 'The Agent runs on your own computer. Start it, then connect.'
-                    : 'The Agent did not answer. Check that it is running.'
-              }
-            </p>
-            ${
-              link === 'checking'
-                ? ''
-                : html`<ol class="steps">
-                      <li>In the project’s source folder, open <code>web/agent-bridge</code>.</li>
-                      <li>Run <code>npm install</code>, then <code>npm start</code>.</li>
-                    </ol>
-                    <div class="acts">
-                      ${btn('agent-connect', 'Connect', { cls: 'main' })}${btn('agent-address', 'Change the address', { cls: 'line' })}
-                    </div>`
-            }
-          </div>`
-    }
+    ${on ? '' : html`<div class="sec">${link === 'checking' ? html`<p>Looking for the bridge.</p>` : setup()}</div>`}
     <ul class="said" aria-live="polite">
       ${
         messages.length
@@ -115,6 +96,43 @@ ${draft}</textarea>
     </form>
   </div>`;
 }
+const command = (text) =>
+  html`<div class="command">
+    <code>${text}</code>${btn('agent-copy', '', { icon: 'copy', label: 'Copy the command', arg: text })}
+  </div>`;
+const codexPage = (text) => html`<a href="${CODEX}" target="_blank" rel="noopener">${text}</a>`;
+/* What is missing, and the one thing to do about it. */
+const setup = () =>
+  html`${
+      link === 'no-codex'
+        ? html`<p>
+            The bridge is running, but it cannot find Codex. ${codexPage('Install Codex')} and sign in, then
+            start the bridge again from a new terminal.
+          </p>`
+        : link === 'signed-out'
+          ? html`<p>
+                The bridge is running, but Codex is not signed in. Run this in a terminal, then connect.
+              </p>
+              ${command('codex login')}`
+          : html`<p>
+                The Agent is your own Codex. A small program, the bridge, connects Studio to it. The bridge
+                runs on this computer and uses your Codex account.
+              </p>
+              <p>
+                ${link === 'off' ? html`<b>Nothing answered at ${endpoint()}.</b> ` : ''}${
+                  START.startsWith('node')
+                    ? 'Run this from the top folder of the source code, then connect.'
+                    : 'Run this in a terminal, then connect.'
+                }
+              </p>
+              ${command(START)}
+              <p class="soft">
+                No Codex yet? ${codexPage('Install it')} and sign in first. The bridge also needs Node.js.
+              </p>`
+    }
+    <div class="acts">
+      ${btn('agent-connect', 'Connect', { cls: 'main' })}${btn('agent-address', 'Change the address', { cls: 'line' })}
+    </div>`;
 /* Text from the Agent is text. Only \`code\` is given a style. */
 const words = (text) =>
   String(text || '')
@@ -160,20 +178,21 @@ const line = (message, index) =>
 
 async function connect() {
   link = 'checking';
-  let ok = false;
+  let found = 'off';
   try {
+    /* A computer that does not run it says so at once. The time is for a browser that asks permission. */
     const response = await fetch(`${endpoint()}/health`, {
       headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(2200)
+      signal: AbortSignal.timeout(20000)
     });
     const health = response.ok && (await response.json());
-    ok = Boolean(health);
-    if (health?.codexAvailable === false)
-      toast('The Agent is running, but Codex is not installed or signed in.');
+    if (health)
+      found =
+        health.codexAvailable === false ? 'no-codex' : health.codexSignedIn === false ? 'signed-out' : 'on';
   } catch {
     /* Not running. */
   }
-  link = ok ? 'on' : 'off';
+  link = found;
   render();
 }
 const summary = (was, next) => {
@@ -229,7 +248,7 @@ async function send(text = draft) {
         error.name === 'AbortError'
           ? 'Stopped.'
           : error.name === 'TypeError'
-            ? 'The Agent stopped answering. Start it again, then connect.'
+            ? 'The bridge stopped answering. Start it again, then connect.'
             : `That did not work. ${error.message}`
     };
   }
@@ -331,7 +350,16 @@ export const keys = (event) => {
   send();
   return true;
 };
+const copy = async (text) => {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Command copied.');
+  } catch {
+    toast('The browser did not allow a copy. Select the command and copy it.');
+  }
+};
 export const acts = {
+  'agent-copy': copy,
   'agent-connect': connect,
   'agent-address': address,
   'agent-send': () => send(),

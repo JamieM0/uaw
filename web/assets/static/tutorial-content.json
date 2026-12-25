@@ -1,113 +1,96 @@
 {
-  "title": "WorkSpec in eight steps",
+  "title": "Pack a first-aid kit",
   "steps": [
     {
-      "id": "starting_state",
-      "title": "Say what exists at the start",
-      "instructions": "<p>A project begins with its <strong>Starting State</strong>: who and what is there before any work is done. Here that is a packer, two parts, and no finished kits.</p><p>Select <strong>Parts</strong>. In the panel beside the list, open <strong>Starting State</strong> and change the <strong>Quantity</strong> from 2 to 3.</p>",
-      "open": {
-        "screen": "model",
-        "view": "objects"
-      },
-      "source": "start",
-      "done": "parts_three",
-      "help": "Change it for me",
-      "success": "There are three parts now. Studio checked the project again as you made the change.",
+      "id": "look",
+      "chapter": "The workshop",
+      "text": "A workshop makes first-aid kits. The packer fills one empty box to make each kit. Open **Objects** to see who and what is there.",
       "files": {
-        "start": "{\n  \"$schema\": \"https://universalautomation.wiki/workspec/v2.2.schema.json\",\n  \"simulation\": {\n    \"schema_version\": \"2.2\",\n    \"meta\": {\n      \"title\": \"Pack one starter kit\",\n      \"description\": \"A first WorkSpec project: one packer, some parts and a finished kit.\",\n      \"domain\": \"Training\"\n    },\n    \"config\": {\n      \"time_unit\": \"minutes\",\n      \"start_time\": \"09:00\"\n    },\n    \"world\": {\n      \"layout\": {\n        \"meta\": {\n          \"units\": \"meters\",\n          \"pixels_per_unit\": 20\n        },\n        \"locations\": [\n          {\n            \"id\": \"bench\",\n            \"name\": \"Packing bench\",\n            \"shape\": {\n              \"type\": \"rect\",\n              \"x\": 40,\n              \"y\": 40,\n              \"width\": 200,\n              \"height\": 120\n            }\n          }\n        ]\n      },\n      \"objects\": [\n        {\n          \"id\": \"packer\",\n          \"type\": \"actor\",\n          \"name\": \"Packer\",\n          \"location\": \"bench\",\n          \"properties\": {\n            \"state\": \"available\"\n          }\n        },\n        {\n          \"id\": \"parts\",\n          \"type\": \"resource\",\n          \"name\": \"Parts\",\n          \"location\": \"bench\",\n          \"properties\": {\n            \"quantity\": 2\n          }\n        },\n        {\n          \"id\": \"kits\",\n          \"type\": \"product\",\n          \"name\": \"Starter kits\",\n          \"location\": \"bench\",\n          \"properties\": {\n            \"quantity\": 0\n          }\n        }\n      ]\n    },\n    \"process\": {\n      \"tasks\": []\n    }\n  }\n}",
-        "changes": "// WorkSpec 2 Changes\n// Explicit effects for tasks belong here.\n",
-        "generator": "// WorkSpec 2 Generator (optional)\n// You do not need a Generator for this project.\n",
-        "constraints": "// WorkSpec 2 Constraints\n// Rules inspect the resolved simulation history.\n"
+        "start": "{\n  \"$schema\": \"https://universalautomation.wiki/workspec/v2.2.schema.json\",\n  \"simulation\": {\n    \"schema_version\": \"2.2\",\n    \"meta\": {\n      \"title\": \"Pack a first-aid kit\",\n      \"description\": \"A packer turns empty boxes into first-aid kits.\",\n      \"domain\": \"Training\"\n    },\n    \"config\": {\n      \"time_unit\": \"minutes\",\n      \"start_time\": \"09:00\"\n    },\n    \"world\": {\n      \"layout\": {\n        \"meta\": {\n          \"units\": \"meters\",\n          \"pixels_per_unit\": 20\n        },\n        \"locations\": [\n          {\n            \"id\": \"bench\",\n            \"name\": \"Bench\",\n            \"shape\": {\n              \"type\": \"rect\",\n              \"x\": 40,\n              \"y\": 40,\n              \"width\": 160,\n              \"height\": 100\n            }\n          }\n        ]\n      },\n      \"objects\": [\n        {\n          \"id\": \"packer\",\n          \"type\": \"actor\",\n          \"name\": \"Packer\",\n          \"location\": \"bench\",\n          \"properties\": {\n            \"state\": \"available\"\n          }\n        },\n        {\n          \"id\": \"sealer\",\n          \"type\": \"equipment\",\n          \"name\": \"Sealer\",\n          \"location\": \"bench\",\n          \"properties\": {\n            \"state\": \"available\",\n            \"temperature_c\": 20\n          }\n        },\n        {\n          \"id\": \"boxes\",\n          \"type\": \"resource\",\n          \"name\": \"Boxes\",\n          \"location\": \"bench\",\n          \"properties\": {\n            \"quantity\": 2\n          }\n        }\n      ]\n    },\n    \"process\": {\n      \"tasks\": []\n    }\n  }\n}\n",
+        "changes": "// What each task changes.\n",
+        "generator": "// What changes by itself. This runs once for every minute of the run.\nWorkSpec.onUpdate(({ change }) => {\n  change('sealer', 'temperature_c', 0);\n});\n",
+        "constraints": "// What must stay true.\n"
       }
     },
     {
-      "id": "draw_place",
-      "title": "Draw where it happens",
-      "instructions": "<p>This is the floor, with a packing bench on it. Select <strong>Draw location</strong>, then drag across the empty space beside the bench. This is where the finished kits will go.</p>",
-      "open": {
-        "screen": "model",
-        "view": "physical"
-      },
-      "source": "start",
-      "done": "place_drawn",
-      "help": "Draw it for me",
-      "success": "That is a new place. Drag it to move it, or give it a name in the panel."
+      "id": "boxes",
+      "chapter": "The workshop",
+      "text": "Today there are 3 empty boxes. Select **Boxes**, then **Starting State**, and set **Quantity** to 3."
     },
     {
-      "id": "add_task",
-      "title": "Add a task",
-      "instructions": "<p>A <strong>task</strong> is one piece of work: who does it, when it starts, and how long it takes. Select <strong>Add task</strong>. Call it <strong>Pack kit</strong>, give it to the Packer, and let it take 10 minutes from 09:00.</p>",
-      "open": {
-        "screen": "model",
-        "view": "process"
-      },
-      "source": "start",
-      "done": "task_added",
-      "help": "Add it for me",
-      "success": "The packer has something to do."
+      "id": "shelf",
+      "chapter": "The workshop",
+      "text": "Finished kits need a shelf. Open **Physical**, select **Draw location**, drag out a space beside the bench, and name it **Shelf**."
     },
     {
-      "id": "add_change",
-      "title": "Say what the task changes",
-      "instructions": "<p>So far, packing uses nothing and makes nothing. <strong>Changes</strong> say what is different when a task starts or finishes.</p><p>In the panel, under <strong>Changes</strong>, select <strong>Add change</strong>. When the task finishes, <strong>Parts</strong> quantity goes down by 1. Then add another: <strong>Starter kits</strong> quantity goes up by 1.</p>",
-      "open": {
-        "screen": "model",
-        "view": "process",
-        "select": "task"
-      },
-      "source": "changes",
-      "done": "kit_packed",
-      "help": "Add them for me",
-      "success": "Packing now uses one part and makes one kit. Studio wrote both as code, which you can see with Show the source."
+      "id": "kits",
+      "chapter": "The workshop",
+      "text": "Now add the finished kits. Select **Add object**, name it **Kits**, choose **Product**, and put it on the **Shelf**."
     },
     {
-      "id": "simulate",
-      "title": "Run it",
-      "instructions": "<p>Press play, or drag the line across the clock. At 09:00 there are three parts and no kits. When the task finishes at 09:10, there are two parts and one kit. You never wrote that down. Studio worked it out.</p>",
-      "open": {
-        "screen": "simulate",
-        "view": "timeline",
-        "time": 540
-      },
-      "source": "changes",
-      "done": "finished",
-      "success": "You ran the work before doing it."
+      "id": "task",
+      "chapter": "The work",
+      "text": "Open **Process** and select **Add task**. Call it **Pack kit**, give it to the **Packer**, and make it take 10 minutes from 09:00."
     },
     {
-      "id": "add_constraint",
-      "title": "Say what must stay true",
-      "instructions": "<p>A <strong>Constraint</strong> is a rule that is tested at every minute of the run. It watches, and changes nothing.</p><p>Select <strong>New rule</strong>. Choose <strong>A value stays within a limit</strong>, then <strong>Parts</strong>, <strong>Quantity</strong>, <strong>At least</strong>, and 0.</p>",
-      "open": {
-        "screen": "simulate",
-        "view": "rules"
-      },
-      "source": "constraints",
-      "done": "rule_added",
-      "help": "Add it for me",
-      "success": "The rule holds for the whole run."
+      "id": "use",
+      "chapter": "The work",
+      "text": "The task doesn't do anything yet. Under **Changes** in the panel, select **Add change**: when it finishes, **Boxes** quantity goes down by 1."
     },
     {
-      "id": "violate_constraint",
-      "title": "Break the rule, and find out why",
-      "instructions": "<p>Select <strong>Parts</strong> and set its starting <strong>Quantity</strong> to 0. A problem appears at the top of the window. Open it: it shows the minute when the rule broke, the value, and the task that caused it.</p><p>Then put enough parts back.</p>",
-      "open": {
-        "screen": "model",
-        "view": "objects"
-      },
-      "source": "start",
-      "done": "violation_followed",
-      "help": "Change it for me",
-      "success": "You found the moment it broke, and fixed the cause."
+      "id": "make",
+      "chapter": "The work",
+      "text": "That uses up a box. Now add a change for the kit: when the task finishes, **Kits** quantity goes up by 1."
     },
     {
-      "id": "ready",
-      "title": "You are ready",
-      "instructions": "<p><strong>Starting State</strong> is what exists. <strong>Changes</strong> are what happens. <strong>Constraints</strong> are what must stay true. Each is a file that you can read, edit, and share.</p><p>There is a fourth file, the <strong>Generator</strong>, for values that a formula works out minute by minute, such as a temperature. Most projects never need it.</p>",
-      "open": {
-        "screen": "simulate",
-        "view": "timeline"
-      },
-      "source": "start"
+      "id": "run",
+      "chapter": "The work",
+      "text": "Open **Simulate** and press **Play**. Watch **Boxes** and **Kits** under the timeline."
+    },
+    {
+      "id": "rule",
+      "chapter": "A rule",
+      "text": "The packer can't use a box that isn't there. Open **Rules**, select **New rule**, and say that **Boxes** quantity is **At least** 0."
+    },
+    {
+      "id": "break",
+      "chapter": "A rule",
+      "text": "What if you run out of boxes? Go back to **Boxes** in **Model** and set its starting **Quantity** to 0."
+    },
+    {
+      "id": "why",
+      "chapter": "A rule",
+      "text": "Select **{problems}** at the top of the window to see what went wrong."
+    },
+    {
+      "id": "fix",
+      "chapter": "A rule",
+      "text": "Give the packer a box to use. Go back to **Boxes** in **Model** and set its starting **Quantity** to 1 or more."
+    },
+    {
+      "id": "generator",
+      "chapter": "The sealer",
+      "text": "The sealer closes each box with heat. It warms up by itself, without a task, so it goes in the **Generator**. Open **Editor**, then **Generator**."
+    },
+    {
+      "id": "heat",
+      "chapter": "The sealer",
+      "text": "This code runs every minute. It adds 0 degrees to the sealer, so the sealer stays cold. Change the **0** to **8**."
+    },
+    {
+      "id": "warm",
+      "chapter": "The sealer",
+      "text": "Open **Simulate**, then **Timeline**, and press **Play**. Watch the temperature of the **Sealer**."
+    },
+    {
+      "id": "files",
+      "chapter": "The files",
+      "text": "Your rule is in a file too. Open **Editor**, then **Constraints**, to read it."
+    },
+    {
+      "id": "end",
+      "chapter": "Done",
+      "text": "That is a whole project, in four files. **Starting State** is what is there. **Changes** is what the tasks do. **Generator** is what changes by itself. **Constraints** is your rules."
     }
   ]
 }

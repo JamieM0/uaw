@@ -160,6 +160,14 @@ export function tagFor(name, taken) {
   return first + n;
 }
 
-/* An icon someone chose.Anything that is not a short symbol is left out rather than drawn over its neighbours. */
-export const symbol = (value) =>
-  typeof value === 'string' && value.length <= 12 && !/[\w<>&]/.test(value) ? value.trim() : '';
+/* One emoji can be many characters in a row, such as a cook, a flag or a family. This counts what people see. */
+const signs = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+export const isEmoji = (text) =>
+  /[\p{Extended_Pictographic}\p{Regional_Indicator}\p{So}\u20e3]/u.test(text) &&
+  [...signs.segment(text)].length === 1;
+/* An icon someone chose. Anything that is not a short symbol is left out rather than drawn over its neighbours. */
+export const symbol = (value) => {
+  if (typeof value !== 'string') return '';
+  const text = value.trim();
+  return (text.length <= 12 && !/[\w<>&]/.test(text)) || (text.length <= 40 && isEmoji(text)) ? text : '';
+};

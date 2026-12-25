@@ -59,7 +59,7 @@ function clashIn({ context }, { taskById, span }) {
 /* What broke a rule: the value that the rule itself reports, and how it got there. Only for a rule about
    one value. Any other keeps the words its author gave it. */
 const BOUND = /^(?:min|max|not)$/;
-function broke({ violation, objects, time }, { byId, nameOf, valueOf, placeOf }) {
+function broke({ violation, objects, time }, { byId, nameOf, valueOf, placeOf, end }) {
   const { property, observed, expected } = violation || {};
   if (!property || observed === null || !/^(?:number|string|boolean)$/.test(typeof observed)) return '';
   const keys = expected && typeof expected === 'object' ? Object.keys(expected) : null;
@@ -71,7 +71,8 @@ function broke({ violation, objects, time }, { byId, nameOf, valueOf, placeOf })
   const own = property === 'quantity' ? byId.get(id).properties?.unit : '';
   const said = (value) => `${showAs(property, value)}${own && typeof value === 'number' ? ` ${own}` : ''}`;
   const what = `${nameOf(id)} ${lower(prop(property).name)}`;
-  if (!keys) return `${what} ended as ${said(observed)}, not ${said(expected)}`;
+  if (!keys)
+    return `${what} ${time == null || time >= end ? 'ended as' : 'was'} ${said(observed)}, not ${said(expected)}`;
   const was = time == null ? undefined : valueOf(id, property, time - 1e-6);
   if (typeof observed !== 'number' || typeof was !== 'number')
     return `${what} ${was === undefined || was === observed ? 'was' : 'became'} ${said(observed)}`;

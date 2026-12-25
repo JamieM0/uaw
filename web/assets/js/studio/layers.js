@@ -81,19 +81,22 @@ export function menu(anchor, items, options = {}) {
   $('button:not(:disabled)', layer.node)?.focus();
   return layer;
 }
-/* A small layer beside what opened it, where there is room: below it, or else above. */
-export function popover(anchor, markup, on) {
+/* A small layer beside what opened it, where there is room: below it, or else above. The anchor is an
+   element, a point, or a box. from: what gets the focus back, when that is not the anchor. */
+export function popover(anchor, markup, on, { from } = {}) {
   closeMenus();
   const at =
     anchor instanceof Element
       ? anchor.getBoundingClientRect()
-      : { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y };
-  const layer = open(markup, { on, from: anchor instanceof Element ? anchor : undefined });
+      : { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.bottom ?? anchor.y };
+  const layer = open(markup, { on, from: from || (anchor instanceof Element ? anchor : undefined) });
   const menuNode = $('.menu', layer.node);
   const below = at.bottom + 6;
   /* A list that scrolls becomes shorter to stay under its button, as long as it shows a few rows. */
-  const room = innerHeight - 8 - below;
+  const room = Math.floor(innerHeight - 8 - below);
   if (menuNode.matches('.finder') && room >= 200) menuNode.style.maxHeight = `${room}px`;
+  /* The emoji picker stays clear of the words it was opened from, on the side with more room. */
+  if (menuNode.matches('.emojis')) menuNode.style.maxHeight = `${Math.max(room, Math.floor(at.top - 14))}px`;
   menuNode.style.left = clamp(at.left, 8, Math.max(8, innerWidth - menuNode.offsetWidth - 8)) + 'px';
   menuNode.style.top =
     clamp(
@@ -237,12 +240,18 @@ export const ask = (options) =>
         placeholder: options.placeholder
       }),
       { hint: options.hint }
-    )}`,
+    )}${options.idOf ? html`<p class="as-id">ID <code></code></p>` : ''}`,
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, options.yes || 'Save', {
       cls: 'main',
       type: 'submit'
     })}`,
     from: options.from,
+    /* idOf: the ID that a name gives, shown while the name is typed. */
+    ready: ({ form }) =>
+      options.idOf &&
+      form.addEventListener('input', (event) => {
+        $('.as-id code', form).textContent = event.target.value.trim() && options.idOf(event.target.value);
+      }),
     submit: (data, handle) => {
       const value = String(data.get('value')).trim();
       const wrong = !value ? 'Enter a name.' : options.check?.(value);

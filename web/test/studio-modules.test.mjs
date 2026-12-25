@@ -523,6 +523,10 @@ test('undo: an edit is named from what it changed', async () => {
     `move ${name}`
   );
   assert.equal(
+    from((sim) => (task(sim).emoji = '🧑‍🍳')),
+    `change the icon of ${name}`
+  );
+  assert.equal(
     from((sim) => (task(sim).name = 'Other')),
     'rename Other'
   );
@@ -790,11 +794,15 @@ test('several tasks at once: moving keeps who waits for whom, and copies form a 
     'only a task with a time of its own gets a new one'
   );
   at = open(day);
-  assert.deepEqual(B.shiftTasks(at.sim, at.model, ['rest', 'check'], -30), ['rest', 'check']);
   assert.deepEqual(
-    after(at),
-    { mix: 480, rest: 510, check: 540, bake: 570 },
-    'nothing starts before what it waits for'
+    B.shiftTasks(at.sim, at.model, ['rest', 'check'], -30),
+    ['rest'],
+    'the ones that now start before what they wait for finishes'
+  );
+  assert.deepEqual(
+    at.sim.process.tasks.map((one) => one.start),
+    ['08:00', '08:00', '08:45', undefined],
+    'all of them move all the way'
   );
   at = open(day);
   assert.deepEqual(B.shiftTasks(at.sim, at.model, ['bake'], 60), []);
@@ -870,4 +878,35 @@ test('days: what a field shows, and what a search for a day means', async () => 
     found(''),
     model.tasks.map((one) => one.id)
   );
+});
+
+test('emoji: one is one however many characters it has, and text knows where one can go', async () => {
+  const { isEmoji, symbol } = await studio('format.js');
+  const long = ['🧑‍🍳', '⚙️', '👨‍👩‍👧‍👦', '🏴󠁧󠁢󠁥󠁮󠁧󠁿', '1️⃣', '🇬🇧', '🧑🏻‍❤️‍💋‍🧑🏿'];
+  for (const one of long) {
+    assert.equal(isEmoji(one), true, one);
+    assert.equal(symbol(one), one);
+  }
+  for (const none of ['', 'a', '7', '.', '<', '🔧🔧', 'x🔧']) assert.equal(isEmoji(none), false, none);
+  assert.equal(symbol('<img src=x>'), '');
+
+  const { proseAt } = await studio('js-text.js');
+  const source = `// Don't stop\nset('oven', "it's hot"); /* note */ go();`;
+  const at = (words) => proseAt(source, source.indexOf(words) + 1);
+  assert.deepEqual(["Don't", 'set', 'oven', 's hot', 'note', 'go'].map(at), [
+    'comment',
+    '',
+    'quotes',
+    'quotes',
+    'comment',
+    ''
+  ]);
+
+  const T = await studio('source-tools.js');
+  const text = JSON.stringify({ simulation: { process: { tasks: [{ id: 'mix', depends_on: ['a'] }] } } });
+  const tree = T.parseTree(text);
+  assert.equal(T.fieldAt(tree, text.indexOf('mix') + 1), 'id');
+  assert.equal(T.fieldAt(tree, text.indexOf('"a"') + 1), 'depends_on');
+  assert.equal(T.fieldAt(tree, text.indexOf('"id"') + 1), null);
+  assert.deepEqual(T.placeAt(tree, text.indexOf('mix')).path, ['simulation', 'process', 'tasks', 0]);
 });

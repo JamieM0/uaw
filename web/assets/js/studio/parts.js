@@ -48,8 +48,9 @@ export const picked = (kind, id) =>
    The page measures the words itself, in its own face and letter spacing. A canvas measures them a little
    differently from the page on some systems, and then a name that was given just enough room is cut. */
 let ruler;
+let medium;
 const widths = new Map();
-export function textWidth(text, size = 12, weight = 500) {
+export function textWidth(text, size = 12, weight = (medium ??= token('--medium'))) {
   const key = `${size}|${weight}|${text}`;
   if (widths.has(key)) return widths.get(key);
   if (!ruler?.isConnected) {
@@ -171,7 +172,7 @@ const MANY = 40;
 const kept = new Map();
 function named(tasks, timeAxis, width, single) {
   const key = `${width}|${timeAxis.from}|${timeAxis.to}|${single}|${tasks
-    .map((task) => `${task.id},${task.start},${task.end},${task.name}`)
+    .map((task) => `${task.id},${task.start},${task.end},${task.emoji},${task.name}`)
     .join('|')}`;
   let rows = kept.get(key);
   if (!rows) {
@@ -369,6 +370,8 @@ export function objectRun(model, object, performer) {
       style="left:${left.toFixed(2)}%;width:max(2px, ${(timeAxis.percentAt(Math.min(end, to)) - left).toFixed(2)}%)"
     ></i>`;
   };
+  /* Nothing happened to it, so there is nothing to draw. */
+  if (performer && !performer.tasks.length) return '';
   if (performer)
     return html`<div class="in-run ${performerClass(performer)}" aria-hidden="true">
       ${performer.tasks.map((task) => piece(task.start, task.end, html`data-bar="${task.id}"`))}
@@ -378,7 +381,7 @@ export function objectRun(model, object, performer) {
     return series?.points.length > 1 ? series.points : null;
   };
   const points = moves('state') || moves('quantity');
-  if (!points) return html`<div class="in-run"></div>`;
+  if (!points) return '';
   const time = studio.time;
   return html`<div class="in-run" aria-hidden="true">
     ${points.slice(0, 200).map(({ time: start }, index) => {
@@ -408,17 +411,15 @@ export function fingerprint(summary, range) {
   </div>`;
 }
 
-/* ---------- State over time ----------
-   limits: { value, text }, each a line across the chart that the scale makes room for. */
-export function plot(series, timeAxis, time, limits = []) {
+/* ---------- State over time ---------- */
+export function plot(series, timeAxis, time) {
   const all = series.points.filter((point) => typeof point.value === 'number');
   const from = all.findLastIndex((p) => p.time <= timeAxis.from);
   const pts = from > 0 ? all.slice(from) : all;
   const seen = pts.filter((p) => p.time <= timeAxis.to);
   const vals = (seen.length ? seen : pts).map((p) => p.value);
-  const edges = limits.map((limit) => limit.value);
-  const low = Math.min(...vals, ...edges);
-  const high = Math.max(...vals, ...edges);
+  const low = Math.min(...vals);
+  const high = Math.max(...vals);
   const yOf = (value) => 100 - ((value - low) / (high - low || 1)) * 100;
   const line = (upto) => {
     let path = '';
@@ -434,18 +435,12 @@ export function plot(series, timeAxis, time, limits = []) {
       : path + `L${timeAxis.percentAt(Math.max(timeAxis.from, Math.min(upto, timeAxis.to)))} ${yOf(last)}`;
   };
   const now = valueAt(series, time)?.value;
-  const [least, most] = [Math.min(...vals), Math.max(...vals)];
-  const mark = (value, cls) =>
-    html`<span class="lim ${cls}" ${attr('style', edges.length && `top:${yOf(value).toFixed(1)}%`)}
-      >${showAs(series.property, value)}</span
-    >`;
-  return html`<div class="plot ${edges.length ? 'bounded' : ''}">
+  const mark = (value, cls) => html`<span class="lim ${cls}">${showAs(series.property, value)}</span>`;
+  return html`<div class="plot">
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       <path d="${line(timeAxis.to)}" />
       ${time > timeAxis.from ? html`<path class="past" d="${line(time)}" />` : ''}</svg
-    >${limits.map(
-      ({ value, text }) => html`<i class="bound" style="top:${yOf(value).toFixed(1)}%"><b>${text}</b></i>`
-    )}${mark(most, 'hi')}${most === least ? '' : mark(least, 'lo')}${
+    >${mark(high, 'hi')}${high === low ? '' : mark(low, 'lo')}${
       time >= timeAxis.from && time <= timeAxis.to && typeof now === 'number'
         ? html`<i class="pt" style="top:${yOf(now).toFixed(1)}%"></i>`
         : ''

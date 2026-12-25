@@ -3,10 +3,11 @@ import { token } from '../parts.js';
 import { clamp, minutes } from '../format.js';
 import { domain } from '../time-axis.js';
 import { chosen, studio, render, edit } from '../session.js';
+import { label } from '../model.js';
 import { pan, pause, setTime, zoom } from '../clock.js';
-import { clockAt } from '../calendar.js';
+import { DAY, clockAt } from '../calendar.js';
 import { html, $$, $ } from '../html.js';
-import { isPerformer, ready, moveTask, setDuration, item } from '../edit.js';
+import { earliest, isPerformer, ready, moveTask, setDuration, item } from '../edit.js';
 import { toast } from '../layers.js';
 import { typeIcon } from '../icons.js';
 import { shiftChosen } from './several.js';
@@ -91,6 +92,32 @@ function shelf(model) {
   $('#main').append(node);
   return node;
 }
+/* What a drop here will do, in the words of the Problem that it makes, if it makes one. */
+function landing(model, task, start, to, all) {
+  const from = ready(model, task);
+  const at =
+    Math.floor(start / DAY) === Math.floor(task.start / DAY)
+      ? clockAt(model.frame, start)
+      : label({ ...model, multi: true }, start);
+  const end = start + task.end - task.start;
+  const late =
+    all.length < 2 &&
+    from > start &&
+    [...task.all, ...task.any]
+      .map((id) => model.taskById.get(id))
+      .filter((other) => other?.end > start)
+      .sort((a, b) => b.end - a.end)[0];
+  const busy =
+    to &&
+    all.length < 2 &&
+    model.timed.find(
+      (other) => other.id !== task.id && other.performerId === to && other.start < end && other.end > start
+    );
+  const given = to === task.performerId ? '' : `, ${to ? model.nameOf(to) : 'no performer'}`;
+  return `${all.length < 2 && start === from ? `As soon as it can, ${at}` : at}${given}${
+    late ? `, before “${late.name}” finishes` : busy ? `, at the same time as “${busy.name}”` : ''
+  }`;
+}
 function dragTask(event, el) {
   const model = studio.model;
   const task = model.taskById.get(el.dataset.bar);
@@ -105,7 +132,7 @@ function dragTask(event, el) {
     .map((id) => [model.taskById.get(id), $(`.tl [data-bar="${CSS.escape(id)}"]`)])
     .filter(([, bar]) => bar);
   const bars = [el, ...others.map(([, bar]) => bar)];
-  const room = Math.min(...all.map((id) => model.taskById.get(id).start ?? Infinity));
+  const first = Math.min(...all.map((id) => model.taskById.get(id).start ?? Infinity));
   const startX = event.clientX;
   const startY = event.clientY;
   let on = false;
@@ -140,12 +167,19 @@ function dragTask(event, el) {
         if (!size) spare = shelf(model);
       }
       const snapped = (x) => Math.round(x / SNAP) * SNAP;
+      /* The moment when what it waits for has finished pulls a little, because it is rarely on the grid. */
+      const from = all.length < 2 ? ready(model, task) : null;
+      const pulled = (x) =>
+        from != null && Math.abs(x - from) <= Math.max(SNAP / 2, 4 * per) ? from : snapped(x);
       if (size) {
         end = Math.max(task.start + 1, snapped(task.end + dx * per));
         el.style.width = `calc(${((end - task.start) / (axisEnd - axisStart)) * 100}% - 2px)`;
         note.textContent = `${minutes(end - task.start)}, to ${clockAt(model.frame, end)}`;
       } else {
-        start = Math.abs(dx) < 3 ? task.start : Math.max(task.start - room, snapped(task.start + dx * per));
+        start =
+          Math.abs(dx) < 3
+            ? task.start
+            : Math.max(earliest(model.frame) + task.start - first, pulled(task.start + dx * per));
         for (const [one, bar] of [[task, el], ...others]) {
           bar.style.left = `${((one.start + start - task.start - axisStart) / (axisEnd - axisStart)) * 100}%`;
           bar.style.translate = `0 ${dy}px`;
@@ -155,11 +189,11 @@ function dragTask(event, el) {
           .filter((n) => !bars.some((bar) => bar.contains(n)))
           .map((n) => n.closest?.('[data-lane]'))
           .find(Boolean);
-        to = over?.dataset.lane || task.performerId;
+        /* The lane of the tasks that nobody does is a place to drop one too. */
+        to = over ? over.dataset.lane : task.performerId;
         for (const r of $$('[data-lane].drop')) r.classList.remove('drop');
         if (over && to !== task.performerId) over.classList.add('drop');
-        const from = ready(model, task);
-        note.textContent = `${all.length < 2 && from != null && start <= from ? 'As soon as it can' : clockAt(model.frame, start)}${to !== task.performerId ? `, ${model.nameOf(to)}` : ''}`;
+        note.textContent = landing(model, task, start, to, all);
       }
       note.style.cssText = 'left:0;top:calc(100% + 5px)';
     },
@@ -187,10 +221,18 @@ function dragTask(event, el) {
 const move = (task, start, to) =>
   edit((sim) => moveTask(sim, studio.model, task.id, start, to), { flash: true, key: `move-${task.id}` });
 const resize = (task, length) =>
-  edit((sim) => setDuration(item(sim, 'task', task.id), Math.max(1, length)), {
+  edit((sim) => setDuration(item(sim, 'task', task.id), Math.max(1, length), sim), {
     flash: true,
     key: `size-${task.id}`
   });
+/* One step along the grid, with a stop at the moment when what it waits for has finished. */
+function step(task, direction) {
+  const { model } = studio;
+  const from = ready(model, task);
+  const next = Math.round(task.start / SNAP) * SNAP + direction * SNAP;
+  const passes = from != null && (task.start - from) * (next - from) < 0;
+  return Math.max(earliest(model.frame), passes ? from : next);
+}
 /* The same moves from the keyboard, on a focused bar. */
 export function keys(event) {
   const el = event.target.closest?.('[data-drag=task]');
@@ -203,7 +245,7 @@ export function keys(event) {
   if (/Left|Right/.test(event.key)) {
     if (event.shiftKey) resize(task, task.end - task.start + direction * SNAP);
     else if (several) shiftChosen(direction * SNAP, { key: 'move-several' });
-    else move(task, Math.round(task.start / SNAP) * SNAP + direction * SNAP);
+    else move(task, step(task, direction));
   } else {
     const ids = studio.model.everyone.map((performer) => performer.id);
     const next = ids[ids.indexOf(task.performerId) + direction];

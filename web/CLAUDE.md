@@ -80,7 +80,7 @@ web/
 | `icons.js`, `parts.js`, `pictures.js`, `canvas.js`, `wires.js` | Icons, the drawing of tasks and values, images, the shared canvas, and the lines between cards on it |
 | `commands.js` | Every command and shortcut, once |
 | `transfer.js`, `upgrade.js`, `custom-rules.js` | Import and export, WorkSpec updates, older custom rules |
-| `views/` | One module for each view, inspector panel, and dialog, plus `performers.js` (choosing or naming who does a task), `several.js` (choosing and changing several tasks or objects), `task-picker.js` (the searchable list of tasks), `starting-points.js` (first steps in an empty view), and `causes.js` (the task or Generator behind a change) |
+| `views/` | One module for each view, inspector panel, and dialog, plus `performers.js` (choosing or naming who does a task), `several.js` (choosing and changing several tasks or objects), `task-picker.js` (the searchable list of tasks), `emoji-picker.js` (the one picker for icons and emoji, in forms, dialogs and the editors), `starting-points.js` (first steps in an empty view), `causes.js` (the task or Generator behind a change), `naming.js` (IDs that follow a name while it is typed), `length-field.js` (a length of time and its unit), `evidence.js` (what broke a rule, as a sentence and a chart), and `look.js` (the Standard and Quiet looks, and the question at the first launch) |
 
 `npm run format` formats all of it with Prettier. `npm run format:check` is part of CI.
 To skip formatting commits in blame, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
@@ -89,7 +89,9 @@ Rules:
 - WorkSpec's rules belong to `packages/workspec`. Studio calls the package and never repeats its checks.
 - Write markup with the `html` template from `html.js`. It escapes every value. `raw()` is only for Studio's own icons and logo, and a test lists each use.
 - Studio is a desktop application. 1024 pixels is the least width, and there is no phone or touch layout. Test at 1024, 1280, 1440, 1920, and 2560.
-- Keep it dense. Rows and controls are 28px, body text is 13px, and nothing is under 12px. No size depends on the window: a larger one shows more rows, columns, or panels.
+- Keep it dense. Rows and controls are 28px. Whatever has to be read is 13px: values, field labels, column headings, hints, and sentences. 12px is for what stands beside them, such as counts, units, times on an axis, and names on bars. Nothing is under 12px. No size depends on the window: a larger one shows more rows, columns, or panels.
+- Clash Grotesk is a face for titles, so small text needs help: weight 460 (`--regular`), more space between words (`--word-text`), and at least 7:1 contrast on the surface for `--faint`, the weakest colour for text. Names in drawings have a tighter spacing (`--track-name`, `--word-name`), and `textWidth` in `parts.js` measures with the same one.
+- There are two looks, Standard and Quiet, each in light and dark. Quiet is the block of token overrides under `[data-look='quiet']` in `tokens.css`. A new colour or shadow needs a value for both. The choice is in `localStorage['workspec-studio-look']`, and `views/look.js` asks for it once at the first launch.
 - A setter that cannot use its value calls `refuse()`, and a dialog returns `handle.wrong(field, reason)`. Both put the reason at the field.
 - Take colours, sizes, and spacing from `assets/css/studio/tokens.css`. No raw colours elsewhere.
 - A performer's hue means who. Red means broken. Everything else is ink.

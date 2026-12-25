@@ -34,6 +34,25 @@ export function code(text, i) {
   }
 }
 
+/* What a position is inside: 'quotes', 'comment' or nothing. Quotes that stay open end with their line, so
+   one odd line does not change the answer for the rest of the file. */
+export function proseAt(text, at) {
+  for (let i = 0; i < at;) {
+    const comment = text[i] === '/' && /[/*]/.test(text[i + 1] || '');
+    if (!comment && !/['"`]/.test(text[i])) {
+      i++;
+      continue;
+    }
+    let end = past(text, i);
+    const line = text.indexOf('\n', i);
+    if (/['"]/.test(text[i]) && line >= 0 && line < end) end = line + 1;
+    if (!comment && at < end) return 'quotes';
+    if (comment && at > i + 1 && (at < end || (at === end && text[i + 1] === '/'))) return 'comment';
+    i = Math.max(end, i + 1);
+  }
+  return '';
+}
+
 /* ---------- Plain values ---------- */
 /* A value that is written out in full: { value, end }, or null for anything that has to be run. */
 export function plain(text, at) {

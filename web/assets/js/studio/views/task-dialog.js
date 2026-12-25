@@ -1,17 +1,20 @@
 /* The New task dialog. */
 import { editable, studio, edit, select as choose } from '../session.js';
-import { clockAt, readDay, readDuration, writeDay } from '../calendar.js';
+import { clockAt, readDay, writeDay } from '../calendar.js';
 import { SNAP } from './timeline-gestures.js';
 import { dialog } from '../layers.js';
 import { html, $, patch } from '../html.js';
-import { field, input, select, btn } from '../ui.js';
+import { field, group, input, select, btn } from '../ui.js';
 import { parseClock } from '../format.js';
 import { addTask } from '../edit.js';
 import { DAY } from '../model.js';
 import { shownAs } from '../parts.js';
 import { setTime } from '../clock.js';
 import { chooseTask, taskField } from './task-picker.js';
+import { aboutTask, faceField, faceIn } from './emoji-picker.js';
 import { performersOf, performerFields, performerFrom, performerId, watchPerformer } from './performers.js';
+import { lengthField, lengthIn } from './length-field.js';
+import { idFrom, watchId, withId } from './naming.js';
 
 export function newTask() {
   const model = studio.model;
@@ -32,12 +35,22 @@ export function newTask() {
   const at = clockAt(model.frame, Math.round((model.timed.length ? studio.time : 480) / SNAP) * SNAP);
   dialog({
     title: 'New task',
-    body: html`${field(
-        'What gets done',
-        input(null, '', { name: 'name', focus: true, placeholder: 'For example, Load the oven', max: 120 })
+    body: html`${withId(
+        group(
+          'What gets done',
+          faceField(
+            input(null, '', {
+              name: 'name',
+              focus: true,
+              label: 'What gets done',
+              placeholder: 'For example, Load the oven',
+              max: 120
+            })
+          )
+        )
       )}
       <div class="two">
-        ${performerFields(people, person)}${field('Duration', input(null, '30', { name: 'duration', unit: 'min' }))}
+        ${performerFields(people, person)}${group('Duration', lengthField({ name: 'duration', minutes: 30 }))}
       </div>
       <div data-person></div>
       <div class="two uneven">
@@ -55,6 +68,8 @@ export function newTask() {
     foot: html`${btn('dismiss', 'Cancel', { cls: 'line' })}${btn(null, 'Add task', { cls: 'main', type: 'submit' })}`,
     on: { 'choose-task': chooseTask({ tasks: () => model.tasks.filter((task) => !task.made) }) },
     ready: (d) => {
+      faceIn(d, (form) => aboutTask({ name: form.elements.name.value }));
+      watchId(d.form, 'task');
       watchPerformer(d.form);
       $('[name=starts]', d.form).addEventListener('change', (event) =>
         patch($('[data-start]', d.form), startField(model, event.target.value, before, day, at))
@@ -62,12 +77,15 @@ export function newTask() {
     },
     submit: (data, handle) => {
       const name = String(data.get('name')).trim();
-      const length = readDuration(data.get('duration'));
+      const length = lengthIn(handle.form.elements.duration);
       const who = performerFrom(data);
       const clock = data.get('at') == null ? null : parseClock(data.get('at'));
       if (!name) return handle.wrong('name', 'Say what gets done.');
+      const { id: own, error } = idFrom(data, 'task');
+      if (error) return handle.wrong('own-id', error);
       if (who.error) return handle.wrong('person', who.error);
-      if (!(length > 0)) return handle.wrong('duration', 'Enter how long it takes, such as 30 or 1h 15m.');
+      if (!(length.minutes > 0))
+        return handle.wrong('duration', 'Enter how long it takes, such as 30 or 1h 15m.');
       const onDay = data.get('day') == null ? 0 : readDay(model.frame, data.get('day'));
       if (onDay == null)
         return handle.wrong('day', model.frame.dated ? 'Choose a date in the run.' : 'Days count from 1.');
@@ -79,9 +97,12 @@ export function newTask() {
             sim,
             model.frame,
             {
+              id: own,
               name,
+              emoji: data.get('emoji'),
               performer: performerId(sim, who),
-              duration: length,
+              duration: length.minutes,
+              unit: length.unit,
               ...(data.get('starts') === 'after'
                 ? { after: [data.get('after')] }
                 : { start: onDay * DAY + clock })

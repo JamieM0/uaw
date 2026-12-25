@@ -5,7 +5,7 @@
     "docs:check": "python3 scripts/generate-docs.py --check",
     "workspec:migrate": "node scripts/workspec-migrate.js",
     "studio:version": "node scripts/studio-version.js",
-    "test:studio": "node scripts/studio-version.js --check && node --test test/studio-modules.test.mjs test/studio-smoke.test.mjs",
+    "test:studio": "node scripts/studio-version.js --check && node --test test/studio-modules.test.mjs test/studio-emoji.test.mjs test/studio-agent.test.mjs test/studio-smoke.test.mjs",
     "format": "prettier --write \"assets/js/studio/**/*.js\" \"assets/css/studio/*.css\" \"test/*.mjs\" \"scripts/studio-version.js\"",
     "format:check": "prettier --check \"assets/js/studio/**/*.js\" \"assets/css/studio/*.css\" \"test/*.mjs\" \"scripts/studio-version.js\""
   },

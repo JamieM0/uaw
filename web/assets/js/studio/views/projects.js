@@ -206,8 +206,7 @@ export function projects(width) {
         <p class="lead">
           Describe who does what, and when. Studio runs it, shows what is true at every minute, and points to
           the moment a rule breaks. New to it?
-          <button type="button" class="link" data-act="tutorial">Take the tutorial</button>, in eight short
-          steps.
+          <button type="button" class="link" data-act="tutorial">Take the tutorial</button>.
         </p>
         ${hero(width)}
         <p class="note">

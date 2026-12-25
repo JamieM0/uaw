@@ -48,8 +48,8 @@
                     <div class="article-body"><p>WorkSpec Studio is an application for building, running, and inspecting WorkSpec projects. It runs in a desktop browser.</p>
 <p>Studio runs a project each time you change it. You then move through the run, see what is true at any moment, and find the moment a rule breaks. WorkSpec remains usable without Studio through the CLI or JavaScript package.</p>
 <h2 id="take-the-tutorial">Take the tutorial</h2>
-<p>The tutorial builds one small project in eight steps: a packer who makes a kit from parts. You say what exists, draw a place, add a task, say what it changes, run it, and add a rule. You then break the rule and find the cause.</p>
-<p>To start it, select <strong>Take the tutorial</strong> on the first screen. It is also in the help menu, at the top right of the window. You do each step with the same controls as in your own project, and <strong>Change it for me</strong> does a step for you. Select <strong>Show the source</strong> to see the code that Studio writes. At the end, select <strong>Start your own project</strong>.</p>
+<p>The tutorial builds one small project in 16 short steps: a packer who makes first-aid kits from empty boxes. You say what exists, draw a place, add a task, say what it changes, run it, and add a rule. You then break the rule and find the cause. Last, you use the Generator to heat a machine.</p>
+<p>To start it, select <strong>Take the tutorial</strong> on the first screen. It is also in the help menu, at the top right of the window. You do each step with the same controls as in your own project. A marker shows the control to use next. When a step is done, the next one starts by itself. <strong>Do it for me</strong> does a step for you. At the end, select <strong>Start your own project</strong>.</p>
 <h2 id="try-a-sample-first">Try a sample first</h2>
 <ol>
 <li>Open Studio. The first screen shows a sample project.</li>
@@ -130,7 +130,7 @@ constraints.workspec.js</code></pre></div>
 </tr>
 <tr>
 <td><strong>Agent</strong></td>
-<td>An optional assistant that proposes edits. It needs a local bridge.</td>
+<td>An optional assistant that proposes edits. It uses your own Codex, through a small program that runs on your computer. The panel shows the command that starts it.</td>
 </tr>
 </tbody>
 </table></div>
@@ -138,7 +138,7 @@ constraints.workspec.js</code></pre></div>
 <p>Select the heading of a section to fold it. Studio remembers which sections are folded.</p>
 <p>When a field cannot use a value, it keeps what you typed and says why. Correct the value, or press <strong>Escape</strong> to put the old one back.</p>
 <h2 id="settings">Settings</h2>
-<p>Open <strong>Settings</strong> from the search box, or press <strong>Cmd/Ctrl+,</strong> (comma). Settings contains the theme, automatic runs, playback speed, and grid snapping. For the open project, it also contains the Generator seed and the Agent address.</p>
+<p>Open <strong>Settings</strong> from the search box, or press <strong>Cmd/Ctrl+,</strong> (comma). Settings contains the theme, the look (Standard or Quiet), automatic runs, playback speed, and grid snapping. For the open project, it also contains the Generator seed and the Agent address.</p>
 <h2 id="product-boundaries">Product boundaries</h2>
 <p>Studio presents WorkSpec but does not define its language rules. Use the <a href="/docs/workspec/overview/">WorkSpec language overview</a> for the canonical language model.</p>
 <p>Studio's visual views are authoring and inspection tools. The <a href="/docs/workspec/rendering/overview/">rendering overview</a> owns rendering semantics and standalone renderer contracts.</p>

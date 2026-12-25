@@ -68,6 +68,10 @@
   width: 2.1875rem;
   height: 1rem;
 }
+/* The bands of the mark are bright gradients. In the quiet look it is one flat shape. */
+[data-look='quiet'] .mark path {
+  fill: var(--ink);
+}
 .crumb {
   display: flex;
   align-items: center;
@@ -248,7 +252,6 @@ button.saved:hover {
 .side-head p {
   grid-column: 1 / -1;
   color: var(--soft);
-  font-size: var(--t-12);
   overflow-wrap: anywhere;
 }
 .side-head .btns {
@@ -291,7 +294,6 @@ button.saved:hover {
 .sec h4.when {
   margin-top: var(--s2);
   color: var(--soft);
-  font-size: var(--t-12);
   font-weight: var(--regular);
 }
 .sec h4.when:first-of-type {
@@ -836,7 +838,7 @@ body:has(.halt) .halted > :is(p, .i) {
   padding-inline: 1.7rem 0.25rem;
 }
 .bar[data-tight~='1'] select.input {
-  max-width: 7.5rem;
+  max-width: 7rem;
 }
 .bar[data-tight~='2'] .tools .btn:not(.icon, .words, .line) > .i + span,
 .bar[data-tight~='3'] .tools .btn:not(.icon, .words) > .i + span {

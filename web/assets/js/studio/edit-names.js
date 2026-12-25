@@ -34,6 +34,7 @@ const FILES = {
 const PLACED = /^(?:shape|x|y|width|height|location|start|depends_on)$/;
 function verb(kind, keys) {
   if (keys.every((key) => key === 'name')) return 'rename';
+  if (keys.every((key) => key === 'emoji')) return 'change the icon of';
   if (keys.every((key) => PLACED.test(key)))
     return kind === 'task' && keys.includes('location') ? 'edit' : 'move';
   if (kind === 'task' && keys.every((key) => key === 'duration')) return 'change the duration of';
@@ -87,5 +88,5 @@ export function nameEdit(files) {
   const kinds = new Set(out.changed.map(([kind]) => kind));
   const many =
     kinds.size === 1 ? plural(out.changed.length, NOUN[[...kinds][0]]) : `${out.changed.length} things`;
-  return `${what === 'move' || what === 'rename' ? what : 'edit'} ${many}`;
+  return `${/^(?:move|rename|change the icon of)$/.test(what) ? what : 'edit'} ${many}`;
 }

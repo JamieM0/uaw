@@ -422,7 +422,6 @@ button.tl-label:hover {
 }
 .tl-ruler .tl-label {
   grid-template-columns: minmax(0, 1fr) auto;
-  font-size: var(--t-12);
   color: var(--soft);
 }
 .tl-ruler .tl-track {
@@ -667,36 +666,6 @@ button.tl-label:hover {
   color: var(--faint);
   font-size: var(--t-12);
   line-height: 1;
-}
-/* A rule's limit runs right across. Its name stands above it, at the end away from the moment found. */
-.plot.bounded {
-  inset: 1.25rem 0 0.625rem;
-}
-.plot .bound {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 0;
-  border-top: 1.5px solid var(--bad);
-}
-.plot .bound b {
-  position: absolute;
-  left: 4.75rem;
-  bottom: 0.125rem;
-  background: var(--surface);
-  color: var(--bad);
-  font-size: var(--t-12);
-  font-weight: var(--medium);
-  font-style: normal;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-.early .bound b {
-  right: 0;
-  left: auto;
-}
-.plot.bounded .lim {
-  bottom: auto;
-  translate: 0 -50%;
 }
 .plot .hi {
   top: -0.3125rem;
@@ -949,7 +918,6 @@ button.tl-label:hover {
 }
 .versus h4 {
   margin-bottom: var(--s1);
-  font-size: var(--t-12);
   color: var(--soft);
 }
 .versus strong {
@@ -959,54 +927,171 @@ button.tl-label:hover {
 .versus .got strong {
   color: var(--bad);
 }
+/* Each list is in a box of its own, so its labels take the room they need. */
+.versus .facts {
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+}
 .versus .facts > :nth-last-child(-n + 2) {
   border: 0;
 }
+/* What broke a rule, in a sentence and then drawn. Its numbers are in ink, and the one that broke it is red. */
+.pdet .account {
+  max-width: 46rem;
+  margin-bottom: var(--s2);
+  color: var(--soft);
+  text-wrap: pretty;
+}
+.account b {
+  color: var(--ink);
+  font-weight: var(--medium);
+}
+.account .bad {
+  color: var(--bad);
+}
 .evidence {
   position: relative;
-  padding: 0 0 1.25rem;
+  padding: 0 1rem 1.5rem 0;
   border: 1px solid var(--line);
   border-radius: var(--r1);
   overflow: hidden;
-  --lane: 20rem;
-  --chart: 5.5rem;
 }
-.evidence .tl-row:last-of-type {
-  border: 0;
+.evidence .value {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--lane) minmax(0, 1fr);
 }
-.evidence .tl-label {
-  border: 0;
+.evidence .value + .value {
+  border-top: 1px solid var(--fine);
 }
-.evidence .ticks {
-  position: absolute;
-  inset: auto var(--gutter) 0 var(--lane);
-  height: 1.25rem;
+.evidence button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 var(--s3);
+  text-align: left;
 }
-.evidence .ticks b {
-  position: absolute;
-  translate: -50% 0;
+.evidence button:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.evidence small {
+  color: var(--soft);
+  font-size: var(--t-12);
+}
+.evidence small b {
   color: var(--bad);
+  font-weight: var(--regular);
+}
+.evidence .chart {
+  position: relative;
+}
+.evidence svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.evidence path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.evidence path.bad {
+  stroke: var(--bad);
+  stroke-width: 3;
+}
+.evidence path.limit {
+  stroke: var(--bad);
+  stroke-width: 1;
+}
+/* Where the rule does not allow the value. */
+.evidence .no {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--bad-wash);
+}
+.evidence .dot {
+  position: absolute;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--bad);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.evidence .chart > b {
+  position: absolute;
+  color: var(--ink);
+  font-size: var(--t-12);
+  font-weight: var(--medium);
+  line-height: 0.875rem;
+  white-space: pre;
+}
+.evidence .chart > .bad {
+  color: var(--bad);
+  font-weight: var(--strong);
+}
+.evidence .chart > .limit {
+  color: var(--bad);
+  font-weight: var(--regular);
+}
+.evidence .is {
+  position: absolute;
+  inset: 0.5rem auto 0.5rem 0;
+  display: flex;
+  align-items: center;
+  padding: 0 0.375rem;
+  border-left: 1px solid var(--control);
+  background: var(--press);
+  overflow: hidden;
+}
+.evidence .is b {
   font-size: var(--t-12);
   font-weight: var(--medium);
   white-space: nowrap;
 }
-.evidence .ticks span {
+.evidence .is.bad {
+  border-left: 3px solid var(--bad);
+  background: var(--bad-wash);
+  color: var(--bad);
+}
+.evidence .is.bad b {
+  font-weight: var(--strong);
+}
+.evidence .ticks {
+  position: absolute;
+  inset: auto 1rem 0.125rem var(--lane);
+  height: 1.25rem;
+}
+.evidence .ticks > * {
   position: absolute;
   translate: -50% 0;
-  font-size: var(--t-12);
   color: var(--faint);
+  font-size: var(--t-12);
+  white-space: nowrap;
+}
+.evidence .ticks b {
+  color: var(--bad);
+  font-weight: var(--strong);
 }
 .evidence .over {
   position: absolute;
-  z-index: 4;
-  inset: 0 var(--gutter) 1.25rem var(--lane);
+  inset: 0 1rem 1.5rem var(--lane);
   pointer-events: none;
 }
-.evidence .over i:not(.head-line) {
+.evidence .over i {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-left: 1.5px dashed var(--bad);
+  border-left: 1px solid var(--fine);
+}
+.evidence .over .broke {
+  border-left: 1px dashed var(--bad);
 }
 .result {
   display: flex;
@@ -1023,19 +1108,16 @@ button.tl-label:hover {
 /* ---------- Model tables ----------
    Columns leave in the order d1, d2, d3 as the room gets narrower. */
 .table .c-lead {
-  width: 19%;
+  width: 19.5%;
 }
 .table .c-perf {
-  width: 17%;
+  width: 17.75%;
 }
 .table .c-when {
   width: 7.25rem;
 }
 .table .c-short {
-  width: 4.75rem;
-}
-.table .c-num {
-  width: 6rem;
+  width: 5rem;
 }
 .table .c-changes {
   width: 5.5rem;
@@ -1067,8 +1149,34 @@ button.tl-label:hover {
 .table .whole .rowlink {
   min-height: 1.1875rem;
 }
-.table .c-wide {
-  width: 24%;
+/* Objects: the name, then at once what the thing is now. Both columns are as wide as what they hold, up to
+   a share of the room. The run gets the rest. */
+.table .c-name {
+  width: min(var(--name), 34cqw);
+}
+.table .c-now {
+  width: min(var(--is), 34cqw);
+}
+.table .c-place {
+  width: min(var(--place), 18cqw);
+}
+.is-now {
+  display: flex;
+  gap: 0.25rem;
+  white-space: pre;
+}
+.is-now b {
+  font-weight: var(--medium);
+}
+.is-now .amount {
+  flex: none;
+  min-width: var(--amount);
+  text-align: right;
+}
+.is-now .of {
+  flex: none;
+  min-width: var(--of);
+  margin-right: 0.5rem;
 }
 /* A column drawn against the time of the run, with the playhead through every row */
 .span-head {
@@ -1916,7 +2024,7 @@ button.tl-label:hover {
   font-weight: var(--medium);
 }
 .starters small {
-  font-size: var(--t-12);
+  font-size: var(--t-13);
   color: var(--soft);
 }
 .begin {
@@ -2542,9 +2650,17 @@ tr.over .slot {
   display: grid;
   gap: var(--s3);
 }
-.talk .steps {
-  padding-left: 1.2rem;
-  list-style: decimal;
+.talk .command {
+  display: flex;
+  align-items: start;
+  gap: var(--s1);
+}
+.talk .command code {
+  flex: 1;
+  min-width: 0;
+  padding: var(--s1) var(--s2);
+  border-radius: var(--r1);
+  overflow-wrap: anywhere;
 }
 .talk code {
   padding: 0 0.2em;
@@ -2594,55 +2710,197 @@ tr.over .slot {
   align-items: center;
   margin-top: var(--s2);
 }
+.lesson-room,
 .lesson {
-  display: flex;
+  height: var(--lesson);
+}
+/* Three lines, whatever the step says, so that nothing under it moves. It has a fourth in a narrow window. */
+:root {
+  --lesson: 4.4375rem;
+}
+@media (max-width: 1240px) {
+  :root {
+    --lesson: 5.5625rem;
+  }
+}
+.lesson-room {
   flex: none;
-  align-items: start;
-  gap: var(--s3);
+}
+/* Over its room, and over the shade behind a dialog: what a form should say can be read while it is open. */
+.lesson {
+  position: fixed;
+  z-index: 45;
+  display: flex;
+  gap: var(--s4);
   padding: var(--s2) var(--s2) var(--s2) var(--edge);
   border-bottom: 1px solid var(--line);
   background: var(--picked);
 }
-.lesson .words {
-  flex: 1;
-  min-width: 0;
-  max-width: 60rem;
+.lesson ~ #layer .scrim {
+  padding-top: calc(var(--head) + var(--lesson) + var(--s2));
+}
+.lesson .at {
+  flex: none;
+  white-space: nowrap;
 }
 .lesson h2 {
   font-weight: var(--strong);
 }
-.lesson h2 span {
-  margin-left: 0.5rem;
-  font-weight: var(--regular);
+.lesson .at > span {
+  color: var(--soft);
+  font-size: var(--t-12);
+}
+/* One mark for each step, in groups, one for each chapter. */
+.lesson .way {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.125rem;
+}
+.lesson .way span {
+  display: flex;
+  gap: 2px;
+}
+.lesson .way i {
+  width: 0.5rem;
+  height: 0.25rem;
+  border-radius: 1px;
+  background: var(--segment-on);
+}
+.lesson .way .on {
+  background: linear-gradient(var(--ink), var(--ink)) no-repeat 0 / 0 100% var(--control);
+}
+.lesson .way .past,
+.lesson .way .met {
+  background-color: var(--ink);
+}
+/* The mark of a finished step fills while there is time to read, and then the next step comes. */
+.lesson .way .met {
+  background-color: var(--control);
+  animation: lesson-fill var(--hold) linear forwards;
+}
+@keyframes lesson-fill {
+  to {
+    background-size: 100% 100%;
+  }
+}
+.lesson .words {
+  flex: 1;
+  min-width: 0;
+  max-width: 62rem;
+}
+.lesson .do {
+  animation: lesson-come var(--move) var(--ease);
+  transition: color var(--move);
+}
+.lesson .done .do {
   color: var(--soft);
 }
-.lesson pre {
-  margin-top: var(--s2);
-  padding: var(--s2) var(--s3);
-  background: var(--press);
-  font-family: var(--mono);
-  font-size: var(--t-12);
-  overflow: auto;
-}
-.lesson pre code {
-  padding: 0;
-  background: none;
+@keyframes lesson-come {
+  from {
+    opacity: 0;
+  }
 }
 .lesson code {
   padding: 0 0.2em;
   background: var(--press);
 }
-.lesson .met {
+.lesson .told {
   display: flex;
-  align-items: center;
   gap: 0.4rem;
-  margin-top: 0.25rem;
   font-weight: var(--medium);
+  animation: lesson-come var(--move) var(--ease);
+}
+.lesson .told .i {
+  margin-top: 1px;
+}
+.lesson .met .i path {
+  stroke-dasharray: 16;
+  animation: lesson-tick var(--move) var(--ease);
+}
+@keyframes lesson-tick {
+  from {
+    stroke-dashoffset: 16;
+  }
 }
 .lesson .acts {
-  margin-left: auto;
   flex: none;
   flex-wrap: nowrap;
+  align-items: start;
+  margin-left: auto;
+}
+.lesson .help {
+  color: var(--soft);
+}
+.lesson .help:hover {
+  color: var(--ink);
+}
+
+/* Points at the control to use next, over everything but messages. */
+#guide {
+  position: fixed;
+  z-index: 55;
+  top: 0;
+  left: 0;
+  border: 2px solid var(--ink);
+  border-radius: calc(var(--r1) + 3px);
+  pointer-events: none;
+}
+#guide.quiet,
+#guide.drag {
+  border: 1.5px dashed var(--ink);
+}
+#guide.edge {
+  border: 0;
+}
+#guide i {
+  position: absolute;
+  display: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  background: var(--ink);
+  clip-path: polygon(50% 0, 100% 62%, 64% 62%, 64% 100%, 36% 100%, 36% 62%, 0 62%);
+}
+#guide:is(.below, .above, .left, .right) i {
+  display: block;
+  animation: guide-nudge 1s var(--ease) 4;
+}
+#guide.below i {
+  --away: 0 5px;
+  top: calc(100% + 3px);
+  left: calc(50% - 0.4375rem);
+}
+#guide.above i {
+  --away: 0 -5px;
+  bottom: calc(100% + 3px);
+  left: calc(50% - 0.4375rem);
+  rotate: 180deg;
+}
+#guide.left i {
+  --away: -5px 0;
+  top: calc(50% - 0.4375rem);
+  right: calc(100% + 3px);
+  rotate: 90deg;
+}
+#guide.right i {
+  --away: 5px 0;
+  top: calc(50% - 0.4375rem);
+  left: calc(100% + 3px);
+  rotate: -90deg;
+}
+@keyframes guide-nudge {
+  50% {
+    translate: var(--away);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lesson *,
+  #guide i {
+    animation: none !important;
+  }
+  .lesson .way .met {
+    background-color: var(--ink);
+  }
 }
 .setting {
   display: grid;
@@ -2660,8 +2918,99 @@ tr.over .slot {
 }
 .setting small {
   display: block;
-  font-size: var(--t-12);
+  font-size: var(--t-13);
   color: var(--soft);
+}
+/* The question about the look: two pieces of Studio, each in the look it stands for. */
+.dialog.looks {
+  width: min(43rem, 100%);
+}
+.look-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s4);
+}
+.look-choices button {
+  display: grid;
+  text-align: left;
+}
+.look-choices b {
+  margin-top: var(--s2);
+}
+.look-choices small {
+  font-size: var(--t-13);
+  color: var(--soft);
+}
+.look-choices button:focus-visible {
+  outline: none;
+}
+.look-choices button:focus-visible .look-show {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.look-show {
+  position: relative;
+  display: block;
+  height: 14rem;
+  padding: var(--s4) 0 0 var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--paper);
+  color: var(--ink);
+  overflow: hidden;
+}
+.look-choices button:hover .look-show {
+  border-color: var(--control);
+}
+.look-show .sheet {
+  display: block;
+  height: 100%;
+  border-radius: var(--r2) 0 0;
+  background: var(--surface);
+  box-shadow: var(--e2);
+}
+.look-show .views {
+  display: flex;
+  gap: var(--s4);
+  height: 1.875rem;
+  padding: 0 var(--s3);
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  color: var(--soft);
+}
+.look-show .views b {
+  align-self: stretch;
+  margin: 0;
+  line-height: 1.875rem;
+  color: var(--ink);
+  box-shadow: inset 0 -2px var(--ink);
+}
+.look-show .lane {
+  display: grid;
+  grid-template-columns: 1.5rem 2.5rem minmax(0, 1fr);
+  gap: var(--s2);
+  align-items: center;
+  height: var(--row);
+  padding-left: var(--s3);
+  border-bottom: 1px solid var(--fine);
+}
+.look-show .lane.on {
+  background: var(--picked);
+  box-shadow: inset 2px 0 var(--ink);
+}
+.look-show .oven {
+  grid-column: 1 / 3;
+  padding-left: 2rem;
+}
+.look-show .over {
+  position: absolute;
+  right: var(--s3);
+  bottom: var(--s3);
+  display: grid;
+  padding: var(--s1) var(--s3);
+  border-radius: var(--r2);
+  background: var(--raised);
+  box-shadow: var(--e2);
 }
 .keys {
   columns: 2;
@@ -2687,30 +3036,24 @@ tr.over .slot {
 
 /* A wider window gives its room to what is drawn against time, and to what is read in full. */
 @container main (min-width: 1540px) {
-  .table.tasks .c-lead,
-  .table.things .c-lead {
+  .table.tasks .c-lead {
     width: 19rem;
   }
-  .table.tasks .c-perf,
-  .table.things .c-perf {
+  .table.tasks .c-perf {
     width: 15rem;
   }
-  .table.tasks .c-mid,
-  .table.things .c-mid {
+  .table.tasks .c-mid {
     width: 11rem;
   }
-  .table.tasks .c-run,
-  .table.things .c-wide {
+  .table.tasks .c-run {
     width: auto;
   }
 }
 @container main (min-width: 2200px) {
-  .table.tasks .c-lead,
-  .table.things .c-lead {
+  .table.tasks .c-lead {
     width: 22rem;
   }
-  .table.tasks .c-mid,
-  .table.things .c-mid {
+  .table.tasks .c-mid {
     width: 18rem;
   }
 }

@@ -36,7 +36,7 @@ export function display(model, s) {
         'display-about',
         'Properties',
         props(
-          field('Name', input('name', display.name || '', { max: 200 })),
+          field('Name', input('name', display.name || '', { live: 'naming', max: 200 })),
           idField(display.id),
           field(
             'Device',
@@ -254,7 +254,7 @@ export function element(model, selection) {
         )
       )}${section(
         'element-box',
-        'Position and size',
+        'Layout',
         props(
           pair('Position', side('x', 'From the left', 'X'), side('y', 'From the top', 'Y')),
           pair('Size', side('width', 'Width', 'W'), side('height', 'Height', 'H')),

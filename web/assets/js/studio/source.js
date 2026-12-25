@@ -16,6 +16,7 @@ import { SOURCES, savePrefs } from './state.js';
 import { parseTree, valueOf, nodeAt, findPath, thingAt, smallest } from './source-tools.js';
 import { analyse } from './run.js';
 import { $$ } from './html.js';
+import { clamp } from './format.js';
 import { toast, menu } from './layers.js';
 import { FILE } from './project-files.js';
 import { taskSources } from './code-scan.js';
@@ -40,6 +41,15 @@ export const textOf = (id) =>
 
 function setup() {
   theme();
+  /* Quick Fix gives its usual key to the emoji picker, and says so wherever its own key is shown. */
+  monaco.editor.addKeybindingRules([
+    { keybinding: monaco.KeyMod.CtrlCmd | monaco.KeyCode.Period, command: '-editor.action.quickFix' },
+    {
+      keybinding: monaco.KeyMod.Alt | monaco.KeyCode.Enter,
+      command: 'editor.action.quickFix',
+      when: 'editorHasCodeActionsProvider && textInputFocus && !editorReadonly'
+    }
+  ]);
   monaco.languages.registerCodeActionProvider('json', {
     provideCodeActions: (model) => {
       const none = { actions: [], dispose() {} };
@@ -209,6 +219,7 @@ function make(slot) {
   bind(KeyMod.CtrlCmd | KeyCode.KeyY, redo);
   bind(KeyMod.CtrlCmd | KeyCode.KeyK, () => runs('search'));
   bind(KeyMod.CtrlCmd | KeyCode.Enter, () => runs('check'));
+  bind(KeyMod.CtrlCmd | KeyCode.Period, () => runs('icon'));
   editor.onDidChangeCursorPosition((event) => {
     if (event.reason === 3 || event.source === 'mouse' || event.source === 'keyboard') {
       cancelAnimationFrame(slots[slot].wait);
@@ -419,6 +430,74 @@ function takeOver(editor, left) {
   editor.layout();
   editor.setScrollPosition({ scrollTop: left.top, scrollLeft: left.across });
   if (focused) editor.focus();
+}
+
+/* ---------- The cursor, for the emoji picker ---------- */
+/* What the editor that holds el shows, and where its cursor is: { file, text, from, to, at, box }. at is the
+   cursor itself, and box its place on the screen. put() writes there, in whichever editor there is by then.
+   Returns null when el is not the text of an editor. */
+export function caretIn(el) {
+  const holder = el?.closest?.('[data-code]');
+  if (!holder) return null;
+  const { code: slot, file } = holder.dataset;
+  const plainOne = plains[slot]?.box === el ? plains[slot] : null;
+  const view = plainOne ? null : slots[slot];
+  if (!plainOne && !(view && el.matches('.inputarea'))) return null;
+  commitAll();
+  const place = plainOne ? plainCaret(plainOne) : codeCaret(view);
+  /* The cursor may be out of sight. The picker then opens at the edge it is behind. */
+  const room = holder.getBoundingClientRect();
+  const y = clamp(place.box.y, room.top, room.bottom - (place.box.bottom - place.box.y));
+  const box = {
+    x: clamp(place.box.x, room.left, room.right),
+    y,
+    bottom: y + (place.box.bottom - place.box.y)
+  };
+  return {
+    ...place,
+    box,
+    file,
+    put(from, to, text) {
+      const plainNow = plains[slot];
+      if (plainNow) plainNow.insert(from, to, text);
+      else {
+        const { editor } = slots[slot];
+        const textModel = editor.getModel();
+        const range = monaco.Range.fromPositions(textModel.getPositionAt(from), textModel.getPositionAt(to));
+        editor.focus();
+        editor.setSelection(range);
+        editor.executeEdits('emoji', [{ range, text, forceMoveMarkers: true }]);
+        editor.setPosition(textModel.getPositionAt(from + text.length));
+      }
+      commitAll();
+    },
+    focus: () => (plains[slot]?.box || slots[slot].editor).focus()
+  };
+}
+const plainCaret = (view) => {
+  const { box } = view;
+  const { selectionStart: from, selectionEnd: to } = box;
+  return {
+    text: box.value,
+    from,
+    to,
+    at: box.selectionDirection === 'backward' ? from : to,
+    box: view.caret()
+  };
+};
+function codeCaret({ editor, host }) {
+  const textModel = editor.getModel();
+  const selection = editor.getSelection();
+  const position = editor.getPosition();
+  const { left, top } = host.getBoundingClientRect();
+  const seen = editor.getScrolledVisiblePosition(position) || { left: 0, top: 0, height: OPTIONS.lineHeight };
+  return {
+    text: textModel.getValue(),
+    from: textModel.getOffsetAt(selection.getStartPosition()),
+    to: textModel.getOffsetAt(selection.getEndPosition()),
+    at: textModel.getOffsetAt(position),
+    box: { x: left + seen.left, y: top + seen.top, bottom: top + seen.top + seen.height }
+  };
 }
 
 /* ---------- What is wrong, under the text it is about ---------- */

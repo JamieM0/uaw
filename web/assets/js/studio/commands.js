@@ -6,7 +6,7 @@ import { play, step, setTime, zoom, fit, pause, showing } from './clock.js';
 import { label, taskFinder, DAY } from './model.js';
 import { humanise, parseClock } from './format.js';
 import { html, $ } from './html.js';
-import { dialog, sheet, closeAll } from './layers.js';
+import { dialog, sheet, closeAll, stack } from './layers.js';
 
 const mac = /Mac|iP/.test(globalThis.navigator?.platform || '');
 const KEYS = {
@@ -33,6 +33,7 @@ const canPickAll = () => Boolean($('#main .rowlink[data-act^="select-"], #main .
 const model = () => here() && Boolean(studio.model);
 const timed = () => model() && studio.model.timed.length > 0;
 const sel = () => model() && Boolean(studio.selection);
+const inDialog = () => Boolean(stack.at(-1)?.modal);
 /* [id, group, text, icon, shortcut, when it applies]. The id is also the name of the action that runs. */
 const LIST = [
   ['new', 'Project', 'New project', 'plus'],
@@ -122,6 +123,7 @@ const LIST = [
   ['select-all', 'Edit', 'Select everything in the list', 'check', 'mod+a', () => model() && canPickAll()],
   ['duplicate-item', 'Edit', 'Duplicate what is selected', 'copy', 'mod+d', sel],
   ['delete', 'Edit', 'Delete what is selected', 'trash', 'backspace', sel],
+  ['icon', 'Edit', 'Choose an icon or insert an emoji', 'face', 'mod+.', () => here() || inDialog()],
   ['reveal', 'Edit', 'Show what is selected in the source', 'code', 'mod+j', sel],
   ['check', 'Edit', 'Check the project', 'check', 'mod+enter', here],
   [
@@ -152,6 +154,7 @@ const LIST = [
   ['agent', 'Studio', 'Agent', 'agent', '', here],
   ['settings', 'Studio', 'Settings', 'gear', 'mod+comma'],
   ['theme', 'Studio', 'Change theme', 'moon'],
+  ['look', 'Studio', 'Change look', 'sun'],
   ['tutorial', 'Studio', 'Start the tutorial', 'help'],
   ['shortcuts', 'Studio', 'Keyboard shortcuts', 'help', '?'],
   ['docs', 'Studio', 'Documentation', 'open'],
@@ -182,6 +185,7 @@ const ALSO = {
   checkpoints: 'history versions earlier previous snapshot backup revert',
   undo: 'back history revert',
   redo: 'again repeat forward history',
+  icon: 'emoji symbol picture smiley',
   rename: 'title name',
   export: 'download share save as json file',
   import: 'load upload json file',
@@ -194,6 +198,7 @@ const ALSO = {
   reveal: 'code json find go to',
   format: 'tidy prettify indent',
   theme: 'dark light mode colour color',
+  look: 'quiet standard calm plain neutral grey gray glow colour color appearance theme mode',
   settings: 'preferences options',
   shortcuts: 'keys hotkeys',
   tutorial: 'learn guide lesson introduction help',
@@ -261,7 +266,7 @@ const pressed = (event) => {
   return [
     (mac ? event.metaKey : event.ctrlKey) && 'mod',
     event.altKey && 'alt',
-    event.shiftKey && !/^[?=]$/.test(name) && 'shift',
+    event.shiftKey && !/^[?=.]$/.test(name) && 'shift',
     name
   ]
     .filter(Boolean)
@@ -294,6 +299,13 @@ export function shortcut(event, run) {
     return false;
   event.preventDefault();
   run(command);
+  return true;
+}
+/* A dialog keeps every other shortcut to itself, but an emoji can go into its fields. */
+export function dialogShortcut(event, run) {
+  if (!inDialog() || pressed(event) !== 'mod+.') return false;
+  event.preventDefault();
+  run(LIST.find((command) => command.id === 'icon'));
   return true;
 }
 function shortcuts() {

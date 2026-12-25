@@ -25,6 +25,7 @@ import {
 } from './digital-kinds.js';
 import { joining, drawing } from './digital-drawing.js';
 import { joined } from './digital-panel.js';
+import { idFrom, watchId, withId } from './naming.js';
 
 export const tools = (model) =>
   html`${
@@ -235,9 +236,12 @@ function newItem() {
         model.digital.locations[0]?.id;
   dialog({
     title: 'New item',
-    body: html`${field(
-        'Name',
-        input(null, '', { name: 'name', focus: true, max: 120, placeholder: 'For example, Order sheet' })
+    ready: ({ form }) => watchId(form, 'digital-object'),
+    body: html`${withId(
+        field(
+          'Name',
+          input(null, '', { name: 'name', focus: true, max: 120, placeholder: 'For example, Order sheet' })
+        )
       )}
       <div class="two">
         ${field(
@@ -262,9 +266,16 @@ function newItem() {
     submit: (data, handle) => {
       const name = String(data.get('name')).trim();
       if (!name) return handle.wrong('name', 'Give the item a name.');
+      const { id: own, error } = idFrom(data, 'digital-object');
+      if (error) return handle.wrong('own-id', error);
       const id = edit(
         (sim) =>
-          edits.addDigitalObject(sim, { name, type: data.get('type'), location: data.get('location') }),
+          edits.addDigitalObject(sim, {
+            id: own,
+            name,
+            type: data.get('type'),
+            location: data.get('location')
+          }),
         { flash: true }
       );
       if (id) choose('digital-object', id);

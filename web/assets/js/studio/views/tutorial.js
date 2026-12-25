@@ -1,144 +1,85 @@
 /* The tutorial: a real project on loan. The person's own work is set aside and given back at the end.
-   Its steps are done with the same controls as any project, and a step is done when the project shows it. */
+   They do every step with Studio's own controls, and a step is done when the project shows it. The
+   tutorial itself only reads, and points. It changes the project or the screen only when someone selects
+   “Do it for me”. */
 import { btn, icon } from '../ui.js';
-import {
-  studio,
-  store,
-  enter,
-  change,
-  edit,
-  recompute,
-  render,
-  refreshRows,
-  openProblems,
-  goTo,
-  select
-} from '../session.js';
-import { play, setTime } from '../clock.js';
-import { value } from '../model.js';
+import { studio, store, enter, goTo, render, refreshRows, saveLayout, toFix } from '../session.js';
+import { play } from '../clock.js';
 import { commitAll } from '../source.js';
-import { html, raw } from '../html.js';
-import { confirm, toast } from '../layers.js';
-import { addLocation, addTask, item, setAt } from '../edit.js';
-import { addChange } from '../changes-source.js';
-import { addRule, checkFor } from '../rules-source.js';
-import { readingOf } from '../run.js';
+import { $, html, patch } from '../html.js';
+import { closeAll, confirm, layerOpen, toast } from '../layers.js';
+import { plural } from '../format.js';
 import { newProject } from './project-dialogs.js';
+import { check, idsOf, make, seen, stays, touched, where } from './tutorial-steps.js';
+import * as guide from './tutorial-guide.js';
 
 const CONTENT = '/assets/static/tutorial-content.json';
+/* In milliseconds. A new step stands for a moment before it can be ticked, someone's last key has to be
+   this long ago before the next one comes, and what is wrong is said only once it has stayed wrong. */
+const STAND = 700;
+const TYPING = 1200;
+const WRONG = 500;
+const LOOK = 80;
 let steps = null;
-/* A step is done when the project itself shows it. */
-const ends = (model, id) => model && value(model, id, 'quantity', model.end);
-const has = (id) => studio.model?.byId.get(id)?.properties?.quantity;
-const brokeParts = () => openProblems().find((problem) => problem.objects?.includes('parts'));
-const DONE = {
-  parts_three: () => has('parts') === 3,
-  place_drawn: () => studio.model?.locations.length > 1,
-  task_added: () => studio.model?.timed.some((task) => task.performerId),
-  kit_packed: () => ends(studio.model, 'parts') < has('parts') && ends(studio.model, 'kits') > 0,
-  finished: () => studio.model?.timed.length > 0 && studio.time >= studio.model.end - 0.01,
-  rule_added: () => studio.model?.constraints.length > 0,
-  violation_followed: () => {
-    if (studio.screen === 'simulate' && studio.view.simulate === 'problems' && brokeParts())
-      studio.lesson.saw = true;
-    return Boolean(studio.lesson.saw) && !openProblems().length;
-  }
-};
-/* What the button that helps does. Someone who skips a step gets the same, so the next one has what it needs. */
-const write = (part, text) => {
-  change({ [part]: text }, { flash: true });
-  recompute();
-  render();
-};
-const setParts = (quantity) => {
-  edit((sim) => setAt(item(sim, 'object', 'parts'), 'properties.quantity', quantity), { flash: true });
-  select('object', 'parts', { inspect: 'start', stay: true });
-};
-const HELP = {
-  parts_three: () => setParts(3),
-  place_drawn: () => {
-    const shape = { x: 280, y: 40, width: 120, height: 120 };
-    const id = edit((sim) => addLocation(sim, { name: 'Finished kits', shape }), { flash: true });
-    select('location', id);
-  },
-  task_added: () => {
-    const { frame } = studio.model;
-    const id = edit(
-      (sim) => addTask(sim, frame, { name: 'Pack kit', performer: 'packer', start: 540, duration: 10 }),
-      { flash: true }
-    );
-    select('task', id);
-  },
-  kit_packed: () => {
-    const { id } = studio.model.timed.at(-1);
-    let text = studio.project.files.changes;
-    for (const [target, by] of [
-      ['parts', -1],
-      ['kits', 1]
-    ])
-      text = addChange(text, readingOf(text), id, {
-        kind: 'change',
-        phase: 'completion',
-        target,
-        property: 'quantity',
-        value: by
-      });
-    write('changes', text);
-  },
-  rule_added: () => {
-    const message = 'Parts quantity is never below 0';
-    const rule = {
-      kind: 'limit',
-      object: 'parts',
-      property: 'quantity',
-      limit: 'min',
-      value: 0,
-      severity: 'error',
-      message
-    };
-    write(
-      'constraints',
-      addRule(studio.project.files.constraints, 'parts.min_quantity', message, checkFor(rule)).text
-    );
-  },
-  violation_followed: () => {
-    if (!brokeParts()) return setParts(0);
-    if (studio.lesson.saw) return setParts(3);
-    studio.problemKey = brokeParts().key;
-    return goTo('simulate', 'problems');
-  }
-};
-/* Breaking a rule has three parts, so its button says which one is next. */
-const helpText = ({ help, done }) =>
-  done !== 'violation_followed' || !brokeParts()
-    ? help
-    : studio.lesson.saw
-      ? 'Put the parts back'
-      : 'Open the problem';
-const step = () => steps[studio.lesson.step];
-/* Called on every redraw, so the panel knows the moment a step is done. */
-const finished = () => {
-  const s = step();
-  return (studio.lesson.done[s.id] ||= !s.done || DONE[s.done]());
-};
+let host = null;
 
-export function lesson() {
-  const current = step();
-  const done = finished();
-  const last = studio.lesson.step === steps.length - 1;
-  return html`<section class="lesson" aria-label="Tutorial">
-    <div class="words">
-      <h2>${current.title}<span>${studio.lesson.step + 1} of ${steps.length}</span></h2>
-      <div class="prose">${raw(current.instructions)}</div>
-      ${done && current.success ? html`<p class="met" role="status">${icon('check')}${current.success}</p>` : ''}
+/* ---------- The bar ---------- */
+const step = (index = studio.lesson.step) => steps[index];
+const count = () => steps.length - 1;
+/* **words** are the names of controls, and `words` are code. */
+const words = (text) =>
+  text
+    .replace('{problems}', plural(toFix().length, 'problem'))
+    .split(/(\*\*[^*]+\*\*|`[^`]+`)/)
+    .map((part) =>
+      part.startsWith('**')
+        ? html`<b>${part.slice(2, -2)}</b>`
+        : part.startsWith('`')
+          ? html`<code>${part.slice(1, -1)}</code>`
+          : part
+    );
+function progress({ step: at, met, until, since }) {
+  const chapters = [];
+  steps.slice(0, -1).forEach((one, index) => {
+    if (one.chapter !== steps[index - 1]?.chapter) chapters.push([]);
+    chapters
+      .at(-1)
+      .push(
+        html`<i
+          class="${index < at ? 'past' : index > at ? '' : met ? 'on met' : 'on'}"
+          ${index === at && met ? html`style="--hold:${Math.round(until - since)}ms"` : ''}
+        ></i>`
+      );
+  });
+  return html`<div class="way" role="img" aria-label="${Math.min(at, count())} of ${count()} steps done">
+    ${chapters.map((chapter) => html`<span>${chapter}</span>`)}
+  </div>`;
+}
+function bar() {
+  const { lesson } = studio;
+  const back = lesson.back ?? lesson.step;
+  const current = step(back);
+  const reading = back !== lesson.step;
+  const last = !reading && back === count();
+  const said = reading ? lesson.said[back] : lesson.met;
+  const told = said || (reading ? '' : lesson.miss);
+  return html`<div class="at">
+      <h2>${current.chapter}</h2>
+      ${progress(lesson)}
+      <span>${last ? 'All steps done' : `Step ${back + 1} of ${count()}`}</span>
+    </div>
+    <div class="words ${said ? 'done' : ''}" aria-live="polite">
+      <p class="do" data-key="${current.id}">${words(current.text)}</p>
+      ${
+        told
+          ? html`<p class="told ${said ? 'met' : 'miss'}" data-key="${told}">
+              ${icon(said ? 'check' : 'arrow')}<span>${words(told)}</span>
+            </p>`
+          : ''
+      }
     </div>
     <div class="acts">
-      ${studio.lesson.step ? btn('lesson-back', 'Back') : ''}${
-        current.help && !done ? btn('lesson-help', helpText(current), { cls: 'line' }) : ''
-      }${btn('lesson-source', studio.sidePanel === 'source' ? 'Hide the source' : 'Show the source', {
-        cls: 'line',
-        icon: 'code'
-      })}${
+      ${btn('lesson-back', '', { icon: 'left', cls: 'icon', label: 'Read the step before', disabled: !back })}${
         last
           ? html`${btn('lesson-end', 'Finish', { cls: 'line' })}${btn(
               'lesson-own',
@@ -147,53 +88,193 @@ export function lesson() {
                 cls: 'main'
               }
             )}`
-          : done
-            ? btn('lesson-next', 'Next', { cls: 'main' })
-            : btn('lesson-next', 'Skip this step', { cls: 'line' })
+          : reading
+            ? btn('lesson-forward', 'Back to your step', { cls: 'line' })
+            : btn('lesson-help', 'Do it for me', { cls: 'help', disabled: Boolean(lesson.met) })
       }${last ? '' : btn('lesson-leave', '', { icon: 'x', cls: 'icon', label: 'Leave the tutorial' })}
-    </div>
-  </section>`;
+    </div>`;
 }
-function arrive() {
-  const { open, source } = step();
-  studio.screen = open.screen;
-  studio.view[open.screen] = open.view;
-  studio.tool = 'select';
-  studio.inspect = 'now';
-  /* The source stays beside the work once someone has asked for it. */
-  studio.sidePanel = studio.sidePanel === 'source' ? 'source' : 'inspector';
-  studio.file = source;
-  studio.editorScope = 'whole';
-  studio.playing = false;
-  const task = open.select === 'task' && studio.model?.timed.at(-1);
-  studio.selection = task ? { kind: 'task', id: task.id } : null;
-  render();
-  if (open.time != null) setTime(open.time, { force: true });
+/* The room for the bar above the work. The bar itself is outside #app, so that what it asks for can still
+   be read, and its buttons used, while a dialog is open. */
+export const lesson = () => html`<div class="lesson-room"></div>`;
+let drawn = '';
+function draw() {
+  const markup = bar().toString();
+  if (markup === drawn) return;
+  drawn = markup;
+  patch(host, markup);
 }
+function settle() {
+  const room = $('.lesson-room')?.getBoundingClientRect();
+  host.hidden = !room?.width;
+  if (host.hidden) return false;
+  for (const side of ['left', 'top', 'width', 'height']) {
+    const size = `${room[side]}px`;
+    if (host.style[side] !== size) host.style[side] = size;
+  }
+  return true;
+}
+
+/* ---------- Moving on ---------- */
+let lastKey = 0;
+/* The field someone has typed in, until it takes the value. */
+let open = null;
+const typed = (event) => {
+  lastKey = performance.now();
+  if (event.type === 'input') open = event.target;
+};
+const taken = () => {
+  open = null;
+};
+const inCode = () => Boolean(document.activeElement?.closest?.('[data-code]'));
+/* Someone is busy while a form is open, while they type, and while a field holds what is not yet set. */
+const busy = (now) =>
+  layerOpen() || now - lastKey < TYPING || Boolean(open?.isConnected && open.matches('#side [data-set]'));
+/* Long enough to read what was said. */
+const holdFor = (text) => Math.min(4200, Math.max(2200, 1200 + 45 * text.length));
+
+function begin(index) {
+  const { lesson } = studio;
+  Object.assign(lesson, {
+    step: index,
+    since: performance.now(),
+    until: 0,
+    met: '',
+    miss: '',
+    heard: '',
+    heardAt: 0,
+    moving: false,
+    right: false,
+    helped: false,
+    was: { files: { ...studio.project.files }, ids: studio.model ? idsOf(studio.model) : lesson.was.ids }
+  });
+}
+function watch(now) {
+  const { lesson } = studio;
+  const { id } = step();
+  const { files } = studio.project;
+  if (studio.model && !studio.fault && !studio.model.unread.length) lesson.good = { ...files };
+  if (lesson.met) {
+    if (now >= lesson.until && !busy(now)) begin(lesson.step + 1);
+    return;
+  }
+  if (now - lesson.since < STAND) return;
+  const found = check(id);
+  if (found?.met) {
+    /* In the code editor a number may be half typed. */
+    lesson.right = inCode() && now - lastKey < TYPING;
+    if (lesson.right) return;
+    Object.assign(lesson, {
+      met: found.met,
+      miss: '',
+      back: null,
+      since: now,
+      until: now + holdFor(found.met)
+    });
+    lesson.said[lesson.step] = found.met;
+    return;
+  }
+  lesson.right = false;
+  const miss = (touched(id) && found?.miss) || '';
+  if (miss !== lesson.heard) Object.assign(lesson, { heard: miss, heardAt: now });
+  else if (miss !== lesson.miss && (!miss || (now - lesson.heardAt > WRONG && now - lastKey > WRONG)))
+    lesson.miss = miss;
+}
+/* What the bar calls the control is where the marker sets out from. */
+function wordFor() {
+  const found = $('.do b', host)?.getBoundingClientRect();
+  return found && { left: found.left, top: found.top, width: found.width, height: found.height };
+}
+let looked = 0;
+let frame = 0;
+function tick(now) {
+  const { lesson } = studio;
+  if (!lesson) return clear();
+  frame = requestAnimationFrame(tick);
+  if (lesson.leaving) return undefined;
+  if (studio.screen === 'projects') return leaveBy();
+  lesson.screen = studio.screen;
+  if (now - looked > LOOK) {
+    looked = now;
+    watch(now);
+    draw();
+  }
+  if (!settle()) return guide.hide();
+  const { id } = step();
+  /* Nothing is left to point at once what was typed is right. */
+  const wanted =
+    lesson.back != null || lesson.right
+      ? null
+      : !lesson.met
+        ? where(id)
+        : lesson.helped || stays(id)
+          ? seen(id)
+          : null;
+  guide.point(wanted, { step: lesson.step, from: wordFor, now, quiet: Boolean(lesson.met) });
+  return undefined;
+}
+function clear() {
+  cancelAnimationFrame(frame);
+  removeEventListener('keydown', typed, true);
+  removeEventListener('input', typed, true);
+  removeEventListener('change', taken, true);
+  guide.remove();
+  host?.remove();
+  host = null;
+  drawn = '';
+}
+
+/* ---------- Starting and leaving ---------- */
 async function start() {
   if (studio.lesson) return;
   commitAll();
   steps ||= (await (await fetch(CONTENT)).json()).steps;
+  saveLayout();
+  const { files } = steps[0];
+  const kept = Object.fromEntries(
+    ['sidePanel', 'file', 'panes', 'inspect', 'search', 'typeFilter', 'problemKind', 'problemSource'].map(
+      (key) => [key, studio[key]]
+    )
+  );
   const from = studio.screen;
-  const p = await store.borrow(steps[0].files);
+  const project = await store.borrow(files);
   play(false);
-  enter(p, {
-    lesson: { step: 0, done: {}, saw: false, from, panel: studio.sidePanel, file: studio.file },
+  Object.assign(studio, {
+    sidePanel: 'inspector',
+    file: 'start',
+    panes: ['start', 'changes'],
+    inspect: 'now',
+    search: { process: '', objects: '', assets: '' },
+    typeFilter: { process: '', objects: '' },
+    problemKind: 'all',
+    problemSource: 'all'
+  });
+  enter(project, {
+    lesson: { files, from, kept, said: [], back: null, good: files, was: { files, ids: new Set() } },
     screen: 'model',
     fresh: true
   });
-  studio.sidePanel = 'inspector';
-  arrive();
+  begin(0);
+  host = document.createElement('section');
+  host.className = 'lesson';
+  host.setAttribute('aria-label', 'Tutorial');
+  $('#app').before(host);
+  addEventListener('keydown', typed, true);
+  addEventListener('input', typed, true);
+  addEventListener('change', taken, true);
+  draw();
+  settle();
+  frame = requestAnimationFrame(tick);
 }
 async function end() {
   commitAll();
-  const { from, panel, file } = studio.lesson;
+  const { from, kept } = studio.lesson;
   const project = store.giveBack();
   studio.lesson = null;
+  clear();
   studio.playing = false;
-  studio.sidePanel = panel;
-  studio.file = file;
   if (project) enter(project, { screen: from === 'projects' ? 'model' : from });
+  Object.assign(studio, kept);
   if (!project || from === 'projects') {
     if (!project) {
       studio.project = null;
@@ -204,29 +285,50 @@ async function end() {
   }
   render();
 }
+async function leave() {
+  const { lesson } = studio;
+  if (lesson.leaving) return undefined;
+  /* At the end there is nothing left to lose. */
+  if (lesson.step === count()) return end();
+  lesson.leaving = true;
+  guide.hide();
+  const yes = await confirm({
+    title: 'Leave the tutorial?',
+    danger: false,
+    yes: 'Leave',
+    no: 'Stay',
+    text: `You are on step ${lesson.step + 1} of ${count()}. ${
+      store.paused?.project ? 'Your own project is as you left it.' : 'You can start it again at any time.'
+    }`
+  });
+  if (yes) return end();
+  lesson.leaving = false;
+  return undefined;
+}
+/* Projects has no place for the tutorial, so going there is a way of leaving it. */
+async function leaveBy() {
+  const { screen } = studio.lesson;
+  await leave();
+  if (studio.lesson) goTo(screen || 'model');
+}
 export const acts = {
   tutorial: start,
-  'lesson-next': () => {
+  'lesson-help': () => {
+    closeAll();
     commitAll();
-    const { done } = step();
-    /* The story goes on from what this step would have made. The last two change nothing that is needed. */
-    if (!finished() && done !== 'violation_followed') HELP[done]?.();
-    studio.lesson.step = Math.min(studio.lesson.step + 1, steps.length - 1);
-    arrive();
+    const { lesson } = studio;
+    if (lesson.met || lesson.step === count()) return;
+    lesson.helped = true;
+    lesson.back = null;
+    make(step().id);
+    lesson.since = 0;
   },
   'lesson-back': () => {
-    commitAll();
-    studio.lesson.step--;
-    arrive();
+    const { lesson } = studio;
+    lesson.back = Math.max(0, (lesson.back ?? lesson.step) - 1);
   },
-  'lesson-help': () => {
-    commitAll();
-    HELP[step().done]();
-  },
-  'lesson-source': () => {
-    studio.sidePanel = studio.sidePanel === 'source' ? 'inspector' : 'source';
-    studio.file = step().source;
-    render();
+  'lesson-forward': () => {
+    studio.lesson.back = null;
   },
   'lesson-own': async () => {
     await end();
@@ -236,16 +338,5 @@ export const acts = {
     await end();
     toast('You can start the tutorial again from the help menu.');
   },
-  'lesson-leave': async () => {
-    if (
-      await confirm({
-        title: 'Leave the tutorial?',
-        danger: false,
-        yes: 'Leave',
-        no: 'Stay',
-        text: `You are on step ${studio.lesson.step + 1} of ${steps.length}. Your own project is waiting as you left it.`
-      })
-    )
-      end();
-  }
+  'lesson-leave': leave
 };
